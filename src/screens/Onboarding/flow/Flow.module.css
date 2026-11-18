@@ -124,13 +124,6 @@
     position: relative;
     margin-bottom: 22px;
   }
-  /* Design pass: shrunk to a compact card (was 208px) so the whole sort
-     screen -  card, all 5 category rows, and the button -  fits on one
-     screen without the list needing to scroll for most people. */
-  .cardStage.sortStage {
-    height: 104px;
-    margin-bottom: 8px;
-  }
   /* Opening hook only: let the stage grow and center its text in whatever
      vertical space is left, instead of sitting in the fixed 168px box near
      the top -  there's no card below it competing for room on this screen. */
@@ -241,80 +234,11 @@
     font-size: 38px;
     line-height: 1.03;
   }
-  .needCard {
-    position: absolute;
-    inset: 0;
-    background: none;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    justify-content: center;
-    gap: 4px;
-    padding: 14px 0;
-    transition: transform .28s cubic-bezier(.2,.8,.2,1), opacity .28s, box-shadow .15s;
-    user-select: none;
-    z-index: 1;
-    border: none;
-    border-bottom: none;
-    border-top: var(--loam-rule-open);
-  }
-  .needCard.leaving { opacity: 0; transform: scale(.92) translateY(-6px); }
-  /* Design pass: a couple of cards "peek" behind the current one while
-     there's more in the queue, so the stack reads as a stack that runs
-     out -  rather than one card that just changes its name each tap. */
-  .needCardPeek {
-    position: absolute;
-    inset: 0;
-    background: none;
-    border: none;
-    border-bottom: var(--loam-rule-row);
-    display: none;
-  }
-  .needCardPeek.peek1 { transform: translateY(6px) scale(.96); opacity: .8; }
-  .needCardPeek.peek2 { transform: translateY(12px) scale(.92); opacity: .5; }
   .needName {
     font-family: var(--loam-font-display);
     font-size: 38px;
     letter-spacing: -0.01em;
   }
-  /* the need on the card wears the Today needs-row highlighter (loam/index.module.css
-     .chapterRowDone .chapterName): the same gold band on the lower 38% of the box */
-  .needCard .needName {
-    font-size: 38px; line-height: 1.03;
-    padding: 0 4px;
-    background: linear-gradient(to bottom, transparent 62%, var(--loam-gold) 62%);
-  }
-  .tapHint {
-    font-family: var(--loam-font-reading);
-    font-size: var(--loam-body);
-    /* Design pass: raised from ink4 to ink2 -  this is what actually helps
-       someone decide where to sort the need, so it shouldn't be the
-       faintest text on the card. */
-    color: var(--loam-ink-2);
-    letter-spacing: 0;
-    line-height: 1.5;
-    max-width: none;
-    text-align: left;
-    font-style: italic;
-  }
-
-  /*  Sort screen header, sits above the card and persists across every
-     need -  the rank/done screens that follow don't use it.  */
-  .sortHead {
-    text-align: left;
-    margin-top: 6px;
-    margin-bottom: 14px;
-  }
-  .sortHeadTitle {
-    font-family: var(--loam-font-display);
-    font-weight: 400;
-    font-size: var(--loam-title);
-    line-height: 1.05;
-    letter-spacing: -0.005em;
-    color: var(--loam-ink);
-    text-wrap: balance;
-  }
-  
   /*  Done state / rank header, same stage footprint as the card  */
   /* Design pass: "left-align everything" -  task-screen headlines (rank,
      done, the vibe check-in question, the draft prompt) all used this
@@ -349,76 +273,6 @@
 
   /*  Zones (sort + done phases)  */
   .zones { display: flex; flex-direction: column; gap: 0; flex: 1; }
-  .zone {
-    background: none;
-    padding: 11px 0;
-    transition: opacity .2s, background .15s, border-color .15s;
-    position: relative;
-    border: none;
-    border-bottom: var(--loam-rule-row);
-    min-height: 44px;
-    box-sizing: border-box;
-  }
-  .zone.enabled { cursor: pointer; }
-  .zone.enabled:hover { background: var(--loam-track); }
-  .zone.enabled:active { background: var(--loam-track); }
-  /* Design pass: a full/over-target bucket used to just fade out (opacity
-     .55), which read as "broken" rather than "done." Now it tints instead
-     of dimming, and the count text itself carries the state via a
-     ".  full" / ".  we'll trim" suffix -  set in JS since it's copy, not
-     styling. */
-  .zone.full,
-.zone.overTarget {
-    opacity: 1;
-    background: none;
-  }
-  /* A bucket that can't take the current card (not allowed for this need, or
-     live-capped and full) greys out: its label, count and reason dim, while any
-     chips already placed stay at full strength so they can still be tapped back
-     out. Declared after the full/over-target tint so it always wins. */
-  .zone.disabled,
-  .zone.full { background: none; cursor: default; }
-  .zone.disabled > :not(.chips),
-  .zone.full > :not(.chips) { opacity: .38; transition: opacity .2s; }
-
-  .zoneHead {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin-bottom: 0;
-  }
-  .zoneSwatch {
-    width: 12px; height: 12px; border-radius: 50%;
-    flex-shrink: 0;
-    box-sizing: border-box;
-  }
-  .zoneSwatch.unassigned {
-    background: none;
-    border: 1.5px solid var(--loam-leader);
-  }
-  .zoneLabel {
-    font-family: var(--loam-font-display);
-    font-size: var(--loam-index);
-    color: var(--loam-ink);
-    flex: 1;
-    min-width: 0;
-    line-height: 1.15;
-  }
-  .zoneLabel.dimmed { color: var(--loam-ink-2); }
-  .zoneCount {
-    font-family: var(--loam-font-mono);
-    font-size: var(--loam-label);
-    color: var(--loam-muted);
-    font-variant-numeric: tabular-nums;
-    flex-shrink: 0;
-  }
-  .zoneCount.over { color: var(--loam-ink); font-weight: 400; }
-  .zoneWhy {
-    font-family: var(--loam-font-mono);
-    font-size: var(--loam-label);
-    color: var(--loam-muted);
-    margin: 2px 0 0 22px;
-  }
   .chips {
     display: flex;
     flex-wrap: wrap;
@@ -439,8 +293,6 @@
     text-decoration: underline;
     text-underline-offset: 3px;
   }
-  .chip:hover .chipX { opacity: 1; }
-  .chipX { opacity: .55; font-size: var(--loam-label); }
 
   .chip.exploration { background: none;  color: var(--loam-exploration-text); }
   .chip.appreciation { background: none; color: var(--loam-appreciation-text); }
@@ -448,37 +300,6 @@
   .chip.survival { background: none;     color: var(--loam-survival-text); }
   .chip.unassigned { background: none; color: var(--loam-muted); border: none; }
 
-  /*  Sort rows are the colour itself: each bucket fills with its mode colour
-     (--zc) and takes the text colour that reads on it (--zon). Placed chips sit
-     on the fill as a tint of the text colour; once a bucket is full or can't
-     take the card it pales and its chips go solid so they still read.  */
-  .zone_exploration  { --zc: var(--exploration);  --zon: var(--loam-ink); }
-  .zone_appreciation { --zc: var(--appreciation); --zon: var(--loam-ink); }
-  .zone_nourishment  { --zc: var(--nourishment);  --zon: var(--loam-ink); }
-  .zone_survival     { --zc: var(--survival);     --zon: var(--loam-ink); }
-  .zone.zoneColor { background: none; color: var(--zon); border-bottom: var(--loam-rule-row); }
-  .zone.zoneColor .zoneLabel,
-  .zone.zoneColor .zoneCount,
-  .zone.zoneColor .zoneWhy { color: var(--zon); }
-  .zone.zoneColor .chips { margin-left: 22px; }
-  .zone.zoneColor .zoneWhy { margin-left: 22px; color: var(--loam-muted); }
-  .zone.zoneColor .chip { background: none; color: var(--zon); }
-  .zone.enabled.zoneColor:hover { background: var(--loam-track); }
-  .zone.enabled.zoneColor:active { background: var(--loam-track); }
-  .zone.disabled.zoneColor,
-  .zone.full.zoneColor {
-    background: none;
-    color: var(--loam-ink);
-  }
-  .zone.disabled.zoneColor .zoneLabel,
-  .zone.disabled.zoneColor .zoneCount,
-  .zone.disabled.zoneColor .zoneWhy,
-  .zone.full.zoneColor .zoneLabel,
-  .zone.full.zoneColor .zoneCount { color: var(--loam-ink); }
-  .zone.disabled.zoneColor > :not(.chips),
-  .zone.full.zoneColor > :not(.chips) { opacity: .62; }
-  .zone.disabled.zoneColor .chip,
-  .zone.full.zoneColor .chip { background: none; color: var(--loam-ink); }
 
   /*  Done screen recap (design pass addition)  */
   .doneRecap { margin-top: 14px; display: flex; flex-direction: column; gap: 0; }
@@ -825,9 +646,6 @@
     letter-spacing: .06em; color: var(--loam-muted);
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    .needCard, .zone { transition: none !important; }
-}
 
 .howLead { margin-top: 0; font-size: 38px; }
 
@@ -881,11 +699,7 @@
   .topRow { margin: 8px 0 0; }
   .ctaRow { padding: 8px 24px calc(var(--safe-bottom) + 8px); }
 
-  /* sort */
-  .sortHead { margin-top: 6px; margin-bottom: 12px; }
-  .cardStage.sortStage { height: 96px; margin-bottom: 6px; }
   .zones { gap: 0; }
-  .zone { padding: 8px 0; }
 
   /* recap */
   .doneRecap { margin-top: 14px; gap: 0; }
@@ -927,14 +741,6 @@
 }
 .ctaRow .cta {
   margin-left: auto;
-}
-.zone.zoneColor .zoneHead::before {
-  content: '';
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--zc);
-  flex-shrink: 0;
 }
 .rankRow2.active .rankRow2Name {
   font-style: italic;
@@ -997,4 +803,140 @@
   color: var(--loam-ink);
   padding-bottom: 4px;
   border-bottom: var(--loam-rule-close);
+}
+
+/* ── Sort: every need in one list, its lines opening under it ──
+   The header stays pinned while the list scrolls beneath it; the open row is
+   the track tint across the full width, its lines under a 1px ink rule. */
+.sortTop {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  flex-shrink: 0;
+  margin: 0 -24px;
+  padding: 6px 24px 0;
+  background: var(--loam-paper);
+}
+.sortTitle {
+  margin: 0;
+  font-family: var(--loam-font-display);
+  font-weight: 400;
+  font-size: var(--loam-title);
+  line-height: 1.05;
+  letter-spacing: -0.005em;
+  color: var(--loam-ink);
+  text-wrap: balance;
+}
+.sortHint {
+  margin: 8px 0 0;
+  padding-bottom: 12px;
+  border-bottom: var(--loam-rule-open);
+  font-family: var(--loam-font-mono);
+  font-size: var(--loam-label);
+  letter-spacing: .02em;
+  color: var(--loam-muted);
+}
+.sortList { list-style: none; margin: 0; padding: 0 0 8px; flex-shrink: 0; }
+.sortRow { margin: 0 -24px; padding: 0 24px; transition: background .15s; }
+.sortRowOpen { background: var(--loam-track); }
+.sortRowInner { border-bottom: var(--loam-rule-row); }
+.sortNeed {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  column-gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 12px 0 13px;
+  border: none;
+  background: none;
+  color: var(--loam-ink);
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.sortName {
+  font-family: var(--loam-font-display);
+  font-size: 22px;
+  line-height: 1.1;
+  min-width: 0;
+}
+.sortStatus { display: flex; align-items: center; gap: 8px; align-self: center; }
+.sortTag {
+  font-family: var(--loam-font-mono);
+  font-size: var(--loam-label);
+  letter-spacing: .02em;
+  color: var(--loam-ink);
+  white-space: nowrap;
+}
+.sortTagTodo { color: var(--loam-muted); }
+.sortDesc {
+  grid-column: 1 / -1;
+  margin-top: 4px;
+  font-family: var(--loam-font-reading);
+  font-style: italic;
+  font-size: 14.5px;
+  line-height: 1.35;
+  color: var(--loam-muted);
+}
+
+.sortDot {
+  flex: none;
+  width: 12px; height: 12px;
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+.dot_exploration  { background: var(--loam-exploration); }
+.dot_appreciation { background: var(--loam-appreciation); }
+.dot_nourishment  { background: var(--loam-nourishment); }
+.dot_survival     { background: var(--loam-survival); }
+.dot_unassigned   { border: 1.5px solid var(--loam-leader); }
+.dotTodo          { border: 1.5px dashed var(--loam-leader); }
+
+.sortOpts { border-top: var(--loam-rule-close); }
+.sortOpt {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 46px;
+  padding: 8px 0;
+  border: none;
+  border-bottom: var(--loam-rule-row);
+  background: none;
+  color: var(--loam-ink);
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.sortOpt:last-child { border-bottom: none; }
+.sortOptText { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.sortOptLabel { font-family: var(--loam-font-display); font-size: 19px; line-height: 1.15; }
+.sortOptWhy {
+  font-family: var(--loam-font-mono);
+  font-size: var(--loam-label);
+  color: var(--loam-muted);
+}
+.sortOptCount {
+  flex: none;
+  font-family: var(--loam-font-mono);
+  font-size: var(--loam-label);
+  color: var(--loam-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* a line this need can't take: dot, label and count pale; the reason stays */
+.sortOptOff { cursor: default; }
+.sortOptOff > .sortDot,
+.sortOptOff .sortOptLabel,
+.sortOptOff > .sortOptCount { opacity: .38; }
+/* the need's current line */
+.sortOptOn .sortDot { outline: 1.5px solid var(--loam-ink); outline-offset: 2px; }
+.sortOptOn .sortOptLabel { font-style: italic; }
+
+@media (hover: hover) {
+  .sortRow:not(.sortRowOpen):hover { background: var(--loam-track); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sortRow { transition: none; }
 }

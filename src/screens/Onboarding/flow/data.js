@@ -36,7 +36,23 @@ export const ZONES = [
 
 export const ZONE_BY_KEY = Object.fromEntries(ZONES.map(z => [z.key, z]))
 
-export const MODE_KEYS = ['exploration', 'appreciation', 'nourishment', 'survival']
+// The sort list's short tag for each bucket, shown beside a sorted need.
+export const ZONE_SHORT = {
+  exploration:  'passion',
+  appreciation: 'joy',
+  nourishment:  'function',
+  survival:     'survive',
+  unassigned:   'doesn’t matter',
+}
+
+// The sort screen's header.
+export const SORT_COPY = {
+  title: 'Where does each need sit for you?',
+  hint: 'Tap a need, then pick a line.',
+  hintDone: 'All sorted. Tap any need to change it.',
+}
+
+export const MODE_KEYS =['exploration', 'appreciation', 'nourishment', 'survival']
 
 export const NEED_DESCS = {
   movement:    'Like actual physical activity.',

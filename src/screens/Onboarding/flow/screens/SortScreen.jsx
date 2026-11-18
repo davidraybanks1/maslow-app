@@ -2,116 +2,208 @@ import { useEffect, useRef, useState } from 'react'
 import styles from '../Flow.module.css'
 import ScreenLayout from '../ScreenLayout'
 import {
-  FLOW_NEEDS, NEED_BY_ID, ZONES, NEED_DESCS, emptyPlaced, isZoneDisabled, isZoneFull,
+  FLOW_NEEDS, ZONES, ZONE_SHORT, NEED_DESCS, SORT_COPY, emptyPlaced, isZoneDisabled, isZoneFull,
 } from '../data'
+import { hapticTick } from '../../../../lib/native'
 
-const LEAVE_MS = 180
+const reducedMotion = () =>
+  typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-// Sorting: one need card at a time, each tapped into one of five buckets.
-// Tapping a placed chip puts that need back in line. When the last need lands
-// the screen hands the finished sort up.
+function zoneOf(placed, id) {
+  return ZONES.find(z => placed[z.key].includes(id))?.key || null
+}
+
+// Sorting: every need in one long list, each with its description. Tapping a
+// need opens its five lines under it; picking one places it. A first placement
+// opens the next unsorted need; changing one already sorted just closes it.
+// Nothing moves on by itself at the end: continue hands the sort up.
 export default function SortScreen({ onProgress, onDone }) {
-  const [queue, setQueue] = useState(() => FLOW_NEEDS.slice(1).map(n => n.id))
-  const [current, setCurrent] = useState(FLOW_NEEDS[0].id)
   const [placed, setPlaced] = useState(emptyPlaced)
-  const [leaving, setLeaving] = useState(false)
-  const timer = useRef(null)
-  useEffect(() => () => clearTimeout(timer.current), [])
+  const [open, setOpen] = useState(null)
+  const headRef = useRef(null)
+  const listRef = useRef(null)
+  const rowRefs = useRef({})
+  // where focus (and, for an opened row, the scroll) goes after the next render
+  const pending = useRef(null)
 
   const sortedCount = Object.values(placed).reduce((n, list) => n + list.length, 0)
+  const allSorted = sortedCount === FLOW_NEEDS.length
   useEffect(() => { onProgress(sortedCount) }, [sortedCount, onProgress])
 
-  const need = current ? NEED_BY_ID[current] : null
+  useEffect(() => {
+    const p = pending.current
+    if (!p) return
+    pending.current = null
+    const row = rowRefs.current[p.id]
+    if (!row) return
+    row.querySelector('button')?.focus({ preventScroll: true })
+    if (p.reveal) reveal(row)
+  }, [open, placed])
 
-  function commit(zone) {
-    if (!need || leaving) return
-    if (isZoneDisabled(need, zone) || isZoneFull(zone, placed)) return
-    const nextPlaced = { ...placed, [zone.key]: [...placed[zone.key], need.id] }
-    setPlaced(nextPlaced)
-    setLeaving(true)
-    timer.current = setTimeout(() => {
-      setLeaving(false)
-      if (queue.length === 0) {
-        setCurrent(null)
-        onDone(nextPlaced)
-      } else {
-        setCurrent(queue[0])
-        setQueue(queue.slice(1))
-      }
-    }, LEAVE_MS)
+  // Bring an opened row, with its lines, fully into view below the pinned header.
+  function reveal(row) {
+    const body = listRef.current?.parentElement
+    if (!body) return
+    const headH = headRef.current ? headRef.current.offsetHeight : 0
+    const top = row.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop
+    const bottom = top + row.offsetHeight
+    const viewTop = body.scrollTop + headH
+    const viewBottom = body.scrollTop + body.clientHeight
+    let target = null
+    if (top < viewTop) target = top - headH
+    else if (bottom > viewBottom) target = Math.min(top - headH, bottom - body.clientHeight)
+    if (target !== null) body.scrollTo({ top: Math.max(0, target), behavior: reducedMotion() ? 'auto' : 'smooth' })
   }
 
-  function unplace(id, zoneKey) {
-    if (leaving) return
-    setPlaced(p => ({ ...p, [zoneKey]: p[zoneKey].filter(x => x !== id) }))
-    setQueue(q => [id, ...q])
+  function toggle(id) {
+    if (open === id) {
+      setOpen(null)
+      return
+    }
+    setOpen(id)
+    pending.current = { id, reveal: true }
+  }
+
+  function close(id) {
+    setOpen(null)
+    pending.current = { id, reveal: false }
+  }
+
+  function pick(need, zone) {
+    const from = zoneOf(placed, need.id)
+    if (from === zone.key) { close(need.id); return }
+    const next = { ...placed }
+    if (from) next[from] = placed[from].filter(x => x !== need.id)
+    next[zone.key] = [...placed[zone.key], need.id]
+    setPlaced(next)
+    hapticTick()
+    if (from) { close(need.id); return }
+    // first time sorted: open the next unsorted need after it, wrapping round
+    const i = FLOW_NEEDS.findIndex(n => n.id === need.id)
+    const after = [...FLOW_NEEDS.slice(i + 1), ...FLOW_NEEDS.slice(0, i)]
+    const nextNeed = after.find(n => !zoneOf(next, n.id))
+    if (nextNeed) {
+      setOpen(nextNeed.id)
+      pending.current = { id: nextNeed.id, reveal: true }
+    } else {
+      close(need.id)
+    }
+  }
+
+  function onRowKey(e, id) {
+    if (e.key === 'Escape' && open === id) {
+      e.preventDefault()
+      close(id)
+    }
+  }
+
+  // Up and down move between the lines of the open row.
+  function onOptionsKey(e) {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+    const opts = [...e.currentTarget.querySelectorAll('[role="radio"]')]
+    const i = opts.indexOf(document.activeElement)
+    if (i === -1) return
+    e.preventDefault()
+    opts[(i + (e.key === 'ArrowDown' ? 1 : opts.length - 1)) % opts.length].focus()
   }
 
   return (
-    <ScreenLayout counter={`${sortedCount} / ${FLOW_NEEDS.length}`} cta={{ label: 'continue', disabled: true }}>
-      <div className={styles.sortHead}>
-        <div className={styles.sortHeadTitle}>Tap the color that describes the thing</div>
+    <ScreenLayout
+      counter={`${sortedCount} / ${FLOW_NEEDS.length}`}
+      cta={{ label: 'continue', disabled: !allSorted, onClick: () => onDone(placed) }}
+    >
+      <div className={styles.sortTop} ref={headRef}>
+        <h1 className={styles.sortTitle}>{SORT_COPY.title}</h1>
+        <p className={styles.sortHint} aria-live="polite">{allSorted ? SORT_COPY.hintDone : SORT_COPY.hint}</p>
       </div>
 
-      <div className={`${styles.cardStage} ${styles.sortStage}`}>
-        {queue.length >= 2 && <div className={`${styles.needCardPeek} ${styles.peek2}`} />}
-        {queue.length >= 1 && <div className={`${styles.needCardPeek} ${styles.peek1}`} />}
-        {need && (
-          <div className={`${styles.needCard}${leaving ? ` ${styles.leaving}` : ''}`}>
-            <div className={styles.needName}>{need.name}</div>
-            <div className={styles.tapHint}>{NEED_DESCS[need.id] || 'tap a bucket below'}</div>
-          </div>
-        )}
-      </div>
-
-      <div className={styles.zones}>
-        {ZONES.map(zone => {
-          const disabled = isZoneDisabled(need, zone)
-          const full = !disabled && isZoneFull(zone, placed)
-          const n = placed[zone.key].length
-          const atTarget = zone.cap !== Infinity && n === zone.cap
-          const overTarget = zone.cap !== Infinity && n > zone.cap
-          const interactive = !disabled && !full
+      <ul className={styles.sortList} ref={listRef}>
+        {FLOW_NEEDS.map(need => {
+          const at = zoneOf(placed, need.id)
+          const isOpen = open === need.id
+          const optsId = `sort-opts-${need.id}`
           return (
-            <div
-              key={zone.key}
-              className={`${styles.zone}${zone.key === 'unassigned' ? '' : ` ${styles.zoneColor} ${styles[`zone_${zone.key}`]}`} ${disabled ? styles.disabled : full ? styles.full : styles.enabled}${(atTarget || overTarget) ? ` ${styles.overTarget}` : ''}`}
-              onClick={interactive ? () => commit(zone) : undefined}
+            <li
+              key={need.id}
+              ref={el => { rowRefs.current[need.id] = el }}
+              className={`${styles.sortRow}${isOpen ? ` ${styles.sortRowOpen}` : ''}`}
+              onKeyDown={e => onRowKey(e, need.id)}
             >
-              <div className={styles.zoneHead}>
-                {zone.key === 'unassigned' && <span className={`${styles.zoneSwatch} ${styles.unassigned}`} />}
-                <span className={`${styles.zoneLabel}${(atTarget || overTarget) ? ` ${styles.dimmed}` : ''}`}>{zone.label}</span>
-                {zone.cap !== Infinity && (
-                  <span className={`${styles.zoneCount}${(atTarget || overTarget) ? ` ${styles.over}` : ''}`}>
-                    {n} of {zone.cap}{overTarget ? ' · we’ll trim' : atTarget ? ' · full' : ''}
+              <div className={styles.sortRowInner}>
+                <button
+                  type="button"
+                  className={styles.sortNeed}
+                  aria-expanded={isOpen}
+                  aria-controls={isOpen ? optsId : undefined}
+                  onClick={() => toggle(need.id)}
+                >
+                  <span className={styles.sortName}>{need.name}</span>
+                  <span className={styles.sortStatus}>
+                    {at ? (
+                      <>
+                        <span className={`${styles.sortDot} ${styles[`dot_${at}`]}`} aria-hidden="true" />
+                        <span className={styles.sortTag}>{ZONE_SHORT[at]}</span>
+                      </>
+                    ) : (
+                      <>
+                        <span className={`${styles.sortDot} ${styles.dotTodo}`} aria-hidden="true" />
+                        {!isOpen && <span className={`${styles.sortTag} ${styles.sortTagTodo}`}>sort</span>}
+                        {isOpen && <span className={styles.srOnly}>not sorted</span>}
+                      </>
+                    )}
                   </span>
+                  <span className={styles.sortDesc}>{NEED_DESCS[need.id]}</span>
+                </button>
+
+                {isOpen && (
+                  <div
+                    id={optsId}
+                    role="radiogroup"
+                    aria-label={`Where ${need.name} sits for you`}
+                    className={styles.sortOpts}
+                    onKeyDown={onOptionsKey}
+                  >
+                    {ZONES.map(zone => {
+                      const current = at === zone.key
+                      const notHere = isZoneDisabled(need, zone)
+                      const full = !notHere && !current && isZoneFull(zone, placed)
+                      const off = notHere || full
+                      const n = placed[zone.key].length
+                      const capped = zone.cap !== Infinity
+                      return (
+                        <button
+                          key={zone.key}
+                          type="button"
+                          role="radio"
+                          aria-checked={current}
+                          aria-disabled={off || undefined}
+                          className={`${styles.sortOpt}${off ? ` ${styles.sortOptOff}` : ''}${current ? ` ${styles.sortOptOn}` : ''}`}
+                          onClick={off ? undefined : () => pick(need, zone)}
+                        >
+                          <span className={`${styles.sortDot} ${styles[`dot_${zone.key}`]}`} aria-hidden="true" />
+                          <span className={styles.sortOptText}>
+                            <span className={styles.sortOptLabel}>{zone.label}</span>
+                            {notHere && (
+                              <span className={styles.sortOptWhy}>
+                                {need.id === 'rest' && zone.key !== 'unassigned' ? 'rest tops out at routine' : 'not available for this need'}
+                              </span>
+                            )}
+                          </span>
+                          {capped && (
+                            <span className={styles.sortOptCount}>
+                              {n} of {zone.cap}{n >= zone.cap ? ' · full' : ''}
+                            </span>
+                          )}
+                        </button>
+                      )
+                    })}
+                  </div>
                 )}
               </div>
-
-              {disabled && need && (
-                <div className={styles.zoneWhy}>
-                  {need.id === 'rest' && zone.key !== 'unassigned' ? 'rest tops out at routine' : 'not available for this need'}
-                </div>
-              )}
-
-              {n > 0 && (
-                <div className={styles.chips}>
-                  {placed[zone.key].map(id => (
-                    <button
-                      key={id}
-                      type="button"
-                      className={`${styles.chip} ${styles[zone.key]}`}
-                      onClick={e => { e.stopPropagation(); unplace(id, zone.key) }}
-                    >
-                      <span>{NEED_BY_ID[id].name}</span><span className={styles.chipX}>{'×'}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
+            </li>
           )
         })}
-      </div>
+      </ul>
     </ScreenLayout>
   )
 }
