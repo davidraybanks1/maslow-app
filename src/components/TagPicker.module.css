@@ -1,0 +1,16 @@
+/* Tagging a written entry: mono words, the open one in ink, its choices underlined. */
+.picker { display: flex; flex-direction: column; gap: 2px; }
+.adds, .row { display: flex; flex-wrap: wrap; gap: 0 16px; }
+.add, .option {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 5px 0;
+  background: none; border: none; cursor: pointer;
+  font-family: var(--loam-font-mono);
+  font-size: var(--loam-tag);
+  letter-spacing: 0.04em;
+  color: var(--loam-muted);
+}
+.addOpen { color: var(--loam-ink); }
+.option { color: var(--loam-ink); text-decoration: underline; text-underline-offset: 3px; }
+.optionOn { text-decoration-thickness: 2px; }
+.dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }

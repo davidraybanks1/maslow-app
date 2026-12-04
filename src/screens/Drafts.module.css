@@ -178,14 +178,6 @@
 .facetChev { font-style: normal; font-size: var(--loam-tag); }
 .facetClear { color: var(--loam-ink); text-decoration: underline; text-underline-offset: 3px; }
 
-.retro { display: flex; flex-direction: column; gap: 2px; }
-.retroAdds, .retroRow { display: flex; flex-wrap: wrap; gap: 0 16px; }
-.retroAdd, .retroOption { display: inline-flex; align-items: center; gap: 5px; padding: 5px 0; background: none; border: none; cursor: pointer; font-family: var(--loam-font-mono); font-size: var(--loam-tag); letter-spacing: 0.04em; color: var(--loam-muted); }
-.retroAddOpen { color: var(--loam-ink); }
-.retroOption { color: var(--loam-ink); text-decoration: underline; text-underline-offset: 3px; }
-.retroOptionOn { text-decoration-thickness: 2px; }
-.retroDot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
-
 .archiveMoreRow { display: flex; gap: 18px; padding-top: 8px; }
 .archiveMoreBtn { padding: 8px 0; background: none; border: none; cursor: pointer; font-family: var(--loam-font-mono); font-size: var(--loam-label); letter-spacing: 0.04em; color: var(--loam-ink); text-decoration: underline; text-underline-offset: 3px; }
 

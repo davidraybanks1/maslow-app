@@ -10,6 +10,7 @@ import { normalizeBand, BAND_LABEL, THREADS, THREAD_COPY, FREQUENCY_INTRO, split
 import { useIsDesktop } from '../lib/useIsDesktop'
 import FrequencyCard, { MOOD_PIP_COLOR } from '../components/FrequencyCard'
 import Glyph from '../lib/glyphs'
+import EntryEditor from '../components/EntryEditor'
 import { ProgressRule, Dateline, ProfileBadge, CheckIn, EntryRow, WriteBlock, Greeting, PullQuote, NoteFolio, LabelRow, DayLedger } from '../components/loam'
 import NoteStack from '../components/NoteStack'
 import JournalQuote from '../components/JournalQuote'
@@ -278,6 +279,8 @@ export default function Today({ state, checkIn, removeCheckin, clearPracticeChec
 
   const [journalEntries, setJournalEntries] = useState([])
   const [pendingDeleteId, setPendingDeleteId] = useState(null)
+  const [editingEntryId, setEditingEntryId] = useState(null)
+  const patchEntry = row => setJournalEntries(prev => prev.map(x => (x.id === row.id ? row : x)))
   const [expandedTodayEntries, setExpandedTodayEntries] = useState(() => new Set())
   const journalEntriesRef = useRef(null)
 
@@ -296,6 +299,16 @@ export default function Today({ state, checkIn, removeCheckin, clearPracticeChec
     window.addEventListener('maslow:entry-added', onEntryAdded)
     return () => window.removeEventListener('maslow:entry-added', onEntryAdded)
   }, [today])
+
+  // an entry edited anywhere (Drafts, earlier today, here) takes its new words and tags
+  useEffect(() => {
+    function onEntryUpdated(e) {
+      const row = e.detail?.entry
+      if (row) setJournalEntries(prev => prev.map(x => (x.id === row.id ? { ...x, ...row } : x)))
+    }
+    window.addEventListener('maslow:entry-updated', onEntryUpdated)
+    return () => window.removeEventListener('maslow:entry-updated', onEntryUpdated)
+  }, [])
 
   // The drafts section is the shape picker, always showing. "blank page"
   // swaps in the plain composer below; a room opens in place. Anything that
@@ -1356,6 +1369,9 @@ export default function Today({ state, checkIn, removeCheckin, clearPracticeChec
                       onImageClick={setLightboxImage}
                       pendingDelete={pendingDeleteId === e.id}
                       onDelete={() => handleDeleteEntry(e.id)}
+                      onEdit={() => setEditingEntryId(e.id)}
+                      editing={editingEntryId === e.id}
+                      editor={p => <EntryEditor {...p} entry={e} state={state} onPatch={patchEntry} onClose={() => setEditingEntryId(null)} />}
                     />
                   )
                 })}

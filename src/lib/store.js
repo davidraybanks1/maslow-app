@@ -1077,6 +1077,28 @@ export async function updateJournalEntryTags(id, { needId, customLabel, moodBand
   return { error }
 }
 
+export async function updateJournalEntryText(id, text) {
+  const { error } = await supabase.from('journal').update({ entry: text }).eq('id', id)
+  if (error) logSupabaseError('updateJournalEntryText', error)
+  return { error }
+}
+
+// An entry edited in place: its text and its tags in one write, so a save can't
+// land half-way. Same rules as above: undefined leaves a field alone, null
+// clears it. Never touches the day's mood check-ins.
+export async function updateJournalEntry(id, { text, needId, customLabel, moodBand, moodFeeling }) {
+  const updates = {}
+  if (text !== undefined)        updates.entry        = text
+  if (needId !== undefined)      updates.need_id      = needId
+  if (customLabel !== undefined) updates.custom       = customLabel
+  if (moodBand !== undefined)    updates.mood_band    = moodBand
+  if (moodFeeling !== undefined) updates.mood_feeling = moodFeeling
+  if (!Object.keys(updates).length) return { error: null }
+  const { error } = await supabase.from('journal').update(updates).eq('id', id)
+  if (error) logSupabaseError('updateJournalEntry', error)
+  return { error }
+}
+
 // ── Custom tags ─────────────────────────────────────────────────────────────
 
 export async function loadCustomTags(userId) {

@@ -44,6 +44,20 @@
   color: var(--loam-muted);
 }
 
+/* the quiet "edit", at the end of the time and room line */
+.edit {
+  margin-left: auto;
+  padding: 0;
+  background: none;
+  border: none;
+  cursor: pointer;
+  font: 400 12px var(--loam-font-mono);
+  letter-spacing: .04em;
+  color: var(--loam-muted);
+}
+.edit:hover { color: var(--loam-ink); }
+.edit:focus-visible { outline: 2px solid var(--loam-ink); outline-offset: 2px; }
+
 .text {
   font-family: var(--loam-font-reading);
   /* smaller than the quote size, under the page's 20px writing (here only; the

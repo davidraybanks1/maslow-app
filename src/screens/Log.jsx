@@ -1,6 +1,5 @@
 import { useState, useEffect, useRef, useMemo, cloneElement } from 'react'
 import { normalizeBand, BAND_LABEL, FEELINGS, BANDS } from '../lib/frequency'
-import { MOOD_PIP_COLOR } from '../components/FrequencyCard'
 import { allNeeds, needName, MODE_MAX_BUBBLES, JOURNAL_TRUNCATE } from '../lib/constants'
 import { loadJournalEntry, loadDebriefs, loadDebriefTypes, loadAllJournalMeta, loadJournalArchive, updateJournalEntryTags, toggleJournalFavorite, toggleJournalRevisit, loadDayCheckins, loadCustomTags } from '../lib/store'
 import { natureTagStyle, peakTagStyle, ENVIRONMENT_TAG_STYLE, parseDebriefEntry } from '../lib/debriefTypes'
@@ -19,6 +18,8 @@ import SignedImg from '../components/SignedImg'
 import RevisitSheet from '../components/shapes/RevisitSheet'
 import { shapeLabel } from '../lib/shapeFacts'
 import EntryText from '../components/EntryText'
+import EntryEditor from '../components/EntryEditor'
+import TagPicker from '../components/TagPicker'
 
 const MOOD_PILL = {
   good: { bg: 'var(--loam-exploration)' },
@@ -493,9 +494,7 @@ export default function Log({ state, syncCheckinDay, profileMenu, profileMenuRef
   useEffect(() => { setThreadVisible(8) }, [openThreadId])
   const [archiveVisible, setArchiveVisible] = useState(ARCHIVE_PAGE_SIZE)
   const [expandedEntries, setExpandedEntries] = useState(new Set())
-  const [taggingEntryId, setTaggingEntryId] = useState(null)
-  const [taggingKind, setTaggingKind] = useState(null)   // which parent word is open: 'feeling' | 'need' | 'custom'
-  const [taggingBand, setTaggingBand] = useState(null)    // the band picked so far, while its feeling is still to choose
+  const [editingEntryId, setEditingEntryId] = useState(null)
 
   const [lightboxImage, setLightboxImage] = useState(null)
   const rootRef = useRef(null)
@@ -599,6 +598,12 @@ export default function Log({ state, syncCheckinDay, profileMenu, profileMenuRef
   }, [])
 
   useEffect(() => {
+    const onUpdated = e => { const row = e.detail?.entry; if (row) patchEntry(row) }
+    window.addEventListener('maslow:entry-updated', onUpdated)
+    return () => window.removeEventListener('maslow:entry-updated', onUpdated)
+  }, [])
+
+  useEffect(() => {
     if (!archiveLoaded || archiveEntries.length < 10) { setResurfacePool([]); return }
     const today = new Date(); today.setHours(12, 0, 0, 0)
     const todayKey = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`
@@ -630,13 +635,6 @@ export default function Log({ state, syncCheckinDay, profileMenu, profileMenuRef
     setResurfaceIdx(0)
   }, [archiveIdsKey, archiveLoaded])
 
-  function openTagging(entryId, kind) {
-    const same = taggingEntryId === entryId && taggingKind === kind
-    setTaggingEntryId(same ? null : entryId)
-    setTaggingKind(same ? null : kind)
-    setTaggingBand(null)
-  }
-
   async function handleRetroTag(entryId, { needId, customLabel, moodBand, moodFeeling }) {
     const { error } = await updateJournalEntryTags(entryId, { needId, customLabel, moodBand, moodFeeling })
     if (!error) {
@@ -649,8 +647,15 @@ export default function Log({ state, syncCheckinDay, profileMenu, profileMenuRef
       }
       setArchiveEntries(prev => prev.map(patch))
       setJournalMeta(prev => prev.map(patch))
-      setTaggingEntryId(null); setTaggingKind(null); setTaggingBand(null)
     }
+  }
+
+  // an entry edited in place, here or on another surface: its words and tags
+  // change in the list and in the counts behind the filters
+  function patchEntry(row) {
+    const take = e => (e.id === row.id ? { ...e, ...row, date_key: e.date_key } : e)
+    setArchiveEntries(prev => prev.map(take))
+    setJournalMeta(prev => prev.map(e => (e.id === row.id ? { ...e, need_id: row.need_id, custom: row.custom, mood_band: row.mood_band, mood_feeling: row.mood_feeling } : e)))
   }
 
   async function handleToggleFav(id, currentFav) {
@@ -806,6 +811,9 @@ export default function Log({ state, syncCheckinDay, profileMenu, profileMenuRef
                           revisited={e.revisit}
                           onFavorite={() => handleToggleFav(e.id, e.favorite)}
                           favorite={e.favorite}
+                          onEdit={() => setEditingEntryId(e.id)}
+                          editing={editingEntryId === e.id}
+                          editor={p => <EntryEditor {...p} entry={e} state={state} onPatch={patchEntry} onClose={() => setEditingEntryId(null)} />}
                         />
                       )
                     })
@@ -1327,7 +1335,6 @@ export default function Log({ state, syncCheckinDay, profileMenu, profileMenuRef
                     const canAddNeed = !e.need_id && canvasNeeds.length > 0
                     const canAddFrequency = !e.mood_band
                     const canAddCustom = !e.custom && customTags.length > 0
-                    const isTagging = taggingEntryId === e.id
                     const toggleExpand = () => setExpandedEntries(prev => {
                       const next = new Set(prev)
                       next.has(e.id) ? next.delete(e.id) : next.add(e.id)
@@ -1352,51 +1359,16 @@ export default function Log({ state, syncCheckinDay, profileMenu, profileMenuRef
                         tags={[e.mood_feeling || BAND_LABEL[normalizeBand(e.mood_band)] || e.mood_band, needTagName, e.custom]}
                         roomTag={e.shape ? shapeLabel(e.shape) : undefined}
                         extra={addable.length > 0 && (
-                          <div className={ui.retro}>
-                            <div className={ui.retroAdds}>
-                              {addable.map(([kind]) => (
-                                <button
-                                  key={kind}
-                                  className={`${ui.retroAdd}${isTagging && taggingKind === kind ? ` ${ui.retroAddOpen}` : ''}`}
-                                  aria-expanded={isTagging && taggingKind === kind}
-                                  onClick={() => openTagging(e.id, kind)}
-                                >+ {kind}</button>
-                              ))}
-                            </div>
-                            {isTagging && taggingKind === 'need' && canAddNeed && (
-                              <div className={ui.retroRow}>
-                                {canvasNeeds.map(n => (
-                                  <button key={n.id} className={ui.retroOption} onClick={() => handleRetroTag(e.id, { needId: n.id })}>{n.name}</button>
-                                ))}
-                              </div>
-                            )}
-                            {isTagging && taggingKind === 'custom' && canAddCustom && (
-                              <div className={ui.retroRow}>
-                                {customTags.map(t => (
-                                  <button key={t.id} className={ui.retroOption} onClick={() => handleRetroTag(e.id, { customLabel: t.label })}>{t.label}</button>
-                                ))}
-                              </div>
-                            )}
-                            {isTagging && taggingKind === 'feeling' && canAddFrequency && (
-                              <>
-                                <div className={ui.retroRow}>
-                                  {BANDS.map(b => (
-                                    <button key={b} className={`${ui.retroOption}${b === taggingBand ? ` ${ui.retroOptionOn}` : ''}`} aria-pressed={b === taggingBand} onClick={() => setTaggingBand(b)}>
-                                      <span className={ui.retroDot} style={{ background: MOOD_PIP_COLOR[b] }} />{BAND_LABEL[b]}
-                                    </button>
-                                  ))}
-                                </div>
-                                {taggingBand && (
-                                  <div className={ui.retroRow}>
-                                    {FEELINGS[taggingBand].map(f => (
-                                      <button key={f} className={ui.retroOption} onClick={() => handleRetroTag(e.id, { moodBand: taggingBand, moodFeeling: f })}>{f}</button>
-                                    ))}
-                                  </div>
-                                )}
-                              </>
-                            )}
-                          </div>
+                          <TagPicker
+                            kinds={addable.map(([kind]) => kind)}
+                            needs={canvasNeeds}
+                            customTags={customTags}
+                            onPick={patch => handleRetroTag(e.id, patch)}
+                          />
                         )}
+                        onEdit={() => setEditingEntryId(e.id)}
+                        editing={editingEntryId === e.id}
+                        editor={p => <EntryEditor {...p} entry={e} state={state} onPatch={patchEntry} onClose={() => setEditingEntryId(null)} />}
                         onRevisit={() => handleToggleRevisit(e.id, e.revisit)}
                         revisited={e.revisit}
                         onFavorite={() => handleToggleFav(e.id, e.favorite)}

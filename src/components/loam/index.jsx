@@ -2,7 +2,7 @@
    All visual components for the redesign. Screens rebuild on top of these.
    Parity note: PracticeDot wraps lib/useHold.js unchanged (hapticTick line 102,
    hapticSuccess line 70 stay at their existing call sites). */
-import { useState, useRef, useLayoutEffect } from 'react'
+import { useState, useRef, useEffect, useLayoutEffect } from 'react'
 import EntryText from '../EntryText'
 import JournalQuote from '../JournalQuote'
 import SignedImg from '../SignedImg'
@@ -466,7 +466,11 @@ export function IndexRow({ name, value, onClick }) {
 
 /* ── EntryRow ─────────────────────────────────────────────── */
 /* Slot and time, then the entry (a room's own lines set off by EntryText), then
-   its tags. Delete is two-step: the parent owns pendingDelete. */
+   its tags. Delete is two-step: the parent owns pendingDelete.
+   Editing: onEdit adds a quiet "edit" beside the row's actions; while `editing`,
+   the words, tags and actions give way to editor({ textClass, media, label }),
+   which is handed this row's text type and its photo so the entry keeps its
+   place and look (see EntryEditor). */
 export function EntryRow({
   slot, time, text, shape, tags = [], onRevisit, revisited, onFavorite, favorite,
   metaDot, truncate = true, collapsible = false, extra,
@@ -476,12 +480,25 @@ export function EntryRow({
   roomTag,
   moodBand, moodFeeling, moodPipColor,
   expanded = false, onToggleExpand,
+  onEdit, editing = false, editor,
 }) {
   const body = text || ''
   const long = truncate && body.length > JOURNAL_TRUNCATE
   const isTrunc = long && !expanded
   const display = isTrunc ? body.slice(0, JOURNAL_TRUNCATE).trimEnd() + '…' : body
   const words = [...tags, roomTag].filter(Boolean)
+  // closing the editor hands focus back to its "edit"
+  const editBtn = useRef(null)
+  const wasEditing = useRef(editing)
+  useEffect(() => {
+    if (wasEditing.current && !editing) editBtn.current?.focus({ preventScroll: true })
+    wasEditing.current = editing
+  }, [editing])
+  const photo = imageUrl && (
+    <button type="button" className={styles.entryRowImageBtn} onClick={() => onImageClick?.(imageUrl)} aria-label="view photo">
+      <SignedImg src={imageUrl} className={styles.entryRowImage} alt="" />
+    </button>
+  )
   return (
     <div className={styles.entryRow}>
       <div className={styles.entryRowMeta}>
@@ -508,6 +525,7 @@ export function EntryRow({
           readMoreClass={styles.entryRowReadMore}
         />
       )}
+      {editing && editor ? editor({ textClass: styles.entryRowText, media: photo || null, label: time || slot || 'today' }) : (<>
       {collapsible && long ? (
         <button type="button" className={styles.entryRowTextBtn} onClick={onToggleExpand} aria-expanded={expanded}>
           <EntryText text={display} shape={shape} />
@@ -518,11 +536,7 @@ export function EntryRow({
       {isTrunc && (
         <button type="button" className={styles.entryRowReadMore} onClick={onToggleExpand}>read more</button>
       )}
-      {imageUrl && (
-        <button type="button" className={styles.entryRowImageBtn} onClick={() => onImageClick?.(imageUrl)} aria-label="view photo">
-          <SignedImg src={imageUrl} className={styles.entryRowImage} alt="" />
-        </button>
-      )}
+      {photo}
       {(moodBand || words.length > 0) && (
         <div className={styles.entryRowTags}>
           {moodBand && (
@@ -535,8 +549,11 @@ export function EntryRow({
         </div>
       )}
       {extra}
-      {(onRevisit || onFavorite) && (
+      {(onRevisit || onFavorite || onEdit) && (
         <div className={styles.entryRowActions}>
+          {onEdit && (
+            <button ref={editBtn} type="button" className={styles.entryRowAction} aria-label={`edit entry from ${time || slot || 'today'}`} onClick={onEdit}>edit</button>
+          )}
           {onRevisit && (
             <button type="button" className={`${styles.entryRowAction} ${revisited ? styles.entryRowActionActive : ''}`} aria-pressed={!!revisited} onClick={onRevisit}>↩ revisit</button>
           )}
@@ -545,6 +562,7 @@ export function EntryRow({
           )}
         </div>
       )}
+      </>)}
     </div>
   )
 }
