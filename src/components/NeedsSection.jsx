@@ -1,4 +1,4 @@
-import { useMemo, useEffect, useState } from 'react'
+import { Fragment, useMemo, useEffect, useRef, useState } from 'react'
 import { allNeeds, MODES, MODE_ORDER, MODE_MAX_BUBBLES } from '../lib/constants'
 import { isSplit } from '../lib/practiceTypes'
 import { practiceKey } from '../lib/usePracticeActions'
@@ -108,11 +108,26 @@ function PracticeCard({ mode, practice, st, lastDays, onTap, onHint, onToggle, e
   )
 }
 
+// An open practice's detail, under its row. When it was just opened by a tap
+// it scrolls only as far as needed to show it (its scroll margins keep the row
+// above in view and clear the tab bar).
+function PanelHost({ reveal, children }) {
+  const ref = useRef(null)
+  useEffect(() => {
+    if (!reveal || !ref.current) return
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    ref.current.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' })
+  }, [reveal])
+  return <div ref={ref} className={styles.panelHost}>{children}</div>
+}
+
 // The practices of one open need. Kept mounted while it closes so the row can
 // fold away instead of vanishing.
 function Drawer({ id, open, needs, modeKey, sortSeq, state, checked, practices, lastDoneMap, navigate, onEditPractice }) {
   const [last, setLast] = useState(open)
   useEffect(() => { if (open) setLast(open) }, [open])
+  // the practice whose panel the person just opened, so only that one scrolls
+  const [justOpened, setJustOpened] = useState(null)
   const needId = open || last
   const need = needId ? needs.find(n => n.id === needId) : null
 
@@ -134,7 +149,6 @@ function Drawer({ id, open, needs, modeKey, sortSeq, state, checked, practices, 
     ...order.map(k => byKey.get(k)).filter(Boolean),
     ...pool.filter(p => !order.includes(practiceKey(need, p))),
   ]
-  const expandedList = need ? sorted.filter(p => isSplit(p) && practices.expanded[practiceKey(need, p)]) : []
 
   return (
     <div
@@ -149,18 +163,38 @@ function Drawer({ id, open, needs, modeKey, sortSeq, state, checked, practices, 
             {sorted.map(practice => {
               const key = practiceKey(need, practice)
               const st = practices.statusOf(need, practice)
+              const panelOpen = isSplit(practice) && !!practices.expanded[key]
+              // a practice's detail opens right under its own row
               return (
-                <PracticeCard
-                  key={key}
-                  mode={modeKey}
-                  practice={practice}
-                  st={st}
-                  lastDays={lastDoneMap.get(key) ?? null}
-                  expanded={!!practices.expanded[key]}
-                  onTap={() => practices.tap(need, modeKey, practice)}
-                  onHint={() => practices.say('hold to check off')}
-                  onToggle={() => practices.toggleExpanded(key)}
-                />
+                <Fragment key={key}>
+                  <PracticeCard
+                    mode={modeKey}
+                    practice={practice}
+                    st={st}
+                    lastDays={lastDoneMap.get(key) ?? null}
+                    expanded={!!practices.expanded[key]}
+                    onTap={() => practices.tap(need, modeKey, practice)}
+                    onHint={() => practices.say('hold to check off')}
+                    onToggle={() => {
+                      setJustOpened(practices.expanded[key] ? null : key)
+                      practices.toggleExpanded(key)
+                    }}
+                  />
+                  {panelOpen && (
+                    <PanelHost reveal={justOpened === key}>
+                      <div className={styles.panelTitle}>{practice.label}</div>
+                      <PracticePanel
+                        st={st}
+                        mode={modeKey}
+                        onEdit={practice.id ? () => onEditPractice(need, practice) : undefined}
+                        onBegin={() => practices.beginTimer(need, modeKey, practice)}
+                        onStretch={() => practices.openStretch(need, modeKey, practice)}
+                        onToggleItem={i => practices.toggleItem(need, modeKey, practice, i)}
+                        onAddItem={text => practices.addItem(need, modeKey, practice, text)}
+                      />
+                    </PanelHost>
+                  )}
+                </Fragment>
               )
             })}
             <button
@@ -170,24 +204,6 @@ function Drawer({ id, open, needs, modeKey, sortSeq, state, checked, practices, 
             >+ add practice</button>
           </div>
         )}
-        {expandedList.map(practice => {
-          const key = practiceKey(need, practice)
-          const st = practices.statusOf(need, practice)
-          return (
-            <div key={key} className={styles.panelHost}>
-              <div className={styles.panelTitle}>{practice.label}</div>
-              <PracticePanel
-                st={st}
-                mode={modeKey}
-                onEdit={practice.id ? () => onEditPractice(need, practice) : undefined}
-                onBegin={() => practices.beginTimer(need, modeKey, practice)}
-                onStretch={() => practices.openStretch(need, modeKey, practice)}
-                onToggleItem={i => practices.toggleItem(need, modeKey, practice, i)}
-                onAddItem={text => practices.addItem(need, modeKey, practice, text)}
-              />
-            </div>
-          )
-        })}
       </div>
     </div>
   )
