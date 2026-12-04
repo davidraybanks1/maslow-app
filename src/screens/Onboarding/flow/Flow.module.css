@@ -817,6 +817,18 @@
   padding: 6px 24px 0;
   background: var(--loam-paper);
 }
+/* a short fade under the pinned rule, so a description scrolled up beneath it
+   eases out instead of meeting the rule cut off */
+.sortTop::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  height: 8px;
+  background: linear-gradient(to bottom, var(--loam-paper), transparent);
+  pointer-events: none;
+}
 .sortTitle {
   margin: 0;
   font-family: var(--loam-font-display);

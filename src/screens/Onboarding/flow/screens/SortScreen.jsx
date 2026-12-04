@@ -191,7 +191,7 @@ export default function SortScreen({ onProgress, onDone }) {
                           </span>
                           {capped && (
                             <span className={styles.sortOptCount}>
-                              {n} of {zone.cap}{n >= zone.cap ? ' · full' : ''}
+                              {n} of {zone.cap}{n > zone.cap ? ' · we’ll trim' : n === zone.cap ? ' · full' : ''}
                             </span>
                           )}
                         </button>
