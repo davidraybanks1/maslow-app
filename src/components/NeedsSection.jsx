@@ -182,7 +182,6 @@ function Drawer({ id, open, needs, modeKey, sortSeq, state, checked, practices, 
                   />
                   {panelOpen && (
                     <PanelHost reveal={justOpened === key}>
-                      <div className={styles.panelTitle}>{practice.label}</div>
                       <PracticePanel
                         st={st}
                         mode={modeKey}

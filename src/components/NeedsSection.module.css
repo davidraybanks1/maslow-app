@@ -71,7 +71,8 @@
    own hairline sits above it; it closes with one before the next row. */
 .panelHost {
   margin-left: 30px;
-  padding: 12px 0 14px;
+  /* the panel opens on its small label; 8px here + the panel's own 4px */
+  padding: 8px 0 14px;
   border-bottom: var(--loam-rule-row);
   /* when it scrolls into view: keep its row above it in sight, and clear the
      phone's tab bar below */
@@ -81,14 +82,7 @@
 @media (max-width: 899px) {
   .panelHost { scroll-margin-bottom: calc(96px + var(--safe-bottom)); }
 }
-.panelHost > div:not(.panelTitle) { margin: 0; }
-.panelTitle {
-  font-family: var(--loam-font-display);
-  font-size: var(--loam-index);
-  line-height: 1.2;
-  margin-bottom: 10px;
-  color: var(--loam-ink);
-}
+.panelHost > div { margin: 0; }
 
 @media (prefers-reduced-motion: reduce) {
   .drawer, .needArrow { transition: none; }
