@@ -28,7 +28,7 @@ const STARTERS = {
 }
 const OB_FLAG = 'onboardingPracticesDone'
 
-export default function Practices({ state, addPractice, updatePractice, archivePractice, setPracticeReminder, stampReminderOffered, incrementOffersDeclined, completeOnboarding, onClose, onNeeds, backTo }) {
+export default function Practices({ state, addPractice, updatePractice, archivePractice, setPracticeReminder, stampReminderOffered, incrementOffersDeclined, completeOnboarding, updateRemindersEnabled, onClose, onNeeds, backTo }) {
   const navigate = useNavigate()
   const location = useLocation()
   const [editMode, setEditMode] = useState(false)
@@ -419,6 +419,8 @@ export default function Practices({ state, addPractice, updatePractice, archiveP
           onArchive={sheet.practice?.id ? () => { archivePractice(sheet.practice.id); setSheet(null) } : undefined}
           onClose={() => setSheet(null)}
           itemRemindersElsewhere={itemReminderCount(state.practicesDB, sheet.practice?.id)}
+          remindersEnabled={state.remindersEnabled}
+          onRemindersOn={updateRemindersEnabled}
         />
       )}
 

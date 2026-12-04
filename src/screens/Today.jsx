@@ -79,7 +79,7 @@ if (typeof document !== 'undefined') {
   window.addEventListener('pageshow', clearReviewedNotes)
 }
 
-export default function Today({ state, checkIn, removeCheckin, clearPracticeCheckins, incrementCheckinCount, setCheckinDetail, updatePractice, logMood, onActiveDeckChanged, onCustomTagsChanged, profileMenu, profileMenuRef }) {
+export default function Today({ state, checkIn, removeCheckin, clearPracticeCheckins, incrementCheckinCount, setCheckinDetail, updatePractice, updateRemindersEnabled, logMood, onActiveDeckChanged, onCustomTagsChanged, profileMenu, profileMenuRef }) {
   const navigate = useNavigate()
   const location = useLocation()
   const isDesktop = useIsDesktop()
@@ -1482,6 +1482,8 @@ export default function Today({ state, checkIn, removeCheckin, clearPracticeChec
           }}
           onClose={() => setEditingPractice(null)}
           itemRemindersElsewhere={itemReminderCount(state.practicesDB, editingPractice.practice.id)}
+          remindersEnabled={state.remindersEnabled}
+          onRemindersOn={updateRemindersEnabled}
         />
       )}
 

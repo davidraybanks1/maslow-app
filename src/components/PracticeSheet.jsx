@@ -207,8 +207,12 @@ function Field({ field, value, onChange, times, onTimes, onWantRemind }) {
 // onArchive: when given (and editing), the sheet also offers "archive", the one stop for everything.
 // itemRemindersElsewhere: item reminders already set on the person's other
 // checklists, so this one stops at MAX_ITEM_REMINDERS across them all.
-export default function PracticeSheet({ needs, fullNeeds = [], initial = {}, onSave, onArchive, onClose, itemRemindersElsewhere = 0 }) {
+// remindersEnabled / onRemindersOn: the app's own reminders switch (Settings).
+// Item reminders only ring while it is on, so a checklist with a time (or a
+// "remind" just tapped) says so while it is off, and offers to turn it on.
+export default function PracticeSheet({ needs, fullNeeds = [], initial = {}, onSave, onArchive, onClose, itemRemindersElsewhere = 0, remindersEnabled = null, onRemindersOn }) {
   const [remindNote, setRemindNote] = useState(null) // 'cap' | 'denied' | null
+  const [remindTouched, setRemindTouched] = useState(false)
   const editing = !!initial.editing
   const [kind, setKind] = useState(initial.kind || null)
   const [needId, setNeedId] = useState(initial.needId || null)
@@ -231,6 +235,7 @@ export default function PracticeSheet({ needs, fullNeeds = [], initial = {}, onS
   // the phone show notifications? Asked the way practice reminders ask; when
   // it's a no, the time is still kept and the line says where to turn it on.
   async function wantRemind() {
+    setRemindTouched(true)
     const here = (vals.times || []).filter(Boolean).length
     if (itemRemindersElsewhere + here >= MAX_ITEM_REMINDERS) { setRemindNote('cap'); return false }
     setRemindNote(null)
@@ -240,6 +245,17 @@ export default function PracticeSheet({ needs, fullNeeds = [], initial = {}, onS
       if (perm === 'denied') setRemindNote('denied')
     }
     return true
+  }
+
+  // "turn on": the same as the switch in Settings. On the phone it asks for
+  // permission first if it hasn't been asked, and only turns on if allowed.
+  async function turnRemindersOn() {
+    if (!onRemindersOn) return
+    if (!isNative()) { onRemindersOn(true); return }
+    let perm = await checkNotifPermission()
+    if (perm === 'prompt') perm = await requestNotifPermission()
+    if (perm === 'granted') onRemindersOn(true)
+    else if (perm === 'denied') setRemindNote('denied')
   }
 
   function save() {
@@ -315,6 +331,13 @@ export default function PracticeSheet({ needs, fullNeeds = [], initial = {}, onS
             />
             {remindable && remindNote === 'cap' && <div className={styles.note} role="status">that’s the most reminders for now.</div>}
             {remindable && remindNote === 'denied' && <div className={styles.note} role="status">enable in ios settings</div>}
+            {remindable && remindersEnabled !== true && (remindTouched || (vals.times || []).some(Boolean)) && (
+              <div className={styles.note} role="status">
+                reminders are off in loam, so this won’t ring yet.{' '}
+                {onRemindersOn && <button type="button" className={styles.noteBtn} onClick={turnRemindersOn}>turn on</button>}
+                <br />it also brings back your daily mood prompts.
+              </div>
+            )}
           </div>
         )
       })}

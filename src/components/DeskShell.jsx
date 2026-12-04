@@ -457,6 +457,7 @@ export default function DeskShell({ state, actions, name, email, remindersEnable
                   stampReminderOffered={actions.stampReminderOffered}
                   incrementOffersDeclined={actions.incrementOffersDeclined}
                   completeOnboarding={actions.completeOnboarding}
+                  updateRemindersEnabled={updateRemindersEnabled}
                   onClose={() => leave('today')}
                   onNeeds={() => setPanel('needs')}
                   backTo={back === 'profile' ? 'profile' : undefined}

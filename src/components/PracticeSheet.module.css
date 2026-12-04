@@ -159,6 +159,16 @@
 .primary:disabled { opacity: .3; cursor: default; }
 .secondary { background: none; border: .5px solid var(--loam-rule); color: var(--loam-ink-2); }
 .note { font-family: var(--loam-font-mono); font-size: var(--loam-label); color: var(--loam-muted); margin-top: 8px; }
+.noteBtn {
+  padding: 0;
+  background: none;
+  border: none;
+  cursor: pointer;
+  font: inherit;
+  color: var(--loam-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 
 @media (prefers-reduced-motion: reduce) {
   .tile { transition: none; }
