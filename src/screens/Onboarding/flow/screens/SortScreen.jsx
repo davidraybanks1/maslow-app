@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import styles from '../Flow.module.css'
 import ScreenLayout from '../ScreenLayout'
 import {
-  FLOW_NEEDS, ZONES, ZONE_SHORT, NEED_DESCS, SORT_COPY, emptyPlaced, isZoneDisabled, isZoneFull,
+  FLOW_NEEDS, ZONES, ZONE_SHORT, NEED_DESCS, SORT_COPY, emptyPlaced, isZoneDisabled, isZoneFull, zoneCountLabel,
 } from '../data'
 import { hapticTick } from '../../../../lib/native'
 
@@ -168,7 +168,6 @@ export default function SortScreen({ onProgress, onDone }) {
                       const notHere = isZoneDisabled(need, zone)
                       const full = !notHere && !current && isZoneFull(zone, placed)
                       const off = notHere || full
-                      const n = placed[zone.key].length
                       const capped = zone.cap !== Infinity
                       return (
                         <button
@@ -191,7 +190,7 @@ export default function SortScreen({ onProgress, onDone }) {
                           </span>
                           {capped && (
                             <span className={styles.sortOptCount}>
-                              {n} of {zone.cap}{n > zone.cap ? ' · we’ll trim' : n === zone.cap ? ' · full' : ''}
+                              {zoneCountLabel(zone, placed)}
                             </span>
                           )}
                         </button>

@@ -132,10 +132,25 @@ export const NEXT_ZONE = { appreciation: 'nourishment', nourishment: 'survival',
 // The first bucket that is over its real target and has something to decide.
 // A bucket that is over only because of always-kept needs has nothing to
 // decide, so it is skipped.
+// Will the trim pass act on this bucket? Over its real target and holding at
+// least one need that isn't always kept. (Over only because of always-kept
+// needs: nothing to decide, so it is left as it is.)
+export function zoneWillTrim(zone, placed) {
+  return zone.cap !== Infinity && !zone.liveCapped && placed[zone.key].length > zone.cap &&
+    placed[zone.key].some(id => !NEED_BY_ID[id].mandatory)
+}
+
 function overflowZone(placed) {
-  return ZONES.find(z =>
-    z.cap !== Infinity && !z.liveCapped && placed[z.key].length > z.cap &&
-    placed[z.key].some(id => !NEED_BY_ID[id].mandatory)) || null
+  return ZONES.find(z => zoneWillTrim(z, placed)) || null
+}
+
+// The count beside a capped bucket on the sort screen: "2 of 3", "3 of 3 · full"
+// at its target, "4 of 3 · we’ll trim" when the trim pass will act on it, and
+// no suffix when it is over only because of always-kept needs.
+export function zoneCountLabel(zone, placed) {
+  const n = placed[zone.key].length
+  const suffix = zoneWillTrim(zone, placed) ? ' · we’ll trim' : n === zone.cap ? ' · full' : ''
+  return `${n} of ${zone.cap}${suffix}`
 }
 
 // How many of a bucket's optional needs can stay once the always-kept ones
