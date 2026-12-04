@@ -100,6 +100,7 @@ function ChecklistPanel({ st, mode, onToggleItem, onAddItem, onEdit }) {
                 style={{ '--hi': lit[0], '--lo': lit[1], borderColor: pip }}
               />
               <span className={`${styles.text13} ${st.ticks[i] ? styles.struck : ''}`}>{item}</span>
+              {cfg.reset === 'same' && cfg.times?.[i] && <span className={styles.itemTime}>{fmtTime(cfg.times[i])}</span>}
             </button>
           ))}
         </div>

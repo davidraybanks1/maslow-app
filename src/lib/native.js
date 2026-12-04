@@ -2,7 +2,8 @@
 // so the PWA keeps today's behavior and the iOS app gets the native extras.
 import { Capacitor } from '@capacitor/core'
 import { TIME_RE } from './constants'
-import { practiceNotifCopy } from './notifCopy'
+import { practiceNotifCopy, checklistItemNotifCopy } from './notifCopy'
+import { configOf, MAX_ITEM_REMINDERS } from './practiceTypes'
 
 export function isNative() {
   if (import.meta.env.DEV && typeof window !== 'undefined' && window.__nativeForTest) return true
@@ -65,6 +66,15 @@ export async function requestNotifPermission() {
 // cancel below clears it from phones that still have it scheduled.
 const REMINDER_IDS = [1001, 1002, 1003, 1004]
 const PRACTICE_REMINDER_IDS = [2001, 2002, 2003, 2004, 2005, 2006, 2007, 2008, 2009, 2010]
+// One per checklist item reminder, 4001-4020. Every rebuild cancels the whole
+// range and lays it out again, so an id never outlives the item it was for.
+export const ITEM_REMINDER_IDS = Array.from({ length: MAX_ITEM_REMINDERS }, (_, i) => 4001 + i)
+export const isItemReminderId = id => id >= 4001 && id < 4001 + MAX_ITEM_REMINDERS
+
+// Practice id written by the localNotificationActionPerformed listener when an
+// item reminder is tapped; Today opens that checklist (on mount, or at once via
+// maslow:open-practice if it is already showing).
+export const pendingNotifPractice = { value: null }
 
 // Slot written by the localNotificationActionPerformed listener; consumed by
 // Today.jsx on mount (cold launch) or scrolled to immediately (app running).
@@ -112,6 +122,53 @@ export function groupReminders(practices) {
   return groups.map(({ time, practices }) => ({ time, practices }))
 }
 
+/* The checklist item reminders to lay out, as LocalNotifications entries.
+   Pure: same inputs, same answer, nothing scheduled here.
+     practices    practicesDB rows (archived and non-checklists are ignored)
+     tickedToday  { [practiceId]: boolean[] } — which items are ticked today
+     now          a Date
+     enabled      the person's reminders switch (off: nothing)
+   Each item with a valid time repeats daily at that time. An item already
+   ticked today whose time hasn't come yet skips today: it is laid out once,
+   for tomorrow at that time, and the next rebuild (app open, resume, a new day,
+   any edit or un-tick) puts it back on its daily repeat. At most
+   MAX_ITEM_REMINDERS, in a stable order (oldest practice first, then item). */
+export function itemReminderPlan(practices = [], tickedToday = {}, now = new Date(), { enabled = true } = {}) {
+  if (!enabled) return []
+  const lists = practices
+    .filter(p => p && p.id && !p.archived_at && p.kind === 'checklist')
+    .sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')) || String(a.id).localeCompare(String(b.id)))
+  const out = []
+  for (const p of lists) {
+    const cfg = configOf(p)
+    if (cfg.reset !== 'same') continue
+    for (let i = 0; i < cfg.items.length; i++) {
+      const t = cfg.times[i]
+      if (!TIME_RE.test(t)) continue
+      if (out.length >= ITEM_REMINDER_IDS.length) return out
+      const [hour, minute] = t.split(':').map(n => parseInt(n, 10))
+      const dueToday = new Date(now); dueToday.setHours(hour, minute, 0, 0)
+      const skipToday = !!tickedToday?.[p.id]?.[i] && now < dueToday
+      let schedule
+      if (skipToday) {
+        const tomorrow = new Date(dueToday); tomorrow.setDate(tomorrow.getDate() + 1)
+        schedule = { at: tomorrow, allowWhileIdle: true }
+      } else {
+        schedule = { on: { hour, minute } }
+      }
+      const copy = checklistItemNotifCopy({ practiceLabel: p.label, item: cfg.items[i] })
+      out.push({
+        id: ITEM_REMINDER_IDS[out.length],
+        title: copy.title,
+        body: copy.body,
+        schedule,
+        extra: { practiceId: p.id, needId: p.need_id || null, item: i },
+      })
+    }
+  }
+  return out
+}
+
 // Fires when a practice timer ends, so it still rings with the screen locked or
 // the app in the background. One at a time; 3001 is clear of the reminder ids.
 const TIMER_ALERT_ID = 3001
@@ -143,13 +200,16 @@ export async function cancelTimerAlert() {
   } catch (e) { console.warn('[native]', e) }
 }
 
-/* Daily mood prompts + per-practice reminders. */
+/* Daily mood prompts + per-practice reminders + checklist item reminders.
+   tickedToday ({ [practiceId]: boolean[] }) lets a ticked item skip today. */
 export async function scheduleReminders({
   remindersEnabled,
   moodReminders = DEFAULT_MOOD_REMINDERS,
   practicesDB = [],
   practiceStats = [],
   notifTypes = undefined,
+  tickedToday = {},
+  now = new Date(),
 } = {}) {
   if (!isNative()) return
   try {
@@ -158,7 +218,7 @@ export async function scheduleReminders({
     if (perm.display !== 'granted') return
 
     await LocalNotifications.cancel({
-      notifications: [...REMINDER_IDS, ...PRACTICE_REMINDER_IDS].map(id => ({ id })),
+      notifications: [...REMINDER_IDS, ...PRACTICE_REMINDER_IDS, ...ITEM_REMINDER_IDS].map(id => ({ id })),
     })
 
     if (!remindersEnabled) return
@@ -195,7 +255,9 @@ export async function scheduleReminders({
       practiceNotifs.push({ id: PRACTICE_REMINDER_IDS[idIdx++], title: copy.title, body: copy.body, schedule: { on: { hour: h, minute: m } } })
     }
 
-    const notifications = [...moodNotifs, ...practiceNotifs]
+    const itemNotifs = itemReminderPlan(practicesDB, tickedToday, now, { enabled: !!remindersEnabled })
+
+    const notifications = [...moodNotifs, ...practiceNotifs, ...itemNotifs]
     if (notifications.length > 0) {
       await LocalNotifications.schedule({ notifications })
     }

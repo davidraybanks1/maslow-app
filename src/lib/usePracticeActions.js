@@ -215,6 +215,8 @@ export function usePracticeActions({
     // un-ticking something drops a manual "I did it" so the count is honest
     const manual = st.manual && ticks[index]
     commitChecklist(need, mode, practice, st, { ticks, items: st.items, manual })
+    // an item with a reminder skips (or gets back) today's notification
+    if (st.cfg.times?.[index]) window.dispatchEvent(new CustomEvent('maslow:checklist-ticked', { detail: { practiceId: practice.id } }))
   }
 
   function addItem(need, mode, practice, text) {
@@ -261,11 +263,16 @@ export function usePracticeActions({
     setExpanded(prev => ({ ...prev, [key]: !prev[key] }))
   }
 
+  // open a practice's panel (a tapped item reminder lands here)
+  function openPanel(key) {
+    setExpanded(prev => ({ ...prev, [key]: true }))
+  }
+
   return {
     statusOf, tap, toggleItem, addItem,
     stretchFor, openStretch, closeStretch: () => setStretchFor(null), saveStretch,
     timerFor, beginTimer, endTimer: () => setTimerFor(null), finishTimer,
-    expanded, toggleExpanded,
+    expanded, toggleExpanded, openPanel,
     notice, say,
   }
 }

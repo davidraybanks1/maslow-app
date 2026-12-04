@@ -235,6 +235,16 @@
   touch-action: manipulation;
 }
 .item:active { background: rgba(0, 0, 0, .05); }
+/* the item's reminder, quietly at the end of its line */
+.itemTime {
+  margin-left: auto;
+  padding-right: 2px;
+  font-family: var(--loam-font-mono);
+  font-size: var(--loam-label);
+  letter-spacing: .04em;
+  color: var(--loam-muted);
+  white-space: nowrap;
+}
 .mini {
   --hi: #C7D4C1; /* set inline per tier */
   --lo: #9DB394;

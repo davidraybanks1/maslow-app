@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom'
 import { allNeeds, MODES, MODE_ORDER, TIME_RE } from '../lib/constants'
 import { createDataStats, formatLastDone } from '../lib/dataStats'
 import { isNative, checkNotifPermission, requestNotifPermission, scheduleReminders } from '../lib/native'
-import { TYPES, TYPED_STARTERS, poolTag } from '../lib/practiceTypes'
+import { TYPES, TYPED_STARTERS, poolTag, itemReminderCount } from '../lib/practiceTypes'
 import PracticeIcon, { TIER_LIT } from '../components/PracticeIcon'
 import PracticeSheet from '../components/PracticeSheet'
 import PanelBack from '../components/PanelBack'
@@ -418,6 +418,7 @@ export default function Practices({ state, addPractice, updatePractice, archiveP
           onSave={handleSheetSave}
           onArchive={sheet.practice?.id ? () => { archivePractice(sheet.practice.id); setSheet(null) } : undefined}
           onClose={() => setSheet(null)}
+          itemRemindersElsewhere={itemReminderCount(state.practicesDB, sheet.practice?.id)}
         />
       )}
 

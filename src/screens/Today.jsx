@@ -5,7 +5,7 @@ import { currentSlot, precedingSlots, slotAt, SLOTS, SLOT_NOUN, SLOT_GREETING } 
 import { todayKey, loadJournalEntries, deleteJournalEntry, loadNoteDeck, loadCustomTags, addJournalEntry, uploadNoteImage, loadRevisitQueue } from '../lib/store'
 import { createDataStats } from '../lib/dataStats'
 import { formatClock as formatEntryTime } from '../lib/formatTime'
-import { hapticTick, isNative, pendingNotifSlot } from '../lib/native'
+import { hapticTick, isNative, pendingNotifSlot, pendingNotifPractice } from '../lib/native'
 import { normalizeBand, BAND_LABEL, THREADS, THREAD_COPY, FREQUENCY_INTRO, splitFrequencyWords } from '../lib/frequency'
 import { useIsDesktop } from '../lib/useIsDesktop'
 import FrequencyCard, { MOOD_PIP_COLOR } from '../components/FrequencyCard'
@@ -27,6 +27,7 @@ import { DayToggle } from '../components/DaypartTabs'
 import RetroMoodEdit from '../components/RetroMoodEdit'
 import dpStyles from '../components/DaypartTabs.module.css'
 import { usePracticeActions, practiceKey } from '../lib/usePracticeActions'
+import { itemReminderCount } from '../lib/practiceTypes'
 import styles from './Today.module.css'
 import SignedImg from '../components/SignedImg'
 import { ShapesPanel } from '../components/shapes/ShapesFlow'
@@ -750,6 +751,30 @@ export default function Today({ state, checkIn, removeCheckin, clearPracticeChec
       window.removeEventListener('maslow:close-tier', onCloseTier)
     }
   }, [state.canvas]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A checklist item's reminder was tapped: open its need and its checklist.
+  // Cold launch leaves the id in pendingNotifPractice; a running app sends
+  // maslow:open-practice.
+  useEffect(() => {
+    function openPractice(practiceId) {
+      const p = (state.practicesDB || []).find(x => x.id === practiceId)
+      if (!p) return false
+      setOpenNeedId(p.need_id)
+      practices.openPanel(p.id)
+      setTimeout(() => {
+        try { document.querySelector(`[aria-label^="${CSS.escape(p.label)},"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }) } catch {}
+      }, 350)
+      return true
+    }
+    // kept until the practices have loaded, so a cold launch still lands
+    if (pendingNotifPractice.value && openPractice(pendingNotifPractice.value)) pendingNotifPractice.value = null
+    function onOpen(e) {
+      pendingNotifPractice.value = null
+      if (e.detail?.practiceId) openPractice(e.detail.practiceId)
+    }
+    window.addEventListener('maslow:open-practice', onOpen)
+    return () => window.removeEventListener('maslow:open-practice', onOpen)
+  }, [state.practicesDB])
   const [openRetroSlot, setOpenRetroSlot] = useState(null)
   // an earlier daypart's answer reopened for revising (simplified editor)
   const [retroEditing, setRetroEditing] = useState(false)
@@ -1456,6 +1481,7 @@ export default function Today({ state, checkIn, removeCheckin, clearPracticeChec
             setEditingPractice(null)
           }}
           onClose={() => setEditingPractice(null)}
+          itemRemindersElsewhere={itemReminderCount(state.practicesDB, editingPractice.practice.id)}
         />
       )}
 

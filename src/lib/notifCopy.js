@@ -33,3 +33,9 @@ export function practiceNotifCopy({ labels, streak, daysSinceLast, types }) {
   if (t.plain === false) return null
   return { title: label, body: 'This is usually about when you do it.' }
 }
+
+// One checklist item at its own time: the practice as the title, the item as
+// the body, nothing else. It only arrives when the item isn't ticked yet.
+export function checklistItemNotifCopy({ practiceLabel, item }) {
+  return { title: practiceLabel, body: item }
+}

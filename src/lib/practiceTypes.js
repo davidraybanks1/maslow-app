@@ -1,4 +1,5 @@
 import { formatTimeOfDay } from './formatTime'
+import { TIME_RE } from './constants'
 // Practice types: the six shapes a practice can take, and the pure helpers
 // the builder sheet and Today rows share.
 //
@@ -10,7 +11,9 @@ import { formatTimeOfDay } from './formatTime'
 //   kind       config                                 checkins.detail
 //   check      { target }                             { tally } (target > 1)
 //   timed      { minutes, timer: 'on'|'off' }         { minutes }
-//   checklist  { items[], need, reset }               { ticks[], items?[], manual? }
+//   checklist  { items[], times[], need, reset }      { ticks[], items?[], manual? }
+//              times[i] is item i's daily reminder ('HH:MM') or null; always
+//              as long as items. A list that changes each day has none.
 //   ritual     { anchor, steps[], setting, closing }  -
 //   stretch    { small, cadence }                     { level: 0..10 }
 //   boundary   { window: { from, until } }            { kept: true }
@@ -21,6 +24,8 @@ export const MAX_ITEMS = 10
 export const MAX_STEPS = 7
 export const MAX_TALLY = 8
 export const MAX_MINUTES = 240
+// item reminders across every checklist (iOS keeps 64 pending local notifications)
+export const MAX_ITEM_REMINDERS = 20
 
 export function fmtTime(t) {
   return formatTimeOfDay(t)
@@ -136,11 +141,20 @@ export function sanitizeConfig(kind, raw) {
       }
     }
     case 'checklist': {
-      const items = list(src.items, MAX_ITEMS, 60)
+      // items and their times are cleaned as pairs, so dropping a blank item
+      // drops its time with it and the two lists can never slide apart
+      const reset = src.reset === 'daily' ? 'daily' : 'same'
+      const rawItems = Array.isArray(src.items) ? src.items : []
+      const rawTimes = Array.isArray(src.times) ? src.times : []
+      const pairs = rawItems
+        .map((it, i) => [str(it, 60), rawTimes[i]])
+        .filter(([it]) => it)
+        .slice(0, MAX_ITEMS)
       return {
-        items,
+        items: pairs.map(([it]) => it),
+        times: pairs.map(([, t]) => (reset === 'same' && TIME_RE.test(t) ? t : null)),
         need: src.need === '1' || src.need === '2' ? src.need : 'all',
-        reset: src.reset === 'daily' ? 'daily' : 'same',
+        reset,
       }
     }
     case 'ritual':
@@ -298,4 +312,31 @@ export const TYPED_STARTERS = {
       },
     },
   ],
+}
+
+// ── Checklist item reminders ─────────────────────────────────────────────
+
+// How many item reminders are set across the person's live checklists,
+// leaving one practice out (the one being edited).
+export function itemReminderCount(practicesDB = [], excludeId = null) {
+  let n = 0
+  for (const p of practicesDB) {
+    if (p.archived_at || p.kind !== 'checklist' || (excludeId && p.id === excludeId)) continue
+    n += configOf(p).times.filter(Boolean).length
+  }
+  return n
+}
+
+// Which items of each checklist are ticked today: { [practiceId]: boolean[] },
+// from today's check-ins (a finished list keeps its ticks in the detail) and
+// this device's in-progress ticks (practiceProgress, keyed by practice id).
+export function checklistTicksToday(practicesDB = [], todaysCheckins = [], progressDay = {}) {
+  const out = {}
+  for (const p of practicesDB) {
+    if (!p.id || p.kind !== 'checklist') continue
+    const row = [...todaysCheckins].reverse().find(e => e.practice_id === p.id)
+    const ticks = row?.detail?.ticks || progressDay?.[p.id]?.ticks
+    if (Array.isArray(ticks)) out[p.id] = ticks.map(Boolean)
+  }
+  return out
 }

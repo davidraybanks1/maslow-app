@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import {
-  TYPES, typeOf, defaultConfig, sanitizeConfig, isConfigComplete, MAX_MINUTES,
+  TYPES, typeOf, defaultConfig, sanitizeConfig, isConfigComplete, MAX_MINUTES, MAX_ITEM_REMINDERS, fmtTime,
 } from '../lib/practiceTypes'
+import { TIME_RE } from '../lib/constants'
+import { isNative, checkNotifPermission, requestNotifPermission } from '../lib/native'
 import PracticeIcon from './PracticeIcon'
 import Sheet from './Sheet'
 import styles from './PracticeSheet.module.css'
@@ -18,8 +20,37 @@ function ChipRow({ items, onPick, prefix = '+ ' }) {
   )
 }
 
-function Field({ field, value, onChange }) {
+// One checklist item's reminder, at the end of its row: "remind" opens the
+// phone's own time picker; once set it reads as the time (muted), and tapping
+// the time clears it.
+function RemindControl({ index, time, picking, onPick, onSet, onClear }) {
+  if (time) {
+    return (
+      <button type="button" className={styles.remindSet} aria-label={`clear the ${fmtTime(time)} reminder for item ${index + 1}`} onClick={onClear}>
+        {fmtTime(time)}
+      </button>
+    )
+  }
+  if (picking) {
+    return (
+      <input
+        type="time"
+        className={styles.remindInput}
+        aria-label={`reminder time for item ${index + 1}`}
+        autoFocus
+        onChange={e => { if (TIME_RE.test(e.target.value)) onSet(e.target.value) }}
+        onBlur={() => onPick(null)}
+      />
+    )
+  }
+  return (
+    <button type="button" className={styles.remind} aria-label={`remind me about item ${index + 1}`} onClick={() => onPick(index)}>remind</button>
+  )
+}
+
+function Field({ field, value, onChange, times, onTimes, onWantRemind }) {
   const f = field
+  const [picking, setPicking] = useState(null)
   if (f.kind === 'text') {
     return (
       <div className={styles.field}>
@@ -40,17 +71,26 @@ function Field({ field, value, onChange }) {
   }
   if (f.kind === 'steps') {
     const list = value
-    const set = next => onChange(next)
+    // checklist items carry a parallel list of reminder times: every add,
+    // remove and move below changes both together, so they stay aligned
+    const withTimes = Array.isArray(times)
+    const tl = withTimes ? list.map((_, i) => times[i] ?? null) : null
+    const set = (next, nextTimes) => {
+      onChange(next)
+      if (withTimes) onTimes(nextTimes ?? next.map((_, i) => tl[i] ?? null))
+    }
     const addIdea = s => {
       const i = list.findIndex(x => !x.trim())
-      if (i === -1) { if (list.length < f.max) set([...list, s]) }
+      if (i === -1) { if (list.length < f.max) set([...list, s], withTimes ? [...tl, null] : undefined) }
       else set(list.map((x, j) => (j === i ? s : x)))
     }
+    const setTime = (i, t) => onTimes(tl.map((x, j) => (j === i ? t : x)))
+    const wantRemind = async i => { if (await onWantRemind()) setPicking(i) }
     return (
       <div className={styles.field}>
         <div className={styles.eyebrow}>{f.label} <i>{list.length}/{f.max}</i></div>
         {list.map((s, i) => (
-          <div key={i} className={`${styles.stepRow} ${f.ordered ? '' : styles.stepRowFlat}`}>
+          <div key={i} className={`${styles.stepRow} ${f.ordered ? '' : styles.stepRowFlat}${withTimes ? ` ${styles.stepRowRemind}` : ''}`}>
             <span className={styles.stepN}>{f.ordered ? i + 1 : '·'}</span>
             <input
               className={styles.input}
@@ -61,17 +101,36 @@ function Field({ field, value, onChange }) {
               aria-label={`${f.ordered ? 'step' : 'item'} ${i + 1}`}
               onChange={e => set(list.map((x, j) => (j === i ? e.target.value : x)))}
             />
+            {withTimes && (
+              <RemindControl
+                index={i}
+                time={tl[i]}
+                picking={picking === i}
+                onPick={j => (j === null ? setPicking(null) : wantRemind(j))}
+                onSet={t => { setTime(i, t); setPicking(null) }}
+                onClear={() => setTime(i, null)}
+              />
+            )}
             {f.ordered && (
               <button type="button" className={styles.mini} aria-label="move step up" disabled={i === 0}
-                onClick={() => { const a = [...list]; [a[i - 1], a[i]] = [a[i], a[i - 1]]; set(a) }}>↑</button>
+                onClick={() => {
+                  const a = [...list]; [a[i - 1], a[i]] = [a[i], a[i - 1]]
+                  const t = withTimes ? [...tl] : undefined
+                  if (t) [t[i - 1], t[i]] = [t[i], t[i - 1]]
+                  set(a, t)
+                }}>↑</button>
             )}
             <button type="button" className={styles.mini} aria-label="remove" disabled={list.length === 1}
-              onClick={() => { const a = list.filter((_, j) => j !== i); set(a.length ? a : ['']) }}>×</button>
+              onClick={() => {
+                const a = list.filter((_, j) => j !== i)
+                const t = withTimes ? tl.filter((_, j) => j !== i) : undefined
+                set(a.length ? a : [''], a.length ? t : (withTimes ? [null] : undefined))
+              }}>×</button>
           </div>
         ))}
         {list.length < f.max && (
           <>
-            <button type="button" className={styles.link} onClick={() => set([...list, ''])}>
+            <button type="button" className={styles.link} onClick={() => set([...list, ''], withTimes ? [...tl, null] : undefined)}>
               + add {f.ordered ? 'a step' : 'an item'}
             </button>
             <div className={styles.hint} style={{ marginTop: 6 }}>ideas</div>
@@ -146,7 +205,10 @@ function Field({ field, value, onChange }) {
 // needs: [{ id, name }] the person can file this under; fullNeeds: ids at the cap.
 // initial: { kind?, needId?, name?, config?, editing? }
 // onArchive: when given (and editing), the sheet also offers "archive", the one stop for everything.
-export default function PracticeSheet({ needs, fullNeeds = [], initial = {}, onSave, onArchive, onClose }) {
+// itemRemindersElsewhere: item reminders already set on the person's other
+// checklists, so this one stops at MAX_ITEM_REMINDERS across them all.
+export default function PracticeSheet({ needs, fullNeeds = [], initial = {}, onSave, onArchive, onClose, itemRemindersElsewhere = 0 }) {
+  const [remindNote, setRemindNote] = useState(null) // 'cap' | 'denied' | null
   const editing = !!initial.editing
   const [kind, setKind] = useState(initial.kind || null)
   const [needId, setNeedId] = useState(initial.needId || null)
@@ -164,6 +226,21 @@ export default function PracticeSheet({ needs, fullNeeds = [], initial = {}, onS
   const t = kind ? typeOf(kind) : null
   const needFull = !editing && needId && fullNeeds.includes(needId)
   const canSave = !!kind && !!needId && !needFull && name.trim().length > 0 && isConfigComplete(kind, vals)
+
+  // Before a "remind" opens its picker: is there room under the cap, and may
+  // the phone show notifications? Asked the way practice reminders ask; when
+  // it's a no, the time is still kept and the line says where to turn it on.
+  async function wantRemind() {
+    const here = (vals.times || []).filter(Boolean).length
+    if (itemRemindersElsewhere + here >= MAX_ITEM_REMINDERS) { setRemindNote('cap'); return false }
+    setRemindNote(null)
+    if (isNative()) {
+      let perm = await checkNotifPermission()
+      if (perm === 'prompt') perm = await requestNotifPermission()
+      if (perm === 'denied') setRemindNote('denied')
+    }
+    return true
+  }
 
   function save() {
     if (!canSave) return
@@ -224,9 +301,23 @@ export default function PracticeSheet({ needs, fullNeeds = [], initial = {}, onS
           aria-label="name"
         />
       </div>
-      {t.fields.map(f => (
-        <Field key={f.k} field={f} value={vals[f.k]} onChange={v => setVals(prev => ({ ...prev, [f.k]: v }))} />
-      ))}
+      {t.fields.map(f => {
+        const remindable = kind === 'checklist' && f.k === 'items' && vals.reset !== 'daily'
+        return (
+          <div key={f.k}>
+            <Field
+              field={f}
+              value={vals[f.k]}
+              onChange={v => setVals(prev => ({ ...prev, [f.k]: v }))}
+              times={remindable ? (vals.times || []) : undefined}
+              onTimes={ts => { setVals(prev => ({ ...prev, times: ts })); if (remindNote === 'cap') setRemindNote(null) }}
+              onWantRemind={wantRemind}
+            />
+            {remindable && remindNote === 'cap' && <div className={styles.note} role="status">that’s the most reminders for now.</div>}
+            {remindable && remindNote === 'denied' && <div className={styles.note} role="status">enable in ios settings</div>}
+          </div>
+        )
+      })}
       <div className={styles.actions}>
         <button type="button" className={styles.primary} disabled={!canSave} onClick={save}>
           {editing ? 'save changes' : 'save'}

@@ -5,7 +5,10 @@ import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation, useNa
 import { useAppState, loadCustomTags } from './lib/store'
 import { useIsDesktop } from './lib/useIsDesktop'
 import { useTypingFocus, useKeyboardInset } from './lib/keyboard'
-import { hideSplash, scheduleReminders, isNative, checkNotifPermission, pendingNotifSlot, MOOD_SLOTS } from './lib/native'
+import { hideSplash, scheduleReminders, isNative, checkNotifPermission, pendingNotifSlot, pendingNotifPractice, isItemReminderId, MOOD_SLOTS } from './lib/native'
+import { checklistTicksToday } from './lib/practiceTypes'
+import { readProgress } from './lib/practiceProgress'
+import { todayKey } from './lib/store'
 import { createDataStats } from './lib/dataStats'
 import NotifPrimingSheet, { DEVICE_FLAG_KEY } from './components/NotifPrimingSheet'
 import OnboardingTour from './components/OnboardingTour'
@@ -193,6 +196,14 @@ function AppInner() {
         const { LocalNotifications } = await import('@capacitor/local-notifications')
         plugin = LocalNotifications
         await LocalNotifications.addListener('localNotificationActionPerformed', ev => {
+          // a checklist item's reminder: open Today on that checklist
+          if (isItemReminderId(ev.notification.id)) {
+            const practiceId = ev.notification.extra?.practiceId
+            pendingNotifPractice.value = practiceId || null
+            navigate('/today')
+            if (practiceId) setTimeout(() => window.dispatchEvent(new CustomEvent('maslow:open-practice', { detail: { practiceId } })), 200)
+            return
+          }
           const slot = MOOD_SLOTS.find(s => s.id === ev.notification.id)?.slot
           if (!slot) return
           pendingNotifSlot.value = slot
@@ -207,22 +218,47 @@ function AppInner() {
     return () => { try { plugin?.removeAllListeners?.() } catch {} }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const scheduleTimerRef = useRef(null)
+  const scheduleNowRef = useRef(() => {})
+  // the whole local schedule, rebuilt from the latest state; checklist items
+  // ticked today (on this device, or finished) skip today's reminder
+  scheduleNowRef.current = () => {
+    if (!state.onboarded || !state.userId) return
+    const stats = createDataStats({ canvas: state.canvas, checkins: state.checkins, moods: state.moods, practices: state.practices, practicesDB: state.practicesDB })
+    const day = todayKey()
+    scheduleReminders({
+      remindersEnabled: state.remindersEnabled,
+      moodReminders: state.moodReminders,
+      practicesDB: state.practicesDB,
+      practiceStats: stats.getPracticeStats(),
+      notifTypes: state.notifTypes,
+      tickedToday: checklistTicksToday(state.practicesDB, state.checkins?.[day] || [], readProgress(day)),
+      now: new Date(),
+    })
+  }
+  const scheduleSoon = () => {
+    clearTimeout(scheduleTimerRef.current)
+    scheduleTimerRef.current = setTimeout(() => scheduleNowRef.current(), 600)
+  }
   useEffect(() => {
-    if (state.onboarded && state.userId) {
-      clearTimeout(scheduleTimerRef.current)
-      scheduleTimerRef.current = setTimeout(() => {
-        const stats = createDataStats({ canvas: state.canvas, checkins: state.checkins, moods: state.moods, practices: state.practices, practicesDB: state.practicesDB })
-        scheduleReminders({
-          remindersEnabled: state.remindersEnabled,
-          moodReminders: state.moodReminders,
-          practicesDB: state.practicesDB,
-          practiceStats: stats.getPracticeStats(),
-          notifTypes: state.notifTypes,
-        })
-      }, 600)
-    }
+    if (state.onboarded && state.userId) scheduleSoon()
     return () => clearTimeout(scheduleTimerRef.current)
   }, [state.onboarded, state.userId, state.remindersEnabled, state.moodReminders, state.practicesDB, state.checkins, state.canvas, state.notifTypes])
+  // ...and again when a checklist item is ticked or un-ticked, when the app
+  // comes back to the front, and when the day turns over
+  useEffect(() => {
+    if (!isNative()) return
+    let day = todayKey()
+    const onTick = () => scheduleSoon()
+    const onVisible = () => { if (document.visibilityState === 'visible') scheduleSoon() }
+    const rollover = setInterval(() => { const d = todayKey(); if (d !== day) { day = d; scheduleSoon() } }, 60_000)
+    window.addEventListener('maslow:checklist-ticked', onTick)
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      clearInterval(rollover)
+      window.removeEventListener('maslow:checklist-ticked', onTick)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [])
 
   // Someone who hasn't onboarded gets the same splash as the first onboarding
   // screen, so the daily loader stays out of their way.

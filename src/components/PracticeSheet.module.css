@@ -80,6 +80,31 @@
 
 .stepRow { display: grid; grid-template-columns: 22px 1fr auto auto; gap: 6px; align-items: center; margin-bottom: 8px; }
 .stepRowFlat { grid-template-columns: 22px 1fr auto; }
+/* a checklist item with its reminder at the end of the row */
+.stepRowFlat.stepRowRemind { grid-template-columns: 22px 1fr auto auto; }
+.remind, .remindSet {
+  padding: 0 4px;
+  min-height: 36px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-family: var(--loam-font-mono);
+  font-size: var(--loam-label);
+  letter-spacing: .04em;
+  color: var(--loam-muted);
+  white-space: nowrap;
+}
+.remindInput {
+  width: 108px;
+  padding: 8px 0;
+  background: var(--loam-paper);
+  border: none;
+  border-bottom: var(--loam-rule-row);
+  border-radius: 0;
+  font-family: var(--loam-font-mono);
+  font-size: 16px;
+  color: var(--loam-ink);
+}
 .stepN { font-family: var(--loam-font-mono); font-size: var(--loam-label); color: var(--loam-muted); }
 .mini {
   font-family: var(--loam-font-mono);
