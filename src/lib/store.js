@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { supabase } from './supabase'
+import { shrinkImage } from './imageResize'
 import { STARTER_PRACTICES, STARTER_NOTES } from './starterContent.js'
 import { TIME_RE, setCustomNeeds, MAX_CUSTOM_NEEDS, MAX_CUSTOM_NEED_NAME, allNeeds } from './constants'
 import { sanitizeConfig } from './practiceTypes'
@@ -1393,8 +1394,11 @@ const IMAGE_EXT_BY_TYPE = {
 const IMAGE_EXTS = new Set(['jpg', 'jpeg', 'png', 'webp', 'gif', 'heic'])
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024
 
-export async function uploadNoteImage(userId, file) {
-  // Only real images, and not enormous ones. The bucket enforces the same limits.
+export async function uploadNoteImage(userId, original) {
+  // Shrunk on the device first (longest side 2000px, JPEG ~0.85; a small photo
+  // is sent as it is). Then only real images, and not enormous ones: the 5 MB
+  // cap stays as the safety net. The bucket enforces the same limits.
+  const file = await shrinkImage(original)
   const nameExt = (file.name?.split('.').pop() || '').toLowerCase()
   const ext = IMAGE_EXT_BY_TYPE[file.type] || (IMAGE_EXTS.has(nameExt) ? nameExt : null)
   if (!ext) return { url: null, error: new Error('That file type is not supported. Use a JPG, PNG, WebP, GIF or HEIC photo.') }

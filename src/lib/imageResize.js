@@ -1,0 +1,53 @@
+// Shrink a photo on the device before it is uploaded: longest side at most
+// 2000px, JPEG at about 0.85. A photo already that small is sent as it is, and
+// so is anything the browser cannot draw (a HEIC on a desktop browser, say) or
+// that comes out no smaller. The original on the device is never touched. The
+// 5 MB cap in uploadNoteImage stays as the safety net.
+
+export const MAX_SIDE = 2000
+export const JPEG_QUALITY = 0.85
+
+// The size to draw at so the longest side is at most max, keeping the shape.
+// { width, height, scale }; scale 1 means "leave it as it is".
+export function fitWithin(width, height, max = MAX_SIDE) {
+  const w = Math.max(0, Math.round(width || 0))
+  const h = Math.max(0, Math.round(height || 0))
+  const longest = Math.max(w, h)
+  if (!longest || longest <= max) return { width: w, height: h, scale: 1 }
+  const scale = max / longest
+  return {
+    width: Math.max(1, Math.round(w * scale)),
+    height: Math.max(1, Math.round(h * scale)),
+    scale,
+  }
+}
+
+// Only photos the browser can redraw; an animated GIF would lose its motion.
+export function canShrink(file) {
+  return !!file && /^image\/(jpeg|png|webp|heic|heif)$/i.test(file.type || '')
+}
+
+export async function shrinkImage(file, { max = MAX_SIDE, quality = JPEG_QUALITY } = {}) {
+  if (!canShrink(file) || typeof createImageBitmap !== 'function' || typeof document === 'undefined') return file
+  let bitmap
+  try { bitmap = await createImageBitmap(file) } catch { return file }
+  try {
+    const { width, height, scale } = fitWithin(bitmap.width, bitmap.height, max)
+    if (scale === 1) return file
+    const canvas = document.createElement('canvas')
+    canvas.width = width
+    canvas.height = height
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return file
+    // a screenshot's transparent edges come out white, not black
+    ctx.fillStyle = '#ffffff'
+    ctx.fillRect(0, 0, width, height)
+    ctx.drawImage(bitmap, 0, 0, width, height)
+    const blob = await new Promise(res => canvas.toBlob(res, 'image/jpeg', quality))
+    if (!blob || blob.size >= file.size) return file
+    const name = (file.name || 'photo').replace(/\.[^.]+$/, '') + '.jpg'
+    return new File([blob], name, { type: 'image/jpeg', lastModified: Date.now() })
+  } finally {
+    bitmap.close?.()
+  }
+}
