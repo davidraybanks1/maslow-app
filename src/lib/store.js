@@ -1148,6 +1148,40 @@ export async function addCapture(userId, dateKey, slot, row) {
   return { data, error }
 }
 
+// ── Bloom Scroll: the mandala and rewrites ─────────────────────────────────
+// users.mandala and the rewrites table come with migration
+// 20261218000002_bloom_mandala_rewrites.sql. Until it has been run these
+// report { ready: false } and the screens say the middle can't be saved yet.
+export async function loadMandala(userId) {
+  if (!userId) return { mandala: {}, ready: false }
+  const { data, error } = await supabase.from('users').select('mandala').eq('id', userId).maybeSingle()
+  if (error) { console.warn('[loadMandala] not available yet', error.message); return { mandala: {}, ready: false } }
+  return { mandala: data?.mandala || {}, ready: true }
+}
+
+export async function saveMandala(userId, mandala) {
+  const { error } = await supabase.from('users').update({ mandala }).eq('id', userId)
+  if (error) logSupabaseError('saveMandala', error)
+  return { error }
+}
+
+// One rewrite: row from rewritePayload() in lib/mandala.js.
+export async function saveRewrite(userId, row) {
+  const { data, error } = await supabase.from('rewrites').insert({ user_id: userId, ...row }).select('*').single()
+  if (error) logSupabaseError('saveRewrite', error)
+  return { data, error }
+}
+
+// A need's (or the middle's) rewrites, newest first.
+export async function loadRewrites(userId, needId) {
+  if (!userId) return []
+  let q = supabase.from('rewrites').select('id, need_id, pinned_item_ids, body, one_line, created_at').eq('user_id', userId)
+  q = needId ? q.eq('need_id', needId) : q.is('need_id', null)
+  const { data, error } = await q.order('created_at', { ascending: false }).limit(20)
+  if (error) { console.warn('[loadRewrites] not available yet', error.message); return [] }
+  return data || []
+}
+
 // Put a journal row on today (the red dot) or take it off.
 export async function setJournalOnToday(id, on) {
   const { error } = await supabase.from('journal').update({ on_today: !!on }).eq('id', id)

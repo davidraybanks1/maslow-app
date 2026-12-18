@@ -12,17 +12,24 @@ export function lensGlyph(lens) {
   return LENS_GLYPH[lens] || ''
 }
 
-// Where the four places live. Mandala still opens the current needs screen
-// until its own bloom screen is built (phase 4).
+// Where the four places live. A tab owns its paths and anything under them
+// (/mandala/movement is the mandala's).
 export const BLOOM_TABS = [
   { key: 'today', label: 'today', to: '/today', match: ['/today'] },
   { key: 'scroll', label: 'scroll', to: '/scroll', match: ['/scroll', '/log', '/drafts'] },
-  { key: 'mandala', label: 'mandala', to: '/canvas', match: ['/canvas', '/practices'] },
+  { key: 'mandala', label: 'mandala', to: '/mandala', match: ['/mandala', '/canvas', '/practices', '/rewrite'] },
   { key: 'data', label: 'data', to: '/data', match: ['/data'] },
 ]
 
 export function bloomTabFor(pathname) {
-  return BLOOM_TABS.find(t => t.match.includes(pathname))?.key || null
+  return BLOOM_TABS.find(t => t.match.some(m => pathname === m || pathname.startsWith(`${m}/`)))?.key || null
+}
+
+// The screens already rebuilt as The Bloom Scroll: they carry their own frame
+// on a desktop (the old desk strip steps aside) and the bloom ground behind.
+const BLOOM_SCREENS = ['/today', '/scroll', '/capture', '/mandala', '/rewrite']
+export function isBloomPath(pathname) {
+  return BLOOM_SCREENS.some(m => pathname === m || pathname.startsWith(`${m}/`))
 }
 
 // "oct 3" for a date key ("2026-10-03") or a timestamp, lowercase like the rest.
