@@ -23,6 +23,7 @@ export default function MandalaHome({ state, profileMenu, profileMenuRef }) {
   const isDesktop = useIsDesktop()
   const [mandala, setMandala] = useState(() => readMandala(null))
   const [ready, setReady] = useState(true)
+  const [historyOpen, setHistoryOpen] = useState(false)
   const today = todayKey()
   const checked = state.checkins?.[today] || []
 
@@ -95,6 +96,21 @@ export default function MandalaHome({ state, profileMenu, profileMenuRef }) {
       {mandala.middle ? 'rewrite the middle →' : 'write the middle →'}
     </button>
   )
+  // the middles before this one, newest first, with when each was set
+  const history = mandala.history.length > 0 && (
+    <div className={styles.history}>
+      <button type="button" className={styles.historyToggle} aria-expanded={historyOpen} aria-controls="earlier-middles" onClick={() => setHistoryOpen(o => !o)}>
+        earlier middles · {mandala.history.length} {historyOpen ? '▴' : '▾'}
+      </button>
+      {historyOpen && (
+        <ol id="earlier-middles" className={styles.historyList}>
+          {mandala.history.map((h, i) => (
+            <li key={`${h.at}-${i}`}><Label faint>{h.at ? shortDate(h.at) : ''}</Label><span>{h.text}</span></li>
+          ))}
+        </ol>
+      )}
+    </div>
+  )
   const notReady = !ready && <Label faint as="p" className={styles.notReady}>the middle can be saved once the app’s latest update is in place.</Label>
   const changeNeeds = <Link to="/canvas" className={styles.small}>change your needs →</Link>
 
@@ -116,6 +132,7 @@ export default function MandalaHome({ state, profileMenu, profileMenuRef }) {
                 ) : null
               })}
               {benchLine}
+              {history}
               {notReady}
               {writeMiddle}
               {changeNeeds}
@@ -140,6 +157,7 @@ export default function MandalaHome({ state, profileMenu, profileMenuRef }) {
           {grid}
           <Label faint as="p" className={styles.hint}>tap a need to step inside it.</Label>
           {benchLine}
+          {history}
           {notReady}
           {writeMiddle}
           {changeNeeds}
