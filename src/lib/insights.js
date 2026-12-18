@@ -51,6 +51,15 @@ function longestRun(seq, pred) {
   return best
 }
 
+// "32 days against 8. a split this wide turns up by chance about 1 time in 217."
+function chanceLine(node) {
+  const odds = oneIn(node.p)
+  const base = `${node.days} days against ${node.off}.`
+  return odds.startsWith('never')
+    ? `${base} a split this wide would rarely turn up by chance.`
+    : `${base} a split this wide turns up by chance about ${odds.replace(' day in ', ' time in ')}.`
+}
+
 /** Findings: only what the ladder was willing to call significant. */
 function findings(ladder) {
   const out = []
@@ -65,7 +74,7 @@ function findings(ladder) {
       // the same fact, split for the page: the stat is set large, the rest runs under it
       stat: `${node.hi}%`,
       rest: `of your check-ins were good on days you ${did}. on days you didn't, ${node.lo}%.`,
-      basis: `${node.days} days against ${node.off}. a split this wide turns up by chance about ${oneIn(node.p)}.`,
+      basis: chanceLine(node),
       weight: 100 - Math.abs(node.gap || 0),
     })
   })
