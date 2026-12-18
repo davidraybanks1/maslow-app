@@ -14,7 +14,19 @@
  * So: findings come only from the ladder, observations only from counts, and
  * neither is ever phrased as a multiplier — "82% against 52%" is the same fact
  * and much harder to oversell.
+ *
+ * Wording rule (Bloom Scroll): every line DESCRIBES a pattern in the person's
+ * own data. Nothing states or implies a cause ("because", "helps", "puts you
+ * at", "makes"), gives advice, reads as a diagnosis, ranks the person, or says
+ * the app changes how they feel. Each card carries "a pattern, not a cause".
+ *
+ * Minimum sample: nothing is said until there are MIN_DAYS days with a
+ * check-in, and each observation has its own floor on top of that. Below it,
+ * the list is empty: say nothing rather than guess.
  */
+
+export const MIN_DAYS = 14
+export const NOTE = 'a pattern, not a cause'
 
 import { walkLadder, oneIn } from './ladder'
 
@@ -48,11 +60,11 @@ function findings(ladder) {
     out.push({
       id: `finding-${node.kind}-${node.name}`,
       kind: 'finding',
-      text: `${node.hi}% of your check-ins come out good on the days you ${verb} ${node.name} — ${node.lo}% on the days you don't.`,
+      text: `on days you ${verb} ${node.name}, ${node.hi}% of your check-ins were good. on days you didn't, ${node.lo}%.`,
       // the same fact, split for the page: the stat is set large, the rest runs under it
       stat: `${node.hi}%`,
-      rest: `of your check-ins come out good on days you ${verb} ${node.name}. ${node.lo}% on days you don't.`,
-      basis: `${node.days} days against ${node.off}. luck would do this ${oneIn(node.p)}.`,
+      rest: `of your check-ins were good on days you ${verb} ${node.name}. on days you didn't, ${node.lo}%.`,
+      basis: `${node.days} days against ${node.off}. a split this wide turns up by chance about ${oneIn(node.p)}.`,
       weight: 100 - Math.abs(node.gap || 0),
     })
   })
@@ -77,7 +89,7 @@ function observations({ moods, checkins, canvas }) {
   if (slots.length === 3 && slots[2].pct - slots[0].pct >= 12) {
     out.push({
       id: 'obs-daypart', kind: 'obs', weight: 20,
-      text: `Your day climbs. ${slots[0].plural} run ${slots[0].pct}% good, ${slots[1].plural} ${slots[1].pct}%, ${slots[2].plural} ${slots[2].pct}%.`,
+      text: `your check-ins were good more often later in the day: ${slots[0].plural} ${slots[0].pct}%, ${slots[1].plural} ${slots[1].pct}%, ${slots[2].plural} ${slots[2].pct}%.`,
       basis: `${rows} check-ins, sorted by the slot they came from`,
     })
   }
@@ -97,7 +109,7 @@ function observations({ moods, checkins, canvas }) {
     }
     if (knee) out.push({
       id: 'obs-knee', kind: 'obs', weight: 22,
-      text: `${knee.k} is your number. Meeting ${knee.k} needs puts you at ${knee.pct}% good — and the next one adds nothing at all.`,
+      text: `on days you met ${knee.k} or more needs, ${knee.pct}% of your check-ins were good. days with ${knee.k + 1} or more looked about the same.`,
       basis: `${knee.days} of ${sized.length} logged days reached it`,
     })
   }
@@ -105,7 +117,7 @@ function observations({ moods, checkins, canvas }) {
   // hard days, and how hard they actually are
   if (bad > 0 && bad / rows <= 0.08) out.push({
     id: 'obs-bad-rare', kind: 'obs', weight: 26,
-    text: `Bad is rare for you. ${bad} bad check-in${bad === 1 ? '' : 's'} in ${rows}. Your hard days are middling, not dark.`,
+    text: `${bad} of your ${rows} check-ins were bad. the rest were good or fine.`,
     basis: `${pct(good, rows)}% good, ${pct(rows - good - bad, rows)}% fine, ${pct(bad, rows)}% bad`,
   })
 
@@ -116,7 +128,7 @@ function observations({ moods, checkins, canvas }) {
     const best = longestRun(panel, d => d.good === d.rows)
     out.push({
       id: 'obs-floor', kind: 'obs', weight: 24,
-      text: `You have never had ${worst + 1} flat days running. ${flatDays} day${flatDays === 1 ? '' : 's'} had no good check-in in ${flatDays === 1 ? 'it' : 'them'}, and the longest run of those was ${worst}.`,
+      text: `${flatDays} day${flatDays === 1 ? '' : 's'} had no good check-in. the longest run of those was ${worst} day${worst === 1 ? '' : 's'} in a row.`,
       basis: `${panel.length} logged days · longest all-good stretch was ${best}`,
     })
   }
@@ -124,17 +136,56 @@ function observations({ moods, checkins, canvas }) {
   return out
 }
 
+/** Days with at least one mood check-in. */
+export function checkinDays(moods) {
+  return new Set((moods || []).map(m => m?.date_key).filter(Boolean)).size
+}
+
+/**
+ * Per need: on the days the person did something for it (and checked in), how
+ * many days had no bad check-in. A count over their own days, nothing more.
+ * Needs at least NEED_MIN such days; the need with the most days goes first.
+ */
+export const NEED_MIN = 6
+export function needObservations({ moods, checkins, canvas, needName = id => id, words = { good: 'good', mid: 'fine' } }) {
+  const byDay = new Map()
+  for (const m of moods || []) {
+    if (!m?.date_key) continue
+    const r = byDay.get(m.date_key) || { bad: 0, n: 0 }
+    r.n++
+    if (m.mood === 'bad') r.bad++
+    byDay.set(m.date_key, r)
+  }
+  const out = []
+  for (const id of Object.keys(canvas || {}).filter(k => canvas[k])) {
+    const days = [...byDay.keys()].filter(dk => (checkins?.[dk] || []).some(e => e.need_id === id))
+    if (days.length < NEED_MIN) continue
+    const calm = days.filter(dk => byDay.get(dk).bad === 0).length
+    out.push({
+      id: `obs-need-${id}`, kind: 'obs', weight: 10 + (days.length - calm) / days.length,
+      need: id,
+      stat: `${calm} of ${days.length}`,
+      rest: `days you did something for ${needName(id)}, you checked in ${words.good} or ${words.mid} all day.`,
+      text: `on ${calm} of the ${days.length} days you did something for ${needName(id)}, you checked in ${words.good} or ${words.mid} all day.`,
+      basis: `from ${days.length} ${needName(id)} days and ${days.reduce((s, dk) => s + byDay.get(dk).n, 0)} check-ins`,
+    })
+  }
+  return out.sort((a, b) => a.weight - b.weight)
+}
+
 /**
  * @returns [{ id, kind: 'finding' | 'obs', text, basis, stat?, rest? }] — findings first.
+ * Empty until there are MIN_DAYS days with a check-in.
  */
-export function buildInsights({ ladder, moods, checkins, canvas }) {
+export function buildInsights({ ladder, moods, checkins, canvas, needName, words }) {
+  if (checkinDays(moods) < MIN_DAYS) return []
   const f = findings(ladder)
-  const o = observations({ moods, checkins, canvas })
+  const o = [...needObservations({ moods, checkins, canvas, needName, words }).slice(0, 2), ...observations({ moods, checkins, canvas })]
   const rank = x => (x.kind === 'finding' ? 0 : 1)
   return [...f, ...o].sort((a, b) => rank(a) - rank(b) || a.weight - b.weight)
 }
 
 export const INSIGHT_KIND = {
   finding: { label: 'finding', note: 'survived a correction for everything it was compared against' },
-  obs: { label: 'observation', note: 'a count — it claims nothing beyond arithmetic' },
+  obs: { label: 'observation', note: 'a count. it claims nothing beyond arithmetic' },
 }
