@@ -1,6 +1,7 @@
-// The onboarding picture deck: one entry per picture, in the order they are
-// dealt. Edit the deck here, nowhere else.
+// The onboarding deck: photos, with a text card (a note to self) about every
+// third card, in the order they are dealt. Edit the deck here, nowhere else.
 //
+// A photo card:
 //   id           stable id; it is what users.onboarding_picks records, so never
 //                reuse one for a different picture
 //   file         the picture, under public/ (e.g. '/onboarding/walk.jpg'), or
@@ -14,15 +15,26 @@
 //                release build fails while any entry still has one:
 //                RELEASE=1 npm run build (scripts/check-swipe-deck.mjs).
 //
+// A text card (kind: 'text') has no file and no credit:
+//   id      stable, as above
+//   kind    'text'
+//   need    the need it points to, as a photo's does
+//   field   the card's colour: 'white' | 'pink' | 'blue'
+//   parts   the words, in their original capitals (shown lowercase):
+//             'plain text'
+//             { t, mark: 'underline' | 'marker' | 'box' }  a highlighted phrase
+//             { t, chip: 'red' | 'ink' }                   a mono chip on its own line
+// Grouping, the follow-up and the cap treat a text card like a photo of its need.
+//
 // The pictures are free Unsplash photos (Unsplash licence), cropped 4:5 at
 // 1200x1500, in public/onboarding/{id}.jpg.
 //
 // No picture is a test of anything: the deck is a place to start, and every
 // pick can be moved afterwards.
 
-export const DECK_VERSION = 'unsplash-1'
+export const DECK_VERSION = 'unsplash-2'
 
-export const SWIPE_DECK = [
+const PHOTOS = [
   { id: 'walk',        file: '/onboarding/walk.jpg', need: 'movement',   caption: 'a long walk with no destination', credit: { name: 'Courtney Smith', url: 'https://unsplash.com/photos/9D_DcELaSoc' } },
   { id: 'dinner',      file: '/onboarding/dinner.jpg', need: 'nutrition',  caption: 'cooking a real dinner from scratch', credit: { name: 'Yuya Yoshioka', url: 'https://unsplash.com/photos/unteFHaWL2Q' } },
   { id: 'table',       file: '/onboarding/table.jpg', need: 'community',  caption: 'a table full of friends', credit: { name: 'Frankie Cordoba', url: 'https://unsplash.com/photos/Y8gXPB8Mq98' } },
@@ -49,7 +61,45 @@ export const SWIPE_DECK = [
   { id: 'ticket',      file: '/onboarding/ticket.jpg', need: 'thrill',     caption: 'a ticket somewhere you have never been', credit: { name: 'Briana Tozour', url: 'https://unsplash.com/photos/rUXh5USKfUQ' } },
 ]
 
-// Entries still drawn as placeholders. Must be empty in a release.
+const TEXT_CARDS = [
+  { id: 'note-1', kind: 'text', need: 'reflection', field: 'white', parts: ['If you feel like you’re doing too much, chances are you’re ', { t: 'not doing enough of what matters.', mark: 'underline' }] },
+  { id: 'note-2', kind: 'text', need: 'reflection', field: 'blue', parts: ['Anxiety is just ', { t: 'meaning', mark: 'marker' }, ' before you understand it.'] },
+  { id: 'note-3', kind: 'text', need: 'thrill', field: 'pink', parts: ['Everything you want is on the other side of ', { t: 'discomfort.', mark: 'box' }] },
+  { id: 'note-4', kind: 'text', need: 'money', field: 'white', parts: ['Don’t downgrade your aspirations to match your reality.', { t: 'Upgrade your beliefs to match your vision.', chip: 'red' }] },
+  { id: 'note-5', kind: 'text', need: 'thrill', field: 'blue', parts: ['You can ', { t: 'start', mark: 'marker' }, ' before you feel ready.'] },
+  { id: 'note-6', kind: 'text', need: 'rest', field: 'pink', parts: [{ t: 'Slower', mark: 'underline' }, ' is not the same as behind.'] },
+  { id: 'note-7', kind: 'text', need: 'rest', field: 'white', parts: ['Rest is part of the ', { t: 'work.', mark: 'box' }] },
+  { id: 'note-8', kind: 'text', need: 'money', field: 'blue', parts: [{ t: 'Small and done', mark: 'marker' }, ' beats perfect and waiting.'] },
+  { id: 'note-9', kind: 'text', need: 'dwelling', field: 'pink', parts: [{ t: 'Enough', mark: 'underline' }, ' is a place you can stand.'] },
+  { id: 'note-10', kind: 'text', need: 'intimacy', field: 'white', parts: ['Ask for the thing.', { t: 'A no is still an answer.', chip: 'ink' }] },
+  { id: 'note-11', kind: 'text', need: 'reflection', field: 'blue', parts: ['Keep ', { t: 'one promise', mark: 'marker' }, ' to yourself today, even a small one.'] },
+  { id: 'note-12', kind: 'text', need: 'rest', field: 'pink', parts: ['Tired is ', { t: 'not the same', mark: 'underline' }, ' as failing.'] },
+]
+
+// Two photos, then a text card, and so on; whatever is left over goes last.
+export function interleave(photos, texts, every = 3) {
+  const out = []
+  let t = 0
+  photos.forEach((p, i) => {
+    out.push(p)
+    if ((i + 1) % (every - 1) === 0 && t < texts.length) out.push(texts[t++])
+  })
+  return out.concat(texts.slice(t))
+}
+
+export const SWIPE_DECK = interleave(PHOTOS, TEXT_CARDS)
+
+export const isTextCard = card => card?.kind === 'text'
+
+// A text card's words as one line (chips included), for screen readers and
+// the follow-up's caption.
+export function cardText(card) {
+  if (!isTextCard(card)) return card?.caption || ''
+  return (card.parts || []).map(p => (typeof p === 'string' ? p : p.t)).join(' ').replace(/\s+/g, ' ').trim()
+}
+
+// Photo cards still drawn as placeholders. Must be empty in a release. A text
+// card has no file by design, so it is never one.
 export function deckPlaceholders(deck = SWIPE_DECK) {
-  return deck.filter(c => c.placeholder || !c.file).map(c => c.id)
+  return deck.filter(c => !isTextCard(c) && (c.placeholder || !c.file)).map(c => c.id)
 }

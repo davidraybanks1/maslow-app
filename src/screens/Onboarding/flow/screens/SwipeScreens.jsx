@@ -5,6 +5,8 @@ import { ZONE_SHORT, NEED_BY_ID } from '../data'
 import { RING_CELL, MIDDLE_CELL } from '../../../../lib/mandala'
 import { needsToAsk, answerForNeed, DEFAULT_MODE } from '../swipe'
 import { hapticTick } from '../../../../lib/native'
+import TextCard from '../TextCard'
+import { isTextCard, cardText } from '../swipeDeck'
 
 // The picture deck (design/bloom-scroll/screens/phone-onboarding-swipe.html):
 // a start screen, the deck with its one quick follow-up, and the first
@@ -33,7 +35,12 @@ function listWords(words) {
 // A picture from the deck. Until David supplies the licensed pictures each is
 // a gradient that says "placeholder" on it (a release build refuses to ship
 // one: scripts/check-swipe-deck.mjs).
-function Picture({ card, className = '' }) {
+// A text card (a note to self) is drawn as text on its field, not a picture.
+function Picture({ card, className = '', stamped = false }) {
+  if (isTextCard(card)) {
+    const thumb = className.includes(styles.thumb)
+    return <div className={`${styles.picture} ${styles.textPicture} ${className}`}><TextCard card={card} thumb={thumb} quiet={stamped} /></div>
+  }
   if (card.file && !card.placeholder) {
     return <img className={`${styles.picture} ${className}`} src={card.file} alt={card.caption} draggable={false} />
   }
@@ -51,7 +58,7 @@ export function SwipeStart({ onStart, onList }) {
       <BloomMark size={20} />
       <Headline size={92} className={styles.startHead}>what<br />feels<br />like me</Headline>
       <p className={styles.lede}>
-        a quick way to find a place to start. swipe right on pictures that feel like something you need.
+        a quick way to find a place to start. swipe right on pictures and notes that feel like something you need.
         swipe left if it’s not right now. there are no wrong answers, and you can stop whenever you like.
       </p>
       <div className={styles.meta}>
@@ -150,7 +157,7 @@ export function SwipeDeck({ deck, cards, onCards, onDone, onSkip }) {
     else onDone(cards)
   }
 
-  // Arrow keys: left "not now", right "that's me"; on a follow-up, right moves on.
+  // Arrow keys: left "not now", right "that's me" ("for me" on a text card); on a follow-up, right moves on.
   useEffect(() => {
     function onKey(e) {
       if (e.defaultPrevented || e.altKey || e.metaKey || e.ctrlKey) return
@@ -196,7 +203,7 @@ export function SwipeDeck({ deck, cards, onCards, onDone, onSkip }) {
     </div>
   )
   const bar = (
-    <div className={styles.bar} role="progressbar" aria-label="pictures" aria-valuemin={0} aria-valuemax={total} aria-valuenow={cards.length} aria-valuetext={`${cards.length} of ${total} pictures`}>
+    <div className={styles.bar} role="progressbar" aria-label="cards" aria-valuemin={0} aria-valuemax={total} aria-valuenow={cards.length} aria-valuetext={`${cards.length} of ${total} cards`}>
       <i style={{ width: `${(cards.length / total) * 100}%` }} />
     </div>
   )
@@ -212,7 +219,7 @@ export function SwipeDeck({ deck, cards, onCards, onDone, onSkip }) {
         {subject && (
           <div className={styles.askHead}>
             <Picture card={subject} className={styles.thumb} />
-            <p className={styles.askCaption}>{subject.caption}</p>
+            <p className={styles.askCaption}>{cardText(subject)}</p>
           </div>
         )}
         <h2 className={styles.askTitle}>
@@ -241,7 +248,7 @@ export function SwipeDeck({ deck, cards, onCards, onDone, onSkip }) {
         </div>
         <div className={styles.foot}>
           <button type="button" className={styles.primary} onClick={nextFromAsk}>
-            {lastOne ? 'see my mandala →' : phase === 'ask' ? 'next picture →' : 'next →'}
+            {lastOne ? 'see my mandala →' : phase === 'ask' ? (isTextCard(deck[cards.length]) ? 'next card →' : 'next picture →') : 'next →'}
           </button>
           <div className={styles.footRow}>
             {phase === 'ask'
@@ -259,6 +266,7 @@ export function SwipeDeck({ deck, cards, onCards, onDone, onSkip }) {
   }
 
   if (!card) return null
+  const text = isTextCard(card)
   const lean = fly === 'yes' ? 1 : fly === 'no' ? -1 : Math.max(-1, Math.min(1, dx / SWIPE_AT))
   const transform = fly
     ? `translateX(${fly === 'yes' ? 130 : -130}%) rotate(${fly === 'yes' ? 14 : -14}deg)`
@@ -279,17 +287,17 @@ export function SwipeDeck({ deck, cards, onCards, onDone, onSkip }) {
           onPointerMove={onMove}
           onPointerUp={onUp}
           onPointerCancel={onUp}
-          aria-label={`${cards.length + 1} of ${total}: ${card.caption}`}
+          aria-label={`${cards.length + 1} of ${total}: ${cardText(card)}`}
         >
-          <Picture card={card} />
-          {lean > 0.3 && <span className={`${styles.stamp} ${styles.stampYes}`} aria-hidden="true">that’s me</span>}
+          <Picture card={card} stamped={lean > 0.3} />
+          {lean > 0.3 && <span className={`${styles.stamp} ${styles.stampYes}`} aria-hidden="true">{text ? 'for me' : 'that’s me'}</span>}
           {lean < -0.3 && <span className={`${styles.stamp} ${styles.stampNo}`} aria-hidden="true">not now</span>}
         </div>
-        <p className={styles.caption} aria-live="polite">{card.caption}</p>
+        {text ? <p className={styles.srOnly} aria-live="polite">{cardText(card)}</p> : <p className={styles.caption} aria-live="polite">{card.caption}</p>}
       </div>
       <div className={styles.choices}>
         <button type="button" className={styles.notNow} onClick={() => decide('no')}>← not now</button>
-        <button type="button" className={styles.thatsMe} onClick={() => decide('yes')}>that’s me →</button>
+        <button type="button" className={styles.thatsMe} onClick={() => decide('yes')}>{text ? 'for me →' : 'that’s me →'}</button>
       </div>
       <div className={styles.footRow}>
         {cards.length > 0
@@ -307,7 +315,7 @@ export function SwipeResult({ group, total, onLooksRight, onChange }) {
   const cells = Array.from({ length: 9 }, () => null)
   group.ring.forEach((r, i) => { cells[RING_CELL[i]] = r })
   const unpicked = group.ring.filter(r => !group.picked.includes(r.id)).map(r => r.id)
-  const from = group.seen < total ? `from ${group.seen} of ${total} pictures` : `from ${total} pictures`
+  const from = group.seen < total ? `from ${group.seen} of ${total} cards` : `from ${total} cards`
   const said = group.yes
     ? `${from}, you said yes to ${group.yes}, across ${group.needs} ${group.needs === 1 ? 'need' : 'needs'}.`
     : `${from}, you didn’t say yes to any yet.`

@@ -185,6 +185,10 @@ button { touch-action: manipulation; }
   --bloom-label:     12px;
   --bloom-track-head: -.055em;
   --bloom-track-label: .05em;
+  /* the onboarding deck's text cards (notes to self): their three fields */
+  --bloom-field-white: #FFFFFF;
+  --bloom-field-pink:  #F4C4D0;
+  --bloom-field-blue:  #B4D0EA;
 
   /* ── Loam 2b "Cover" design tokens ───────────────────────── */
   --loam-paper:    #EFEAE0;

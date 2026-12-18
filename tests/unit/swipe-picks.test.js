@@ -4,7 +4,11 @@ import {
   groupPicks, picksPayload, answerForNeed, DEFAULT_MODE, UNPICKED_MANDATORY_MODE,
 } from '../../src/screens/Onboarding/flow/swipe'
 import { FLOW_NEEDS, ZONES, settleRanks, recommendationFrom } from '../../src/screens/Onboarding/flow/data'
-import { SWIPE_DECK, deckPlaceholders } from '../../src/screens/Onboarding/flow/swipeDeck'
+import { SWIPE_DECK, DECK_VERSION, deckPlaceholders, isTextCard, cardText, interleave } from '../../src/screens/Onboarding/flow/swipeDeck'
+import { lengthOf } from '../../src/screens/Onboarding/flow/TextCard'
+
+const PHOTOS = SWIPE_DECK.filter(c => !isTextCard(c))
+const TEXTS = SWIPE_DECK.filter(isTextCard)
 
 const yes = (need, mode = null, id = need) => ({ id, need, said: 'yes', mode })
 const no = (need, id = need) => ({ id, need, said: 'no', mode: null })
@@ -172,12 +176,12 @@ describe('asking again, and what is stored', () => {
 })
 
 describe('the picture deck', () => {
-  it('has about two dozen pictures with unique ids, a real need and a one-line caption', () => {
-    expect(SWIPE_DECK.length).toBeGreaterThanOrEqual(20)
-    expect(SWIPE_DECK.length).toBeLessThanOrEqual(30)
+  it('has about two dozen photos with unique ids, a real need and a one-line caption', () => {
+    expect(PHOTOS.length).toBeGreaterThanOrEqual(20)
+    expect(PHOTOS.length).toBeLessThanOrEqual(30)
     expect(new Set(SWIPE_DECK.map(c => c.id)).size).toBe(SWIPE_DECK.length)
     const needs = FLOW_NEEDS.map(n => n.id)
-    for (const c of SWIPE_DECK) {
+    for (const c of PHOTOS) {
       expect(needs).toContain(c.need)
       expect(c.caption).toMatch(/^[^\n]{3,60}$/)
       expect(c.file || c.placeholder).toBeTruthy()
@@ -189,7 +193,9 @@ describe('the picture deck', () => {
   })
 
   it('says nothing about true needs or anxiety', () => {
-    for (const c of SWIPE_DECK) expect(c.caption).not.toMatch(/true need|anxi|cure|heal|treat/i)
+    for (const c of PHOTOS) expect(c.caption).not.toMatch(/true need|anxi|cure|heal|treat/i)
+    // a note may name a feeling, but never claims the app changes it
+    for (const c of TEXTS) expect(cardText(c)).not.toMatch(/true need|cure|heal|treat|reduce|relieve/i)
   })
 
   // A person must never see a placeholder in a release build. RELEASE=1 makes
@@ -215,5 +221,75 @@ describe('the deck’s pictures and credits', () => {
   it('the release check still catches a placeholder or a missing file', () => {
     expect(deckPlaceholders([{ id: 'a', file: '/onboarding/a.jpg' }, { id: 'b', file: null, placeholder: 'linear-gradient(#000, #fff)' }, { id: 'c', file: null }])).toEqual(['b', 'c'])
     expect(deckPlaceholders([{ id: 'a', file: '/onboarding/a.jpg' }])).toEqual([])
+  })
+})
+
+describe('text cards', () => {
+  it('there are twelve, each naming a valid need, a field and its words', () => {
+    expect(TEXTS).toHaveLength(12)
+    const needs = FLOW_NEEDS.map(n => n.id)
+    for (const c of TEXTS) {
+      expect(needs).toContain(c.need)
+      expect(['white', 'pink', 'blue']).toContain(c.field)
+      expect(c.file).toBeUndefined()
+      expect(c.credit).toBeUndefined()
+      expect(c.parts.length).toBeGreaterThan(0)
+      for (const p of c.parts) {
+        if (typeof p === 'string') continue
+        expect(p.t).toBeTruthy()
+        if (p.chip) expect(['red', 'ink']).toContain(p.chip)
+        else expect(['underline', 'marker', 'box']).toContain(p.mark)
+      }
+    }
+  })
+
+  it('keeps the original capitals in the manifest (lowercase is only how they show)', () => {
+    expect(cardText(TEXTS.find(c => c.id === 'note-4'))).toBe('Don’t downgrade your aspirations to match your reality. Upgrade your beliefs to match your vision.')
+  })
+
+  it('sizes the words by length', () => {
+    expect(lengthOf(TEXTS.find(c => c.id === 'note-7'))).toBe('short')
+    expect(lengthOf(TEXTS.find(c => c.id === 'note-1'))).toBe('long')
+  })
+
+  it('come about every third card', () => {
+    expect(SWIPE_DECK.map(c => (isTextCard(c) ? 'T' : 'p')).join('')).toBe('ppT'.repeat(12))
+    expect(interleave(['a', 'b', 'c'], ['X', 'Y'])).toEqual(['a', 'b', 'X', 'c', 'Y'])
+  })
+
+  it('the deck version moved on', () => {
+    expect(DECK_VERSION).toBe('unsplash-2')
+  })
+
+  it('group like a photo of their need', () => {
+    const g = groupPicks([
+      { id: 'note-3', need: 'thrill', said: 'yes', mode: 'exploration' },
+      { id: 'summit', need: 'thrill', said: 'yes', mode: 'exploration' },
+      { id: 'note-9', need: 'dwelling', said: 'yes', mode: null },
+      { id: 'note-2', need: 'reflection', said: 'no', mode: null },
+    ])
+    expect(g.ring).toContainEqual({ id: 'thrill', mode: 'exploration' })
+    expect(g.ring).toContainEqual({ id: 'dwelling', mode: DEFAULT_MODE })
+    expect(g).toMatchObject({ seen: 4, yes: 3, needs: 2 })
+    expect(needsToAsk([{ id: 'note-9', need: 'dwelling', said: 'yes', mode: null }])).toEqual(['dwelling'])
+  })
+
+  it('still respect the cap of eight with the whole deck said yes to', () => {
+    const cards = SWIPE_DECK.map(c => ({ id: c.id, need: c.need, said: 'yes', mode: 'appreciation' }))
+    const placed = placedFromPicks(cards)
+    const inModes = ['exploration', 'appreciation', 'nourishment', 'survival'].reduce((n, k) => n + placed[k].length, 0)
+    expect(inModes).toBe(8)
+    expect(settleRanks(placed).zone).toBe(null)
+    expect(groupPicks(cards).seen).toBe(36)
+  })
+
+  it('are stored by id alone, in the same shape', () => {
+    const p = picksPayload([{ id: 'note-6', need: 'rest', said: 'yes', mode: 'nourishment' }], { deck: DECK_VERSION, outcome: 'looks_right', at: 'x' })
+    expect(p.cards).toEqual([{ id: 'note-6', need: 'rest', said: 'yes', mode: 'nourishment' }])
+  })
+
+  it('are never counted as placeholders, so the release check passes with them', () => {
+    expect(deckPlaceholders()).toEqual([])
+    expect(deckPlaceholders([...TEXTS, { id: 'x', file: null, placeholder: 'linear-gradient(#000,#fff)' }])).toEqual(['x'])
   })
 })

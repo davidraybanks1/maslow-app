@@ -1,4 +1,5 @@
-import { SWIPE_DECK, DECK_VERSION, deckPlaceholders } from './Onboarding/flow/swipeDeck'
+import { SWIPE_DECK, DECK_VERSION, deckPlaceholders, isTextCard, cardText } from './Onboarding/flow/swipeDeck'
+import TextCard from './Onboarding/flow/TextCard'
 import { ImageWithOverlay, Label } from '../components/bloom/index.jsx'
 import styles from './DeckPreview.module.css'
 
@@ -22,7 +23,7 @@ function around(t, pad = 0.015) {
   return { x: Math.max(0, t.x - pad), y: Math.max(0, t.y - pad / 1.25), w: w + pad * 2, h: h + (pad * 2) / 1.25 }
 }
 
-// One sample line per card, in deck order. mark: a mark drawn around the words.
+// One sample line per photo, in the photos' order (text cards have none). mark: a mark drawn around the words.
 const SAMPLES = [
   { text: 'no destination.', x: 0.07, y: 0.07 },
   { text: 'from scratch. slow on purpose.', x: 0.07, y: 0.7 },
@@ -62,25 +63,30 @@ function overlayFor(sample) {
 
 export default function DeckPreview() {
   const left = deckPlaceholders()
+  const photos = SWIPE_DECK.filter(c => !isTextCard(c))
+  const texts = SWIPE_DECK.length - photos.length
   return (
     <div className={styles.root}>
       <header className={styles.head}>
         <h1 className={styles.title}>onboarding deck</h1>
-        <Label faint>dev only · {SWIPE_DECK.length} cards · deck {DECK_VERSION} · {left.length ? `${left.length} placeholders` : 'no placeholders'} · sample overlays, not stored</Label>
+        <Label faint>dev only · {SWIPE_DECK.length} cards ({photos.length} photos, {texts} notes) · deck {DECK_VERSION} · {left.length ? `${left.length} placeholders` : 'no placeholders'} · sample overlays, not stored</Label>
       </header>
       <ol className={styles.grid}>
         {SWIPE_DECK.map((card, i) => {
-          const sample = SAMPLES[i]
+          const text = isTextCard(card)
+          const sample = text ? null : SAMPLES[photos.indexOf(card)]
           return (
             <li key={card.id} className={styles.card}>
               <div className={styles.pic}>
-                {card.file && !card.placeholder
+                {text
+                  ? <TextCard card={card} />
+                  : card.file && !card.placeholder
                   ? <ImageWithOverlay src={card.file} overlay={sample ? overlayFor(sample) : null} alt={card.caption} fit="cover" />
                   : <div className={styles.placeholder} style={{ background: card.placeholder }}><Label>placeholder</Label></div>}
               </div>
-              <p className={styles.caption}>{card.caption}</p>
+              <p className={`${styles.caption} ${text ? styles.lower : ''}`}>{text ? cardText(card) : card.caption}</p>
               <div className={styles.meta}>
-                <Label faint>{i + 1} · {card.id} · {card.need}</Label>
+                <Label faint>{i + 1} · {card.id} · {card.need}{text ? ` · ${card.field}` : ''}</Label>
                 {card.credit && <a className={styles.credit} href={card.credit.url} target="_blank" rel="noreferrer">{card.credit.name}</a>}
               </div>
             </li>
