@@ -164,7 +164,7 @@
 }
 
 .mode:focus-visible, .close:focus-visible, .add:focus-visible, .today:focus-visible, .save:focus-visible,
-.textBtn:focus-visible, .pick:focus-visible, .back:focus-visible, .rooms:focus-visible, .text:focus-visible {
+.textBtn:focus-visible, .pick:focus-visible, .back:focus-visible, .text:focus-visible {
   outline: 2px solid var(--bloom-ink);
   outline-offset: 2px;
 }
@@ -175,7 +175,7 @@
 .about { margin: 8px 0 18px; display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; font: 500 14px/1.3 var(--bloom-font); }
 .about dt { font-weight: 600; }
 .about dd { margin: 0; opacity: .7; }
-.back, .rooms {
+.back {
   display: inline-block;
   margin-top: 16px;
   font: 400 var(--bloom-label)/1.4 var(--bloom-mono);
@@ -195,6 +195,6 @@
 .earlierHead { margin: 0 0 6px; font-weight: 400; }
 .earlierRow { display: flex; justify-content: space-between; gap: 14px; padding: 10px 0; border-top: var(--bloom-rule-row); }
 .earlierText { font: 500 15px/1.3 var(--bloom-font); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.rooms { margin-top: 28px; }
 .roomsBtn { margin-top: 14px; padding: 4px 0; border: 0; background: none; font: 400 var(--bloom-label)/1.4 var(--bloom-mono); letter-spacing: var(--bloom-track-label); text-transform: uppercase; color: var(--bloom-ink); opacity: .6; cursor: pointer; text-align: left; }
 .roomsBtn:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset: 2px; }
+.roomsBtn.roomsPage { margin-top: 28px; } /* on the desktop page, set apart from what's above */

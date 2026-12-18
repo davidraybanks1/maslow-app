@@ -52,6 +52,9 @@ const KIND_WORD = { entry: 'free write', photo: 'photo', screenshot: 'screenshot
    chose: the app never opens the page.
      variant  'sheet' (phone: full sheet from "+ write") | 'page' (desktop) */
 export default function BloomWrite({ state, variant = 'sheet', onClose, profileAccount }) {
+  // The writing rooms (three truths, tension...) open as the overlay App
+  // renders for `maslow:open-shapes`, from the phone sheet and the desktop page.
+  const openRooms = () => { onClose?.(); window.dispatchEvent(new CustomEvent('maslow:open-shapes', { detail: {} })) }
   const navigate = useNavigate()
   const [draft, setDraft] = useState(readDraft)
   const [saving, setSaving] = useState(false)
@@ -314,7 +317,7 @@ export default function BloomWrite({ state, variant = 'sheet', onClose, profileA
                 ))}
               </section>
             )}
-            <Link to="/write" className={styles.rooms}>the writing rooms are on the old writing page →</Link>
+            <button type="button" className={`${styles.roomsBtn} ${styles.roomsPage}`} onClick={openRooms}>the writing rooms →</button>
           </div>
         </BloomDesk>
         {fileInput}
@@ -341,7 +344,7 @@ export default function BloomWrite({ state, variant = 'sheet', onClose, profileA
           {saveButton}
           {note}
           {/* the writing rooms (three truths, tension...) still open as before */}
-          <button type="button" className={styles.roomsBtn} onClick={() => { onClose?.(); window.dispatchEvent(new CustomEvent('maslow:open-shapes', { detail: {} })) }}>the writing rooms →</button>
+          <button type="button" className={styles.roomsBtn} onClick={openRooms}>the writing rooms →</button>
         </div>
       </div>
       {fileInput}
