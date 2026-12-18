@@ -1,0 +1,23 @@
+/* A picture with its text and marks as a layer (phone-text-on-images.html,
+   phone-highlight.html). */
+.wrap { position: relative; overflow: hidden; width: 100%; height: 100%; }
+.cover { position: absolute; inset: 0; }
+.img { position: absolute; display: block; max-width: none; object-fit: fill; }
+.layer { position: absolute; }
+.drawn { position: absolute; inset: 0; pointer-events: none; }
+
+.text {
+  position: absolute;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--bloom-font);
+}
+.headline { font-weight: 800; line-height: .92; letter-spacing: -.05em; }
+.note { font-weight: 500; line-height: 1.2; letter-spacing: -.01em; }
+.label { font-family: var(--bloom-mono); font-weight: 500; line-height: 1.25; letter-spacing: .05em; text-transform: uppercase; }
+
+.marker { position: absolute; background: rgba(255, 59, 20, .34); mix-blend-mode: multiply; }
+.inkMarker { background: rgba(12, 12, 16, .28); }
+.underline { position: absolute; transform: translateY(-100%); }
+.box { position: absolute; border-style: solid; box-sizing: border-box; }
+.spot { position: absolute; inset: 0; width: 100%; height: 100%; }

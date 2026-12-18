@@ -1086,7 +1086,7 @@ export async function loadKeptForToday(userId) {
   if (!userId) return []
   const { data, error } = await supabase
     .from('journal')
-    .select('id, date_key, entry, slot, need_id, image_url, quoted_text, quoted_date, created_at, mood_band, mood_feeling, shape, kind, lens, on_today, link_url, link_title')
+    .select('id, date_key, entry, slot, need_id, image_url, quoted_text, quoted_date, created_at, mood_band, mood_feeling, shape, kind, lens, on_today, link_url, link_title, overlay')
     .eq('user_id', userId)
     .eq('on_today', true)
     .order('created_at', { ascending: false })
@@ -1104,7 +1104,7 @@ export async function loadScroll(userId) {
   if (!userId) return { rows: [], bloom: false }
   const full = await supabase
     .from('journal')
-    .select(`${SCROLL_BASE}, kind, lens, on_today, link_url, link_title`)
+    .select(`${SCROLL_BASE}, kind, lens, on_today, link_url, link_title, overlay`)
     .eq('user_id', userId)
     .order('created_at', { ascending: false })
   if (!full.error) return { rows: full.data || [], bloom: true }
@@ -1120,8 +1120,9 @@ export async function loadScroll(userId) {
 // One captured thing, edited from the scroll: its words (or a link's own
 // line), lens, need and "today" dot, in one write. undefined leaves a field
 // alone; null clears it.
-export async function updateScrollItem(id, { text, linkTitle, lens, needId, onToday }) {
+export async function updateScrollItem(id, { text, linkTitle, lens, needId, onToday, overlay }) {
   const updates = {}
+  if (overlay !== undefined)   updates.overlay    = overlay // text and marks only; image_url is never written
   if (text !== undefined)      updates.entry      = text
   if (linkTitle !== undefined) updates.link_title = linkTitle
   if (lens !== undefined)      updates.lens       = lens

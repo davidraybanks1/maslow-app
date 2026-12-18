@@ -5,7 +5,9 @@ import { tileKind } from '../../lib/todayBloom'
 import { scrollChanges, applyChanges } from '../../lib/scroll'
 import { formatClock } from '../../lib/formatTime'
 import { updateScrollItem, deleteJournalEntry } from '../../lib/store'
-import SignedImg from '../../components/SignedImg'
+import ImageWithOverlay from '../../components/bloom/ImageWithOverlay'
+import OverlayEditor from '../../components/bloom/OverlayEditor'
+import { hasOverlay } from '../../lib/overlay'
 import { Chip, Label } from '../../components/bloom/index.jsx'
 import styles from './Scroll.module.css'
 
@@ -23,6 +25,9 @@ export default function ScrollDetail({ row, state, bloom, onSaved, onDeleted, on
   const [lens, setLens] = useState(row.lens || '')
   const [needId, setNeedId] = useState(row.need_id || '')
   const [onToday, setOnToday] = useState(!!row.on_today)
+  const [overlay, setOverlay] = useState(row.overlay || null)
+  const [showOriginal, setShowOriginal] = useState(false)
+  const [editing, setEditing] = useState(null) // 'text' | 'highlight' | null
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -44,7 +49,7 @@ export default function ScrollDetail({ row, state, bloom, onSaved, onDeleted, on
       text, lens,
       needId,
       ...(kind === 'link' || kind === 'quote' ? { linkTitle } : {}),
-      ...(bloom ? { onToday } : {}),
+      ...(bloom ? { onToday, overlay } : {}),
     })
     if (!bloom) { delete changes.lens; delete changes.linkTitle }
     if (!Object.keys(changes).length) { onClose(); return }
@@ -68,7 +73,7 @@ export default function ScrollDetail({ row, state, bloom, onSaved, onDeleted, on
   }
 
   function onKeyDown(e) {
-    if (e.key === 'Escape') { e.stopPropagation(); onClose() }
+    if (e.key === 'Escape') { if (editing) return; e.stopPropagation(); onClose() }
     else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); save() }
   }
 
@@ -82,7 +87,22 @@ export default function ScrollDetail({ row, state, bloom, onSaved, onDeleted, on
           <button type="button" className={styles.close} onClick={onClose} aria-label="close">✕</button>
         </div>
 
-        {row.image_url && <SignedImg src={row.image_url} alt="" className={styles.sheetImg} />}
+        {row.image_url && (
+          <div className={styles.picture}>
+            <div className={styles.sheetImg}>
+              <ImageWithOverlay src={row.image_url} overlay={overlay} show={!showOriginal} fit="contain" alt={kind === 'photo' ? `${row.kind === 'screenshot' ? 'screenshot' : 'photo'}` : 'preview image'} />
+            </div>
+            {bloom && kind === 'photo' && (
+              <div className={styles.pictureActions}>
+                <button type="button" className={styles.deleteBtn} onClick={() => setEditing('text')}>edit text</button>
+                <button type="button" className={styles.deleteBtn} onClick={() => setEditing('highlight')}>edit marks</button>
+                {hasOverlay(overlay) && (
+                  <button type="button" className={styles.deleteBtn} aria-pressed={showOriginal} onClick={() => setShowOriginal(v => !v)}>{showOriginal ? 'show text and marks' : 'show original'}</button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
         {row.quoted_text && <blockquote className={styles.sheetQuote}>{row.quoted_text}</blockquote>}
 
         {kind === 'link' ? (
@@ -134,6 +154,16 @@ export default function ScrollDetail({ row, state, bloom, onSaved, onDeleted, on
         )}
 
         {error && <p className={styles.error} role="alert">{error}</p>}
+        {editing && (
+          <OverlayEditor
+            src={row.image_url}
+            kind={row.kind === 'screenshot' ? 'screenshot' : 'photo'}
+            overlay={overlay}
+            tab={editing}
+            onDone={o => { setOverlay(o); setShowOriginal(false); setEditing(null) }}
+            onCancel={() => setEditing(null)}
+          />
+        )}
 
         <div className={styles.sheetFoot}>
           <button type="button" className={`${styles.deleteBtn} ${confirmDelete ? styles.deleteSure : ''}`} onClick={remove} disabled={busy}>

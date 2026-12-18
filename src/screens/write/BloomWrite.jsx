@@ -9,6 +9,9 @@ import { todayKey, addCapture, uploadNoteImage, loadJournalEntries } from '../..
 import { capturePayload, canSave, emptyDraft, restoreDraft, draftIsEmpty } from '../../lib/capture'
 import { tileKind, tileText } from '../../lib/todayBloom'
 import SignedImg from '../../components/SignedImg'
+import ImageWithOverlay from '../../components/bloom/ImageWithOverlay'
+import OverlayEditor from '../../components/bloom/OverlayEditor'
+import { hasOverlay } from '../../lib/overlay'
 import { BloomDesk, BloomMark, Headline, Label, Chip } from '../../components/bloom/index.jsx'
 import styles from './BloomWrite.module.css'
 
@@ -56,6 +59,7 @@ export default function BloomWrite({ state, variant = 'sheet', onClose, profileA
   const [error, setError] = useState(null)
   const [saved, setSaved] = useState(null)
   const [allNeedsOpen, setAllNeedsOpen] = useState(false)
+  const [overlayTab, setOverlayTab] = useState(null) // the text and marks editor, open on 'text' or 'highlight'
   const [earlier, setEarlier] = useState([])
   const fileRef = useRef(null)
   const pickFor = useRef('photo') // 'photo' | 'screenshot' | 'preview'
@@ -106,7 +110,7 @@ export default function BloomWrite({ state, variant = 'sheet', onClose, profileA
     const { url, error: err } = await uploadNoteImage(state.userId, file)
     setUploading(false)
     if (!url) { setError(err?.message || 'couldn’t add that picture. try again.'); return }
-    set({ imageUrl: url })
+    set({ imageUrl: url, ...(pickFor.current === 'preview' ? {} : { overlay: null }) })
   }
 
   async function save() {
@@ -126,7 +130,7 @@ export default function BloomWrite({ state, variant = 'sheet', onClose, profileA
 
   function onKeyDown(e) {
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); save() }
-    else if (e.key === 'Escape' && !page) { e.preventDefault(); onClose?.() }
+    else if (e.key === 'Escape' && !page && !overlayTab) { e.preventDefault(); onClose?.() }
   }
 
   const kind = draft.kind
@@ -147,14 +151,17 @@ export default function BloomWrite({ state, variant = 'sheet', onClose, profileA
       {draft.imageUrl ? (
         <>
           <div className={styles.imageWrap}>
-            <SignedImg src={draft.imageUrl} alt="" className={styles.image} />
-            {/* Phase 5 puts "Aa add text" and marks here, over the picture */}
-            <button type="button" className={styles.addText} disabled aria-disabled="true" title="adding text and marks comes next">Aa add text · soon</button>
+            <div className={styles.imageBox}>
+              <ImageWithOverlay src={draft.imageUrl} overlay={draft.overlay} fit="contain" />
+            </div>
+            <button type="button" className={styles.addText} onClick={() => setOverlayTab('text')}>{hasOverlay(draft.overlay) ? 'Aa edit text' : 'Aa add text'}</button>
           </div>
           <div className={styles.imageActions}>
-            <button type="button" className={styles.textBtn} onClick={() => { pickFor.current = kind; fileRef.current?.click() }}>change</button>
-            <button type="button" className={styles.textBtn} onClick={() => set({ imageUrl: null })}>remove</button>
+            <button type="button" className={styles.textBtn} onClick={() => setOverlayTab('highlight')}>highlight</button>
+            <button type="button" className={styles.textBtn} onClick={() => { pickFor.current = kind; fileRef.current?.click() }}>replace</button>
+            <button type="button" className={styles.textBtn} onClick={() => set({ imageUrl: null, overlay: null })}>remove</button>
           </div>
+          <p className={styles.untouched}>your original stays untouched. text sits on top and can be edited any time.</p>
         </>
       ) : (
         <button type="button" className={styles.pick} onClick={() => { pickFor.current = kind; fileRef.current?.click() }} disabled={uploading}>
@@ -250,7 +257,21 @@ export default function BloomWrite({ state, variant = 'sheet', onClose, profileA
       {saved && <p className={styles.saved} role="status">{saved}</p>}
     </>
   )
-  const fileInput = <input ref={fileRef} type="file" accept="image/*" hidden onChange={onFile} />
+  const fileInput = (
+    <>
+      <input ref={fileRef} type="file" accept="image/*" hidden onChange={onFile} />
+      {overlayTab && draft.imageUrl && (
+        <OverlayEditor
+          src={draft.imageUrl}
+          kind={kind === 'screenshot' ? 'screenshot' : 'photo'}
+          overlay={draft.overlay}
+          tab={overlayTab}
+          onDone={o => { set({ overlay: o }); setOverlayTab(null) }}
+          onCancel={() => setOverlayTab(null)}
+        />
+      )}
+    </>
+  )
 
   if (page) {
     return (

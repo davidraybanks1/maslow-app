@@ -1,5 +1,5 @@
 import { NavLink, useLocation } from 'react-router-dom'
-import SignedImg from '../SignedImg'
+import ImageWithOverlay from './ImageWithOverlay'
 import { BLOOM_TABS, bloomTabFor, lensGlyph } from '../../lib/bloom'
 import styles from './bloom.module.css'
 
@@ -107,14 +107,17 @@ export function Ruled({ children, strong = false, onClick, className = '', ...re
    a button that takes it off (or puts it back). onToday undefined: no dot.
      kind     'photo' | 'entry' | 'link' | 'quote' | 'note'
      meta     the mono line at the foot ("oct 2"), after the lens or kind */
-export function Tile({ kind = 'entry', text, imageUrl, lens, meta, onToday, onToggleToday, onOpen, todayLabel }) {
+export { default as ImageWithOverlay } from './ImageWithOverlay'
+
+export function Tile({ kind = 'entry', text, imageUrl, overlay, lens, meta, onToday, onToggleToday, onOpen, todayLabel }) {
   const word = lens || (kind === 'quote' ? 'quote' : kind === 'note' ? 'note to self' : kind === 'link' ? 'link' : '')
   const foot = [lensGlyph(lens) ? `${lensGlyph(lens)} ${word}` : word, meta].filter(Boolean).join(' · ')
   const onImage = kind === 'photo' && imageUrl
   const cls = `${styles.tile} ${onImage ? styles.tilePhoto : ''} ${kind === 'link' ? styles.tileLink : ''}`
   const body = (
     <>
-      {onImage && <SignedImg src={imageUrl} alt="" className={styles.tileImg} />}
+      {/* the picture with its text and marks, cropped to the tile */}
+      {onImage && <ImageWithOverlay src={imageUrl} overlay={overlay} fit="cover" className={styles.tileImg} />}
       {kind === 'link' && <span className={styles.tileArrow} aria-hidden="true">↗</span>}
       {(kind === 'entry' || kind === 'note') && text && <p className={styles.tileText}>{text}</p>}
       {kind === 'quote' && text && <p className={`${styles.tileText} ${styles.tileQuote}`}>“{text}”</p>}

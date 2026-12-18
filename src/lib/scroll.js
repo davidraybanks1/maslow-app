@@ -1,3 +1,5 @@
+import { cleanOverlay } from './overlay'
+
 // The Scroll (Bloom Scroll, phase 2): everything the person captured, a month
 // at a time, grouped by day. Pure, so it can be tested.
 
@@ -64,9 +66,14 @@ export function dayLabel(dateKey) {
   return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }).toLowerCase().replace(',', ' ·')
 }
 
-// What a save changes, as the store's update fields (only what differs).
+// What a save changes, as the store's update fields (only what differs). The
+// picture itself (image_url) is never one of them.
 export function scrollChanges(row, draft) {
   const out = {}
+  if (draft.overlay !== undefined) {
+    const next = cleanOverlay(draft.overlay)
+    if (JSON.stringify(next) !== JSON.stringify(cleanOverlay(row.overlay))) out.overlay = next
+  }
   if (draft.text !== undefined && draft.text !== (row.entry || '')) out.text = draft.text
   if (draft.linkTitle !== undefined && draft.linkTitle !== (row.link_title || '')) out.linkTitle = draft.linkTitle || null
   if (draft.lens !== undefined && (draft.lens || null) !== (row.lens || null)) out.lens = draft.lens || null
@@ -84,5 +91,6 @@ export function applyChanges(row, c) {
     ...(c.lens !== undefined ? { lens: c.lens } : {}),
     ...(c.needId !== undefined ? { need_id: c.needId } : {}),
     ...(c.onToday !== undefined ? { on_today: c.onToday } : {}),
+    ...(c.overlay !== undefined ? { overlay: c.overlay } : {}),
   }
 }

@@ -13,6 +13,8 @@
 // (on_today). The new columns are only written when used, so a plain free
 // write still saves before migration 20261218000001 has been run.
 
+import { cleanOverlay } from './overlay'
+
 export const CAPTURE_KINDS = ['entry', 'photo', 'screenshot', 'link', 'quote']
 const LENS_KEYS = ['calm', 'confident', 'curious']
 
@@ -49,6 +51,9 @@ export function capturePayload(draft, { moodBand = null, moodFeeling = null } = 
   if (kind === 'photo' || kind === 'screenshot') {
     row.kind = kind
     row.image_url = draft.imageUrl
+    // text and marks on it, as data only (the picture itself is untouched)
+    const overlay = cleanOverlay(draft.overlay)
+    if (overlay) row.overlay = overlay
   } else if (kind === 'link') {
     row.kind = 'link'
     row.link_url = normalizeUrl(draft.linkUrl)
@@ -72,7 +77,7 @@ export function capturePayload(draft, { moodBand = null, moodFeeling = null } = 
 
 // A draft with nothing in it.
 export function emptyDraft() {
-  return { kind: 'entry', text: '', lens: null, needId: null, onToday: false, imageUrl: null, linkUrl: '', linkTitle: '', source: '' }
+  return { kind: 'entry', text: '', lens: null, needId: null, onToday: false, imageUrl: null, linkUrl: '', linkTitle: '', source: '', overlay: null }
 }
 
 // Read back a saved draft, keeping only what a draft may hold.
@@ -89,6 +94,7 @@ export function restoreDraft(raw) {
     linkUrl: typeof raw.linkUrl === 'string' ? raw.linkUrl : '',
     linkTitle: typeof raw.linkTitle === 'string' ? raw.linkTitle : '',
     source: typeof raw.source === 'string' ? raw.source : '',
+    overlay: cleanOverlay(raw.overlay),
   }
 }
 

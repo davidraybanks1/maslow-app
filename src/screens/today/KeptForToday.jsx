@@ -51,6 +51,7 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
               kind={tileKind(it.row)}
               text={tileText(it.row)}
               imageUrl={it.row.image_url || undefined}
+              overlay={it.row.overlay || undefined}
               lens={it.row.lens || undefined}
               meta={shortDate(it.row.date_key || it.row.created_at)}
               onToday={!!it.row.on_today}
