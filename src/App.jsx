@@ -31,6 +31,7 @@ import { BloomTabBar, BloomWriteButton } from './components/bloom/index.jsx'
 import { isBloomPath } from './lib/bloom'
 import MandalaHome from './screens/mandala/MandalaHome'
 import MandalaFocus from './screens/mandala/MandalaFocus'
+import Rewrite from './screens/mandala/Rewrite'
 const Primitives = import.meta.env.DEV ? lazy(() => import('./screens/Primitives')) : null
 import UpdateToast from './components/UpdateToast'
 import BloomWrite from './screens/write/BloomWrite'
@@ -316,6 +317,7 @@ function AppInner() {
           <Route path="/capture" element={<Protected onboarded={state.onboarded} userId={state.userId}>{isDesktop ? <BloomWrite state={state} variant="page" /> : <BloomWrite state={state} variant="sheet" onClose={() => navigate('/today')} />}</Protected>} />
           <Route path="/mandala" element={<Protected onboarded={state.onboarded} userId={state.userId}><MandalaHome state={state} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
           <Route path="/mandala/:needId" element={<Protected onboarded={state.onboarded} userId={state.userId}><MandalaFocus state={state} checkIn={checkIn} clearPracticeCheckins={clearPracticeCheckins} incrementCheckinCount={incrementCheckinCount} setCheckinDetail={setCheckinDetail} updatePractice={updatePractice} updateRemindersEnabled={updateRemindersEnabled} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
+          <Route path="/rewrite" element={<Protected onboarded={state.onboarded} userId={state.userId}><Rewrite state={state} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
           <Route path="/scroll" element={<Protected onboarded={state.onboarded} userId={state.userId}><Scroll state={state} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
           <Route path="/write" element={<Protected onboarded={state.onboarded} userId={state.userId}><Write state={state} logMood={logMood} /></Protected>} />
           <Route path="/drafts" element={isDesktop ? <DeskGo view="drafts" /> : <Navigate to="/log" replace />} />
@@ -333,7 +335,7 @@ function AppInner() {
       {state.onboarded && !typing && <BloomTabBar />}
       {/* The floating "+ write" (phone): every screen but the ones that edit
           the canvas and practices. Today (Bloom Scroll) has no composer of its own. */}
-      {state.onboarded && !typing && !PERSONALIZE_PATHS.includes(location.pathname) && <BloomWriteButton onClick={() => setComposerOpen(true)} />}
+      {state.onboarded && !typing && !PERSONALIZE_PATHS.includes(location.pathname) && location.pathname !== '/rewrite' && <BloomWriteButton onClick={() => setComposerOpen(true)} />}
       {state.onboarded && (
         composerOpen && <BloomWrite key={state.userId} state={state} variant="sheet" onClose={() => setComposerOpen(false)} />
       )}

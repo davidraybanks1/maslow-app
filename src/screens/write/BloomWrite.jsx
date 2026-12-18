@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { allNeeds, needName } from '../../lib/constants'
 import { LENSES } from '../../lib/bloom'
 import { currentSlot } from '../../lib/slots'
@@ -49,6 +49,7 @@ const KIND_WORD = { entry: 'free write', photo: 'photo', screenshot: 'screenshot
    chose: the app never opens the page.
      variant  'sheet' (phone: full sheet from "+ write") | 'page' (desktop) */
 export default function BloomWrite({ state, variant = 'sheet', onClose, profileAccount }) {
+  const navigate = useNavigate()
   const [draft, setDraft] = useState(readDraft)
   const [saving, setSaving] = useState(false)
   const [uploading, setUploading] = useState(false)
@@ -136,8 +137,8 @@ export default function BloomWrite({ state, variant = 'sheet', onClose, profileA
   const modes = (
     <div className={styles.modes} role="group" aria-label="way in">
       <button type="button" className={`${styles.mode} ${styles.modeOn}`} aria-pressed="true">free write</button>
-      {/* rewrite comes with the mandala (phase 4): shown, but not a door yet */}
-      <button type="button" className={styles.mode} disabled aria-disabled="true" title="rewriting comes with the mandala">rewrite… <span className={styles.soon}>soon</span></button>
+      {/* the other way in: pick a need (or the middle), pin what you gathered, say it again */}
+      <button type="button" className={styles.mode} onClick={() => { onClose?.(); navigate('/rewrite') }}>rewrite…</button>
     </div>
   )
 
