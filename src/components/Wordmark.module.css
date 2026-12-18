@@ -12,7 +12,10 @@
   white-space: nowrap;
 }
 /* tracking by the size the mark renders at (see Wordmark.jsx) */
-.large  { --wordmark-track: -0.078em; }   /* 64px and up */
-.medium { --wordmark-track: -0.065em; }   /* 41–63px */
-.small  { --wordmark-track: -0.05em; }    /* 40px and below */
+.large  { --wordmark-track: -0.045em; }   /* 64px and up */
+.medium { --wordmark-track: -0.04em; }    /* 41–63px */
+.small  { --wordmark-track: -0.025em; }   /* 40px and below */
 .dot { color: var(--loam-gold); }
+/* one line of the name; a stacked mark sets its lines a touch apart */
+.line { display: block; }
+.line + .line { margin-top: .06em; }

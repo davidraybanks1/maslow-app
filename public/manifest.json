@@ -1,7 +1,7 @@
 {
-  "name": "Loam",
-  "short_name": "Loam",
-  "description": "Get better at the habit of living.",
+  "name": "The Bloom Scroll",
+  "short_name": "Bloom Scroll",
+  "description": "A private place to keep what matters to you, and see what’s in it.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#EFEADD",

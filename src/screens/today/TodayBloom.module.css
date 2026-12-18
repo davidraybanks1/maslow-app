@@ -10,11 +10,17 @@
 }
 
 /* ── phone ── */
-.phone { padding: 30px 22px 56px; }
+/* The bottom of the page clears the tab bar and the floating "+ write" on its
+   own (button top: 86px + its 41px height + the safe-area inset), so the last
+   thing on the page is never under the button, even where the scroll
+   container's own bottom padding is not counted (WebKit). */
+.phone { padding: 30px 22px calc(140px + var(--safe-bottom)); }
 .phoneTop { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .phoneTopRight { display: flex; align-items: center; gap: 12px; }
 .phoneHeadline { margin-top: 12px; }
-.phoneEdit { display: flex; justify-content: flex-end; padding: 6px 0 22px; border-top: var(--bloom-rule-row); }
+.phoneEdit { display: flex; justify-content: flex-end; padding: 0 0 12px; border-top: var(--bloom-rule-row); }
+/* a full-height tap target for "edit needs and practices" */
+.phoneEdit .textBtn { min-height: 44px; padding: 12px 0; }
 
 .account {
   width: 30px; height: 30px;

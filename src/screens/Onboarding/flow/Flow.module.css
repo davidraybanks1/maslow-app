@@ -766,6 +766,7 @@
   .welcome, .layout:has(.welcome) .ctaRow { animation: none; }
 }
 .welcomeDot { color: var(--loam-gold); }
+.welcomeWordLine { display: block; white-space: nowrap; }
 .welcomeHead {
   display: flex;
   justify-content: space-between;
@@ -797,9 +798,10 @@
 .welcomeWord {
   font-family: var(--loam-font-wordmark);
   font-weight: 800;
-  font-size: clamp(96px, 30vw, 134px);
-  line-height: 0.8;
-  letter-spacing: -0.078em;
+  /* the name on two lines, "the bloom" filling the column as "loam." did */
+  font-size: clamp(58px, 20vw, 100px);
+  line-height: 0.84;
+  letter-spacing: -0.04em;
   color: var(--loam-ink);
   padding-bottom: 4px;
   border-bottom: var(--loam-rule-close);

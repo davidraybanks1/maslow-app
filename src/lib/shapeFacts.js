@@ -1,8 +1,9 @@
-// Writing rooms: places to write in instead of a blank page.
+// Writing rooms: places to write in instead of a blank page (opened from
+// "the writing rooms" in write).
 //
 // Everything here is computed on the device from data the person already has
-// in the app (check-ins, moods). Nothing is sent anywhere, and nothing here
-// ever reads what they wrote in a draft. See the privacy policy.
+// in the app (check-ins, moods). None of it is sent anywhere, and nothing here
+// reads what they wrote in an entry.
 import { needName, MODE_ORDER } from './constants'
 import { normalizeBand, BAND_LABEL, FEELINGS } from './frequency'
 import { buildLadder } from './ladder'
@@ -135,9 +136,10 @@ function plural(n, one, many) { return n === 1 ? one : many }
 
 /* ── truths ────────────────────────────────────────────────── */
 // Every fact is a true statement drawn from what the person already has in
-// the app — the same numbers the Data screen shows (observations, streaks,
-// what changed, rhythm, feelings) plus today's check-ins. All computed on
-// the device; nothing is sent anywhere and no draft text is ever read.
+// the app: observations, runs of days, what changed, rhythm, feelings, plus
+// today's check-ins (the old Data screen's numbers; the Bloom Data screen
+// shows fewer). All computed on the device; nothing is sent anywhere and no
+// entry text is ever read.
 //
 // A fact: { id, label, text, kind: 'up' | 'down' | 'plain', dotBand?, dotMode? }
 // `label` is the small caption (THIS WEEK, STREAK, WHAT CHANGED…), `text` is

@@ -337,12 +337,12 @@ const ProfileMenu = forwardRef(function ProfileMenu({
             {resetTour && (
               <button type="button" className={styles.moreRow} onClick={() => { resetTour(); close() }}>show hints again</button>
             )}
-            <a className={styles.moreRow} href={`mailto:${FEEDBACK_EMAIL}?subject=Loam%20feedback`} onClick={() => close()}>suggest something</a>
+            <a className={styles.moreRow} href={`mailto:${FEEDBACK_EMAIL}?subject=The%20Bloom%20Scroll%20feedback`} onClick={() => close()}>suggest something</a>
             <div className={styles.legalRow}>
               <a href="https://loamdaybook.com/privacy" target="_blank" rel="noopener noreferrer">privacy</a>
               <a href="https://loamdaybook.com/terms" target="_blank" rel="noopener noreferrer">terms</a>
             </div>
-            <p className={styles.careNote}>loam is for self-reflection, not medical care. if you’re in crisis, call or text 988 (US).</p>
+            <p className={styles.careNote}>the bloom scroll is for self-reflection, not medical care. if you’re in crisis, call or text 988 (US).</p>
           </div>
         )}
       </div>
@@ -364,7 +364,7 @@ const ProfileMenu = forwardRef(function ProfileMenu({
           <Toggle on={on} onClick={handleMasterToggle} label="all reminders" />
         </div>
         {permissionDenied && (
-          <div className={styles.mono}>turn on notifications for Loam in your ios settings.</div>
+          <div className={styles.mono}>turn on notifications for this app in your ios settings.</div>
         )}
       </div>
 
@@ -433,7 +433,7 @@ const ProfileMenu = forwardRef(function ProfileMenu({
   const confirmEl = confirmSignOut && (
     <div className={styles.confirmScrim} onClick={() => setConfirmSignOut(false)}>
       <div className={`${styles.card} ${styles.dialog}`} role="dialog" aria-modal="true" aria-label="sign out" onClick={e => e.stopPropagation()}>
-        <div className={styles.dialogTitle}>sign out of Loam?</div>
+        <div className={styles.dialogTitle}>sign out of the bloom scroll?</div>
         <div className={styles.dialogBody}>
           {email ? `everything stays saved to ${email}. you can sign back in any time.` : 'everything stays saved. you can sign back in any time.'}
         </div>

@@ -405,8 +405,8 @@ export default function DeskShell({ state, actions, name, email, remindersEnable
           aria-label="Primary"
           data-tour="nav"
         >
-          <button type="button" className={styles.brand} onClick={() => pressNav('write')} aria-label="Loam — back to the page" title="back to the page">
-            <Wordmark size={21} />
+          <button type="button" className={styles.brand} onClick={() => pressNav('write')} aria-label="The Bloom Scroll — back to the page" title="back to the page">
+            <Wordmark size={15} lines={3} />
           </button>
           <nav className={styles.nav}>
             {NAV.map(([key, icon]) => {

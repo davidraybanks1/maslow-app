@@ -333,7 +333,7 @@ export default function PracticeSheet({ needs, fullNeeds = [], initial = {}, onS
             {remindable && remindNote === 'denied' && <div className={styles.note} role="status">enable in ios settings</div>}
             {remindable && remindersEnabled !== true && (remindTouched || (vals.times || []).some(Boolean)) && (
               <div className={styles.note} role="status">
-                reminders are off in loam, so this won’t ring yet.{' '}
+                reminders are off in the bloom scroll, so this won’t ring yet.{' '}
                 {onRemindersOn && <button type="button" className={styles.noteBtn} onClick={turnRemindersOn}>turn on</button>}
                 <br />it also brings back your daily mood prompts.
               </div>

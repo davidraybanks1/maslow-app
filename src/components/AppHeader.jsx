@@ -6,7 +6,7 @@ export default function AppHeader({ slot, name, email, remindersEnabled, updateR
   return (
     <header className={styles.header}>
       <div className={styles.left}>
-        <span role="img" aria-label="Loam"><Wordmark size={30} /></span>
+        <Wordmark size={30} lines={1} />
       </div>
       <div className={styles.right}>
         {slot}

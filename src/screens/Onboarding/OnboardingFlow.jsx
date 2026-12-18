@@ -27,7 +27,7 @@ import { ALMANAC_PREVIEW, warmPreviews } from './flow/previews'
 const OLD_SS_KEY = 'maslow_onboarding_v1' // the retired diagnostic flow's saved answers
 const EXIT_MS = 160
 
-// The first-run flow: the Loam welcome splash, a short hook, sorting the needs
+// The first-run flow: the welcome splash, a short hook, sorting the needs
 // into modes, a glimpse of the almanac, then picking notes to self, and
 // finally the account step, which saves everything.
 //

@@ -16,7 +16,7 @@
 }
 .overlayFading { opacity: 0; pointer-events: none; }
 
-.word { font-size: 88px; animation: wordIn 900ms ease both; }
+.word { font-size: min(88px, 20vw); text-align: left; animation: wordIn 900ms ease both; }
 @keyframes wordIn { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .word { animation: none; } }
 

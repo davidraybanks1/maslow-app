@@ -4,7 +4,7 @@ import ScreenLayout from '../ScreenLayout'
 import Typed, { typingMs, REDUCED_MOTION } from '../Typed'
 import useTimeline from '../useTimeline'
 
-const HEAD = 'Loam is built on two hypotheses:'
+const HEAD = 'The Bloom Scroll is built on two hypotheses:'
 const NUM1 = '1.'
 const A1 = 'Anxiety fills the space we give it.'
 const B1 = 'And we can give it less.'
