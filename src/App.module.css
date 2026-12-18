@@ -39,6 +39,7 @@
   padding-top: var(--safe-top);
 }
 .shell[data-appheader] .content { padding-top: 0; }
+.content[data-bloom] { background: var(--bloom-ground); }
 
 @media (max-width: 899px) {
   /* --kb is the height the software keyboard is covering, measured off the

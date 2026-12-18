@@ -1077,6 +1077,30 @@ export async function updateJournalEntryTags(id, { needId, customLabel, moodBand
   return { error }
 }
 
+// ── Bloom Scroll: "kept for today" ──────────────────────────────────────────
+// The journal rows the person tagged "today" (on_today), any date. Until
+// migration 20261218000001_bloom_journal.sql has been run the column does not
+// exist; the request then fails and Today shows nothing kept, without error.
+export async function loadKeptForToday(userId) {
+  if (!userId) return []
+  const { data, error } = await supabase
+    .from('journal')
+    .select('id, date_key, entry, slot, need_id, image_url, quoted_text, quoted_date, created_at, mood_band, mood_feeling, shape, kind, lens, on_today, link_url, link_title')
+    .eq('user_id', userId)
+    .eq('on_today', true)
+    .order('created_at', { ascending: false })
+    .limit(200)
+  if (error) { console.warn('[loadKeptForToday] not available yet', error.message); return [] }
+  return data || []
+}
+
+// Put a journal row on today (the red dot) or take it off.
+export async function setJournalOnToday(id, on) {
+  const { error } = await supabase.from('journal').update({ on_today: !!on }).eq('id', id)
+  if (error) logSupabaseError('setJournalOnToday', error)
+  return { error }
+}
+
 export async function updateJournalEntryText(id, text) {
   const { error } = await supabase.from('journal').update({ entry: text }).eq('id', id)
   if (error) logSupabaseError('updateJournalEntryText', error)

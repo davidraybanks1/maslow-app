@@ -1,0 +1,245 @@
+/* Today, Bloom Scroll (design/bloom-scroll/screens/desktop-today.html and
+   phone-today-and-mandala-focus.html frames 1-2). Paper, ink, hairlines; red
+   only for the person's own "today" dots. */
+
+.today {
+  min-height: 100%;
+  background: var(--bloom-ground);
+  color: var(--bloom-ink);
+  font: 400 16px/1.5 var(--bloom-font);
+}
+
+/* ── phone ── */
+.phone { padding: 30px 22px 56px; }
+.phoneTop { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.phoneTopRight { display: flex; align-items: center; gap: 12px; }
+.phoneHeadline { margin-top: 12px; }
+.phoneEdit { display: flex; justify-content: flex-end; padding: 6px 0 22px; border-top: var(--bloom-rule-row); }
+
+.account {
+  width: 30px; height: 30px;
+  display: grid; place-items: center;
+  border: 1px solid var(--bloom-ink);
+  border-radius: var(--bloom-radius);
+  background: none;
+  font: 500 var(--bloom-label)/1 var(--bloom-mono);
+  color: var(--bloom-ink);
+  cursor: pointer;
+}
+
+/* the percent of practices checked today */
+.progress { margin-top: 14px; }
+.pct {
+  margin: 4px 0 8px;
+  font: 800 76px/.82 var(--bloom-font);
+  letter-spacing: -.07em;
+}
+
+/* the check-in */
+.mood { padding-top: 12px; }
+.moodAsk { margin-bottom: 8px; }
+.moodEarlier { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 2px 0 8px; }
+.moodSlot {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  font: 400 var(--bloom-label)/1.3 var(--bloom-mono);
+  letter-spacing: var(--bloom-track-label);
+  text-transform: uppercase;
+  color: var(--bloom-ink);
+  opacity: .6;
+  cursor: pointer;
+}
+.moodSlotOn { opacity: 1; box-shadow: inset 0 -1px 0 var(--bloom-ink); }
+
+/* the note to self, as the day's line */
+.intention {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 10px 0 10px;
+  border-bottom: var(--bloom-rule-row);
+}
+.intentionText { min-width: 0; }
+.intentionLine { margin: 4px 0 0; font: 500 14.5px/1.2 var(--bloom-font); letter-spacing: -.02em; }
+.intentionDone { margin: 4px 0 0; font: 500 14.5px/1.2 var(--bloom-font); opacity: .6; }
+.intentionAdd { margin-top: 4px; padding: 0; border: 0; background: none; font: 500 14.5px/1.2 var(--bloom-font); color: var(--bloom-ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.intentionActions { display: flex; gap: 12px; flex-shrink: 0; }
+.textBtn {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  font: 400 var(--bloom-label)/1.3 var(--bloom-mono);
+  letter-spacing: var(--bloom-track-label);
+  text-transform: uppercase;
+  color: var(--bloom-ink);
+  opacity: .6;
+  cursor: pointer;
+}
+.textBtn:hover { opacity: 1; }
+.textBtn:focus-visible, .needRow:focus-visible, .tickBtn:focus-visible, .practiceText:focus-visible,
+.more:focus-visible, .lensBtn:focus-visible, .account:focus-visible, .writeBtn:focus-visible, .moodSlot:focus-visible, .intentionAdd:focus-visible {
+  outline: 2px solid var(--bloom-ink);
+  outline-offset: 2px;
+}
+
+/* ── needs ── */
+.needs { margin-top: 0; }
+.need { border-top: var(--bloom-rule-row); }
+.needOpen { border-top: var(--bloom-rule-open); }
+.needRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 13px 0;
+  border: 0;
+  background: none;
+  color: var(--bloom-ink);
+  text-align: left;
+  cursor: pointer;
+}
+.needOpen .needRow { align-items: flex-end; padding-top: 10px; }
+.needTitle { display: flex; flex-direction: column; min-width: 0; }
+.needMode { margin-bottom: 5px; }
+.needName { font: 600 24px/1 var(--bloom-font); letter-spacing: -.045em; }
+.needNameOpen { font: 600 32px/1 var(--bloom-font); letter-spacing: -.045em; }
+.needCount { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+
+.practiceList { padding-bottom: 8px; }
+.practice { border-top: 1px solid var(--bloom-hair-soft); }
+.practiceRow {
+  display: grid;
+  grid-template-columns: 22px 1fr auto;
+  gap: 8px;
+  align-items: start;
+  padding: 9px 0;
+}
+.tickBtn {
+  margin-top: 1px;
+  width: 22px;
+  min-height: 22px;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.tickBtn:disabled { cursor: default; opacity: .4; }
+.practiceText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--bloom-ink);
+  text-align: left;
+}
+button.practiceText { cursor: pointer; }
+.practiceLabel { font: 500 16px/1.2 var(--bloom-font); letter-spacing: -.02em; }
+.practiceMeta { text-transform: lowercase; }
+.practiceAction { padding-top: 1px; }
+.doneAt { white-space: nowrap; }
+
+/* an open practice's panel, right under its own row */
+.panel {
+  margin: 0 0 8px 30px;
+  padding: 8px 0 6px 12px;
+  border-left: 2px solid var(--bloom-ink);
+  background: var(--bloom-wash);
+}
+.panel > div { margin: 0; }
+
+.more {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 10px 0;
+  border: 0;
+  border-top: var(--bloom-rule-row);
+  border-bottom: var(--bloom-rule-row);
+  background: none;
+  font: 500 14px/1.25 var(--bloom-font);
+  color: var(--bloom-ink);
+  text-align: left;
+  cursor: pointer;
+}
+.more b { font-weight: 600; }
+.moreNames { opacity: .6; }
+
+.quiet { margin: 10px 0; font: 500 14px/1.3 var(--bloom-font); opacity: .6; }
+
+/* ── kept for today ── */
+.kept { padding-top: 8px; border-top: var(--bloom-rule-open); }
+.keptHead { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.keptTitle { margin: 0; font-weight: 400; opacity: .7; }
+.lenses { display: flex; gap: 6px; }
+.lensBtn {
+  min-width: 26px;
+  padding: 4px 4px;
+  border: 0;
+  background: none;
+  font: 400 var(--bloom-label)/1.3 var(--bloom-mono);
+  letter-spacing: var(--bloom-track-label);
+  color: var(--bloom-ink);
+  opacity: .6;
+  cursor: pointer;
+}
+.lensOn { opacity: 1; box-shadow: inset 3px 0 0 var(--bloom-signal); padding-left: 9px; }
+.keptHint { margin: 8px 0 12px; font: 400 var(--bloom-label)/1.4 var(--bloom-mono); opacity: .55; }
+.keptError { margin: 0 0 10px; font: 400 var(--bloom-label)/1.4 var(--bloom-mono); }
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-auto-rows: 140px;
+  border-top: var(--bloom-rule-open);
+  border-left: var(--bloom-rule-grid);
+}
+.keptEnd { margin: 12px 0 0; text-align: center; text-transform: none; }
+
+/* ── desktop ── */
+.deskHeadline { margin-top: 56px; }
+.deskDate { margin-top: 22px; }
+.progress .pct { font-size: 76px; }
+.sideRule { border-top: var(--bloom-rule-row); margin-top: 16px; padding-top: 4px; }
+.sideRule .intention { border-bottom: 0; }
+.writeBtn {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 15px 18px;
+  border: 0;
+  border-radius: var(--bloom-radius);
+  background: var(--bloom-ink);
+  color: var(--bloom-ground);
+  font: 600 15px/1 var(--bloom-font);
+  text-align: left;
+  cursor: pointer;
+}
+.deskCols {
+  display: grid;
+  grid-template-columns: 360px 1fr;
+  gap: 40px;
+  align-items: start;
+}
+.colHead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.keptCol { border-left: var(--bloom-rule-row); padding-left: 32px; margin-left: -8px; }
+.keptCol .kept { border-top: 0; padding-top: 0; }
+.keptCol .grid { grid-auto-rows: 150px; }
+
+@media (min-width: 900px) {
+  .progress .pct { font-size: 128px; margin: 6px 0 10px; }
+  .intentionLine, .intentionDone, .intentionAdd { font-size: 19px; letter-spacing: -.025em; }
+}
+@media (min-width: 900px) and (max-width: 1239px) {
+  /* not enough room for two columns beside the 520px panel: stack them */
+  .deskCols { grid-template-columns: 1fr; }
+  .keptCol { border-left: 0; padding-left: 0; margin-left: 0; }
+  .keptCol .kept { border-top: var(--bloom-rule-open); padding-top: 8px; }
+}

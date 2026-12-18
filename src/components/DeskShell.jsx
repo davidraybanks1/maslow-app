@@ -360,6 +360,8 @@ export default function DeskShell({ state, actions, name, email, remindersEnable
   function pressNav(key) {
     setBack(null)
     if (key === 'write') { setPanel(null); if (!onWrite) navigate('/write'); return }
+    // Today is its own full page now (Bloom Scroll), with its own frame
+    if (key === 'today') { setPanel(null); navigate('/today'); return }
     show(panel === key ? null : key)
   }
   // practices, needs and notes belong to today unless the profile sent you there

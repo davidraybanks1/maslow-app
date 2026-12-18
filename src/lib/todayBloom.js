@@ -1,0 +1,74 @@
+// Today (Bloom Scroll): the pure parts, kept apart from the screen so they can
+// be tested. Nothing here reads or writes the database.
+import { allNeeds, MODE_ORDER } from './constants'
+
+// The needs on the person's canvas in canvas order (mode by mode), each with
+// its live practices. Practices come from practicesDB, or from the older
+// label lists for accounts that never moved to it (as NeedsSection does).
+export function needsWithPractices(state) {
+  const canvas = state?.canvas || {}
+  const db = state?.practicesDB || []
+  const useDB = db.length > 0
+  const out = []
+  for (const mode of MODE_ORDER) {
+    for (const need of allNeeds().filter(n => canvas[n.id] === mode)) {
+      const practices = useDB
+        ? db.filter(p => p.need_id === need.id && !p.archived_at)
+        : (state?.practices?.[need.id] || []).map(label => ({ id: null, label }))
+      out.push({ need, mode, practices })
+    }
+  }
+  return out
+}
+
+// How many of today's practices are checked, across every need, and the
+// percent: each practice counts once, however many times it was done.
+//   groups  needsWithPractices(...)
+//   isDone  (need, practice) => boolean
+export function practicePercent(groups, isDone) {
+  let done = 0
+  let total = 0
+  for (const g of groups) {
+    for (const p of g.practices) {
+      total += 1
+      if (isDone(g.need, p)) done += 1
+    }
+  }
+  return { done, total, pct: total ? Math.round((done / total) * 100) : 0 }
+}
+
+// What a journal row is, as a tile.
+export function tileKind(row) {
+  if (row.kind === 'photo' || row.kind === 'screenshot') return 'photo'
+  if (row.kind === 'link') return 'link'
+  if (row.kind === 'quote' || (row.quoted_text && !row.entry)) return 'quote'
+  if (row.image_url && !(row.entry || '').trim()) return 'photo'
+  return 'entry'
+}
+
+// The text a tile shows for a journal row.
+export function tileText(row) {
+  const kind = tileKind(row)
+  if (kind === 'link') return row.link_title || row.link_url || ''
+  if (kind === 'quote') return (row.entry || '').trim() || row.quoted_text || ''
+  return (row.entry || '').trim()
+}
+
+// "Kept for today": the journal rows the person tagged today (newest first),
+// then their notes to self as plain text tiles, so nothing that used to be on
+// Today disappears. lens filters the journal rows ('all' or a lens key);
+// notes have no lens, so they show only under 'all'.
+export function keptForToday(rows = [], deck = [], lens = 'all') {
+  const kept = rows
+    .filter(r => r.on_today)
+    .filter(r => lens === 'all' || r.lens === lens)
+    .sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')))
+    .map(r => ({ type: 'journal', id: r.id, row: r }))
+  const notes = lens === 'all' ? deck.filter(c => (c.text || '').trim()).map(c => ({ type: 'note', id: `note-${c.id}`, card: c })) : []
+  return [...kept, ...notes]
+}
+
+// The rows after the person's "today" dot is tapped on one of them.
+export function withOnToday(rows = [], id, on) {
+  return rows.map(r => (r.id === id ? { ...r, on_today: !!on } : r))
+}

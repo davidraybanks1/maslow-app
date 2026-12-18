@@ -60,6 +60,8 @@ class AppErrorBoundary extends Component {
 
 // The personalization pages are for setting things up; the floating draft button stays off them.
 const PERSONALIZE_PATHS = ['/canvas', '/practices']
+// screens already rebuilt as The Bloom Scroll (their scroll area takes its ground colour)
+const BLOOM_PATHS = ['/today']
 
 // On a desktop the writing page is the only full page. Today, data, drafts,
 // practices and needs open in the side panel beside it, so their old addresses (a
@@ -297,18 +299,18 @@ function AppInner() {
   return (
     <HeaderSlotContext.Provider value={setHeaderSlot}>
     <div className={styles.shell} style={{ '--kb': kbInset + 'px' }} {...(state.onboarded && { 'data-tabbar': '' })} {...(headerSlot && { 'data-appheader': '' })}>
-      {state.onboarded && isDesktop && <DeskShell state={state} actions={{ updateCanvas, addCustomNeed, renameCustomNeed, deleteCustomNeed, checkIn, clearPracticeCheckins, incrementCheckinCount, setCheckinDetail, logMood, syncCheckinDay, addPractice, updatePractice, archivePractice, setPracticeReminder, stampReminderOffered, incrementOffersDeclined, completeOnboarding, updateNoteDeck, setCustomTagCount }} name={state.profile.name} email={state.email} remindersEnabled={state.remindersEnabled} updateRemindersEnabled={updateRemindersEnabled} moodReminders={state.moodReminders} updateMoodReminder={updateMoodReminder} notifTypes={state.notifTypes} updateNotifType={updateNotifType} needCount={needCount} practiceCount={practiceCount} noteDeckCount={(state.noteDeck || []).length} customTagCount={customTagCount} resetTour={resetTour} />}
+      {state.onboarded && isDesktop && location.pathname !== '/today' && <DeskShell state={state} actions={{ updateCanvas, addCustomNeed, renameCustomNeed, deleteCustomNeed, checkIn, clearPracticeCheckins, incrementCheckinCount, setCheckinDetail, logMood, syncCheckinDay, addPractice, updatePractice, archivePractice, setPracticeReminder, stampReminderOffered, incrementOffersDeclined, completeOnboarding, updateNoteDeck, setCustomTagCount }} name={state.profile.name} email={state.email} remindersEnabled={state.remindersEnabled} updateRemindersEnabled={updateRemindersEnabled} moodReminders={state.moodReminders} updateMoodReminder={updateMoodReminder} notifTypes={state.notifTypes} updateNotifType={updateNotifType} needCount={needCount} practiceCount={practiceCount} noteDeckCount={(state.noteDeck || []).length} customTagCount={customTagCount} resetTour={resetTour} />}
       <div className={styles.column}>
       {state.onboarded && headerSlot && (
         <div className={styles.appHeader}>
           <AppHeader slot={headerSlot} name={state.profile.name} email={state.email} remindersEnabled={state.remindersEnabled} updateRemindersEnabled={updateRemindersEnabled} moodReminders={state.moodReminders} updateMoodReminder={updateMoodReminder} notifTypes={state.notifTypes} updateNotifType={updateNotifType} needCount={needCount} practiceCount={practiceCount} noteDeckCount={(state.noteDeck || []).length} customTagCount={customTagCount} resetTour={resetTour} />
         </div>
       )}
-      <div className={styles.content} ref={contentRef} data-scroll>
+      <div className={styles.content} ref={contentRef} data-scroll {...(BLOOM_PATHS.includes(location.pathname) && { 'data-bloom': '' })}>
         <Routes>
           <Route path="/" element={state.onboarded ? <Navigate to={isDesktop ? '/write' : '/today'} replace /> : <Navigate to="/onboarding" replace />} />
           <Route path="/onboarding" element={state.onboarded ? <Navigate to="/today" replace /> : <OnboardingFlow updateCanvas={updateCanvas} completeOnboarding={completeOnboarding} />} />
-          <Route path="/today" element={isDesktop ? <DeskGo view="today" /> : <Protected onboarded={state.onboarded} userId={state.userId}><Today state={state} updateRemindersEnabled={updateRemindersEnabled} checkIn={checkIn} removeCheckin={removeCheckin} clearPracticeCheckins={clearPracticeCheckins} incrementCheckinCount={incrementCheckinCount} setCheckinDetail={setCheckinDetail} updatePractice={updatePractice} logMood={logMood} onActiveDeckChanged={updateNoteDeck} onCustomTagsChanged={setCustomTagCount} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
+          <Route path="/today" element={<Protected onboarded={state.onboarded} userId={state.userId}><Today state={state} updateRemindersEnabled={updateRemindersEnabled} checkIn={checkIn} removeCheckin={removeCheckin} clearPracticeCheckins={clearPracticeCheckins} incrementCheckinCount={incrementCheckinCount} setCheckinDetail={setCheckinDetail} updatePractice={updatePractice} logMood={logMood} onActiveDeckChanged={updateNoteDeck} onCustomTagsChanged={setCustomTagCount} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
           <Route path="/write" element={<Protected onboarded={state.onboarded} userId={state.userId}><Write state={state} logMood={logMood} /></Protected>} />
           <Route path="/drafts" element={isDesktop ? <DeskGo view="drafts" /> : <Navigate to="/log" replace />} />
           <Route path="/practices" element={isDesktop ? <DeskGo view="practices" /> : <Protected onboarded={state.onboarded} userId={state.userId}><Practices state={state} updateRemindersEnabled={updateRemindersEnabled} addPractice={addPractice} renamePractice={renamePractice} updatePractice={updatePractice} archivePractice={archivePractice} setPracticeReminder={setPracticeReminder} stampReminderOffered={stampReminderOffered} incrementOffersDeclined={incrementOffersDeclined} completeOnboarding={completeOnboarding} /></Protected>} />
@@ -323,11 +325,9 @@ function AppInner() {
       </div>
       </div>
       {state.onboarded && !typing && <BloomTabBar />}
-      {/* Today has its own always-visible composer at the bottom of the
-          drafts section instead — see Today.jsx — so the sticky circle
-          button (and the sheet it opens) stays reserved for the Almanac
-          and Drafts screens. */}
-      {state.onboarded && !typing && location.pathname !== '/today' && !PERSONALIZE_PATHS.includes(location.pathname) && <BloomWriteButton onClick={() => setComposerOpen(true)} />}
+      {/* The floating "+ write" (phone): every screen but the ones that edit
+          the canvas and practices. Today (Bloom Scroll) has no composer of its own. */}
+      {state.onboarded && !typing && !PERSONALIZE_PATHS.includes(location.pathname) && <BloomWriteButton onClick={() => setComposerOpen(true)} />}
       {state.onboarded && (
         <GlobalComposer key={state.userId} state={state} logMood={logMood} open={composerOpen} onClose={() => setComposerOpen(false)} />
       )}

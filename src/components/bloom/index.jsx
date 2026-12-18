@@ -118,7 +118,8 @@ export function Tile({ kind = 'entry', text, imageUrl, lens, meta, onToday, onTo
       {kind === 'link' && <span className={styles.tileArrow} aria-hidden="true">↗</span>}
       {(kind === 'entry' || kind === 'note') && text && <p className={styles.tileText}>{text}</p>}
       {kind === 'quote' && text && <p className={`${styles.tileText} ${styles.tileQuote}`}>“{text}”</p>}
-      <span className={styles.tileFoot}>{kind === 'link' && text ? `${foot ? `${foot} · ` : ''}${text}` : foot}</span>
+      {/* a link is named by the person's own line, after its lens glyph */}
+      <span className={styles.tileFoot}>{kind === 'link' && text ? [lensGlyph(lens), text].filter(Boolean).join(' ') : foot}</span>
     </>
   )
   return (

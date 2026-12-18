@@ -12,7 +12,7 @@
   color: var(--bloom-ink);
 }
 .headline_phone { font-size: 64px; }
-.headline_desk { font-size: 150px; }
+.headline_desk { font-size: 118px; } /* 150px in the mock-up; "today" and its dots must fit the 520px panel's 428px column */
 .ellipsis { letter-spacing: .02em; }
 .dot2 { opacity: .55; }
 .dot3 { opacity: .22; }
@@ -142,9 +142,11 @@ button.tileOpen { cursor: pointer; }
   letter-spacing: var(--bloom-track-label);
   text-transform: uppercase;
   opacity: .7;
+  /* on the 12px floor a lens and a date can need two lines in a phone tile */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .tilePhoto { color: var(--bloom-on-signal); }
 .tileImg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -158,6 +160,7 @@ button.tileOpen { cursor: pointer; }
   pointer-events: none;
 }
 .tilePhoto .tileFoot { position: relative; z-index: 1; margin-top: auto; opacity: 1; }
+.tileLink .tileFoot { text-transform: none; letter-spacing: 0; font-size: 13px; }
 .tileLink { background: var(--bloom-ink); color: var(--bloom-ground); }
 .tileLink .tileFoot { opacity: .85; }
 .tileArrow { margin-top: 14px; font: 800 28px/1 var(--bloom-font); }

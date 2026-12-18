@@ -2,7 +2,7 @@ import { useState, useEffect, useLayoutEffect, useRef, cloneElement } from 'reac
 import { useNavigate, useLocation } from 'react-router-dom'
 import { allNeeds, needName, MODES, MODE_ORDER, MODE_MAX_BUBBLES, MODE_WEIGHTS, JOURNAL_TRUNCATE } from '../lib/constants'
 import { currentSlot, precedingSlots, slotAt, SLOTS, SLOT_NOUN, SLOT_GREETING } from '../lib/slots'
-import { todayKey, loadJournalEntries, deleteJournalEntry, loadNoteDeck, loadCustomTags, addJournalEntry, uploadNoteImage, loadRevisitQueue } from '../lib/store'
+import { todayKey, loadJournalEntries, deleteJournalEntry, loadNoteDeck, loadCustomTags, addJournalEntry, uploadNoteImage, loadRevisitQueue, loadKeptForToday, setJournalOnToday } from '../lib/store'
 import { createDataStats } from '../lib/dataStats'
 import { formatClock as formatEntryTime } from '../lib/formatTime'
 import { hapticTick, isNative, pendingNotifSlot, pendingNotifPractice } from '../lib/native'
@@ -35,6 +35,12 @@ import JournalPage from '../components/JournalPage'
 import { shapeLabel } from '../lib/shapeFacts'
 import EntryText from '../components/EntryText'
 import shapeStyles from '../components/shapes/Shapes.module.css'
+import { BloomDesk, BloomMark, Headline, Label, Segments } from '../components/bloom/index.jsx'
+import BloomNeeds from './today/BloomNeeds'
+import BloomMood from './today/BloomMood'
+import KeptForToday from './today/KeptForToday'
+import { needsWithPractices, practicePercent, withOnToday } from '../lib/todayBloom'
+import bloomStyles from './today/TodayBloom.module.css'
 
 const MODE_THRESHOLDS = { exploration: 80, appreciation: 60, nourishment: 50, survival: 20 }
 
@@ -216,8 +222,8 @@ export default function Today({ state, checkIn, removeCheckin, clearPracticeChec
     window.addEventListener('pageshow', onShow)
     return () => { document.removeEventListener('visibilitychange', onShow); window.removeEventListener('pageshow', onShow) }
   }, [])
-  const visibleDeck = isDesktop ? noteDeck : noteDeck.filter(c => !reviewedNotes.ids.has(c.id))
-  const deckReviewed = !isDesktop && noteDeck.length > 0 && visibleDeck.length === 0
+  const visibleDeck = noteDeck.filter(c => !reviewedNotes.ids.has(c.id))
+  const deckReviewed = noteDeck.length > 0 && visibleDeck.length === 0
 
   // Desktop only: the rail is a plain horizontal scroller, nothing leaves it.
   function handleDeckScroll() {
@@ -279,6 +285,45 @@ export default function Today({ state, checkIn, removeCheckin, clearPracticeChec
   }
 
   const [journalEntries, setJournalEntries] = useState([])
+
+  // "Kept for today": the person's own today-tagged things (on_today), any date
+  const [keptRows, setKeptRows] = useState([])
+  const [keptError, setKeptError] = useState(null)
+  useEffect(() => {
+    if (!state.userId) return
+    let live = true
+    loadKeptForToday(state.userId).then(rows => { if (live) setKeptRows(rows) })
+    return () => { live = false }
+  }, [state.userId])
+  // something tagged or edited elsewhere comes and goes with its dot
+  useEffect(() => {
+    function onChanged(e) {
+      const row = e.detail?.entry
+      if (!row || row.on_today === undefined) return
+      setKeptRows(prev => (prev.some(x => x.id === row.id)
+        ? prev.map(x => (x.id === row.id ? { ...x, ...row } : x))
+        : row.on_today ? [row, ...prev] : prev))
+    }
+    window.addEventListener('maslow:entry-updated', onChanged)
+    window.addEventListener('maslow:entry-added', onChanged)
+    return () => {
+      window.removeEventListener('maslow:entry-updated', onChanged)
+      window.removeEventListener('maslow:entry-added', onChanged)
+    }
+  }, [])
+  // the dot: take it off today (or put it back) at once; undo if the save fails
+  async function toggleKept(row) {
+    const next = !row.on_today
+    setKeptError(null)
+    setKeptRows(prev => withOnToday(prev, row.id, next))
+    const { error } = await setJournalOnToday(row.id, next)
+    if (error) {
+      setKeptRows(prev => withOnToday(prev, row.id, row.on_today))
+      setKeptError(next ? 'couldn’t put that back on today. try again.' : 'couldn’t take that off today. try again.')
+    }
+  }
+  // which part of the day the check-in chips answer (null: now)
+  const [moodPick, setMoodPick] = useState(null)
   const [pendingDeleteId, setPendingDeleteId] = useState(null)
   const [editingEntryId, setEditingEntryId] = useState(null)
   const patchEntry = row => setJournalEntries(prev => prev.map(x => (x.id === row.id ? row : x)))
@@ -318,15 +363,6 @@ export default function Today({ state, checkIn, removeCheckin, clearPracticeChec
   const [plainDraft, setPlainDraft] = useState(false)
   const [shapesInit, setShapesInit] = useState(null)
   const shapesRef = useRef(null)
-  useEffect(() => {
-    function onOpen(e) {
-      setPlainDraft(false)
-      setShapesInit({ ...(e.detail || {}), at: Date.now() })
-      setTimeout(() => shapesRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60)
-    }
-    window.addEventListener('maslow:open-shapes', onOpen)
-    return () => window.removeEventListener('maslow:open-shapes', onOpen)
-  }, [])
 
   useEffect(() => {
     if (!pendingDeleteId) return
@@ -900,516 +936,130 @@ export default function Today({ state, checkIn, removeCheckin, clearPracticeChec
 
   const profileInitial = ((state.profile?.name || state.email || '?').trim()[0] || '?').toUpperCase()
 
+  // ── Bloom Scroll layout (design/bloom-scroll, phase 1) ────────────────────
+  const groups = needsWithPractices(state)
+  const percent = practicePercent(groups, (need, p) => practices.statusOf(need, p).done)
+  const note = visibleDeck[0] || null
+  const nowLabel = new Date().toLocaleDateString('en-US', isDesktop ? { weekday: 'long', month: 'short', day: 'numeric' } : { weekday: 'short', month: 'short', day: 'numeric' })
+    .toLowerCase().replace(/,/g, ' ·').replace(/ (\d+)$/, ' $1')
+  const timeLabel = formatEntryTime(new Date()).toLowerCase()
+  const account = (
+    <button type="button" className={bloomStyles.account} onClick={() => profileMenuRef?.current?.open()} aria-label="your account and settings" data-tour="profile">
+      {profileInitial}
+    </button>
+  )
+  const progressBlock = (
+    <div className={bloomStyles.progress}>
+      <Label faint as="div">practices checked today</Label>
+      <div className={bloomStyles.pct}>{percent.pct}%</div>
+      <Segments done={percent.done} total={percent.total} label={`${percent.done} of ${percent.total} practices checked today`} />
+    </div>
+  )
+  const mood = (
+    <BloomMood
+      slot={slot}
+      pick={moodPick}
+      onPick={setMoodPick}
+      selections={moodSelections}
+      feelings={moodFeelings}
+      onSettle={(s, b, f) => settleWithTick(s, b, f)}
+      small={isDesktop}
+    />
+  )
+  // the note to self, as the day's line: "next" reads the next one, and reading
+  // them all checks a "notes to self" practice, as swiping the deck did
+  const intention = (
+    <div className={bloomStyles.intention}>
+      <div className={bloomStyles.intentionText}>
+        <Label faint as="div">note to self{noteDeck.length > 1 ? ` · ${Math.min(noteDeck.length - visibleDeck.length + 1, noteDeck.length)} of ${noteDeck.length}` : ''}</Label>
+        {note ? <p className={bloomStyles.intentionLine}>{note.text}</p>
+          : noteDeck.length > 0 ? <p className={bloomStyles.intentionDone}>read them all today.</p>
+            : deckLoaded ? <button type="button" className={bloomStyles.intentionAdd} onClick={openManageDeck}>+ add a note to self</button> : null}
+      </div>
+      <span className={bloomStyles.intentionActions}>
+        {note && noteDeck.length > 0 && (
+          <button type="button" className={bloomStyles.textBtn} onClick={() => { hapticTick(); handleNoteDismissed(note.id, false) }}>{visibleDeck.length > 1 ? 'next' : 'done'}</button>
+        )}
+        {noteDeck.length > 0 && <button type="button" className={bloomStyles.textBtn} onClick={openManageDeck}>edit</button>}
+      </span>
+    </div>
+  )
+  const needs = (
+    <BloomNeeds
+      groups={groups}
+      practices={practices}
+      lastDoneMap={lastDoneMap}
+      openNeedId={openNeedId}
+      onOpenNeed={setOpenNeedId}
+      onEditPractice={(need, practice) => setEditingPractice({ need, practice })}
+      desk={isDesktop}
+    />
+  )
+  const kept = (
+    <KeptForToday
+      rows={keptRows}
+      deck={noteDeck}
+      onToggle={toggleKept}
+      onOpenNote={openManageDeck}
+      onImage={setLightboxImage}
+      error={keptError}
+      desk={isDesktop}
+    />
+  )
+
   return (
-    <div className={styles.screen}>
-    {!isDesktop && (
-      <div className={styles.dockAnchor}>
-        {docked && (
-          <div className={styles.dock}>
-            <Dateline onboardedAt={state.onboardedAt}>
-              <ProfileBadge docked initial={profileInitial} onClick={() => profileMenuRef?.current?.open()} />
-            </Dateline>
-            <ProgressRule tour={null} pct={demoRing !== null ? Math.round(demoRing * 100) : ringPct} />
-          </div>
-        )}
-      </div>
-    )}
-    <div className={styles.desktopWrap}>
-
-      {/* ── Header ── */}
+    <div className={bloomStyles.today}>
+      {cloneElement(profileMenu, { hideTrigger: true })}
       {isDesktop ? (
-        <div className={styles.header}>
-          <div className={styles.headerAccount}>{profileMenu}</div>
-          <div className={styles.headerRow}>
-            <div className={styles.headerLeft}>
-              <div className={styles.greeting}>good {SLOT_GREETING[slot]}.</div>
-              <div className={styles.dateLabel}>{dateLabel}</div>
-            </div>
-          </div>
-        </div>
-      ) : (
-        <>
-          <Dateline onboardedAt={state.onboardedAt}>
-            <ProfileBadge
-              initial={profileInitial}
-              onClick={() => profileMenuRef?.current?.open()}
-              data-tour="profile"
-            />
-          </Dateline>
-          {cloneElement(profileMenu, { hideTrigger: true })}
-          <Greeting word={SLOT_GREETING[slot]} />
-        </>
-      )}
-
-      {/* ── Progress rule (replaces stone pile) ── */}
-      <ProgressRule innerRef={pageRuleRef} pct={demoRing !== null ? Math.round(demoRing * 100) : ringPct} />
-
-      {/* ── Scrollable / grid body ── */}
-      <div className={styles.list}>
-        <div className={styles.colLeft}>
-
-        {/* ── Note to self deck ── */}
-        {(!deckReviewed || deckClosing) && <div ref={deckCloseRef} className={styles.deckClose}><div className={styles.reflectiveSection}>
-            <div className={styles.noteDeckSection} {...(!isDesktop && { role: 'region', 'aria-label': 'note to self' })}>
-              {noteDeck.length > 0 ? (
-                isDesktop ? (
-                  <div
-                    className={styles.noteDeckWrapper}
-                    data-tour="note"
-                    ref={deckWrapperRef}
-                    onScroll={handleDeckScroll}
-                  >
-                    {noteDeck.map((card, i) => (
-                      <div
-                        key={card.id}
-                        className={styles.noteDeckCard}
-                        ref={el => { cardRefs.current[i] = el }}
-                      >
-                        <div className={styles.noteDeckEyebrow}><Glyph kind="note" />NOTE TO SELF</div>
-                        <div className={styles.noteDeckBody}>
-                          <span className={styles.noteText} data-len={noteLenAttr(card.text)}>{card.text}</span>
-                          {card.image_url && (
-                            <SignedImg
-                              src={card.image_url}
-                              alt=""
-                              className={styles.noteThumbnail}
-                              onClick={() => setLightboxImage(card.image_url)}
-                            />
-                          )}
-                        </div>
-                        <div className={styles.noteDeckFooter}>
-                          <div className={styles.deckControls}>
-                            <>
-                              {noteDeck.length > 1 && (
-                                <button className={styles.deckArrow} onClick={() => advanceDeckCard(-1)} aria-label="previous card">‹</button>
-                              )}
-                              <span className={styles.noteDeckCounter}>{Math.min(activeCardIndex + 1, noteDeck.length)}/{noteDeck.length}</span>
-                              {noteDeck.length > 1 && (
-                                <button className={styles.deckArrow} onClick={() => advanceDeckCard(1)} aria-label="next card">›</button>
-                              )}
-                            </>
-                          </div>
-                          <button className={styles.noteEditPill} onClick={openManageDeck}>edit</button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <>
-                    <NoteStack
-                      dataTour="note"
-                      cards={visibleDeck}
-                      onDismiss={handleNoteDismissed}
-                      onCommit={hapticTick}
-                      closeRef={deckCloseRef}
-                      onClosed={() => setDeckClosing(false)}
-                      renderCard={card => (
-                        <PullQuote noTopRule text={card.text}>
-                          {card.image_url && (
-                            <SignedImg
-                              src={card.image_url}
-                              alt=""
-                              className={styles.noteThumbnail}
-                              onClick={() => setLightboxImage(card.image_url)}
-                            />
-                          )}
-                        </PullQuote>
-                      )}
-                      footer={next => (
-                        <NoteFolio
-                          index={Math.min(noteDeck.length - visibleDeck.length + 1, noteDeck.length)}
-                          total={noteDeck.length}
-                          onNext={next}
-                          onEdit={openManageDeck}
-                        />
-                      )}
-                    />
-                  </>
-                )
-              ) : !isDesktop ? (
-                <>
-                  <PullQuote noTopRule text={deckLoaded ? undefined : '—'}>
-                    {deckLoaded && <button className={styles.noteAddBtn} onClick={openManageDeck}>+ add a note to self</button>}
-                  </PullQuote>
-                  <NoteFolio />
-                </>
-              ) : deckLoaded ? (
-                /* inside the wrapper so the card is centred like the deck's own */
-                <div className={styles.noteDeckWrapper}>
-                  <div className={styles.noteDeckCard}>
-                    <div className={styles.noteDeckEyebrow}><Glyph kind="note" />NOTE TO SELF</div>
-                    <div className={styles.noteDeckBody}>
-                      <button className={styles.noteAddBtn} onClick={openManageDeck}>+ add a note to self</button>
-                    </div>
-                    <div className={styles.noteDeckFooter}><span /></div>
-                  </div>
-                </div>
-              ) : (
-                <div className={styles.noteDeckWrapper}>
-                  <div className={styles.noteDeckCard}>
-                    <div className={styles.noteDeckEyebrow}><Glyph kind="note" />NOTE TO SELF</div>
-                    <div className={styles.noteDeckBody}>
-                      <span className={styles.noteEmpty}>—</span>
-                    </div>
-                    <div className={styles.noteDeckFooter}><span /></div>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div></div>}
-
-        {/* ── Mood / Check-in ── */}
-        {isDesktop ? (
-          <div className={styles.moodCard} data-tour="mood">
-            <div className={styles.freqHeader}>
-              <span className={styles.freqHeaderLabel}>feeling</span>
-              <button
-                type="button"
-                className={styles.freqInfoBtn}
-                aria-expanded={showFreqInfo}
-                aria-label={showFreqInfo ? 'hide what these mean' : 'what these mean'}
-                onClick={() => setShowFreqInfo(v => !v)}
-              >i</button>
-            </div>
-            {openRetroSlot && (
-              <div className={styles.retroRow}>
-                {retroEditing ? (
-                  <RetroMoodEdit
-                    key={openRetroSlot}
-                    slotName={openRetroSlot}
-                    initialBand={moodSelections[openRetroSlot] || null}
-                    initialFeeling={moodFeelings[openRetroSlot] || null}
-                    onSave={(band, feeling) => { handleFrequencySettle(openRetroSlot, band, feeling); setRetroEditing(false); setOpenRetroSlot(null); setDayOpen(false) }}
-                    onCancel={() => { setRetroEditing(false); setOpenRetroSlot(null); setDayOpen(false) }}
-                  />
-                ) : (
-                  <FrequencyCard
-                    key={openRetroSlot}
-                    initialBand={moodSelections[openRetroSlot] || null}
-                    initialFeeling={moodFeelings[openRetroSlot] || null}
-                    onSettle={(band, feeling) => { handleFrequencySettle(openRetroSlot, band, feeling); setOpenRetroSlot(null) }}
-                    onEdit={() => setRetroEditing(true)}
-                    pastTense
-                    slotName={openRetroSlot}
-                  />
-                )}
-              </div>
-            )}
-            <div className={styles.freqShell}>
-              <FrequencyCard
-                key={slot}
-                initialBand={moodSelections[slot] || null}
-                initialFeeling={moodFeelings[slot] || null}
-                onSettle={(band, feeling) => { handleFrequencySettle(slot, band, feeling); if (feeling) setEditingCurrent(false) }}
-                editing={editingCurrent}
-                dayparts={daypartsData}
-                slotName={slot}
-              />
-            </div>
-            {showFreqInfo && (
-              <div className={styles.freqInfoPanel}>
-                <p className={styles.freqInfoIntro}>{FREQUENCY_INTRO}</p>
-                {THREADS.map(t => (
-                  <p key={t}>
-                    <span className={styles.freqInfoCat}>{t}</span> — {splitFrequencyWords(THREAD_COPY[t].definition).map((seg, i) =>
-                      seg.bold ? <b key={i}>{seg.text}</b> : seg.text
-                    )}
-                  </p>
-                ))}
-              </div>
-            )}
-          </div>
-        ) : (
-          <div data-tour="mood">
-            <CheckIn
-              band={moodSelections[slot] || null}
-              feeling={moodFeelings[slot] || null}
-              onBand={b => settleWithTick(slot, b, null)}
-              onFeeling={f => { settleWithTick(slot, moodSelections[slot] || 'mid', f); setEditingCurrent(false) }}
-              editing={editingCurrent}
-              onToggleEdit={() => { setOpenRetroSlot(null); setEditingCurrent(e => !e) }}
-              inlineFeeling
-              stamp
-              recordedAt={recordedAt}
-              trailing={canLookBack ? <DayToggle open={dayOpen} onToggle={() => setDayOpen(o => !o)} controls="day-vibrations" /> : null}
-            />
-            {canLookBack && (
-              <div id="day-vibrations" className={`${dpStyles.drop} ${dayOpen ? dpStyles.dropOpen : ''}`} aria-hidden={!dayOpen} {...(dayOpen ? {} : { inert: '' })}>
-                <div className={dpStyles.dropClip}>
-                  <DayLedger
-                    items={ledgerItems}
-                    openSlot={openRetroSlot}
-                    editingCurrent={editingCurrent}
-                    // the card's own answer (as the old card's onSettle): save, then close the card
-                    onCardPick={(band, feeling) => { settleWithTick(openRetroSlot, band, feeling); setOpenRetroSlot(null) }}
-                    onCardClose={() => setOpenRetroSlot(null)}
-                    // the edit view (as the old editor): a mood only ticks; a feeling saves and closes the area
-                    onReviseTick={() => hapticTick()}
-                    onReviseSave={(band, feeling) => { settleWithTick(openRetroSlot, band, feeling); setRetroEditing(false); setOpenRetroSlot(null); setDayOpen(false) }}
-                    onReviseCancel={() => { setRetroEditing(false); setOpenRetroSlot(null); setDayOpen(false) }}
-                  />
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-        <div className={styles.moodDivider} />
-
-        {/* ── Needs & Practices ── */}
-        <div className={styles.practicesCard}>
-          {isDesktop ? (
+        <BloomDesk
+          current="today"
+          account={account}
+          head={(
             <>
-              <div className={styles.tierSectionHeader}>
-                <span className={styles.tierSectionLabel}>
-                  <Glyph kind="mode" />
-                  CANVAS
-                </span>
-                <span className={styles.tierSectionHint}>tap a mode to fill it</span>
-              </div>
-              <div className={styles.tierList}>
-                {MODE_ORDER.map(mode => {
-                  const modeNeeds = allNeeds().filter(n => state.canvas[n.id] === mode)
-                  if (!modeNeeds.length) return null
-                  const pip = MODES[mode]?.pip
-                  const maxBubbles = MODE_MAX_BUBBLES[mode] || 0
-                  const totalPossible = maxBubbles * modeNeeds.length
-                  let modeDone = 0
-                  for (const n of modeNeeds) {
-                    modeDone += Math.min(
-                      checked.filter(e => e.need_id === n.id).reduce((s, e) => s + (e.count || 1), 0),
-                      maxBubbles
-                    )
-                  }
-                  const progressPct = totalPossible > 0 ? Math.round((modeDone / totalPossible) * 100) : 0
-                  const isPopupOpen = popupMode === mode
-                  return (
-                    <div
-                      key={mode}
-                      className={styles.tier}
-                      data-tour={mode === firstTierMode ? 'modes' : undefined}
-                      ref={el => { tierElems.current[mode] = el }}
-                    >
-                      <button
-                        className={styles.tierHeader}
-                        onClick={() => setPopupMode(isPopupOpen ? null : mode)}
-                        aria-expanded={isPopupOpen}
-                        aria-controls={`needs-popup-${mode}`}
-                        ref={el => { tierBtnElems.current[mode] = el }}
-                      >
-                        <div className={styles.tierHeaderTop}>
-                          <div className={`${styles.tierDot}${mode === 'exploration' ? ` ${styles.exploreBlack}` : ''}`} style={mode === 'exploration' ? undefined : { background: pip }} />
-                          <span className={styles.tierName}>{mode}</span>
-                          <span className={styles.tierCount}>{modeDone}/{totalPossible}</span>
-                        </div>
-                        <div className={styles.tierBar}>
-                          <div
-                            className={`${styles.tierBarFill}${mode === 'exploration' ? ` ${styles.exploreBlack}` : ''}`}
-                            style={{ width: `${progressPct}%`, ...(mode === 'exploration' ? {} : { background: pip }) }}
-                          />
-                        </div>
-                        <NeedPills mode={mode} needs={modeNeeds} />
-                      </button>
-                    </div>
-                  )
-                })}
-              </div>
+              <Headline size="desk" className={bloomStyles.deskHeadline}>today</Headline>
+              <Label faint as="div" className={bloomStyles.deskDate}>{nowLabel} · {timeLabel}</Label>
             </>
-          ) : (
-            <NeedsSection
-              state={state}
-              checked={checked}
-              practices={practices}
-              lastDoneMap={lastDoneMap}
-              openNeedId={openNeedId}
-              onOpenNeed={setOpenNeedId}
-              navigate={navigate}
-              onEditPractice={(need, practice) => setEditingPractice({ need, practice })}
-              tourMode={firstTierMode}
-            />
           )}
-          <button
-            type="button"
-            className={styles.editNeeds}
-            onClick={() => navigate('/practices', { state: { returnTo: '/today' } })}
-          >edit</button>
-          {isDesktop && popupMode && (() => {
-            const pNeeds = allNeeds().filter(n => state.canvas[n.id] === popupMode)
-            return (
-              <NeedsPopup
-                key={popupMode}
-                mode={popupMode}
-                pip={MODES[popupMode]?.pip}
-                modeNeeds={pNeeds}
-                maxBubbles={MODE_MAX_BUBBLES[popupMode] || 0}
-                checked={checked}
-                lastDoneMap={lastDoneMap}
-                state={state}
-                practices={practices}
-                onEdit={(need, practice) => setEditingPractice({ need, practice })}
-                navigate={navigate}
-                triggerEl={tierBtnElems.current[popupMode]}
-                onClose={() => setPopupMode(null)}
-              />
-            )
-          })()}
-        </div>
-
-        </div>{/* /colLeft */}
-
-        <div className={styles.colRight}>
-
-        {/* ── Journal ── */}
-        {isDesktop ? (
-          <div className={styles.journalSection}>
-            <div className={styles.journalDeskHeader}>
-              <span className={styles.journalDeskLabel}>JOURNAL</span>
-              {journalEntryCount > 0 && (
-                <span className={styles.journalDeskCount}> / {journalEntryCount} {journalEntryCount === 1 ? 'entry' : 'entries'} today</span>
-              )}
-            </div>
-            <div ref={shapesRef} className={styles.journalBottom}>
-              {plainDraft ? (
-                <div>
-                  <div className={styles.journalComposerCard} data-tour="journal">
-                    {draftChips}
-                    <div className={styles.journalComposerWrap}>
-                      <textarea
-                        className={styles.journalComposerInput}
-                        placeholder="create a draft…"
-                        value={draftText}
-                        onChange={e => setDraftText(e.target.value)}
-                        onKeyDown={handleDraftKeyDown}
-                        maxLength={10000}
-                        rows={3}
-                      />
-                      <div className={styles.journalComposerFooter}>
-                        {renderAttachControl()}
-                        <span className={styles.journalHint}>⌘↵</span>
-                        <button className={styles.journalAddBtn} onClick={handleAddEntry} disabled={!draftText.trim() || draftSaving}>add</button>
-                      </div>
-                    </div>
-                    {draftSaveError && <div className={styles.journalSaveError}>{draftSaveError}</div>}
-                    {draftFileInput}
-                  </div>
-                  <div className={shapeStyles.footInline}>
-                    <button className={shapeStyles.cancel} onClick={() => setPlainDraft(false)}>cancel</button>
-                  </div>
-                </div>
-              ) : (
-                <ShapesPanel state={state} mode="inline" initial={shapesInit} onJustWrite={() => setPlainDraft(true)} />
-              )}
-            </div>
-            <div className={styles.journalScroll} ref={journalEntriesRef}>
-              <div className={styles.journalEntries}>
-                {journalEntries.length === 0 ? (
-                  <span className={styles.journalEntriesEmpty}>nothing written yet — start a draft on the left</span>
-                ) : journalEntries.map(e => {
-                  return (
-                  <div key={e.id} className={styles.journalEntryCard}>
-                    <div className={styles.journalEntryMeta}>
-                      <span className={styles.journalEntryTime}>{formatEntryTime(e.created_at)}</span>
-                      {e.mood_band && <span className={styles.journalFreqChip}><span className={styles.journalFreqDot} style={{ background: MOOD_PIP_COLOR[e.mood_band] }} />{e.mood_feeling || e.mood_band}</span>}
-                      {e.slot && <span className={styles.journalSlotChip}>{e.slot}</span>}
-                      {e.state && <span className={styles.journalStateTag}>{e.state}</span>}
-                      {e.need_id && <span className={styles.journalNeedTag}>{e.need_id}</span>}
-                      {e.custom && <span className={styles.journalNeedTag}>{e.custom}</span>}
-                      {e.shape && shapeLabel(e.shape) && <span className={shapeStyles.shapeChip}>{shapeLabel(e.shape)}</span>}
-                      <button
-                        className={`${styles.journalEntryDelete}${pendingDeleteId === e.id ? ` ${styles.journalEntryDeletePending}` : ''}`}
-                        onMouseDown={ev => ev.stopPropagation()}
-                        onClick={() => handleDeleteEntry(e.id)}
-                        aria-label={pendingDeleteId === e.id ? 'confirm delete' : 'delete entry'}
-                      >{pendingDeleteId === e.id ? 'delete?' : '×'}</button>
-                    </div>
-                    {(() => {
-                      const body = e.entry || ''
-                      const isExp = expandedTodayEntries.has(e.id)
-                      const trunc = body.length > JOURNAL_TRUNCATE
-                      const display = !isExp && trunc ? body.slice(0, JOURNAL_TRUNCATE).trimEnd() + '…' : body
-                      const toggle = () => setExpandedTodayEntries(prev => { const s = new Set(prev); isExp ? s.delete(e.id) : s.add(e.id); return s })
-                      return (
-                        <>
-                          {e.quoted_text && (
-                            <JournalQuote
-                              text={e.quoted_text}
-                              dateLabel={formatQuoteDate(e.quoted_date)}
-                              blockClass={styles.journalQuoteBlock}
-                              dateClass={styles.journalQuoteDate}
-                              textClass={styles.journalQuoteText}
-                              readMoreClass={styles.journalQuoteReadMore}
-                            />
-                          )}
-                          <div className={styles.journalEntryText}><EntryText text={display} shape={e.shape} /></div>
-                          {!isExp && trunc && <button className={styles.journalReadMore} onClick={toggle}>read more</button>}
-                          {e.image_url && <SignedImg src={e.image_url} className={styles.journalEntryImage} alt="" />}
-                        </>
-                      )
-                    })()}
-                  </div>
-                  )
-                })}
+          foot={(
+            <>
+              {progressBlock}
+              <div className={bloomStyles.sideRule}>{mood}</div>
+              <div className={bloomStyles.sideRule}>{intention}</div>
+              <button type="button" className={bloomStyles.writeBtn} onClick={() => navigate('/write')}>write something →</button>
+            </>
+          )}
+        >
+          <div className={bloomStyles.deskCols}>
+            <div>
+              <div className={bloomStyles.colHead}>
+                <Label faint>do · practices</Label>
+                <button type="button" className={bloomStyles.textBtn} onClick={() => navigate('/practices', { state: { returnTo: '/today' } })}>edit</button>
               </div>
+              {needs}
             </div>
+            <div className={bloomStyles.keptCol}>{kept}</div>
           </div>
-        ) : (
-          <>
-            <WriteBlock
-              text={draftText}
-              onTextChange={setDraftText}
-              onKeyDown={handleDraftKeyDown}
-              onSubmit={handleAddEntry}
-              onClear={resetDraft}
-              saving={draftSaving}
-              error={draftSaveError}
-              stamp={`${slot} · ${formatEntryTime(new Date())}`}
-              tags={writeTags}
-              attach={renderAttachControl()}
-              keepOpen={freqPickerOpen || needPickerOpen || customPickerOpen || attachMenuOpen || !!draftNeedId || !!draftCustom || !!draftImage || !!quotedText || !draftMoodInherited}
-              entryCount={journalEntryCount}
-              onRooms={() => window.dispatchEvent(new CustomEvent('maslow:open-shapes', { detail: {} }))}
-            />
-            {draftFileInput}
-            {journalEntries.length > 0 && (
-              <div className={styles.journalMobileEntries}>
-                <LabelRow left={`TODAY'S ENTRIES · ${journalEntries.length}`} />
-                {journalEntries.map(e => {
-                  const isExp = expandedTodayEntries.has(e.id)
-                  return (
-                    <EntryRow
-                      key={e.id}
-                      slot={e.slot}
-                      time={formatEntryTime(e.created_at)}
-                      text={e.entry || ''}
-                      shape={e.shape}
-                      expanded={isExp}
-                      onToggleExpand={() => setExpandedTodayEntries(prev => { const s = new Set(prev); isExp ? s.delete(e.id) : s.add(e.id); return s })}
-                      moodBand={e.mood_band || undefined}
-                      moodFeeling={e.mood_feeling || undefined}
-                      moodPipColor={e.mood_band ? MOOD_PIP_COLOR[e.mood_band] : undefined}
-                      tags={[e.state, e.need_id && needName(e.need_id), e.custom]}
-                      roomTag={e.shape ? shapeLabel(e.shape) : undefined}
-                      quotedText={e.quoted_text || undefined}
-                      quotedDate={e.quoted_date ? formatQuoteDate(e.quoted_date) : undefined}
-                      imageUrl={e.image_url || undefined}
-                      onImageClick={setLightboxImage}
-                      pendingDelete={pendingDeleteId === e.id}
-                      onDelete={() => handleDeleteEntry(e.id)}
-                      onEdit={() => setEditingEntryId(e.id)}
-                      editing={editingEntryId === e.id}
-                      editor={p => <EntryEditor {...p} entry={e} state={state} onPatch={patchEntry} onClose={() => setEditingEntryId(null)} />}
-                    />
-                  )
-                })}
-              </div>
-            )}
-          </>
-        )}
-        {draftQuotePickerOverlay}
-
-        </div>{/* /colRight */}
-
-      </div>
-    </div>{/* /desktopWrap */}
+        </BloomDesk>
+      ) : (
+        <div className={bloomStyles.phone}>
+          <div className={bloomStyles.phoneTop}>
+            <BloomMark />
+            <span className={bloomStyles.phoneTopRight}>
+              <Label faint>{nowLabel}</Label>
+              {account}
+            </span>
+          </div>
+          <Headline size="phone" className={bloomStyles.phoneHeadline}>today</Headline>
+          {progressBlock}
+          {mood}
+          {intention}
+          {needs}
+          <div className={bloomStyles.phoneEdit}>
+            <button type="button" className={bloomStyles.textBtn} onClick={() => navigate('/practices', { state: { returnTo: '/today' } })}>edit needs and practices</button>
+          </div>
+          {kept}
+        </div>
+      )}
 
       {manageDeckOpen && (
         <ManageDeck
