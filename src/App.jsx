@@ -17,7 +17,6 @@ import OnboardingFlow from './screens/Onboarding/OnboardingFlow'
 import Practices from './screens/Practices'
 import Today from './screens/Today'
 import CanvasScreen from './screens/CanvasScreen'
-import Data from './screens/Data'
 import Log from './screens/Log'
 import Scroll from './screens/Scroll'
 import SignIn from './screens/SignIn'
@@ -32,6 +31,7 @@ import { isBloomPath } from './lib/bloom'
 import MandalaHome from './screens/mandala/MandalaHome'
 import MandalaFocus from './screens/mandala/MandalaFocus'
 import Rewrite from './screens/mandala/Rewrite'
+import DataBloom from './screens/data/DataBloom'
 const Primitives = import.meta.env.DEV ? lazy(() => import('./screens/Primitives')) : null
 import UpdateToast from './components/UpdateToast'
 import BloomWrite from './screens/write/BloomWrite'
@@ -322,7 +322,7 @@ function AppInner() {
           <Route path="/write" element={<Protected onboarded={state.onboarded} userId={state.userId}><Write state={state} logMood={logMood} /></Protected>} />
           <Route path="/drafts" element={isDesktop ? <DeskGo view="drafts" /> : <Navigate to="/log" replace />} />
           <Route path="/practices" element={isDesktop ? <DeskGo view="practices" /> : <Protected onboarded={state.onboarded} userId={state.userId}><Practices state={state} updateRemindersEnabled={updateRemindersEnabled} addPractice={addPractice} renamePractice={renamePractice} updatePractice={updatePractice} archivePractice={archivePractice} setPracticeReminder={setPracticeReminder} stampReminderOffered={stampReminderOffered} incrementOffersDeclined={incrementOffersDeclined} completeOnboarding={completeOnboarding} /></Protected>} />
-          <Route path="/data" element={isDesktop ? <DeskGo view="data" /> : <Protected onboarded={state.onboarded} userId={state.userId}><Data state={state} archivePractice={archivePractice} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
+          <Route path="/data" element={<Protected onboarded={state.onboarded} userId={state.userId}><DataBloom state={state} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
           <Route path="/log" element={isDesktop ? <DeskGo view="drafts" /> : <Protected onboarded={state.onboarded} userId={state.userId}><Log state={state} syncCheckinDay={syncCheckinDay} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
           <Route path="/canvas" element={isDesktop ? <DeskGo view="needs" /> : <Protected onboarded={state.onboarded} userId={state.userId}><CanvasScreen state={state} updateCanvas={updateCanvas} addCustomNeed={addCustomNeed} renameCustomNeed={renameCustomNeed} deleteCustomNeed={deleteCustomNeed} archivePractice={archivePractice} /></Protected>} />
           <Route path="/signin" element={<SignIn />} />
