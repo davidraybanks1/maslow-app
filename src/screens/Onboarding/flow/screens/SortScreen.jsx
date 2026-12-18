@@ -17,8 +17,10 @@ function zoneOf(placed, id) {
 // need opens its five lines under it; picking one places it. A first placement
 // opens the next unsorted need; changing one already sorted just closes it.
 // Nothing moves on by itself at the end: continue hands the sort up.
-export default function SortScreen({ onProgress, onDone }) {
-  const [placed, setPlaced] = useState(emptyPlaced)
+// `initial` (optional) starts the sort already filled in: the picture deck's
+// "change something" opens it with what the swipes placed.
+export default function SortScreen({ onProgress, onDone, initial }) {
+  const [placed, setPlaced] = useState(() => initial || emptyPlaced())
   const [open, setOpen] = useState(null)
   const headRef = useRef(null)
   const listRef = useRef(null)

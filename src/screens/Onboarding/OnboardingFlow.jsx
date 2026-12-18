@@ -19,6 +19,9 @@ import RecapScreen from './flow/screens/RecapScreen'
 import GlimpseScreen from './flow/screens/GlimpseScreen'
 import NotesScreen from './flow/screens/NotesScreen'
 import OnboardingAccount from './OnboardingAccount'
+import { SwipeStart, SwipeDeck, SwipeResult } from './flow/screens/SwipeScreens'
+import { SWIPE_DECK, DECK_VERSION } from './flow/swipeDeck'
+import { groupPicks, picksPayload } from './flow/swipe'
 import { ALMANAC_PREVIEW, warmPreviews } from './flow/previews'
 
 const OLD_SS_KEY = 'maslow_onboarding_v1' // the retired diagnostic flow's saved answers
@@ -28,8 +31,13 @@ const EXIT_MS = 160
 // into modes, a glimpse of the almanac, then picking notes to self, and
 // finally the account step, which saves everything.
 //
-// Saved: the canvas (needs in modes) with its starter practices, and the notes
-// to self.
+// Sorting starts with the picture deck (swipeStart -> swipe -> swipeResult),
+// which only feeds the need sorter: "looks right" hands its placement on
+// exactly as the sorter's continue does, "change something" opens the sorter
+// filled in with it, and "pick my needs from a list" opens the sorter empty.
+//
+// Saved: the canvas (needs in modes) with its starter practices, the notes to
+// self, and (if the deck was used) the swipes, in users.onboarding_picks.
 export default function OnboardingFlow({ updateCanvas, completeOnboarding }) {
   const navigate = useNavigate()
   const [step, setStep] = useState('welcome')
@@ -48,6 +56,11 @@ export default function OnboardingFlow({ updateCanvas, completeOnboarding }) {
   const [origin, setOrigin] = useState({})
   const [notes, setNotes] = useState({ picked: [], own: [] })
   const [pick, setPick] = useState(null)
+  // The picture deck: the swipes so far, the sorter's starting point when it
+  // is opened from the deck, and what users.onboarding_picks will store.
+  const [swipes, setSwipes] = useState([])
+  const [sortFrom, setSortFrom] = useState(null)
+  const [onboardingPicks, setOnboardingPicks] = useState(null)
 
   // Fade out, swap the step (and any state that belongs to it) at the moment
   // the old screen is gone, fade in.
@@ -76,6 +89,16 @@ export default function OnboardingFlow({ updateCanvas, completeOnboarding }) {
       setRank({ zoneKey: settled.zone ? settled.zone.key : null, index: 0, total })
     })
   }, [go])
+
+  // "pick my needs from a list": the sorter as it always was, empty, and no
+  // swipes stored.
+  function openList() {
+    go('sort', () => { setPlaced(emptyPlaced()); setSortedCount(0); setSortFrom(null); setOnboardingPicks(null) })
+  }
+
+  function deckDone(cards) {
+    go('swipeResult', () => setSwipes(cards))
+  }
 
   function onRankConfirm(selected) {
     const next = applyRank(placed, rank.zoneKey, selected)
@@ -136,10 +159,35 @@ export default function OnboardingFlow({ updateCanvas, completeOnboarding }) {
       screen = <HypothesesScreen onNext={() => go('how')} />
       break
     case 'how':
-      screen = <HowScreen onNext={() => go('sort', () => { setPlaced(emptyPlaced()); setSortedCount(0) })} />
+      screen = <HowScreen onNext={() => go('swipeStart')} />
       break
+    case 'swipeStart':
+      screen = <SwipeStart onStart={() => go('swipe', () => setSwipes([]))} onList={openList} />
+      break
+    case 'swipe':
+      screen = <SwipeDeck deck={SWIPE_DECK} cards={swipes} onCards={setSwipes} onDone={deckDone} onSkip={openList} />
+      break
+    case 'swipeResult': {
+      const group = groupPicks(swipes)
+      screen = (
+        <SwipeResult
+          group={group}
+          total={SWIPE_DECK.length}
+          onLooksRight={() => {
+            setOnboardingPicks(picksPayload(swipes, { deck: DECK_VERSION, outcome: 'looks_right' }))
+            onSortDone(group.placed)
+          }}
+          onChange={() => go('sort', () => {
+            setOnboardingPicks(picksPayload(swipes, { deck: DECK_VERSION, outcome: 'changed' }))
+            setSortFrom(group.placed)
+            setPlaced(group.placed)
+          })}
+        />
+      )
+      break
+    }
     case 'sort':
-      screen = <SortScreen onProgress={setSortedCount} onDone={onSortDone} />
+      screen = <SortScreen initial={sortFrom} onProgress={setSortedCount} onDone={onSortDone} />
       break
     case 'rank': {
       key = `rank-${rank.index}`
@@ -177,6 +225,7 @@ export default function OnboardingFlow({ updateCanvas, completeOnboarding }) {
           destination="/today"
           recommendation={recommendationFrom(placed)}
           practicesDraft={practicesDraft}
+          onboardingPicks={onboardingPicks}
           notes={[...notes.picked, ...notes.own].slice(0, NOTES_MAX)}
           onDone={handleAccountDone}
           onBack={() => go('notes')}
@@ -193,11 +242,13 @@ export default function OnboardingFlow({ updateCanvas, completeOnboarding }) {
   // The welcome splash and the screens holding the big preview windows fade
   // without sliding, so their artwork is never painted inside a moving layer.
   const plain = step === 'welcome' || step === 'almanac'
+  // The picture deck's screens carry their own count, so the bar steps aside.
+  const deckStep = step === 'swipeStart' || step === 'swipe' || step === 'swipeResult'
 
   return (
     <div className={styles.root}>
       {/* the splash stands alone; the bar starts with the first question */}
-      {step !== 'welcome' && <Progress value={progress} step={step} />}
+      {step !== 'welcome' && !deckStep && <Progress value={progress} step={step} />}
       <div key={key} className={`${styles.screen} ${leaving ? styles.screenOut : styles.screenIn}${plain ? ` ${styles.screenPlain}` : ''}`}>
         {screen}
       </div>

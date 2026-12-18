@@ -10,6 +10,7 @@ import styles from './OnboardingAccount.module.css'
 // the notes to self. Someone who already has an account signs in on /signin.
 //   recommendation  { universal: {needId: mode}, personal: {needId: mode} }
 //   practicesDraft  per-need practice overrides ({} keeps the starter set)
+//   onboardingPicks the picture deck's swipes (picksPayload), or null; saved to users.onboarding_picks
 //   notes           the person's notes to self (array of strings; falls back to the starter three when empty)
 //   onDone(destination, userId, canvasObj, seeded)
 
@@ -34,7 +35,7 @@ function SavingCard({ recommendation, notes }) {
   )
 }
 
-export default function OnboardingAccount({ destination, recommendation, practicesDraft, notes, onDone, onBack }) {
+export default function OnboardingAccount({ destination, recommendation, practicesDraft, onboardingPicks, notes, onDone, onBack }) {
   const navigate = useNavigate()
   // Create form
   const [name, setName]             = useState('')
@@ -113,6 +114,14 @@ export default function OnboardingAccount({ destination, recommendation, practic
         setLoading(false)
         setError('Account setup didn’t complete. Please try again.')
         return
+      }
+
+      // The picture deck's swipes, if it was used. Written on its own, after the
+      // row is confirmed, so the sign-up never depends on it: before migration
+      // 20261218000003 the column isn't there and this just logs.
+      if (onboardingPicks) {
+        const { error: picksErr } = await supabase.from('users').update({ onboarding_picks: onboardingPicks }).eq('id', userId)
+        if (picksErr) logSupabaseError('handleSignUp onboarding_picks', picksErr)
       }
 
       const seeded = await seedStarterContent(userId, canvasObj, practicesDraft, notes)
