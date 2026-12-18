@@ -1,0 +1,159 @@
+/* Today's practice area as the mandala (design boards 19 and 20). The cells
+   follow the mandala's own (Mandala.module.css, desktop-mandala-sheet.html):
+   ink rules, a need all checked turns inverted, the middle is red because it
+   is the person's own line. */
+
+.wrap { border-top: var(--bloom-rule-open); }
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-auto-rows: 1fr;
+  aspect-ratio: 1;
+  border-left: var(--bloom-rule-grid);
+}
+.item, .middleItem { display: flex; min-width: 0; min-height: 0; }
+.cell {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  min-height: 0;
+  padding: 9px;
+  overflow: hidden;
+  border: 0;
+  border-right: var(--bloom-rule-grid);
+  border-bottom: var(--bloom-rule-grid);
+  border-radius: 0;
+  background: none;
+  color: var(--bloom-ink);
+  font: inherit;
+  text-align: left;
+}
+.needCell { cursor: pointer; }
+.needCell:hover { background: var(--bloom-wash); }
+.needCell:focus-visible, .middle:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset: -3px; }
+.mode { display: block; }
+.name { font: 600 17px/1 var(--bloom-font); letter-spacing: -.04em; overflow-wrap: break-word; hyphens: auto; }
+.foot { display: flex; flex-direction: column; gap: 4px; }
+.count { font: 500 var(--bloom-label)/1 var(--bloom-mono); letter-spacing: var(--bloom-track-label); }
+
+/* the bar: one segment per practice */
+.bar { display: flex; gap: 2px; height: 6px; }
+.bar i { flex: 1; max-width: 18px; box-shadow: inset 0 0 0 1px var(--bloom-ink); }
+.bar i.barOn { background: var(--bloom-ink); }
+.barEmpty { width: 100%; max-width: 54px; box-shadow: inset 0 0 0 1px var(--bloom-hair-strong); }
+
+/* every practice checked: inverted */
+.done { background: var(--bloom-ink); color: var(--bloom-ground); }
+.done:hover { background: var(--bloom-ink); }
+.done .bar i { box-shadow: inset 0 0 0 1px var(--bloom-ground); }
+.done .bar i.barOn { background: var(--bloom-ground); }
+.done:focus-visible { outline-color: var(--bloom-signal); }
+
+.middle { background: var(--bloom-signal); color: var(--bloom-on-signal); cursor: pointer; }
+.middleText { font: 600 15px/1.12 var(--bloom-font); letter-spacing: -.02em; overflow-wrap: anywhere; }
+.middleEmpty { font: 500 14px/1.15 var(--bloom-font); opacity: .85; }
+.empty { background: var(--bloom-wash); }
+
+/* the bench */
+.bench { margin-top: 14px; }
+.benchRow { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; padding: 10px 0; border-top: var(--bloom-rule-row); }
+.benchText { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; min-width: 0; }
+.benchNames { font: 500 14px/1.3 var(--bloom-font); opacity: .75; }
+.benchGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-auto-rows: 112px;
+  border-top: var(--bloom-rule-grid);
+  border-left: var(--bloom-rule-grid);
+}
+
+.textBtn {
+  flex-shrink: 0;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--bloom-ink);
+  font: 500 var(--bloom-label)/1.3 var(--bloom-mono);
+  letter-spacing: var(--bloom-track-label);
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.textBtn:focus-visible, .idea:focus-visible, .openRow:focus-visible, .miniCell:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset: 2px; }
+
+/* ── a need's check-off ── */
+.viewTop { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-bottom: 10px; border-bottom: var(--bloom-rule-open); }
+.viewHead { padding: 14px 0 12px; }
+.viewName { margin: 4px 0 10px; font: 800 44px/.9 var(--bloom-font); letter-spacing: var(--bloom-track-head); overflow-wrap: anywhere; outline: none; }
+.viewCount { display: flex; align-items: center; gap: 10px; }
+.viewCount .bar { flex: 1; max-width: 220px; height: 10px; }
+.viewCount .bar i { max-width: none; }
+.viewList { border-top: var(--bloom-rule-row); }
+.idea {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 12px 0;
+  border: 0;
+  border-bottom: var(--bloom-rule-row);
+  background: none;
+  color: var(--bloom-ink);
+  font: 500 15px/1.2 var(--bloom-font);
+  text-align: left;
+  opacity: .75;
+  cursor: pointer;
+}
+.viewMap { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 14px 0; border-bottom: var(--bloom-rule-row); }
+.mini { display: grid; grid-template-columns: repeat(3, 22px); grid-auto-rows: 22px; gap: 3px; }
+.miniCell, .miniMiddle, .miniEmpty { width: 22px; height: 22px; box-sizing: border-box; padding: 0; border: 1px solid var(--bloom-ink); border-radius: 0; background: none; }
+.miniCell { cursor: pointer; }
+.miniDone { background: var(--bloom-ink); }
+.miniHere { box-shadow: 0 0 0 2px var(--bloom-ground), 0 0 0 3px var(--bloom-ink); }
+.miniMiddle { background: var(--bloom-signal); border-color: var(--bloom-signal); }
+.miniEmpty { border-color: var(--bloom-hair); }
+.openRow {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  padding: 14px 0;
+  border: 0;
+  border-bottom: var(--bloom-rule-row);
+  background: none;
+  color: var(--bloom-ink);
+  font: 600 16px/1.2 var(--bloom-font);
+  cursor: pointer;
+}
+
+/* the phone's sheet over Today */
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  display: flex;
+  align-items: flex-end;
+  background: rgba(12, 12, 16, .28);
+}
+.sheet {
+  width: 100%;
+  max-height: 88vh;
+  max-height: 88dvh;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 16px 22px calc(var(--safe-bottom) + 18px);
+  background: var(--bloom-ground);
+  color: var(--bloom-ink);
+  border-top: var(--bloom-rule-open);
+  border-radius: var(--bloom-radius) var(--bloom-radius) 0 0;
+}
+.sheetSteps { display: flex; justify-content: space-between; gap: 12px; padding-top: 14px; }
+
+@media (min-width: 900px) {
+  .desk .cell { padding: 12px; }
+  .desk .name { font-size: 18px; letter-spacing: -.04em; }
+  .desk .middleText { font-size: 18px; line-height: 1.08; }
+  .desk .middleEmpty { font-size: 16px; }
+  .view .viewName { font-size: 56px; }
+}

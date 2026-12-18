@@ -52,20 +52,6 @@
 }
 .moodSlotOn { opacity: 1; box-shadow: inset 0 -1px 0 var(--bloom-ink); }
 
-/* the note to self, as the day's line */
-.intention {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 14px;
-  padding: 10px 0 10px;
-  border-bottom: var(--bloom-rule-row);
-}
-.intentionText { min-width: 0; }
-.intentionLine { margin: 4px 0 0; font: 500 14.5px/1.2 var(--bloom-font); letter-spacing: -.02em; }
-.intentionDone { margin: 4px 0 0; font: 500 14.5px/1.2 var(--bloom-font); opacity: .6; }
-.intentionAdd { margin-top: 4px; padding: 0; border: 0; background: none; font: 500 14.5px/1.2 var(--bloom-font); color: var(--bloom-ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.intentionActions { display: flex; gap: 12px; flex-shrink: 0; }
 .textBtn {
   padding: 4px 0;
   border: 0;
@@ -79,7 +65,7 @@
 }
 .textBtn:hover { opacity: 1; }
 .textBtn:focus-visible, .needRow:focus-visible, .tickBtn:focus-visible, .practiceText:focus-visible,
-.more:focus-visible, .lensBtn:focus-visible, .account:focus-visible, .writeBtn:focus-visible, .moodSlot:focus-visible, .intentionAdd:focus-visible {
+.more:focus-visible, .lensBtn:focus-visible, .account:focus-visible, .writeBtn:focus-visible, .moodSlot:focus-visible {
   outline: 2px solid var(--bloom-ink);
   outline-offset: 2px;
 }
@@ -208,7 +194,6 @@ button.practiceText { cursor: pointer; }
 .deskDate { margin-top: 22px; }
 .progress .pct { font-size: 76px; }
 .sideRule { border-top: var(--bloom-rule-row); margin-top: 16px; padding-top: 4px; }
-.sideRule .intention { border-bottom: 0; }
 .writeBtn {
   display: block;
   width: 100%;
@@ -235,7 +220,6 @@ button.practiceText { cursor: pointer; }
 
 @media (min-width: 900px) {
   .progress .pct { font-size: 128px; margin: 6px 0 10px; }
-  .intentionLine, .intentionDone, .intentionAdd { font-size: 19px; letter-spacing: -.025em; }
 }
 @media (min-width: 900px) and (max-width: 1239px) {
   /* not enough room for two columns beside the 520px panel: stack them */

@@ -2,7 +2,7 @@ import { useState, useEffect, useLayoutEffect, useRef, cloneElement } from 'reac
 import { useNavigate, useLocation } from 'react-router-dom'
 import { allNeeds, needName, MODES, MODE_ORDER, MODE_MAX_BUBBLES, MODE_WEIGHTS, JOURNAL_TRUNCATE } from '../lib/constants'
 import { currentSlot, precedingSlots, slotAt, SLOTS, SLOT_NOUN, SLOT_GREETING } from '../lib/slots'
-import { todayKey, loadJournalEntries, deleteJournalEntry, loadNoteDeck, loadCustomTags, addJournalEntry, uploadNoteImage, loadRevisitQueue, loadKeptForToday, setJournalOnToday } from '../lib/store'
+import { todayKey, loadJournalEntries, deleteJournalEntry, loadNoteDeck, loadCustomTags, addJournalEntry, uploadNoteImage, loadRevisitQueue, loadKeptForToday, setJournalOnToday, loadMandala } from '../lib/store'
 import { createDataStats } from '../lib/dataStats'
 import { formatClock as formatEntryTime } from '../lib/formatTime'
 import { hapticTick, isNative, pendingNotifSlot, pendingNotifPractice } from '../lib/native'
@@ -40,7 +40,9 @@ import BloomNeeds from './today/BloomNeeds'
 import PracticeLayer from './today/PracticeLayer'
 import BloomMood from './today/BloomMood'
 import KeptForToday from './today/KeptForToday'
-import { needsWithPractices, practicePercent, withOnToday } from '../lib/todayBloom'
+import { needsWithPractices, practicePercent, withOnToday, needProgress } from '../lib/todayBloom'
+import { readMandala, ringAndBench } from '../lib/mandala'
+import TodayMandala, { NeedView } from './today/TodayMandala'
 import bloomStyles from './today/TodayBloom.module.css'
 
 const MODE_THRESHOLDS = { exploration: 80, appreciation: 60, nourishment: 50, survival: 20 }
@@ -86,7 +88,7 @@ if (typeof document !== 'undefined') {
   window.addEventListener('pageshow', clearReviewedNotes)
 }
 
-export default function Today({ state, checkIn, removeCheckin, clearPracticeCheckins, incrementCheckinCount, setCheckinDetail, updatePractice, updateRemindersEnabled, logMood, onActiveDeckChanged, onCustomTagsChanged, profileMenu, profileMenuRef }) {
+export default function Today({ state, addPractice, checkIn, removeCheckin, clearPracticeCheckins, incrementCheckinCount, setCheckinDetail, updatePractice, updateRemindersEnabled, logMood, onActiveDeckChanged, onCustomTagsChanged, profileMenu, profileMenuRef }) {
   const navigate = useNavigate()
   const location = useLocation()
   const isDesktop = useIsDesktop()
@@ -683,6 +685,25 @@ export default function Today({ state, checkIn, removeCheckin, clearPracticeChec
   // Phones: the one need whose practices are open (only one at a time)
   const [openNeedId, setOpenNeedId] = useState(null)
 
+  // Today's practice area is the person's mandala (users.mandala: their middle
+  // and bench). null while loading; not ready = the column isn't there yet, and
+  // the practice list stays as it was.
+  const [mandala, setMandala] = useState(null)
+  const [mandalaReady, setMandalaReady] = useState(true)
+  useEffect(() => {
+    if (!state.userId) return undefined
+    let live = true
+    loadMandala(state.userId).then(r => { if (live) { setMandala(readMandala(r.mandala)); setMandalaReady(r.ready) } })
+    const onChanged = e => { if (e.detail?.mandala) setMandala(readMandala(e.detail.mandala)) }
+    window.addEventListener('maslow:mandala-changed', onChanged)
+    return () => { live = false; window.removeEventListener('maslow:mandala-changed', onChanged) }
+  }, [state.userId])
+  // A need opened from the mandala lives in the URL (/today?need=movement), so
+  // the back button closes it. Set each render; the reminder handler below uses it.
+  const openNeedRef = useRef(null)
+  // the need an "+ an idea for {need}" sheet is adding to
+  const [ideaFor, setIdeaFor] = useState(null)
+
   // Docked header: shows once the page's own progress rule has scrolled away.
   const pageRuleRef = useRef(null)
   const [docked, setDocked] = useState(false)
@@ -804,7 +825,7 @@ export default function Today({ state, checkIn, removeCheckin, clearPracticeChec
     function openPractice(practiceId) {
       const p = (state.practicesDB || []).find(x => x.id === practiceId)
       if (!p) return false
-      setOpenNeedId(p.need_id)
+      ;(openNeedRef.current || setOpenNeedId)(p.need_id)
       practices.openPanel(p.id)
       setTimeout(() => {
         try { document.querySelector(`[aria-label^="${CSS.escape(p.label)},"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }) } catch {}
@@ -948,7 +969,6 @@ export default function Today({ state, checkIn, removeCheckin, clearPracticeChec
   // ── Bloom Scroll layout (design/bloom-scroll, phase 1) ────────────────────
   const groups = needsWithPractices(state)
   const percent = practicePercent(groups, (need, p) => practices.statusOf(need, p).done)
-  const note = visibleDeck[0] || null
   const nowLabel = new Date().toLocaleDateString('en-US', isDesktop ? { weekday: 'long', month: 'short', day: 'numeric' } : { weekday: 'short', month: 'short', day: 'numeric' })
     .toLowerCase().replace(/,/g, ' ·').replace(/ (\d+)$/, ' $1')
   const timeLabel = formatEntryTime(new Date()).toLowerCase()
@@ -975,24 +995,6 @@ export default function Today({ state, checkIn, removeCheckin, clearPracticeChec
       small={isDesktop}
     />
   )
-  // the note to self, as the day's line: "next" reads the next one, and reading
-  // them all checks a "notes to self" practice, as swiping the deck did
-  const intention = (
-    <div className={bloomStyles.intention}>
-      <div className={bloomStyles.intentionText}>
-        <Label faint as="div">note to self{noteDeck.length > 1 ? ` · ${Math.min(noteDeck.length - visibleDeck.length + 1, noteDeck.length)} of ${noteDeck.length}` : ''}</Label>
-        {note ? <p className={bloomStyles.intentionLine}>{note.text}</p>
-          : noteDeck.length > 0 ? <p className={bloomStyles.intentionDone}>read them all today.</p>
-            : deckLoaded ? <button type="button" className={bloomStyles.intentionAdd} onClick={openManageDeck}>+ add a note to self</button> : null}
-      </div>
-      <span className={bloomStyles.intentionActions}>
-        {note && noteDeck.length > 0 && (
-          <button type="button" className={bloomStyles.textBtn} onClick={() => { hapticTick(); handleNoteDismissed(note.id, false) }}>{visibleDeck.length > 1 ? 'next' : 'done'}</button>
-        )}
-        {noteDeck.length > 0 && <button type="button" className={bloomStyles.textBtn} onClick={openManageDeck}>edit</button>}
-      </span>
-    </div>
-  )
   const needs = (
     <BloomNeeds
       groups={groups}
@@ -1004,6 +1006,61 @@ export default function Today({ state, checkIn, removeCheckin, clearPracticeChec
       desk={isDesktop}
     />
   )
+  // ── the mandala as the practice area (boards 19 and 20) ──
+  const { ring, bench } = ringAndBench(groups, mandala?.bench || [])
+  const hasMandala = mandalaReady && ring.length > 0
+  const progressOf = g => needProgress(g, (need, p) => practices.statusOf(need, p).done)
+  const needParam = new URLSearchParams(location.search).get('need')
+  const order = [...ring, ...bench]
+  const openGroup = hasMandala && needParam ? order.find(g => g.need.id === needParam) || null : null
+  function openNeed(id) {
+    if (!id) return
+    const to = `/today?need=${encodeURIComponent(id)}`
+    // stepping between needs replaces; the first one pushes, so back closes it
+    if (needParam) navigate(to, { replace: true, state: location.state })
+    else navigate(to, { state: { needFromToday: true } })
+  }
+  function closeNeed() {
+    if (location.state?.needFromToday) navigate(-1)
+    else navigate('/today', { replace: true })
+  }
+  openNeedRef.current = hasMandala ? openNeed : null
+  const MAX_PRACTICES = 10 // a need's limit, as Practices.jsx holds it
+  const needView = openGroup && (
+    <NeedView
+      group={openGroup}
+      order={order}
+      ring={ring}
+      practices={practices}
+      progressOf={progressOf}
+      lastDoneMap={lastDoneMap}
+      onStep={openNeed}
+      onBack={closeNeed}
+      onEditPractice={(need, practice) => setEditingPractice({ need, practice })}
+      onAddIdea={addPractice && openGroup.practices.length < MAX_PRACTICES ? () => setIdeaFor(openGroup.need.id) : undefined}
+      onOpenFocus={() => navigate(`/mandala/${openGroup.need.id}`)}
+      sheet={!isDesktop}
+    />
+  )
+  const practiceArea = hasMandala ? (
+    <TodayMandala
+      ring={ring}
+      bench={bench}
+      middle={mandala ? mandala.middle : null}
+      progressOf={progressOf}
+      onOpenNeed={openNeed}
+      onMiddle={() => navigate('/mandala')}
+      desk={isDesktop}
+    />
+  ) : (
+    <>
+      {needs}
+      {mandalaReady && ring.length === 0 && (
+        <button type="button" className={bloomStyles.textBtn} onClick={() => navigate('/canvas')}>build your mandala →</button>
+      )}
+    </>
+  )
+
   const kept = (
     <KeptForToday
       rows={keptRows}
@@ -1033,18 +1090,21 @@ export default function Today({ state, checkIn, removeCheckin, clearPracticeChec
             <>
               {progressBlock}
               <div className={bloomStyles.sideRule}>{mood}</div>
-              <div className={bloomStyles.sideRule}>{intention}</div>
               <button type="button" className={bloomStyles.writeBtn} onClick={() => navigate('/capture')}>write something →</button>
             </>
           )}
         >
           <div className={bloomStyles.deskCols}>
             <div>
-              <div className={bloomStyles.colHead}>
-                <Label faint>do · practices</Label>
-                <button type="button" className={bloomStyles.textBtn} onClick={() => navigate('/practices', { state: { returnTo: '/today' } })}>edit</button>
-              </div>
-              {needs}
+              {needView || (
+                <>
+                  <div className={bloomStyles.colHead}>
+                    <Label faint>{hasMandala ? 'do · your mandala' : 'do · practices'}</Label>
+                    <button type="button" className={bloomStyles.textBtn} onClick={() => navigate('/practices', { state: { returnTo: '/today' } })}>edit</button>
+                  </div>
+                  {practiceArea}
+                </>
+              )}
             </div>
             <div className={bloomStyles.keptCol}>{kept}</div>
           </div>
@@ -1061,8 +1121,8 @@ export default function Today({ state, checkIn, removeCheckin, clearPracticeChec
           <Headline size="phone" className={bloomStyles.phoneHeadline}>today</Headline>
           {progressBlock}
           {mood}
-          {intention}
-          {needs}
+          {practiceArea}
+          {needView}
           <div className={bloomStyles.phoneEdit}>
             <button type="button" className={bloomStyles.textBtn} onClick={() => navigate('/practices', { state: { returnTo: '/today' } })}>edit needs and practices</button>
           </div>
@@ -1115,7 +1175,17 @@ export default function Today({ state, checkIn, removeCheckin, clearPracticeChec
         updatePractice={updatePractice}
         updateRemindersEnabled={updateRemindersEnabled}
       />
-
+      {/* "+ an idea for {need}": the same add-practice sheet as the practices screen */}
+      {ideaFor && addPractice && (
+        <PracticeSheet
+          needs={allNeeds().filter(n => state.canvas[n.id])}
+          initial={{ needId: ideaFor }}
+          onSave={({ needId, label, kind, config }) => { addPractice(needId, label, { kind, config }); setIdeaFor(null) }}
+          onClose={() => setIdeaFor(null)}
+          remindersEnabled={state.remindersEnabled}
+          onRemindersOn={updateRemindersEnabled}
+        />
+      )}
     </div>
   )
 }

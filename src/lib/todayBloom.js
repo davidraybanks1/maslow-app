@@ -74,3 +74,27 @@ export function keptForToday(rows = [], deck = [], lens = 'all', { onlyToday = t
 export function withOnToday(rows = [], id, on) {
   return rows.map(r => (r.id === id ? { ...r, on_today: !!on } : r))
 }
+
+// One need's practices checked today, for its cell on Today's mandala: how
+// many are done, out of how many, and whether that is all of them. A need with
+// no practices is never "complete" (0/0 is not done).
+//   group   one of needsWithPractices(...)
+//   isDone  (need, practice) => boolean
+export function needProgress(group, isDone) {
+  const total = group?.practices?.length || 0
+  const done = total ? group.practices.filter(p => isDone(group.need, p)).length : 0
+  return { done, total, complete: isNeedComplete({ done, total }) }
+}
+
+export function isNeedComplete({ done, total } = {}) {
+  return total > 0 && done >= total
+}
+
+// The need before or after this one, in the order given (the ring, then the
+// bench), wrapping round at the ends. dir: 1 next, -1 previous.
+export function stepNeed(ids = [], id, dir = 1) {
+  if (!ids.length) return null
+  const i = ids.indexOf(id)
+  if (i === -1) return ids[0]
+  return ids[(i + dir + ids.length) % ids.length]
+}
