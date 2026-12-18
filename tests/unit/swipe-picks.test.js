@@ -5,7 +5,9 @@ import {
 } from '../../src/screens/Onboarding/flow/swipe'
 import { FLOW_NEEDS, ZONES, settleRanks, recommendationFrom } from '../../src/screens/Onboarding/flow/data'
 import { SWIPE_DECK, DECK_VERSION, deckPlaceholders, isTextCard, cardText, interleave } from '../../src/screens/Onboarding/flow/swipeDeck'
-import { lengthOf } from '../../src/screens/Onboarding/flow/TextCard'
+import TextCard, { lengthOf } from '../../src/screens/Onboarding/flow/TextCard'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 
 const PHOTOS = SWIPE_DECK.filter(c => !isTextCard(c))
 const TEXTS = SWIPE_DECK.filter(isTextCard)
@@ -291,5 +293,33 @@ describe('text cards', () => {
   it('are never counted as placeholders, so the release check passes with them', () => {
     expect(deckPlaceholders()).toEqual([])
     expect(deckPlaceholders([...TEXTS, { id: 'x', file: null, placeholder: 'linear-gradient(#000,#fff)' }])).toEqual(['x'])
+  })
+})
+
+describe('text cards keep the spaces beside a marked phrase', () => {
+  const plain = html => html.replace(/<[^>]+>/g, '').replace(/&#x27;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim()
+
+  it.each(TEXTS.map(c => [c.id, c]))('%s reads as one sentence, word for word', (_id, card) => {
+    const headline = { ...card, parts: (card.parts || []).filter(p => !(p && typeof p === 'object' && p.chip)) }
+    const chips = (card.parts || []).filter(p => p && typeof p === 'object' && p.chip).map(p => String(p.t).trim())
+    const expected = cardText(headline).replace(/ ([.,;:!?…’])/g, '$1')
+    const rendered = plain(renderToStaticMarkup(createElement(TextCard, { card })))
+    expect(rendered).toContain(expected)
+    for (const chip of chips) expect(rendered).toContain(chip)
+  })
+
+  it.each(TEXTS.map(c => [c.id, c]))('%s: no span starts or ends with a space, so a mark never swallows one', (_id, card) => {
+    const html = renderToStaticMarkup(createElement(TextCard, { card }))
+    for (const [, inner] of html.matchAll(/<span[^>]*>([^<]*)<\/span>/g)) expect(inner).toBe(inner.trim())
+  })
+
+  it('adds the space when the manifest runs a phrase into its neighbours', () => {
+    const card = { id: 't', kind: 'text', field: 'white', parts: ['keep', { t: 'one promise', mark: 'marker' }, 'today', { t: 'now', mark: 'box' }, '.'] }
+    expect(plain(renderToStaticMarkup(createElement(TextCard, { card })))).toContain('keep one promise today now.')
+  })
+
+  it('keeps one space, not two, when both sides already carry one', () => {
+    const card = { id: 't', kind: 'text', field: 'white', parts: ['tired is ', { t: ' not the ', mark: 'underline' }, ' same.'] }
+    expect(plain(renderToStaticMarkup(createElement(TextCard, { card }))).replace(/note to self/i, '').trim()).toBe('tired is not the same.')
   })
 })

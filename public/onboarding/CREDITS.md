@@ -6,13 +6,13 @@ The 24 pictures in the onboarding deck (`src/screens/Onboarding/flow/swipeDeck.j
 | --- | --- | --- |
 | walk.jpg | Courtney Smith | https://unsplash.com/photos/9D_DcELaSoc |
 | dinner.jpg | Yuya Yoshioka | https://unsplash.com/photos/unteFHaWL2Q |
-| table.jpg | Frankie Cordoba | https://unsplash.com/photos/Y8gXPB8Mq98 |
+| table.jpg | Stephanie McCabe | https://unsplash.com/photos/U3zasaqWD-I |
 | notebook.jpg | Andres Molina | https://unsplash.com/photos/8CGOX7oSMbI |
 | nap.jpg | Sven Brandsma | https://unsplash.com/photos/jxbdO7YXL8Y |
 | museum.jpg | Dannie Jing | https://unsplash.com/photos/3GZlhROZIQg |
-| boardgame.jpg | William Warby | https://unsplash.com/photos/EfGa85RIkTE |
+| boardgame.jpg | Callum Mullin | https://unsplash.com/photos/9nUvpp2sos4 |
 | summit.jpg | Patrik László | https://unsplash.com/photos/opLzTgtXQkk |
-| made-bed.jpg | Kateryna Hliznitsova | https://unsplash.com/photos/2NDtPNiLcD0 |
+| made-bed.jpg | Priscilla Du Preez | https://unsplash.com/photos/-R2uNyGmeM4 |
 | long-talk.jpg | Priscilla Du Preez | https://unsplash.com/photos/g86airJZ4Gs |
 | savings.jpg | Andre Taissin | https://unsplash.com/photos/5OUMf1Mr5pU |
 | sweat.jpg | Jorge Alberto Vega Barrera | https://unsplash.com/photos/1-nuy7fD3fw |

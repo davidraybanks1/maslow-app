@@ -34,6 +34,7 @@
   font-family: var(--bloom-font);
   font-weight: 800;
   letter-spacing: -.045em;
+  word-spacing: .06em;
   line-height: 1.12;
   text-transform: lowercase;
   overflow-wrap: break-word;
@@ -51,7 +52,8 @@
   text-underline-offset: 6px;
 }
 .marker { background: linear-gradient(transparent 40%, var(--bloom-signal) 40%); }
-.box { outline: 3px solid var(--bloom-signal); outline-offset: 4px; }
+/* a box is a block in the line, with room above and below, so its outline never crosses the next line */
+.box { display: inline-block; line-height: 1; margin: .2em 0; padding: 0 .02em; outline: 3px solid var(--bloom-signal); outline-offset: 4px; }
 
 /* a chip: a mono label on its own line */
 .chip {
@@ -72,4 +74,4 @@
 .thumb .label, .thumb .need, .thumb .chip { display: none; }
 .thumb .text { margin: 0; padding: 0; font-size: 12px; line-height: 1.12; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; }
 .thumb .underline { text-decoration-thickness: 2px; text-underline-offset: 2px; }
-.thumb .box { outline-width: 2px; outline-offset: 1px; }
+.thumb .box { margin: 1px 0; outline-width: 2px; outline-offset: 1px; }
