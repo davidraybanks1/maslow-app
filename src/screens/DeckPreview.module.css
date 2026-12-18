@@ -1,0 +1,11 @@
+/* The dev-only deck preview (/dev/deck). */
+.root { min-height: 100vh; padding: 40px 48px 64px; background: var(--bloom-ground); color: var(--bloom-ink); font: 400 16px/1.4 var(--bloom-font); }
+.head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 20px; padding-bottom: 14px; border-bottom: var(--bloom-rule-open); }
+.title { margin: 0; font: 800 44px/1 var(--bloom-font); letter-spacing: var(--bloom-track-head); }
+.grid { list-style: none; margin: 24px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 28px 20px; }
+.card { min-width: 0; }
+.pic { position: relative; aspect-ratio: 4 / 5; overflow: hidden; border-radius: var(--bloom-radius); background: var(--bloom-wash); }
+.placeholder { position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: flex-end; padding: 12px; }
+.caption { margin: 10px 0 0; font: 600 19px/1.15 var(--bloom-font); letter-spacing: -.025em; }
+.meta { display: flex; justify-content: space-between; gap: 10px; margin-top: 6px; }
+.credit { font: 500 13px/1.3 var(--bloom-font); color: var(--bloom-ink); opacity: .7; }

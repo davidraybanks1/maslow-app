@@ -7,51 +7,46 @@
 //                null while it is still a placeholder
 //   need         the need the picture points to (an id from FLOW_NEEDS)
 //   caption      one line, shown under the picture
-//   placeholder  a CSS gradient drawn in place of the picture, labelled
-//                "placeholder" on screen. PLACEHOLDER: remove it (and set
-//                `file`) once David supplies a licensed picture. A release
-//                build fails while any entry still has one:
+//   credit       { name, url }: the photographer and the photo's page
+//                (public/onboarding/CREDITS.md lists them all)
+//   placeholder  only while a picture is missing: a CSS gradient drawn in its
+//                place, labelled "placeholder" on screen, with `file` null. A
+//                release build fails while any entry still has one:
 //                RELEASE=1 npm run build (scripts/check-swipe-deck.mjs).
+//
+// The pictures are free Unsplash photos (Unsplash licence), cropped 4:5 at
+// 1200x1500, in public/onboarding/{id}.jpg.
 //
 // No picture is a test of anything: the deck is a place to start, and every
 // pick can be moved afterwards.
 
-export const DECK_VERSION = 'placeholder-1'
-
-const G = {
-  meadow: 'linear-gradient(180deg, #b1cdd8 0%, #dce6c6 45%, #7ba463 46%, #47703f 100%)',
-  wheat:  'linear-gradient(112deg, #f6e2b0 0 30%, #eccf8c 30% 46%, #f3dca0 46% 62%, #dcb86c 62%)',
-  clay:   'linear-gradient(180deg, #f0dcbd 0%, #dec197 55%, #d3623a 56%, #a04a2c 100%)',
-  dusk:   'linear-gradient(180deg, #34428c 0%, #b25a8a 48%, #fb9f66 80%, #fbdc92 100%)',
-  slate:  'linear-gradient(160deg, #cfd4d8 0%, #9aa5ad 50%, #5d6a73 100%)',
-  rose:   'linear-gradient(200deg, #f4d6cf 0%, #e7a99b 55%, #b9675a 100%)',
-}
+export const DECK_VERSION = 'unsplash-1'
 
 export const SWIPE_DECK = [
-  { id: 'walk',        file: null, need: 'movement',   caption: 'a long walk with no destination',            placeholder: G.meadow },
-  { id: 'dinner',      file: null, need: 'nutrition',  caption: 'cooking a real dinner from scratch',          placeholder: G.clay },
-  { id: 'table',       file: null, need: 'community',  caption: 'a table full of friends',                     placeholder: G.wheat },
-  { id: 'notebook',    file: null, need: 'reflection', caption: 'a notebook and a quiet hour',                 placeholder: G.slate },
-  { id: 'nap',         file: null, need: 'rest',       caption: 'a nap on a slow afternoon',                   placeholder: G.dusk },
-  { id: 'museum',      file: null, need: 'beauty',     caption: 'a gallery on a quiet morning',                placeholder: G.rose },
-  { id: 'boardgame',   file: null, need: 'play',       caption: 'a board game that runs late',                 placeholder: G.wheat },
-  { id: 'summit',      file: null, need: 'thrill',     caption: 'the top of a hard climb',                     placeholder: G.meadow },
-  { id: 'made-bed',    file: null, need: 'dwelling',   caption: 'a freshly made bed',                          placeholder: G.slate },
-  { id: 'long-talk',   file: null, need: 'intimacy',   caption: 'a long talk with someone who knows you',      placeholder: G.dusk },
-  { id: 'savings',     file: null, need: 'money',      caption: 'watching your savings grow',                  placeholder: G.clay },
-  { id: 'sweat',       file: null, need: 'movement',   caption: 'sweating through something hard',             placeholder: G.rose },
-  { id: 'water',       file: null, need: 'nutrition',  caption: 'a full glass of water first thing',           placeholder: G.slate },
-  { id: 'neighbour',   file: null, need: 'community',  caption: 'a neighbour who knows your name',             placeholder: G.meadow },
-  { id: 'lights-out',  file: null, need: 'rest',       caption: 'lights out early, phone in another room',     placeholder: G.dusk },
-  { id: 'evening',     file: null, need: 'beauty',     caption: 'the light at the end of the day',             placeholder: G.wheat },
-  { id: 'drive-home',  file: null, need: 'reflection', caption: 'thinking it over on the drive home',          placeholder: G.clay },
-  { id: 'just-for-fun',file: null, need: 'play',       caption: 'making something just for fun',               placeholder: G.rose },
-  { id: 'new-thing',   file: null, need: 'thrill',     caption: 'saying yes to something new',                 placeholder: G.slate },
-  { id: 'held',        file: null, need: 'intimacy',   caption: 'being held',                                  placeholder: G.wheat },
-  { id: 'proud-work',  file: null, need: 'money',      caption: 'work you are proud of',                       placeholder: G.meadow },
-  { id: 'own-room',    file: null, need: 'dwelling',   caption: 'a room arranged just the way you like it',    placeholder: G.rose },
-  { id: 'team',        file: null, need: 'community',  caption: 'a team that counts on you',                   placeholder: G.dusk },
-  { id: 'ticket',      file: null, need: 'thrill',     caption: 'a ticket somewhere you have never been',      placeholder: G.clay },
+  { id: 'walk',        file: '/onboarding/walk.jpg', need: 'movement',   caption: 'a long walk with no destination', credit: { name: 'Courtney Smith', url: 'https://unsplash.com/photos/9D_DcELaSoc' } },
+  { id: 'dinner',      file: '/onboarding/dinner.jpg', need: 'nutrition',  caption: 'cooking a real dinner from scratch', credit: { name: 'Yuya Yoshioka', url: 'https://unsplash.com/photos/unteFHaWL2Q' } },
+  { id: 'table',       file: '/onboarding/table.jpg', need: 'community',  caption: 'a table full of friends', credit: { name: 'Frankie Cordoba', url: 'https://unsplash.com/photos/Y8gXPB8Mq98' } },
+  { id: 'notebook',    file: '/onboarding/notebook.jpg', need: 'reflection', caption: 'a notebook and a quiet hour', credit: { name: 'Andres Molina', url: 'https://unsplash.com/photos/8CGOX7oSMbI' } },
+  { id: 'nap',         file: '/onboarding/nap.jpg', need: 'rest',       caption: 'a nap on a slow afternoon', credit: { name: 'Sven Brandsma', url: 'https://unsplash.com/photos/jxbdO7YXL8Y' } },
+  { id: 'museum',      file: '/onboarding/museum.jpg', need: 'beauty',     caption: 'a gallery on a quiet morning', credit: { name: 'Dannie Jing', url: 'https://unsplash.com/photos/3GZlhROZIQg' } },
+  { id: 'boardgame',   file: '/onboarding/boardgame.jpg', need: 'play',       caption: 'a board game that runs late', credit: { name: 'William Warby', url: 'https://unsplash.com/photos/EfGa85RIkTE' } },
+  { id: 'summit',      file: '/onboarding/summit.jpg', need: 'thrill',     caption: 'the top of a hard climb', credit: { name: 'Patrik László', url: 'https://unsplash.com/photos/opLzTgtXQkk' } },
+  { id: 'made-bed',    file: '/onboarding/made-bed.jpg', need: 'dwelling',   caption: 'a freshly made bed', credit: { name: 'Kateryna Hliznitsova', url: 'https://unsplash.com/photos/2NDtPNiLcD0' } },
+  { id: 'long-talk',   file: '/onboarding/long-talk.jpg', need: 'intimacy',   caption: 'a long talk with someone who knows you', credit: { name: 'Priscilla Du Preez', url: 'https://unsplash.com/photos/g86airJZ4Gs' } },
+  { id: 'savings',     file: '/onboarding/savings.jpg', need: 'money',      caption: 'watching your savings grow', credit: { name: 'Andre Taissin', url: 'https://unsplash.com/photos/5OUMf1Mr5pU' } },
+  { id: 'sweat',       file: '/onboarding/sweat.jpg', need: 'movement',   caption: 'sweating through something hard', credit: { name: 'Jorge Alberto Vega Barrera', url: 'https://unsplash.com/photos/1-nuy7fD3fw' } },
+  { id: 'water',       file: '/onboarding/water.jpg', need: 'nutrition',  caption: 'a full glass of water first thing', credit: { name: 'manu schwendener', url: 'https://unsplash.com/photos/zFEY4DP4h6c' } },
+  { id: 'neighbour',   file: '/onboarding/neighbour.jpg', need: 'community',  caption: 'a neighbour who knows your name', credit: { name: 'Randy Fath', url: 'https://unsplash.com/photos/07dDz_PI05k' } },
+  { id: 'lights-out',  file: '/onboarding/lights-out.jpg', need: 'rest',       caption: 'lights out early, phone in another room', credit: { name: 'Julia', url: 'https://unsplash.com/photos/toX2sYnycCw' } },
+  { id: 'evening',     file: '/onboarding/evening.jpg', need: 'beauty',     caption: 'the light at the end of the day', credit: { name: 'Safa', url: 'https://unsplash.com/photos/qhwrPYmQ8YY' } },
+  { id: 'drive-home',  file: '/onboarding/drive-home.jpg', need: 'reflection', caption: 'thinking it over on the drive home', credit: { name: 'Soop kim', url: 'https://unsplash.com/photos/-CaVJXYhx4U' } },
+  { id: 'just-for-fun',file: '/onboarding/just-for-fun.jpg', need: 'play',       caption: 'making something just for fun', credit: { name: 'Rifqi Ali Ridho', url: 'https://unsplash.com/photos/VlXlW77swwY' } },
+  { id: 'new-thing',   file: '/onboarding/new-thing.jpg', need: 'thrill',     caption: 'saying yes to something new', credit: { name: 'Jametlene Reskp', url: 'https://unsplash.com/photos/A0yDv4zA9CE' } },
+  { id: 'held',        file: '/onboarding/held.jpg', need: 'intimacy',   caption: 'being held', credit: { name: 'Bethany Beck', url: 'https://unsplash.com/photos/82NHIKIvKNc' } },
+  { id: 'proud-work',  file: '/onboarding/proud-work.jpg', need: 'money',      caption: 'work you are proud of', credit: { name: 'Dominik Scythe', url: 'https://unsplash.com/photos/3cIvvzjE6Lk' } },
+  { id: 'own-room',    file: '/onboarding/own-room.jpg', need: 'dwelling',   caption: 'a room arranged just the way you like it', credit: { name: 'Polina Kuzovkova', url: 'https://unsplash.com/photos/mq8FusIZ-ac' } },
+  { id: 'team',        file: '/onboarding/team.jpg', need: 'community',  caption: 'a team that counts on you', credit: { name: 'Vitaly Gariev', url: 'https://unsplash.com/photos/8N0oIGSSNcU' } },
+  { id: 'ticket',      file: '/onboarding/ticket.jpg', need: 'thrill',     caption: 'a ticket somewhere you have never been', credit: { name: 'Briana Tozour', url: 'https://unsplash.com/photos/rUXh5USKfUQ' } },
 ]
 
 // Entries still drawn as placeholders. Must be empty in a release.

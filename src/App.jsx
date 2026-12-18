@@ -33,6 +33,8 @@ import MandalaFocus from './screens/mandala/MandalaFocus'
 import Rewrite from './screens/mandala/Rewrite'
 import DataBloom from './screens/data/DataBloom'
 const Primitives = import.meta.env.DEV ? lazy(() => import('./screens/Primitives')) : null
+// the onboarding picture deck with sample text on top (dev only: /dev/deck)
+const DeckPreview = import.meta.env.DEV ? lazy(() => import('./screens/DeckPreview')) : null
 import UpdateToast from './components/UpdateToast'
 import BloomWrite from './screens/write/BloomWrite'
 import ShapesFlow from './components/shapes/ShapesFlow'
@@ -328,6 +330,7 @@ function AppInner() {
           <Route path="/signin" element={<SignIn />} />
           <Route path="/password" element={<UpdatePassword />} />
           {import.meta.env.DEV && Primitives && <Route path="/primitives" element={<Suspense fallback={null}><Primitives /></Suspense>} />}
+          {import.meta.env.DEV && DeckPreview && <Route path="/dev/deck" element={<Suspense fallback={null}><DeckPreview /></Suspense>} />}
           <Route path="/settings" element={<Navigate to="/today" replace />} />
         </Routes>
       </div>

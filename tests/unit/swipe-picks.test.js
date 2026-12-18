@@ -199,3 +199,21 @@ describe('the picture deck', () => {
     expect(deckPlaceholders()).toEqual([])
   })
 })
+
+describe('the deck’s pictures and credits', () => {
+  it('every picture is a file under public/onboarding with a photographer credit', async () => {
+    const { existsSync } = await import('fs')
+    for (const c of SWIPE_DECK) {
+      if (!c.file) continue
+      expect(c.file).toBe(`/onboarding/${c.id}.jpg`)
+      expect(existsSync(`public${c.file}`)).toBe(true)
+      expect(c.credit?.name).toBeTruthy()
+      expect(c.credit?.url).toMatch(/^https:\/\/unsplash\.com\/photos\//)
+    }
+  })
+
+  it('the release check still catches a placeholder or a missing file', () => {
+    expect(deckPlaceholders([{ id: 'a', file: '/onboarding/a.jpg' }, { id: 'b', file: null, placeholder: 'linear-gradient(#000, #fff)' }, { id: 'c', file: null }])).toEqual(['b', 'c'])
+    expect(deckPlaceholders([{ id: 'a', file: '/onboarding/a.jpg' }])).toEqual([])
+  })
+})
