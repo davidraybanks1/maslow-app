@@ -26,10 +26,10 @@ import ProfileMenu from './components/ProfileMenu'
 import DeskShell from './components/DeskShell'
 import { DeskChromeProvider, useDeskChrome } from './lib/deskChrome'
 import Write from './screens/Write'
-import { LoamTabBar } from './components/loam'
+import { BloomTabBar, BloomWriteButton } from './components/bloom/index.jsx'
 const Primitives = import.meta.env.DEV ? lazy(() => import('./screens/Primitives')) : null
 import UpdateToast from './components/UpdateToast'
-import GlobalComposer, { ComposerFab } from './components/GlobalComposer'
+import GlobalComposer from './components/GlobalComposer'
 import ShapesFlow from './components/shapes/ShapesFlow'
 import styles from './App.module.css'
 
@@ -322,12 +322,12 @@ function AppInner() {
         </Routes>
       </div>
       </div>
-      {state.onboarded && !typing && <LoamTabBar />}
+      {state.onboarded && !typing && <BloomTabBar />}
       {/* Today has its own always-visible composer at the bottom of the
           drafts section instead — see Today.jsx — so the sticky circle
           button (and the sheet it opens) stays reserved for the Almanac
           and Drafts screens. */}
-      {state.onboarded && !typing && location.pathname !== '/today' && !PERSONALIZE_PATHS.includes(location.pathname) && <ComposerFab onClick={() => setComposerOpen(true)} />}
+      {state.onboarded && !typing && location.pathname !== '/today' && !PERSONALIZE_PATHS.includes(location.pathname) && <BloomWriteButton onClick={() => setComposerOpen(true)} />}
       {state.onboarded && (
         <GlobalComposer key={state.userId} state={state} logMood={logMood} open={composerOpen} onClose={() => setComposerOpen(false)} />
       )}

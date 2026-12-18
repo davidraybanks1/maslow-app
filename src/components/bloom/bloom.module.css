@@ -1,0 +1,256 @@
+/* The Bloom Scroll's shared pieces. Sizes and rules read from the mock-ups in
+   design/bloom-scroll/screens; mono labels sit on the 12px type floor. */
+
+/* ── type ── */
+.headline {
+  margin: 0;
+  font-family: var(--bloom-font);
+  font-weight: 800;
+  letter-spacing: var(--bloom-track-head);
+  line-height: .8;
+  text-transform: lowercase;
+  color: var(--bloom-ink);
+}
+.headline_phone { font-size: 64px; }
+.headline_desk { font-size: 150px; }
+.ellipsis { letter-spacing: .02em; }
+.dot2 { opacity: .55; }
+.dot3 { opacity: .22; }
+
+.label {
+  font: 400 var(--bloom-label)/1.3 var(--bloom-mono);
+  letter-spacing: var(--bloom-track-label);
+  text-transform: uppercase;
+}
+.faint { opacity: .65; }
+
+.mark {
+  font-family: var(--bloom-font);
+  font-weight: 800;
+  letter-spacing: -.04em;
+  line-height: 1;
+  color: var(--bloom-ink);
+  white-space: nowrap;
+}
+
+/* ── progress ── */
+.segments { display: flex; gap: 3px; }
+.segments i { flex: 1; height: 14px; box-shadow: inset 0 0 0 1px var(--bloom-ink); }
+.segments i.segOn { background: var(--bloom-ink); }
+
+.ticks { display: inline-flex; align-items: center; white-space: nowrap; }
+.tick {
+  display: inline-block;
+  width: 18px;
+  height: 5px;
+  margin-right: 4px;
+  border: 1px solid var(--bloom-ink);
+  vertical-align: middle;
+}
+.tickS { width: 14px; margin-right: 3px; }
+.tickOn { background: var(--bloom-ink); }
+
+.lens { font-family: var(--bloom-font); }
+
+/* ── rows ── */
+.ruled { display: block; width: 100%; border-top: var(--bloom-rule-row); }
+.ruledStrong { border-top: var(--bloom-rule-open); }
+.ruledBtn {
+  background: none;
+  border-left: 0; border-right: 0; border-bottom: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* ── choices ── */
+.chip {
+  display: inline-block;
+  margin: 0 6px 8px 0;
+  padding: 10px 13px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: inset 0 0 0 1px rgba(12, 12, 16, .4);
+  font: 500 14px/1 var(--bloom-font);
+  color: var(--bloom-ink);
+  cursor: pointer;
+}
+.chipS { padding: 8px 10px; margin-bottom: 6px; font-size: 13px; }
+.chipOn { background: var(--bloom-ink); color: var(--bloom-ground); box-shadow: none; }
+.chip:focus-visible, .go:focus-visible, .tab:focus-visible, .write:focus-visible,
+.dotBtn:focus-visible, .tileOpen:focus-visible, .deskNavItem:focus-visible, .ruledBtn:focus-visible {
+  outline: 2px solid var(--bloom-ink);
+  outline-offset: 2px;
+}
+
+.go {
+  display: inline-block;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--bloom-ink);
+  font: 500 var(--bloom-label)/1 var(--bloom-mono);
+  letter-spacing: var(--bloom-track-label);
+  text-transform: uppercase;
+  color: var(--bloom-ink);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+/* ── tiles ── */
+.tile {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  border-right: var(--bloom-rule-grid);
+  border-bottom: var(--bloom-rule-grid);
+  background: var(--bloom-ground);
+  color: var(--bloom-ink);
+}
+.tileOpen {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  padding: 10px;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+button.tileOpen { cursor: pointer; }
+.tileText {
+  margin: 14px 0 0;
+  font: 500 15.5px/1.18 var(--bloom-font);
+  letter-spacing: -.02em;
+  display: -webkit-box;
+  -webkit-line-clamp: 5;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.tileQuote { font-weight: 600; font-size: 18px; line-height: 1.1; }
+.tileFoot {
+  font: 400 var(--bloom-label)/1.3 var(--bloom-mono);
+  letter-spacing: var(--bloom-track-label);
+  text-transform: uppercase;
+  opacity: .7;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tilePhoto { color: var(--bloom-on-signal); }
+.tileImg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* a photo's label stays legible on whatever the photo is */
+.tilePhoto .tileOpen::after {
+  content: '';
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: 44px;
+  background: linear-gradient(to top, rgba(12, 12, 16, .45), rgba(12, 12, 16, 0));
+  pointer-events: none;
+}
+.tilePhoto .tileFoot { position: relative; z-index: 1; margin-top: auto; opacity: 1; }
+.tileLink { background: var(--bloom-ink); color: var(--bloom-ground); }
+.tileLink .tileFoot { opacity: .85; }
+.tileArrow { margin-top: 14px; font: 800 28px/1 var(--bloom-font); }
+
+/* the person's own "today" tag */
+.dotBtn {
+  position: absolute;
+  top: 0; right: 0;
+  z-index: 2;
+  width: 32px; height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.dot {
+  position: absolute;
+  top: 9px; right: 9px;
+  width: 9px; height: 9px;
+  border-radius: 50%;
+  background: var(--bloom-signal);
+}
+.dotOff { background: transparent; box-shadow: inset 0 0 0 1.5px rgba(12, 12, 16, .45); }
+.tilePhoto .dotOff, .tileLink .dotOff { box-shadow: inset 0 0 0 1.5px var(--bloom-on-signal); }
+
+/* ── phone shell ── */
+.tabBar, .write { display: none; }
+@media (max-width: 899px) {
+  .tabBar {
+    position: fixed;
+    left: 0; right: 0; bottom: 0;
+    z-index: 50;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    height: calc(70px + var(--safe-bottom));
+    padding-bottom: calc(12px + var(--safe-bottom));
+    border-top: var(--bloom-rule-open);
+    background: var(--bloom-ground);
+  }
+  .write {
+    display: block;
+    position: fixed;
+    right: 18px;
+    bottom: calc(86px + var(--safe-bottom));
+    z-index: 45;
+    padding: 13px 16px;
+    border: 0;
+    border-radius: var(--bloom-radius);
+    background: var(--bloom-ink);
+    color: var(--bloom-ground);
+    font: 600 15px/1 var(--bloom-font);
+    cursor: pointer;
+  }
+}
+.tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 500 14px/1 var(--bloom-font);
+  letter-spacing: -.01em;
+  color: var(--bloom-ink);
+  text-decoration: none;
+}
+.tabOn { box-shadow: inset 0 3px 0 var(--bloom-ink); font-weight: 700; }
+
+/* ── desktop shell ── */
+.desk {
+  display: flex;
+  min-height: 100vh;
+  background: var(--bloom-ground);
+  color: var(--bloom-ink);
+  font: 400 16px/1.5 var(--bloom-font);
+}
+.side {
+  position: sticky;
+  top: 0;
+  flex: 0 0 520px;
+  height: 100vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 32px;
+  padding: 30px 40px 40px 52px;
+  border-right: 1px solid var(--bloom-ink);
+}
+.sideTop { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+.deskNav { display: flex; align-items: center; gap: 16px; }
+.deskNavItem {
+  padding: 5px 0;
+  font: 500 14px/1 var(--bloom-font);
+  color: var(--bloom-ink);
+  text-decoration: none;
+}
+.deskNavOn { box-shadow: 0 2px 0 var(--bloom-ink); }
+.deskMain { flex: 1 1 640px; min-width: 0; padding: 30px 52px 40px 40px; }

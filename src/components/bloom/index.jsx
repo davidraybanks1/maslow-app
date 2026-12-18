@@ -1,0 +1,217 @@
+import { NavLink, useLocation } from 'react-router-dom'
+import SignedImg from '../SignedImg'
+import { BLOOM_TABS, bloomTabFor, lensGlyph } from '../../lib/bloom'
+import styles from './bloom.module.css'
+
+/* The Bloom Scroll's shared pieces (design/bloom-scroll). Import this file by
+   its full path (components/bloom/index.jsx): components/Bloom.jsx, the old
+   orb shapes, has the same name on a case-insensitive disk. Paper, ink and one
+   signal red that only ever marks what the person chose. No cards, no shadows,
+   corners no rounder than 2px. */
+
+/* ── Ellipsis ──────────────────────────────────────────────────────────────
+   Every headline ends in it: three dots fading out. Decoration only, so a
+   screen reader hears the word and not "dot dot dot". */
+export function Ellipsis() {
+  return (
+    <span className={styles.ellipsis} aria-hidden="true">
+      <span>.</span><span className={styles.dot2}>.</span><span className={styles.dot3}>.</span>
+    </span>
+  )
+}
+
+/* ── Headline ──────────────────────────────────────────────────────────────
+   The giant lowercase word a screen is named by, ending in the ellipsis.
+   size: 'phone' (64px) | 'desk' (150px), or a number of px. */
+export function Headline({ children, as: Tag = 'h1', size = 'phone', className = '' }) {
+  const px = typeof size === 'number' ? size : null
+  return (
+    <Tag
+      className={`${styles.headline} ${px ? '' : styles[`headline_${size}`]} ${className}`}
+      style={px ? { fontSize: px } : undefined}
+    >
+      {children}<Ellipsis />
+    </Tag>
+  )
+}
+
+/* ── Label ─────────────────────────────────────────────────────────────────
+   The DM Mono caps that name a section, a date, a count. */
+export function Label({ children, as: Tag = 'span', faint = false, className = '', ...rest }) {
+  return <Tag className={`${styles.label} ${faint ? styles.faint : ''} ${className}`} {...rest}>{children}</Tag>
+}
+
+/* ── Segments ──────────────────────────────────────────────────────────────
+   Progress as one segment per thing to do, the done ones filled. Read aloud
+   as "4 of 22 practices checked today" (or the label given). */
+export function Segments({ done, total, label }) {
+  if (!total) return null
+  const text = label || `${done} of ${total}`
+  return (
+    <div
+      className={styles.segments}
+      role="progressbar"
+      aria-valuemin={0}
+      aria-valuemax={total}
+      aria-valuenow={done}
+      aria-valuetext={text}
+      aria-label={text}
+    >
+      {Array.from({ length: total }, (_, i) => <i key={i} className={i < done ? styles.segOn : ''} />)}
+    </div>
+  )
+}
+
+/* ── TickBar ───────────────────────────────────────────────────────────────
+   A need's small progress: a tick per practice, filled when checked today.
+   The count beside it carries the meaning, so the ticks are hidden from
+   screen readers. */
+export function TickBar({ done, total, size = 'm' }) {
+  return (
+    <span className={styles.ticks} aria-hidden="true">
+      {Array.from({ length: total }, (_, i) => (
+        <i key={i} className={`${styles.tick} ${size === 's' ? styles.tickS : ''} ${i < done ? styles.tickOn : ''}`} />
+      ))}
+    </span>
+  )
+}
+
+/* A single tick, as a practice's own state. */
+export function Tick({ on }) {
+  return <i className={`${styles.tick} ${on ? styles.tickOn : ''}`} aria-hidden="true" />
+}
+
+/* ── LensGlyph ─────────────────────────────────────────────────────────────
+   ○ calm, △ confident, □ curious. */
+export function LensGlyph({ lens, label = false }) {
+  const g = lensGlyph(lens)
+  if (!g) return null
+  return label
+    ? <span className={styles.lens}>{g} {lens}</span>
+    : <span className={styles.lens} role="img" aria-label={lens}>{g}</span>
+}
+
+/* ── Ruled ─────────────────────────────────────────────────────────────────
+   A row under a hairline (or, strong, under the 1.5px ink rule that opens a
+   section). Renders a button when it has an onClick. */
+export function Ruled({ children, strong = false, onClick, className = '', ...rest }) {
+  const cls = `${styles.ruled} ${strong ? styles.ruledStrong : ''} ${onClick ? styles.ruledBtn : ''} ${className}`
+  return onClick
+    ? <button type="button" className={cls} onClick={onClick} {...rest}>{children}</button>
+    : <div className={cls} {...rest}>{children}</div>
+}
+
+/* ── Tile ──────────────────────────────────────────────────────────────────
+   One captured thing in a grid: a photo, an entry, a link or a quote (and a
+   note to self, as plain text). The red dot is the person's own "today" tag:
+   a button that takes it off (or puts it back). onToday undefined: no dot.
+     kind     'photo' | 'entry' | 'link' | 'quote' | 'note'
+     meta     the mono line at the foot ("oct 2"), after the lens or kind */
+export function Tile({ kind = 'entry', text, imageUrl, lens, meta, onToday, onToggleToday, onOpen, todayLabel }) {
+  const word = lens || (kind === 'quote' ? 'quote' : kind === 'note' ? 'note to self' : kind === 'link' ? 'link' : '')
+  const foot = [lensGlyph(lens) ? `${lensGlyph(lens)} ${word}` : word, meta].filter(Boolean).join(' · ')
+  const onImage = kind === 'photo' && imageUrl
+  const cls = `${styles.tile} ${onImage ? styles.tilePhoto : ''} ${kind === 'link' ? styles.tileLink : ''}`
+  const body = (
+    <>
+      {onImage && <SignedImg src={imageUrl} alt="" className={styles.tileImg} />}
+      {kind === 'link' && <span className={styles.tileArrow} aria-hidden="true">↗</span>}
+      {(kind === 'entry' || kind === 'note') && text && <p className={styles.tileText}>{text}</p>}
+      {kind === 'quote' && text && <p className={`${styles.tileText} ${styles.tileQuote}`}>“{text}”</p>}
+      <span className={styles.tileFoot}>{kind === 'link' && text ? `${foot ? `${foot} · ` : ''}${text}` : foot}</span>
+    </>
+  )
+  return (
+    <div className={cls}>
+      {onOpen
+        ? <button type="button" className={styles.tileOpen} onClick={onOpen}>{body}</button>
+        : <div className={styles.tileOpen}>{body}</div>}
+      {onToday !== undefined && (
+        <button
+          type="button"
+          className={styles.dotBtn}
+          aria-pressed={!!onToday}
+          aria-label={todayLabel || (onToday ? 'take this off today' : 'keep this for today')}
+          onClick={onToggleToday}
+        >
+          <span className={`${styles.dot} ${onToday ? '' : styles.dotOff}`} />
+        </button>
+      )}
+    </div>
+  )
+}
+
+/* ── Chip ──────────────────────────────────────────────────────────────────
+   A choice: outlined, filled ink when chosen. */
+export function Chip({ on = false, small = false, children, ...rest }) {
+  return (
+    <button type="button" className={`${styles.chip} ${small ? styles.chipS : ''} ${on ? styles.chipOn : ''}`} aria-pressed={on} {...rest}>
+      {children}
+    </button>
+  )
+}
+
+/* The small outlined mono action at the end of a row: "start", "done". */
+export function Go({ children, ...rest }) {
+  return <button type="button" className={styles.go} {...rest}>{children}</button>
+}
+
+/* ── Wordmark ──────────────────────────────────────────────────────────── */
+export function BloomMark({ size = 19 }) {
+  return <span className={styles.mark} style={{ fontSize: size }}>bloom scroll</span>
+}
+
+/* ── Phone shell ───────────────────────────────────────────────────────────
+   Four places along the bottom (today, scroll, mandala, data). Phone only. */
+export function BloomTabBar() {
+  const { pathname } = useLocation()
+  const current = bloomTabFor(pathname)
+  return (
+    <nav className={styles.tabBar} aria-label="Primary" data-tour="nav">
+      {BLOOM_TABS.map(t => (
+        <NavLink
+          key={t.key}
+          to={t.to}
+          className={`${styles.tab} ${current === t.key ? styles.tabOn : ''}`}
+          aria-current={current === t.key ? 'page' : undefined}
+        >{t.label}</NavLink>
+      ))}
+    </nav>
+  )
+}
+
+/* The floating "+ write", above the tab bar. Phone only. */
+export function BloomWriteButton({ onClick }) {
+  return <button type="button" className={styles.write} onClick={onClick}>+ write</button>
+}
+
+/* ── Desktop shell ─────────────────────────────────────────────────────────
+   A 520px side panel (the wordmark and the four places, the screen's giant
+   headline, its actions at the foot) beside a ruled main area. */
+export function BloomDesk({ current, account, head, foot, children }) {
+  return (
+    <div className={styles.desk}>
+      <aside className={styles.side}>
+        <div>
+          <div className={styles.sideTop}>
+            <BloomMark size={22} />
+            <nav aria-label="Main" className={styles.deskNav}>
+              {BLOOM_TABS.map(t => (
+                <NavLink
+                  key={t.key}
+                  to={t.to}
+                  className={`${styles.deskNavItem} ${current === t.key ? styles.deskNavOn : ''}`}
+                  aria-current={current === t.key ? 'page' : undefined}
+                >{t.label}</NavLink>
+              ))}
+              {account}
+            </nav>
+          </div>
+          {head}
+        </div>
+        <div>{foot}</div>
+      </aside>
+      <main className={styles.deskMain}>{children}</main>
+    </div>
+  )
+}
