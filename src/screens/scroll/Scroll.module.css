@@ -64,6 +64,17 @@
 }
 .needChipOn { background: var(--bloom-ink); color: var(--bloom-ground); box-shadow: none; }
 .count { margin-bottom: 12px; }
+.writeLink {
+  display: block;
+  margin-top: 26px;
+  padding: 15px 18px;
+  border-radius: var(--bloom-radius);
+  background: var(--bloom-ink);
+  color: var(--bloom-ground);
+  font: 600 15px/1 var(--bloom-font);
+  text-decoration: none;
+}
+.writeLink:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset: 2px; }
 
 /* ── days ── */
 .day { margin-top: 18px; }

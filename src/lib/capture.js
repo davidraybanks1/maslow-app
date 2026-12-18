@@ -1,0 +1,98 @@
+// Capture and write (Bloom Scroll, phase 3): what each kind of capture saves
+// as a journal row. Pure, so every payload can be tested.
+//
+//   entry       a free write: the words (kind stays null, as for every older entry)
+//   photo       a photo, with optional words           kind 'photo', image_url
+//   screenshot  a screenshot, with optional words      kind 'screenshot', image_url
+//   link        an address, the person's own line, and an optional preview
+//               image they chose. The app never fetches the page or keeps
+//               anything from it.                      kind 'link', link_url, link_title, image_url
+//   quote       the words, and an optional source line kind 'quote', entry, link_title (the source)
+//
+// Tags at save time: lens (calm | confident | curious), need, and "today"
+// (on_today). The new columns are only written when used, so a plain free
+// write still saves before migration 20261218000001 has been run.
+
+export const CAPTURE_KINDS = ['entry', 'photo', 'screenshot', 'link', 'quote']
+const LENS_KEYS = ['calm', 'confident', 'curious']
+
+const clean = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
+
+// A link address as typed, made into a full URL, or null when it isn't one.
+export function normalizeUrl(raw) {
+  const t = clean(raw, 2048)
+  if (!t || /\s/.test(t)) return null
+  const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(t) ? t : `https://${t}`
+  try {
+    const u = new URL(withScheme)
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return null
+    if (!u.hostname.includes('.')) return null
+    return u.toString()
+  } catch { return null }
+}
+
+// Is there enough to save? (The save button waits for this.)
+export function canSave(draft) {
+  const kind = draft?.kind || 'entry'
+  if (kind === 'photo' || kind === 'screenshot') return !!draft.imageUrl
+  if (kind === 'link') return !!normalizeUrl(draft.linkUrl)
+  return !!clean(draft?.text, 20000)
+}
+
+// The journal row a capture saves as (without user_id / date_key / slot, which
+// the store adds), or null when there is nothing to save.
+export function capturePayload(draft, { moodBand = null, moodFeeling = null } = {}) {
+  if (!canSave(draft)) return null
+  const kind = CAPTURE_KINDS.includes(draft.kind) ? draft.kind : 'entry'
+  const text = clean(draft.text, 20000)
+  const row = { entry: text }
+  if (kind === 'photo' || kind === 'screenshot') {
+    row.kind = kind
+    row.image_url = draft.imageUrl
+  } else if (kind === 'link') {
+    row.kind = 'link'
+    row.link_url = normalizeUrl(draft.linkUrl)
+    const line = clean(draft.linkTitle, 300)
+    if (line) row.link_title = line
+    if (draft.imageUrl) row.image_url = draft.imageUrl
+  } else if (kind === 'quote') {
+    row.kind = 'quote'
+    const source = clean(draft.source, 300)
+    if (source) row.link_title = source
+  } else {
+    // a free write keeps the mood of the moment, as the old composer did
+    if (moodBand) row.mood_band = moodBand
+    if (moodBand && moodFeeling) row.mood_feeling = moodFeeling
+  }
+  if (draft.needId) row.need_id = draft.needId
+  if (LENS_KEYS.includes(draft.lens)) row.lens = draft.lens
+  if (draft.onToday) row.on_today = true
+  return row
+}
+
+// A draft with nothing in it.
+export function emptyDraft() {
+  return { kind: 'entry', text: '', lens: null, needId: null, onToday: false, imageUrl: null, linkUrl: '', linkTitle: '', source: '' }
+}
+
+// Read back a saved draft, keeping only what a draft may hold.
+export function restoreDraft(raw) {
+  const base = emptyDraft()
+  if (!raw || typeof raw !== 'object') return base
+  return {
+    kind: CAPTURE_KINDS.includes(raw.kind) ? raw.kind : 'entry',
+    text: typeof raw.text === 'string' ? raw.text : '',
+    lens: LENS_KEYS.includes(raw.lens) ? raw.lens : null,
+    needId: typeof raw.needId === 'string' ? raw.needId : null,
+    onToday: !!raw.onToday,
+    imageUrl: typeof raw.imageUrl === 'string' ? raw.imageUrl : null,
+    linkUrl: typeof raw.linkUrl === 'string' ? raw.linkUrl : '',
+    linkTitle: typeof raw.linkTitle === 'string' ? raw.linkTitle : '',
+    source: typeof raw.source === 'string' ? raw.source : '',
+  }
+}
+
+// Is a draft worth keeping on close?
+export function draftIsEmpty(d) {
+  return !d || (!clean(d.text, 1) && !d.imageUrl && !clean(d.linkUrl, 1) && !clean(d.linkTitle, 1) && !clean(d.source, 1))
+}

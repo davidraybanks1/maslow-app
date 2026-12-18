@@ -1132,6 +1132,21 @@ export async function updateScrollItem(id, { text, linkTitle, lens, needId, onTo
   return { error }
 }
 
+// ── Bloom Scroll: capture ───────────────────────────────────────────────────
+// Save one capture (a free write, a photo or screenshot, a link, a quote) as a
+// journal row. row comes from capturePayload() in lib/capture.js and holds only
+// the columns it uses, so a plain free write saves even before migration
+// 20261218000001 has been run. Returns the saved row.
+export async function addCapture(userId, dateKey, slot, row) {
+  const { data, error } = await supabase
+    .from('journal')
+    .insert({ user_id: userId, date_key: dateKey, slot: slot || null, ...row })
+    .select('*')
+    .single()
+  if (error) logSupabaseError('addCapture', error)
+  return { data, error }
+}
+
 // Put a journal row on today (the red dot) or take it off.
 export async function setJournalOnToday(id, on) {
   const { error } = await supabase.from('journal').update({ on_today: !!on }).eq('id', id)

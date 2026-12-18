@@ -1033,7 +1033,7 @@ export default function Today({ state, checkIn, removeCheckin, clearPracticeChec
               {progressBlock}
               <div className={bloomStyles.sideRule}>{mood}</div>
               <div className={bloomStyles.sideRule}>{intention}</div>
-              <button type="button" className={bloomStyles.writeBtn} onClick={() => navigate('/write')}>write something →</button>
+              <button type="button" className={bloomStyles.writeBtn} onClick={() => navigate('/capture')}>write something →</button>
             </>
           )}
         >

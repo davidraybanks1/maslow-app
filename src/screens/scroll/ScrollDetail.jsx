@@ -43,7 +43,7 @@ export default function ScrollDetail({ row, state, bloom, onSaved, onDeleted, on
     const changes = scrollChanges(row, {
       text, lens,
       needId,
-      ...(kind === 'link' ? { linkTitle } : {}),
+      ...(kind === 'link' || kind === 'quote' ? { linkTitle } : {}),
       ...(bloom ? { onToday } : {}),
     })
     if (!bloom) { delete changes.lens; delete changes.linkTitle }
@@ -99,6 +99,12 @@ export default function ScrollDetail({ row, state, bloom, onSaved, onDeleted, on
           <label className={styles.field}>
             <Label faint as="span">{kind === 'photo' ? 'your words (optional)' : 'your words'}</Label>
             <textarea className={styles.textarea} value={text} rows={kind === 'photo' ? 2 : 5} maxLength={20000} onChange={e => setText(e.target.value)} />
+          </label>
+        )}
+        {kind === 'quote' && (
+          <label className={styles.field}>
+            <Label faint as="span">source · optional</Label>
+            <input className={styles.input} value={linkTitle} maxLength={300} onChange={e => setLinkTitle(e.target.value)} />
           </label>
         )}
 

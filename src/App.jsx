@@ -30,7 +30,7 @@ import Write from './screens/Write'
 import { BloomTabBar, BloomWriteButton } from './components/bloom/index.jsx'
 const Primitives = import.meta.env.DEV ? lazy(() => import('./screens/Primitives')) : null
 import UpdateToast from './components/UpdateToast'
-import GlobalComposer from './components/GlobalComposer'
+import BloomWrite from './screens/write/BloomWrite'
 import ShapesFlow from './components/shapes/ShapesFlow'
 import styles from './App.module.css'
 
@@ -62,7 +62,7 @@ class AppErrorBoundary extends Component {
 // The personalization pages are for setting things up; the floating draft button stays off them.
 const PERSONALIZE_PATHS = ['/canvas', '/practices']
 // screens already rebuilt as The Bloom Scroll (their scroll area takes its ground colour)
-const BLOOM_PATHS = ['/today', '/scroll']
+const BLOOM_PATHS = ['/today', '/scroll', '/capture']
 
 // On a desktop the writing page is the only full page. Today, data, drafts,
 // practices and needs open in the side panel beside it, so their old addresses (a
@@ -312,6 +312,7 @@ function AppInner() {
           <Route path="/" element={state.onboarded ? <Navigate to={isDesktop ? '/write' : '/today'} replace /> : <Navigate to="/onboarding" replace />} />
           <Route path="/onboarding" element={state.onboarded ? <Navigate to="/today" replace /> : <OnboardingFlow updateCanvas={updateCanvas} completeOnboarding={completeOnboarding} />} />
           <Route path="/today" element={<Protected onboarded={state.onboarded} userId={state.userId}><Today state={state} updateRemindersEnabled={updateRemindersEnabled} checkIn={checkIn} removeCheckin={removeCheckin} clearPracticeCheckins={clearPracticeCheckins} incrementCheckinCount={incrementCheckinCount} setCheckinDetail={setCheckinDetail} updatePractice={updatePractice} logMood={logMood} onActiveDeckChanged={updateNoteDeck} onCustomTagsChanged={setCustomTagCount} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
+          <Route path="/capture" element={<Protected onboarded={state.onboarded} userId={state.userId}>{isDesktop ? <BloomWrite state={state} variant="page" /> : <BloomWrite state={state} variant="sheet" onClose={() => navigate('/today')} />}</Protected>} />
           <Route path="/scroll" element={<Protected onboarded={state.onboarded} userId={state.userId}><Scroll state={state} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
           <Route path="/write" element={<Protected onboarded={state.onboarded} userId={state.userId}><Write state={state} logMood={logMood} /></Protected>} />
           <Route path="/drafts" element={isDesktop ? <DeskGo view="drafts" /> : <Navigate to="/log" replace />} />
@@ -331,7 +332,7 @@ function AppInner() {
           the canvas and practices. Today (Bloom Scroll) has no composer of its own. */}
       {state.onboarded && !typing && !PERSONALIZE_PATHS.includes(location.pathname) && <BloomWriteButton onClick={() => setComposerOpen(true)} />}
       {state.onboarded && (
-        <GlobalComposer key={state.userId} state={state} logMood={logMood} open={composerOpen} onClose={() => setComposerOpen(false)} />
+        composerOpen && <BloomWrite key={state.userId} state={state} variant="sheet" onClose={() => setComposerOpen(false)} />
       )}
       {state.onboarded && (
         <ShapesFlow state={state} logMood={logMood} open={shapesOpen} onClose={() => setShapesOpen(null)} />
