@@ -13,6 +13,7 @@ import { createDataStats } from './lib/dataStats'
 import NotifPrimingSheet, { DEVICE_FLAG_KEY } from './components/NotifPrimingSheet'
 import OnboardingTour from './components/OnboardingTour'
 import LoadingScreen from './components/LoadingScreen'
+import { afterSignInPath, RootRedirect, UnknownRedirect } from './lib/landing'
 import OnboardingFlow from './screens/Onboarding/OnboardingFlow'
 import Practices from './screens/Practices'
 import Today from './screens/Today'
@@ -130,7 +131,8 @@ function AppInner() {
   // SIGNED_IN event fired with a stale /signin check.
   const onSignInRef = useRef(null)
   onSignInRef.current = () => {
-    if (['/', '/signin', '/onboarding'].includes(location.pathname)) navigate(isDesktop ? '/write' : '/today')
+    const to = afterSignInPath(location.pathname)
+    if (to) navigate(to)
   }
 
   const { state, authLoading, updateCanvas, replaceCanvas, addCustomNeed, renameCustomNeed, deleteCustomNeed, addPractice, renamePractice, updatePractice, archivePractice, removePractice, setPracticeReminder, stampReminderOffered, incrementOffersDeclined, checkIn, removeCheckin, clearPracticeCheckins, incrementCheckinCount, setCheckinDetail, logMood, completeOnboarding, updateRemindersEnabled, updateMoodReminder, updateNotifType, markNotifPrimed, markTourSeen, resetTour, updateNoteDeck, syncCheckinDay } = useAppState(
@@ -143,16 +145,11 @@ function AppInner() {
   const [composerOpen, setComposerOpen] = useState(false)
 
   // The shape picker / writing rooms. Any screen opens them by dispatching
-  // `maslow:open-shapes` ({ detail: { shape?, source? } }).
-  // Today has the picker built in as a persistent section, so it handles the
-  // event itself there; this overlay is for every other screen.
+  // `maslow:open-shapes` ({ detail: { shape?, source? } }); they open as this
+  // overlay on a phone and on a desktop alike.
   const [shapesOpen, setShapesOpen] = useState(null)
-  const isDesktopRef = useRef(false)
-  isDesktopRef.current = isDesktop
   useEffect(() => {
     function onOpen(e) {
-      // On a desktop the writing rooms live on the writing page, not in an overlay.
-      if (isDesktopRef.current) { navigate('/write', { state: { ...(e.detail || {}), at: Date.now() } }); return }
       setShapesOpen({ ...(e.detail || {}), at: Date.now() })
     }
     window.addEventListener('maslow:open-shapes', onOpen)
@@ -313,7 +310,7 @@ function AppInner() {
       )}
       <div className={styles.content} ref={contentRef} data-scroll {...(isBloomPath(location.pathname) && { 'data-bloom': '' })}>
         <Routes>
-          <Route path="/" element={state.onboarded ? <Navigate to={isDesktop ? '/write' : '/today'} replace /> : <Navigate to="/onboarding" replace />} />
+          <Route path="/" element={<RootRedirect onboarded={state.onboarded} />} />
           <Route path="/onboarding" element={state.onboarded ? <Navigate to="/today" replace /> : <OnboardingFlow updateCanvas={updateCanvas} completeOnboarding={completeOnboarding} />} />
           <Route path="/today" element={<Protected onboarded={state.onboarded} userId={state.userId}><Today state={state} addPractice={addPractice} updateRemindersEnabled={updateRemindersEnabled} checkIn={checkIn} removeCheckin={removeCheckin} clearPracticeCheckins={clearPracticeCheckins} incrementCheckinCount={incrementCheckinCount} setCheckinDetail={setCheckinDetail} updatePractice={updatePractice} logMood={logMood} onActiveDeckChanged={updateNoteDeck} onCustomTagsChanged={setCustomTagCount} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
           <Route path="/capture" element={<Protected onboarded={state.onboarded} userId={state.userId}>{isDesktop ? <BloomWrite state={state} variant="page" /> : <BloomWrite state={state} variant="sheet" onClose={() => navigate('/today')} />}</Protected>} />
@@ -332,6 +329,7 @@ function AppInner() {
           {import.meta.env.DEV && Primitives && <Route path="/primitives" element={<Suspense fallback={null}><Primitives /></Suspense>} />}
           {import.meta.env.DEV && DeckPreview && <Route path="/dev/deck" element={<Suspense fallback={null}><DeckPreview /></Suspense>} />}
           <Route path="/settings" element={<Navigate to="/today" replace />} />
+          <Route path="*" element={<UnknownRedirect />} />
         </Routes>
       </div>
       </div>

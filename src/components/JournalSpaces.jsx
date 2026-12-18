@@ -22,7 +22,7 @@ import styles from './JournalSpaces.module.css'
 function Fact({ fact }) {
   return (
     <div className={styles.fact}>
-      <div className={styles.factLabel}>
+      <div className={`${styles.factLabel} ${fact.plainLabel ? styles.factLabelPlain : ''}`}>
         <span className={styles.factDot} style={{ background: factDot(fact) }} />
         {fact.label}
       </div>

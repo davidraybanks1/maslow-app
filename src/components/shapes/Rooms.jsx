@@ -35,7 +35,7 @@ export function sentence(t) {
 function Note({ fact, slot }) {
   return (
     <div className={`${styles.note} ${styles['note' + slot]}`}>
-      <div className={styles.noteLabel}>
+      <div className={`${styles.noteLabel} ${fact.plainLabel ? styles.noteLabelPlain : ''}`}>
         <span className={styles.noteDot} style={{ background: factDot(fact) }} />
         {fact.label}
       </div>

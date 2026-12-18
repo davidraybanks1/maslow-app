@@ -450,7 +450,7 @@ const ProfileMenu = forwardRef(function ProfileMenu({
       <div className={`${styles.card} ${styles.dialog} ${styles.deleteDialog}`} role="dialog" aria-modal="true" aria-label="delete account" onClick={e => e.stopPropagation()}>
         <div className={styles.dialogTitle}>delete your account?</div>
         <div className={styles.dialogBody}>
-          <p>this permanently deletes your practices, check-ins, moods, journal, and notes to self. it cannot be undone.</p>
+          <p>this permanently deletes your entries, photos, links, rewrites, mandala, practices and check-ins, along with your moods and notes to self. it cannot be undone.</p>
           <p className={styles.dialogBodySmall}>type <strong>DELETE</strong> to confirm.</p>
           <input
             className={styles.deleteConfirmInput}

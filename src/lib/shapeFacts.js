@@ -136,15 +136,16 @@ function plural(n, one, many) { return n === 1 ? one : many }
 
 /* ── truths ────────────────────────────────────────────────── */
 // Every fact is a true statement drawn from what the person already has in
-// the app: observations, runs of days, what changed, rhythm, feelings, plus
+// the app: observations, quiet needs, what changed, rhythm, feelings, plus
 // today's check-ins (the old Data screen's numbers; the Bloom Data screen
 // shows fewer). All computed on the device; nothing is sent anywhere and no
 // entry text is ever read.
 //
-// A fact: { id, label, text, kind: 'up' | 'down' | 'plain', dotBand?, dotMode? }
-// `label` is the small caption (THIS WEEK, STREAK, WHAT CHANGED…), `text` is
-// one sentence that stands on its own, `kind` says whether it gives or takes
-// energy (used to build tension pairs).
+// A fact: { id, label, text, kind: 'up' | 'down' | 'plain', dotBand?, dotMode?, plainLabel? }
+// `label` is the small caption (THIS WEEK, WHAT CHANGED…; with plainLabel it
+// is shown as written, not in capitals), `text` is one sentence that stands
+// on its own, `kind` says whether it gives or takes energy (used to build
+// tension pairs).
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 const BAND_OF_FEELING = Object.fromEntries(
   Object.entries(FEELINGS).flatMap(([band, list]) => list.map(f => [f, band])),
@@ -152,8 +153,13 @@ const BAND_OF_FEELING = Object.fromEntries(
 
 // order the groups are dealt from, so any three facts tend to come from
 // three different parts of the person's data
+// The caption over an insight that compares days: one pattern, not a
+// conclusion. Written lowercase and shown as written (plainLabel), not in
+// the small capitals the other captions use.
+export const FINDING_LABEL = 'one pattern in your own check-ins so far. not a verdict.'
+
 const GROUP_ORDER = [
-  'FINDING', 'STREAK', 'WHAT CHANGED', 'OBSERVATION', 'YOUR RHYTHM',
+  FINDING_LABEL, 'WHAT CHANGED', 'OBSERVATION', 'YOUR RHYTHM',
   'YOUR FEELINGS', 'THIS WEEK', 'QUIET LATELY', 'TODAY', 'THIS MONTH', 'TRUE TODAY',
 ]
 
@@ -169,37 +175,25 @@ function insightFacts(state) {
   const list = buildInsights({ ladder, moods: state.moods || [], checkins: state.checkins || {}, canvas: state.canvas || {} })
   return list.slice(0, 5).map(i => ({
     id: i.id,
-    label: i.kind === 'finding' ? 'FINDING' : 'OBSERVATION',
+    label: i.kind === 'finding' ? FINDING_LABEL : 'OBSERVATION',
+    ...(i.kind === 'finding' && { plainLabel: true }),
     text: i.text,
     kind: i.kind === 'finding' ? 'up' : 'plain',
   }))
 }
 
-function streakFacts(state, today) {
+// From the runs of days, only the "gone quiet" lines are kept. The streak
+// lines (an N-day run, N days running) are not offered as facts.
+function quietFacts(state, today) {
   const list = buildStreaks({
     canvas: state.canvas || {}, checkins: state.checkins || {}, moods: state.moods || [],
     practicesDB: state.practicesDB || [], today,
   })
   const out = []
   for (const st of list.slice(0, 8)) {
-    const key = `streak-${st.kind}-${st.name}-${st.quiet ? 'q' : 'r'}`
-    const mode = st.mode || null
-    if (st.quiet) {
-      out.push({ id: key, label: 'QUIET LATELY', kind: 'down', dotMode: mode,
-        text: `"${st.name}" has been quiet for ${st.days} days` })
-    } else if (st.kind === 'practice') {
-      out.push({ id: key, label: 'STREAK', kind: 'up', dotMode: mode,
-        text: `"${st.name}" is on a ${st.days}-day run${st.isRecord ? ', your longest yet' : ''}` })
-    } else if (st.kind === 'need') {
-      out.push({ id: key, label: 'STREAK', kind: 'up', dotMode: mode,
-        text: `${needName(st.name)} has been fully met ${st.days} days running` })
-    } else if (st.kind === 'mode') {
-      out.push({ id: key, label: 'STREAK', kind: 'up', dotMode: st.name,
-        text: `every ${st.name} need met, ${st.days} days running` })
-    } else if (st.kind === 'frequency') {
-      out.push({ id: key, label: 'STREAK', kind: st.name === 'bad' ? 'down' : 'plain', dotBand: st.name,
-        text: `${st.days} days running that were mostly ${BAND_LABEL[st.name] || st.name}` })
-    }
+    if (!st.quiet) continue
+    out.push({ id: `streak-${st.kind}-${st.name}-q`, label: 'QUIET LATELY', kind: 'down', dotMode: st.mode || null,
+      text: `"${st.name}" has been quiet for ${st.days} days` })
   }
   return out
 }
@@ -261,7 +255,7 @@ export function truthPool(state, today) {
   const month = lastDays(30, new Date(today + 'T12:00:00'))
 
   all.push(...safely(() => insightFacts(state)))
-  all.push(...safely(() => streakFacts(state, today)))
+  all.push(...safely(() => quietFacts(state, today)))
   all.push(...safely(() => weekChangeFacts(state, today)))
   all.push(...safely(() => rhythmFacts(state)))
   all.push(...safely(() => vibrationFacts(state, today)))
