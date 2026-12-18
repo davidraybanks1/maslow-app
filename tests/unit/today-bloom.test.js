@@ -47,6 +47,10 @@ describe('kept for today', () => {
   it('a lens filter keeps only that lens, and drops notes', () => {
     expect(keptForToday(rows, deck, 'calm').map(x => x.id)).toEqual(['j1'])
   })
+  it('a need\'s feed lists everything given, kept for today or not', () => {
+    expect(keptForToday(rows, [], 'all', { onlyToday: false }).map(x => x.id)).toEqual(['j2', 'j3', 'j1'])
+    expect(keptForToday(rows, [], 'calm', { onlyToday: false }).map(x => x.id)).toEqual(['j2', 'j1'])
+  })
   it('tapping the dot takes a row off today, and back on', () => {
     const off = withOnToday(rows, 'j3', false)
     expect(keptForToday(off, []).map(x => x.id)).toEqual(['j1'])

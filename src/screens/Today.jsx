@@ -37,6 +37,7 @@ import EntryText from '../components/EntryText'
 import shapeStyles from '../components/shapes/Shapes.module.css'
 import { BloomDesk, BloomMark, Headline, Label, Segments } from '../components/bloom/index.jsx'
 import BloomNeeds from './today/BloomNeeds'
+import PracticeLayer from './today/PracticeLayer'
 import BloomMood from './today/BloomMood'
 import KeptForToday from './today/KeptForToday'
 import { needsWithPractices, practicePercent, withOnToday } from '../lib/todayBloom'
@@ -1106,52 +1107,14 @@ export default function Today({ state, checkIn, removeCheckin, clearPracticeChec
         </div>
       )}
 
-      {practices.stretchFor && (
-        <StretchSheet
-          practice={practices.stretchFor.practice}
-          initialLevel={practices.statusOf(practices.stretchFor.need, practices.stretchFor.practice).detail?.level ?? null}
-          onSave={practices.saveStretch}
-          onClose={practices.closeStretch}
-        />
-      )}
-
-      {practices.timerFor && (
-        <TimerTakeover
-          label={practices.timerFor.practice.label}
-          minutes={practices.statusOf(practices.timerFor.need, practices.timerFor.practice).cfg.minutes}
-          onFinish={practices.finishTimer}
-          onClose={practices.endTimer}
-        />
-      )}
-
-      {editingPractice && (
-        <PracticeSheet
-          needs={[]}
-          initial={{
-            kind: editingPractice.practice.kind || 'check',
-            needId: editingPractice.need.id,
-            name: editingPractice.practice.label,
-            config: editingPractice.practice.config,
-            editing: true,
-          }}
-          onSave={({ label, kind, config }) => {
-            updatePractice(editingPractice.practice.id, { label, kind, config })
-            setEditingPractice(null)
-          }}
-          onClose={() => setEditingPractice(null)}
-          itemRemindersElsewhere={itemReminderCount(state.practicesDB, editingPractice.practice.id)}
-          remindersEnabled={state.remindersEnabled}
-          onRemindersOn={updateRemindersEnabled}
-        />
-      )}
-
-      <PracticeToast message={practices.notice} />
-      {practices.undoFor && (
-        <div className={bloomStyles.undo} role="status">
-          <span>{practices.undoFor.practice.label} · checked</span>
-          <button type="button" onClick={practices.undo}>undo</button>
-        </div>
-      )}
+      <PracticeLayer
+        state={state}
+        practices={practices}
+        editingPractice={editingPractice}
+        onEditDone={() => setEditingPractice(null)}
+        updatePractice={updatePractice}
+        updateRemindersEnabled={updateRemindersEnabled}
+      />
 
     </div>
   )

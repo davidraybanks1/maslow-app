@@ -30,6 +30,7 @@ import Write from './screens/Write'
 import { BloomTabBar, BloomWriteButton } from './components/bloom/index.jsx'
 import { isBloomPath } from './lib/bloom'
 import MandalaHome from './screens/mandala/MandalaHome'
+import MandalaFocus from './screens/mandala/MandalaFocus'
 const Primitives = import.meta.env.DEV ? lazy(() => import('./screens/Primitives')) : null
 import UpdateToast from './components/UpdateToast'
 import BloomWrite from './screens/write/BloomWrite'
@@ -314,6 +315,7 @@ function AppInner() {
           <Route path="/today" element={<Protected onboarded={state.onboarded} userId={state.userId}><Today state={state} updateRemindersEnabled={updateRemindersEnabled} checkIn={checkIn} removeCheckin={removeCheckin} clearPracticeCheckins={clearPracticeCheckins} incrementCheckinCount={incrementCheckinCount} setCheckinDetail={setCheckinDetail} updatePractice={updatePractice} logMood={logMood} onActiveDeckChanged={updateNoteDeck} onCustomTagsChanged={setCustomTagCount} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
           <Route path="/capture" element={<Protected onboarded={state.onboarded} userId={state.userId}>{isDesktop ? <BloomWrite state={state} variant="page" /> : <BloomWrite state={state} variant="sheet" onClose={() => navigate('/today')} />}</Protected>} />
           <Route path="/mandala" element={<Protected onboarded={state.onboarded} userId={state.userId}><MandalaHome state={state} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
+          <Route path="/mandala/:needId" element={<Protected onboarded={state.onboarded} userId={state.userId}><MandalaFocus state={state} checkIn={checkIn} clearPracticeCheckins={clearPracticeCheckins} incrementCheckinCount={incrementCheckinCount} setCheckinDetail={setCheckinDetail} updatePractice={updatePractice} updateRemindersEnabled={updateRemindersEnabled} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
           <Route path="/scroll" element={<Protected onboarded={state.onboarded} userId={state.userId}><Scroll state={state} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
           <Route path="/write" element={<Protected onboarded={state.onboarded} userId={state.userId}><Write state={state} logMood={logMood} /></Protected>} />
           <Route path="/drafts" element={isDesktop ? <DeskGo view="drafts" /> : <Navigate to="/log" replace />} />

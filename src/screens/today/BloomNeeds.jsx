@@ -75,84 +75,7 @@ export default function BloomNeeds({ groups, practices, lastDoneMap, openNeedId,
               </span>
             </button>
             {open && (
-              <div id={listId} className={styles.practiceList} role="group" aria-label={`${g.need.name} practices`}>
-                {g.practices.length === 0 && <p className={styles.quiet}>no practices here yet.</p>}
-                {g.practices.map(p => {
-                  const key = practiceKey(g.need, p)
-                  const st = statusOf(g.need, p)
-                  const split = isSplit(p)
-                  const panelOpen = split && !!practices.expanded[key]
-                  const doneAt = st.done && st.entry?.completed_at ? formatClock(st.entry.completed_at).toLowerCase() : ''
-                  const tap = () => {
-                    const finishing = completesOnTap(p, st)
-                    practices.tap(g.need, g.mode, p)
-                    if (finishing) practices.offerUndo?.(g.need, p)
-                  }
-                  let action = null
-                  if (st.done) action = <Label faint className={styles.doneAt}>{`done${st.count > 1 ? ` ×${st.count}` : ''}${doneAt ? ` ${doneAt}` : ''}`}</Label>
-                  else if (st.kind === 'timed' && st.cfg.timer === 'on') action = <Go onClick={() => practices.beginTimer(g.need, g.mode, p)} aria-label={`start ${p.label}`}>start</Go>
-                  else if (st.kind === 'stretch') action = <Go onClick={() => practices.openStretch(g.need, g.mode, p)} aria-label={`log ${p.label}`}>log</Go>
-                  else if (st.kind === 'checklist') action = <Go onClick={() => practices.toggleExpanded(key)} aria-expanded={panelOpen} aria-label={`${panelOpen ? 'close' : 'open'} ${p.label}`}>{panelOpen ? 'close ↑' : 'open ↓'}</Go>
-                  else if (st.kind === 'boundary') action = st.phase === 'ended' ? <Go onClick={tap} aria-label={`kept ${p.label}`}>kept it</Go> : null
-                  else if (isTally(p)) action = <Go onClick={tap} aria-label={`one more ${p.label}`}>+1</Go>
-                  else action = <Go onClick={tap} aria-label={`${p.label} done`}>done</Go>
-                  return (
-                    <div key={key} className={styles.practice}>
-                      <div className={styles.practiceRow}>
-                        <button
-                          type="button"
-                          className={styles.tickBtn}
-                          aria-pressed={!!st.done}
-                          aria-label={`${p.label}, ${st.done ? 'done today' : 'not done yet'}`}
-                          onClick={tap}
-                          disabled={st.kind === 'boundary' && !st.done && st.phase !== 'ended'}
-                        ><Tick on={st.done} /></button>
-                        {split ? (
-                          <button
-                            type="button"
-                            className={styles.practiceText}
-                            aria-expanded={panelOpen}
-                            onClick={() => practices.toggleExpanded(key)}
-                          >
-                            <span className={styles.practiceLabel}>{p.label}</span>
-                            <Label faint className={styles.practiceMeta}>{metaFor(p, st, lastDoneMap.get(key) ?? null)}</Label>
-                          </button>
-                        ) : (
-                          <div className={styles.practiceText}>
-                            <span className={styles.practiceLabel}>{p.label}</span>
-                            <Label faint className={styles.practiceMeta}>{metaFor(p, st, lastDoneMap.get(key) ?? null)}</Label>
-                          </div>
-                        )}
-                        <span className={styles.practiceAction}>{action}</span>
-                      </div>
-                      {panelOpen && (
-                        <div className={styles.panel}>
-                          {st.kind === 'checklist' ? (
-                            <BloomChecklistPanel
-                              st={st}
-                              onToggleItem={i => practices.toggleItem(g.need, g.mode, p, i)}
-                              onAddItem={text => practices.addItem(g.need, g.mode, p, text)}
-                              onEdit={p.id ? () => onEditPractice(g.need, p) : undefined}
-                            />
-                          ) : st.kind === 'ritual' ? (
-                            <BloomRitualPanel cfg={st.cfg} onEdit={p.id ? () => onEditPractice(g.need, p) : undefined} />
-                          ) : (
-                            <PracticePanel
-                              st={st}
-                              mode={g.mode}
-                              onEdit={p.id ? () => onEditPractice(g.need, p) : undefined}
-                              onBegin={() => practices.beginTimer(g.need, g.mode, p)}
-                              onStretch={() => practices.openStretch(g.need, g.mode, p)}
-                              onToggleItem={i => practices.toggleItem(g.need, g.mode, p, i)}
-                              onAddItem={text => practices.addItem(g.need, g.mode, p, text)}
-                            />
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  )
-                })}
-              </div>
+              <PracticeList id={listId} group={g} practices={practices} lastDoneMap={lastDoneMap} onEditPractice={onEditPractice} />
             )}
           </section>
         )
@@ -165,6 +88,94 @@ export default function BloomNeeds({ groups, practices, lastDoneMap, openNeedId,
           <Label>{desk ? 'show →' : '↓'}</Label>
         </button>
       )}
+    </div>
+  )
+}
+
+/* One need's practices as ruled rows: a tick, the name and its kind, the
+   action at the end (start / done / +1 / log / open), and an open practice's
+   panel directly under its own row. Used on Today (under an open need) and on
+   a need's focus screen. */
+export function PracticeList({ id, group: g, practices, lastDoneMap, onEditPractice, label }) {
+  const statusOf = (need, p) => practices.statusOf(need, p)
+  return (
+    <div id={id} className={styles.practiceList} role="group" aria-label={label || `${g.need.name} practices`}>
+      {g.practices.length === 0 && <p className={styles.quiet}>no practices here yet.</p>}
+      {g.practices.map(p => {
+        const key = practiceKey(g.need, p)
+        const st = statusOf(g.need, p)
+        const split = isSplit(p)
+        const panelOpen = split && !!practices.expanded[key]
+        const doneAt = st.done && st.entry?.completed_at ? formatClock(st.entry.completed_at).toLowerCase() : ''
+        const tap = () => {
+          const finishing = completesOnTap(p, st)
+          practices.tap(g.need, g.mode, p)
+          if (finishing) practices.offerUndo?.(g.need, p)
+        }
+        let action = null
+        if (st.done) action = <Label faint className={styles.doneAt}>{`done${st.count > 1 ? ` ×${st.count}` : ''}${doneAt ? ` ${doneAt}` : ''}`}</Label>
+        else if (st.kind === 'timed' && st.cfg.timer === 'on') action = <Go onClick={() => practices.beginTimer(g.need, g.mode, p)} aria-label={`start ${p.label}`}>start</Go>
+        else if (st.kind === 'stretch') action = <Go onClick={() => practices.openStretch(g.need, g.mode, p)} aria-label={`log ${p.label}`}>log</Go>
+        else if (st.kind === 'checklist') action = <Go onClick={() => practices.toggleExpanded(key)} aria-expanded={panelOpen} aria-label={`${panelOpen ? 'close' : 'open'} ${p.label}`}>{panelOpen ? 'close ↑' : 'open ↓'}</Go>
+        else if (st.kind === 'boundary') action = st.phase === 'ended' ? <Go onClick={tap} aria-label={`kept ${p.label}`}>kept it</Go> : null
+        else if (isTally(p)) action = <Go onClick={tap} aria-label={`one more ${p.label}`}>+1</Go>
+        else action = <Go onClick={tap} aria-label={`${p.label} done`}>done</Go>
+        return (
+          <div key={key} className={styles.practice}>
+            <div className={styles.practiceRow}>
+              <button
+                type="button"
+                className={styles.tickBtn}
+                aria-pressed={!!st.done}
+                aria-label={`${p.label}, ${st.done ? 'done today' : 'not done yet'}`}
+                onClick={tap}
+                disabled={st.kind === 'boundary' && !st.done && st.phase !== 'ended'}
+              ><Tick on={st.done} /></button>
+              {split ? (
+                <button
+                  type="button"
+                  className={styles.practiceText}
+                  aria-expanded={panelOpen}
+                  onClick={() => practices.toggleExpanded(key)}
+                >
+                  <span className={styles.practiceLabel}>{p.label}</span>
+                  <Label faint className={styles.practiceMeta}>{metaFor(p, st, lastDoneMap.get(key) ?? null)}</Label>
+                </button>
+              ) : (
+                <div className={styles.practiceText}>
+                  <span className={styles.practiceLabel}>{p.label}</span>
+                  <Label faint className={styles.practiceMeta}>{metaFor(p, st, lastDoneMap.get(key) ?? null)}</Label>
+                </div>
+              )}
+              <span className={styles.practiceAction}>{action}</span>
+            </div>
+            {panelOpen && (
+              <div className={styles.panel}>
+                {st.kind === 'checklist' ? (
+                  <BloomChecklistPanel
+                    st={st}
+                    onToggleItem={i => practices.toggleItem(g.need, g.mode, p, i)}
+                    onAddItem={text => practices.addItem(g.need, g.mode, p, text)}
+                    onEdit={p.id ? () => onEditPractice(g.need, p) : undefined}
+                  />
+                ) : st.kind === 'ritual' ? (
+                  <BloomRitualPanel cfg={st.cfg} onEdit={p.id ? () => onEditPractice(g.need, p) : undefined} />
+                ) : (
+                  <PracticePanel
+                    st={st}
+                    mode={g.mode}
+                    onEdit={p.id ? () => onEditPractice(g.need, p) : undefined}
+                    onBegin={() => practices.beginTimer(g.need, g.mode, p)}
+                    onStretch={() => practices.openStretch(g.need, g.mode, p)}
+                    onToggleItem={i => practices.toggleItem(g.need, g.mode, p, i)}
+                    onAddItem={text => practices.addItem(g.need, g.mode, p, text)}
+                  />
+                )}
+              </div>
+            )}
+          </div>
+        )
+      })}
     </div>
   )
 }
