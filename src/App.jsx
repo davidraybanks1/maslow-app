@@ -19,6 +19,7 @@ import Today from './screens/Today'
 import CanvasScreen from './screens/CanvasScreen'
 import Data from './screens/Data'
 import Log from './screens/Log'
+import Scroll from './screens/Scroll'
 import SignIn from './screens/SignIn'
 import UpdatePassword from './screens/UpdatePassword'
 import AppHeader from './components/AppHeader'
@@ -61,7 +62,7 @@ class AppErrorBoundary extends Component {
 // The personalization pages are for setting things up; the floating draft button stays off them.
 const PERSONALIZE_PATHS = ['/canvas', '/practices']
 // screens already rebuilt as The Bloom Scroll (their scroll area takes its ground colour)
-const BLOOM_PATHS = ['/today']
+const BLOOM_PATHS = ['/today', '/scroll']
 
 // On a desktop the writing page is the only full page. Today, data, drafts,
 // practices and needs open in the side panel beside it, so their old addresses (a
@@ -299,7 +300,7 @@ function AppInner() {
   return (
     <HeaderSlotContext.Provider value={setHeaderSlot}>
     <div className={styles.shell} style={{ '--kb': kbInset + 'px' }} {...(state.onboarded && { 'data-tabbar': '' })} {...(headerSlot && { 'data-appheader': '' })}>
-      {state.onboarded && isDesktop && location.pathname !== '/today' && <DeskShell state={state} actions={{ updateCanvas, addCustomNeed, renameCustomNeed, deleteCustomNeed, checkIn, clearPracticeCheckins, incrementCheckinCount, setCheckinDetail, logMood, syncCheckinDay, addPractice, updatePractice, archivePractice, setPracticeReminder, stampReminderOffered, incrementOffersDeclined, completeOnboarding, updateNoteDeck, setCustomTagCount }} name={state.profile.name} email={state.email} remindersEnabled={state.remindersEnabled} updateRemindersEnabled={updateRemindersEnabled} moodReminders={state.moodReminders} updateMoodReminder={updateMoodReminder} notifTypes={state.notifTypes} updateNotifType={updateNotifType} needCount={needCount} practiceCount={practiceCount} noteDeckCount={(state.noteDeck || []).length} customTagCount={customTagCount} resetTour={resetTour} />}
+      {state.onboarded && isDesktop && !BLOOM_PATHS.includes(location.pathname) && <DeskShell state={state} actions={{ updateCanvas, addCustomNeed, renameCustomNeed, deleteCustomNeed, checkIn, clearPracticeCheckins, incrementCheckinCount, setCheckinDetail, logMood, syncCheckinDay, addPractice, updatePractice, archivePractice, setPracticeReminder, stampReminderOffered, incrementOffersDeclined, completeOnboarding, updateNoteDeck, setCustomTagCount }} name={state.profile.name} email={state.email} remindersEnabled={state.remindersEnabled} updateRemindersEnabled={updateRemindersEnabled} moodReminders={state.moodReminders} updateMoodReminder={updateMoodReminder} notifTypes={state.notifTypes} updateNotifType={updateNotifType} needCount={needCount} practiceCount={practiceCount} noteDeckCount={(state.noteDeck || []).length} customTagCount={customTagCount} resetTour={resetTour} />}
       <div className={styles.column}>
       {state.onboarded && headerSlot && (
         <div className={styles.appHeader}>
@@ -311,6 +312,7 @@ function AppInner() {
           <Route path="/" element={state.onboarded ? <Navigate to={isDesktop ? '/write' : '/today'} replace /> : <Navigate to="/onboarding" replace />} />
           <Route path="/onboarding" element={state.onboarded ? <Navigate to="/today" replace /> : <OnboardingFlow updateCanvas={updateCanvas} completeOnboarding={completeOnboarding} />} />
           <Route path="/today" element={<Protected onboarded={state.onboarded} userId={state.userId}><Today state={state} updateRemindersEnabled={updateRemindersEnabled} checkIn={checkIn} removeCheckin={removeCheckin} clearPracticeCheckins={clearPracticeCheckins} incrementCheckinCount={incrementCheckinCount} setCheckinDetail={setCheckinDetail} updatePractice={updatePractice} logMood={logMood} onActiveDeckChanged={updateNoteDeck} onCustomTagsChanged={setCustomTagCount} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
+          <Route path="/scroll" element={<Protected onboarded={state.onboarded} userId={state.userId}><Scroll state={state} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
           <Route path="/write" element={<Protected onboarded={state.onboarded} userId={state.userId}><Write state={state} logMood={logMood} /></Protected>} />
           <Route path="/drafts" element={isDesktop ? <DeskGo view="drafts" /> : <Navigate to="/log" replace />} />
           <Route path="/practices" element={isDesktop ? <DeskGo view="practices" /> : <Protected onboarded={state.onboarded} userId={state.userId}><Practices state={state} updateRemindersEnabled={updateRemindersEnabled} addPractice={addPractice} renamePractice={renamePractice} updatePractice={updatePractice} archivePractice={archivePractice} setPracticeReminder={setPracticeReminder} stampReminderOffered={stampReminderOffered} incrementOffersDeclined={incrementOffersDeclined} completeOnboarding={completeOnboarding} /></Protected>} />

@@ -57,6 +57,21 @@ export function usePracticeActions({
 
   useEffect(() => () => clearTimeout(noticeTimer.current), [])
 
+  // A check-off made with one tap can be taken back for a few seconds
+  // ("undo"), in place of the press-and-hold that used to guard it.
+  const [undoFor, setUndoFor] = useState(null)
+  const undoTimer = useRef(null)
+  useEffect(() => () => clearTimeout(undoTimer.current), [])
+  function offerUndo(need, practice) {
+    clearTimeout(undoTimer.current)
+    setUndoFor({ need, practice, key: practiceKey(need, practice) })
+    undoTimer.current = setTimeout(() => setUndoFor(null), 6000)
+  }
+  function dismissUndo() {
+    clearTimeout(undoTimer.current)
+    setUndoFor(null)
+  }
+
   const setProgress = useCallback((key, value) => {
     const next = { ...progressRef.current }
     if (value == null) delete next[key]
@@ -259,6 +274,15 @@ export function usePracticeActions({
     setTimerFor(null)
   }
 
+  // Take back the check-off just offered: today's check-in for that practice
+  // (and any half-finished progress) is cleared, as un-ticking does.
+  function undo() {
+    if (!undoFor) return
+    const { need, practice } = undoFor
+    clearDone(need, practice, statusOf(need, practice))
+    dismissUndo()
+  }
+
   function toggleExpanded(key) {
     setExpanded(prev => ({ ...prev, [key]: !prev[key] }))
   }
@@ -274,5 +298,6 @@ export function usePracticeActions({
     timerFor, beginTimer, endTimer: () => setTimerFor(null), finishTimer,
     expanded, toggleExpanded, openPanel,
     notice, say,
+    undoFor, offerUndo, undo, dismissUndo,
   }
 }

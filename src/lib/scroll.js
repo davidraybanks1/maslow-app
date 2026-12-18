@@ -1,0 +1,88 @@
+// The Scroll (Bloom Scroll, phase 2): everything the person captured, a month
+// at a time, grouped by day. Pure, so it can be tested.
+
+const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december']
+
+// "2026-12" from a row's date_key (or its created_at).
+export function monthOf(row) {
+  const dk = row?.date_key || (row?.created_at ? localDateKey(new Date(row.created_at)) : '')
+  return dk.slice(0, 7)
+}
+
+function localDateKey(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+// The months that have anything in them, newest first.
+export function monthsOf(rows = []) {
+  return [...new Set(rows.map(monthOf).filter(Boolean))].sort().reverse()
+}
+
+// "december" (and "december 2025" when it isn't this year).
+export function monthName(key, now = new Date()) {
+  if (!key) return ''
+  const [y, m] = key.split('-').map(Number)
+  const name = MONTHS[m - 1] || ''
+  return y === now.getFullYear() ? name : `${name} ${y}`
+}
+
+// Does a row pass the filters? lens: 'all' | a lens key; need: null | need id.
+export function matches(row, { lens = 'all', need = null } = {}) {
+  if (lens !== 'all' && row.lens !== lens) return false
+  if (need && row.need_id !== need) return false
+  return true
+}
+
+// One month's rows that pass the filters, as days (newest first), each day's
+// rows newest first.
+export function scrollDays(rows = [], { month, lens = 'all', need = null } = {}) {
+  const byDay = new Map()
+  for (const r of rows) {
+    if (month && monthOf(r) !== month) continue
+    if (!matches(r, { lens, need })) continue
+    const day = r.date_key || localDateKey(new Date(r.created_at))
+    if (!byDay.has(day)) byDay.set(day, [])
+    byDay.get(day).push(r)
+  }
+  return [...byDay.entries()]
+    .sort((a, b) => b[0].localeCompare(a[0]))
+    .map(([dateKey, list]) => ({
+      dateKey,
+      rows: list.sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || ''))),
+    }))
+}
+
+// The needs that actually appear in the person's captures, for the need filter.
+export function needsIn(rows = []) {
+  return [...new Set(rows.map(r => r.need_id).filter(Boolean))]
+}
+
+// "thu · dec 17"
+export function dayLabel(dateKey) {
+  const d = new Date(`${dateKey}T12:00:00`)
+  if (Number.isNaN(d.getTime())) return dateKey
+  return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }).toLowerCase().replace(',', ' ·')
+}
+
+// What a save changes, as the store's update fields (only what differs).
+export function scrollChanges(row, draft) {
+  const out = {}
+  if (draft.text !== undefined && draft.text !== (row.entry || '')) out.text = draft.text
+  if (draft.linkTitle !== undefined && draft.linkTitle !== (row.link_title || '')) out.linkTitle = draft.linkTitle || null
+  if (draft.lens !== undefined && (draft.lens || null) !== (row.lens || null)) out.lens = draft.lens || null
+  if (draft.needId !== undefined && (draft.needId || null) !== (row.need_id || null)) out.needId = draft.needId || null
+  if (draft.onToday !== undefined && !!draft.onToday !== !!row.on_today) out.onToday = !!draft.onToday
+  return out
+}
+
+// The row after those changes.
+export function applyChanges(row, c) {
+  return {
+    ...row,
+    ...(c.text !== undefined ? { entry: c.text } : {}),
+    ...(c.linkTitle !== undefined ? { link_title: c.linkTitle } : {}),
+    ...(c.lens !== undefined ? { lens: c.lens } : {}),
+    ...(c.needId !== undefined ? { need_id: c.needId } : {}),
+    ...(c.onToday !== undefined ? { on_today: c.onToday } : {}),
+  }
+}

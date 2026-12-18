@@ -1094,6 +1094,44 @@ export async function loadKeptForToday(userId) {
   return data || []
 }
 
+// ── Bloom Scroll: the scroll ────────────────────────────────────────────────
+// Everything the person captured, newest first. Asks for the Bloom columns
+// (kind, lens, on_today, link_*); until migration 20261218000001 has been run
+// those do not exist, so it asks again without them and the scroll still shows.
+const SCROLL_BASE = 'id, date_key, entry, slot, need_id, state, custom, image_url, favorite, revisit, quoted_text, quoted_date, created_at, mood_band, mood_feeling, shape'
+export async function loadScroll(userId) {
+  if (!userId) return { rows: [], bloom: false }
+  const full = await supabase
+    .from('journal')
+    .select(`${SCROLL_BASE}, kind, lens, on_today, link_url, link_title`)
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false })
+  if (!full.error) return { rows: full.data || [], bloom: true }
+  const base = await supabase
+    .from('journal')
+    .select(SCROLL_BASE)
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false })
+  if (base.error) logSupabaseError('loadScroll', base.error)
+  return { rows: base.data || [], bloom: false }
+}
+
+// One captured thing, edited from the scroll: its words (or a link's own
+// line), lens, need and "today" dot, in one write. undefined leaves a field
+// alone; null clears it.
+export async function updateScrollItem(id, { text, linkTitle, lens, needId, onToday }) {
+  const updates = {}
+  if (text !== undefined)      updates.entry      = text
+  if (linkTitle !== undefined) updates.link_title = linkTitle
+  if (lens !== undefined)      updates.lens       = lens
+  if (needId !== undefined)    updates.need_id    = needId
+  if (onToday !== undefined)   updates.on_today   = !!onToday
+  if (!Object.keys(updates).length) return { error: null }
+  const { error } = await supabase.from('journal').update(updates).eq('id', id)
+  if (error) logSupabaseError('updateScrollItem', error)
+  return { error }
+}
+
 // Put a journal row on today (the red dot) or take it off.
 export async function setJournalOnToday(id, on) {
   const { error } = await supabase.from('journal').update({ on_today: !!on }).eq('id', id)

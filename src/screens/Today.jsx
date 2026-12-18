@@ -304,11 +304,19 @@ export default function Today({ state, checkIn, removeCheckin, clearPracticeChec
         ? prev.map(x => (x.id === row.id ? { ...x, ...row } : x))
         : row.on_today ? [row, ...prev] : prev))
     }
+    function onDeleted(e) {
+      const id = e.detail?.id
+      if (!id) return
+      setKeptRows(prev => prev.filter(x => x.id !== id))
+      setJournalEntries(prev => prev.filter(x => x.id !== id))
+    }
     window.addEventListener('maslow:entry-updated', onChanged)
     window.addEventListener('maslow:entry-added', onChanged)
+    window.addEventListener('maslow:entry-deleted', onDeleted)
     return () => {
       window.removeEventListener('maslow:entry-updated', onChanged)
       window.removeEventListener('maslow:entry-added', onChanged)
+      window.removeEventListener('maslow:entry-deleted', onDeleted)
     }
   }, [])
   // the dot: take it off today (or put it back) at once; undo if the save fails
@@ -1138,6 +1146,12 @@ export default function Today({ state, checkIn, removeCheckin, clearPracticeChec
       )}
 
       <PracticeToast message={practices.notice} />
+      {practices.undoFor && (
+        <div className={bloomStyles.undo} role="status">
+          <span>{practices.undoFor.practice.label} · checked</span>
+          <button type="button" onClick={practices.undo}>undo</button>
+        </div>
+      )}
 
     </div>
   )

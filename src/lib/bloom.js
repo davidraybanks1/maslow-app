@@ -12,11 +12,11 @@ export function lensGlyph(lens) {
   return LENS_GLYPH[lens] || ''
 }
 
-// Where the four places live. Scroll and mandala still open the current drafts
-// and needs screens until their own bloom screens are built (phases 2 and 4).
+// Where the four places live. Mandala still opens the current needs screen
+// until its own bloom screen is built (phase 4).
 export const BLOOM_TABS = [
   { key: 'today', label: 'today', to: '/today', match: ['/today'] },
-  { key: 'scroll', label: 'scroll', to: '/log', match: ['/log', '/drafts'] },
+  { key: 'scroll', label: 'scroll', to: '/scroll', match: ['/scroll', '/log', '/drafts'] },
   { key: 'mandala', label: 'mandala', to: '/canvas', match: ['/canvas', '/practices'] },
   { key: 'data', label: 'data', to: '/data', match: ['/data'] },
 ]
