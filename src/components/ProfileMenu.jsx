@@ -499,8 +499,6 @@ const ProfileMenu = forwardRef(function ProfileMenu({
           <div className={styles.scroll}>
             {page === 'home' ? home : reminders}
           </div>
-          {confirmEl}
-          {deleteDialogEl}
         </div>,
         desk.host
       )}
@@ -518,12 +516,13 @@ const ProfileMenu = forwardRef(function ProfileMenu({
             <div className={styles.scroll}>
               {page === 'home' ? home : reminders}
             </div>
-            {confirmEl}
-            {deleteDialogEl}
           </div>
         </div>,
         document.body
       )}
+      {/* the two confirm dialogs sit above the menu (phone and desk alike), on
+          the body, so the panel's own transform and scrolling can't hold them */}
+      {mounted && (confirmEl || deleteDialogEl) && createPortal(confirmEl || deleteDialogEl, document.body)}
       {mounted && timeSheet}
     </div>
   )

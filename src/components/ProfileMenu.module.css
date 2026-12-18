@@ -60,7 +60,8 @@
 }
 .scrimClosing { animation: scrimOut 220ms ease both; }
 
-.panel {
+/* the menu's colours, shared with its confirm dialogs (which sit on the body) */
+.panel, .confirmScrim {
   --pf-ink: #1d1b16;
   --pf-ink2: #3d392f;
   --pf-muted: #6f685a;
@@ -70,7 +71,8 @@
   --pf-rule: rgba(60, 45, 20, 0.12);
   --pf-line: rgba(60, 45, 20, 0.16);
   --pf-xl: var(--loam-font-reading);
-
+}
+.panel {
   position: absolute;
   inset: 0;
   display: flex;
@@ -496,18 +498,23 @@ div.moreRow { cursor: default; }
 
 /* ── Sign-out confirm ── */
 .confirmScrim {
-  position: absolute;
+  position: fixed;
   inset: 0;
-  z-index: 5;
+  z-index: 360; /* above the menu's layer (300) and the writing rooms (320) */
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 24px;
   box-sizing: border-box;
   background: rgba(29, 27, 22, 0.3);
+  color: var(--pf-ink);
+  font-family: var(--loam-font-display);
+  -webkit-font-smoothing: antialiased;
   animation: scrimIn 150ms ease both;
 }
 .dialog {
+  /* solid, on the page ground: .card (shared with the menu's rows) is clear */
+  background: var(--bloom-ground);
   width: 100%;
   max-width: 340px;
   box-sizing: border-box;
