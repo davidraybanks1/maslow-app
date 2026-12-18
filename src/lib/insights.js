@@ -56,14 +56,15 @@ function findings(ladder) {
   const out = []
   walkLadder(ladder || [], node => {
     if (node.tier !== 'significant') return
-    const verb = node.kind === 'practice' ? 'do' : 'meet'
+    // "on days you did something for movement" / "on days you did a walk"
+    const did = node.kind === 'practice' ? `did ${node.name}` : `did something for ${node.name}`
     out.push({
       id: `finding-${node.kind}-${node.name}`,
       kind: 'finding',
-      text: `on days you ${verb} ${node.name}, ${node.hi}% of your check-ins were good. on days you didn't, ${node.lo}%.`,
+      text: `on days you ${did}, ${node.hi}% of your check-ins were good. on days you didn't, ${node.lo}%.`,
       // the same fact, split for the page: the stat is set large, the rest runs under it
       stat: `${node.hi}%`,
-      rest: `of your check-ins were good on days you ${verb} ${node.name}. on days you didn't, ${node.lo}%.`,
+      rest: `of your check-ins were good on days you ${did}. on days you didn't, ${node.lo}%.`,
       basis: `${node.days} days against ${node.off}. a split this wide turns up by chance about ${oneIn(node.p)}.`,
       weight: 100 - Math.abs(node.gap || 0),
     })
