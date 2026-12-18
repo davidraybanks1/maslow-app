@@ -12,7 +12,7 @@ The 24 pictures in the onboarding deck (`src/screens/Onboarding/flow/swipeDeck.j
 | museum.jpg | Dannie Jing | https://unsplash.com/photos/3GZlhROZIQg |
 | boardgame.jpg | Callum Mullin | https://unsplash.com/photos/9nUvpp2sos4 |
 | summit.jpg | Patrik László | https://unsplash.com/photos/opLzTgtXQkk |
-| made-bed.jpg | Priscilla Du Preez | https://unsplash.com/photos/-R2uNyGmeM4 |
+| made-bed.jpg | Liz Vo | https://unsplash.com/photos/pl3sj3DigxM |
 | long-talk.jpg | Priscilla Du Preez | https://unsplash.com/photos/g86airJZ4Gs |
 | savings.jpg | Andre Taissin | https://unsplash.com/photos/5OUMf1Mr5pU |
 | sweat.jpg | Jorge Alberto Vega Barrera | https://unsplash.com/photos/1-nuy7fD3fw |

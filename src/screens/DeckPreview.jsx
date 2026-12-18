@@ -27,7 +27,7 @@ function around(t, pad = 0.015) {
 const SAMPLES = [
   { text: 'no destination.', x: 0.07, y: 0.07 },
   { text: 'from scratch. slow on purpose.', x: 0.07, y: 0.7 },
-  { text: 'the loud kind of tuesday.', x: 0.07, y: 0.07 },
+  { text: 'everyone stayed for dessert.', x: 0.07, y: 0.07 },
   { text: 'one quiet hour.', x: 0.07, y: 0.84, size: 's', mark: 'underline' },
   { text: 'naps count.', x: 0.07, y: 0.08, color: 'ink' },
   { text: 'stood here ten minutes.', style: 'label', x: 0.07, y: 0.86, color: 'ink' },
@@ -47,7 +47,7 @@ const SAMPLES = [
   { text: 'held.', x: 0.07, y: 0.82 },
   { text: 'made this with my hands.', style: 'label', x: 0.07, y: 0.86, color: 'red' },
   { text: 'my room. my way.', x: 0.36, y: 0.79, size: 's', mark: 'underline' },
-  { text: 'they counted on me.\ni showed up.', style: 'note', x: 0.07, y: 0.07, color: 'ink' },
+  { text: 'they counted on me. i showed up.', style: 'label', x: 0.07, y: 0.86, color: 'ink' },
   { text: 'somewhere i’ve never been.', x: 0.07, y: 0.8, size: 's', mark: 'marker' },
 ]
 

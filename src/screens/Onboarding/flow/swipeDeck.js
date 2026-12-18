@@ -43,7 +43,7 @@ const PHOTOS = [
   { id: 'museum',      file: '/onboarding/museum.jpg', need: 'beauty',     caption: 'a gallery on a quiet morning', credit: { name: 'Dannie Jing', url: 'https://unsplash.com/photos/3GZlhROZIQg' } },
   { id: 'boardgame',   file: '/onboarding/boardgame.jpg', need: 'play',       caption: 'a game that runs late', credit: { name: 'Callum Mullin', url: 'https://unsplash.com/photos/9nUvpp2sos4' } },
   { id: 'summit',      file: '/onboarding/summit.jpg', need: 'thrill',     caption: 'the top of a hard climb', credit: { name: 'Patrik László', url: 'https://unsplash.com/photos/opLzTgtXQkk' } },
-  { id: 'made-bed',    file: '/onboarding/made-bed.jpg', need: 'dwelling',   caption: 'a freshly made bed', credit: { name: 'Priscilla Du Preez', url: 'https://unsplash.com/photos/-R2uNyGmeM4' } },
+  { id: 'made-bed',    file: '/onboarding/made-bed.jpg', need: 'dwelling',   caption: 'a freshly made bed', credit: { name: 'Liz Vo', url: 'https://unsplash.com/photos/pl3sj3DigxM' } },
   { id: 'long-talk',   file: '/onboarding/long-talk.jpg', need: 'intimacy',   caption: 'a long talk with someone who knows you', credit: { name: 'Priscilla Du Preez', url: 'https://unsplash.com/photos/g86airJZ4Gs' } },
   { id: 'savings',     file: '/onboarding/savings.jpg', need: 'money',      caption: 'watching your savings grow', credit: { name: 'Andre Taissin', url: 'https://unsplash.com/photos/5OUMf1Mr5pU' } },
   { id: 'sweat',       file: '/onboarding/sweat.jpg', need: 'movement',   caption: 'sweating through something hard', credit: { name: 'Jorge Alberto Vega Barrera', url: 'https://unsplash.com/photos/1-nuy7fD3fw' } },
