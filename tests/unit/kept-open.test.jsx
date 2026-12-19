@@ -81,3 +81,17 @@ describe('kept for today: the add square', () => {
     expect(screen.queryByText(/that’s all/)).toBeNull()
   })
 })
+
+describe('kept for today: nothing on a card but its content', () => {
+  it('prints no date, lens or kind on the tiles', () => {
+    const rows = [...ROWS, { id: 'd', kind: 'photo', image_url: 'y.jpg', entry: '', lens: 'curious', on_today: true, created_at: '2026-12-16T07:40:00Z',
+      overlay: { texts: [{ text: 'did it.', style: 'headline', size: 'm', color: 'white', x: 0.1, y: 0.7 }], marks: [] } }]
+    const { container } = render(<KeptForToday rows={rows} deck={[{ id: 'n1', text: 'take up space.' }]} onToggle={() => {}} scroll userId="u-1" />)
+    const faces = [...container.querySelectorAll('[class*=scrollGrid]')].map(g => g.textContent).join(' ')
+    expect(faces).not.toMatch(/dec \d|calm|curious|note to self|\bentry\b|\bphoto\b|\blink\b/i)
+    expect(faces).toContain('my own line')
+    expect(faces).toContain('take up space.')
+    // the today dots stay
+    expect(container.querySelectorAll('[aria-label="take this off today"]').length).toBe(4)
+  })
+})

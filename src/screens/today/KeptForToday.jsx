@@ -3,6 +3,7 @@ import { LENSES, shortDate } from '../../lib/bloom'
 import { keptForToday, tileKind, tileText, packScroll } from '../../lib/todayBloom'
 import { Tile, Label } from '../../components/bloom/index.jsx'
 import KeptOpen from './KeptOpen'
+import { overlayText } from '../../lib/overlay'
 import styles from './TodayBloom.module.css'
 import addStyles from './AddSheet.module.css'
 
@@ -90,6 +91,12 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
               edgeL: t.edgeL && !desk, // a desktop grid runs off the right only
               edgeR: t.edgeR,
               dark: true,
+              // nothing on the face but the content; a photo is named for a
+              // screen reader by its own words, or as a photo and its date
+              bare: true,
+              label: own && tileKind(own) === 'photo'
+                ? [overlayText(own.overlay) || 'photo', shortDate(own.date_key || own.created_at)].filter(Boolean).join(', ')
+                : undefined,
               // a long one opens here; anything else closes what is open and
               // does what it always does
               ...(long

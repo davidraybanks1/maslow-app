@@ -199,6 +199,12 @@ button.tileOpen { cursor: pointer; }
 .tileDark .tileOpen { flex-direction: column-reverse; }
 .tileDark .dotOff { box-shadow: inset 0 0 0 1.5px var(--bloom-on-signal); }
 
+/* bare: the face is only the content; a photo gets no shade (its own words
+   and marks are the only layer on it) */
+.tileBare.tilePhoto .tileOpen::after { display: none; }
+.tileBare .tileArrow { margin-top: 2px; font-size: 24px; }
+.tileLine { font: 600 15px/1.2 var(--bloom-font); letter-spacing: -.02em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
 /* the person's own "today" tag */
 .dotBtn {
   position: absolute;

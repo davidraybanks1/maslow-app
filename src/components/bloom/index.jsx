@@ -117,10 +117,14 @@ export function Ruled({ children, strong = false, onClick, className = '', ...re
      dark     a quote set white on ink
      expanded, controls  a tile that opens in place: aria-expanded and the
               id of what it opens
+     bare     only the content on the face: no date, lens, kind or "read
+              more" label and no shade on a photo; a photo keeps the words and
+              marks the person put on it, a link its own line. label names the
+              tile for a screen reader instead.
      className, style  the grid's own placement */
 export { default as ImageWithOverlay } from './ImageWithOverlay'
 
-export function Tile({ kind = 'entry', text, imageUrl, overlay, lens, meta, onToday, onToggleToday, onOpen, todayLabel, fit, narrow = false, edgeL = false, edgeR = false, dark = false, expanded, controls, className = '', style }) {
+export function Tile({ kind = 'entry', text, imageUrl, overlay, lens, meta, onToday, onToggleToday, onOpen, todayLabel, fit, narrow = false, edgeL = false, edgeR = false, dark = false, expanded, controls, bare = false, label, className = '', style }) {
   const word = lens || (kind === 'quote' ? 'quote' : kind === 'note' ? 'note to self' : kind === 'link' ? 'link' : '')
   const foot = narrow && meta
     ? [lensGlyph(lens), meta].filter(Boolean).join(' ') // one column: the glyph and the date
@@ -130,14 +134,14 @@ export function Tile({ kind = 'entry', text, imageUrl, overlay, lens, meta, onTo
   const cls = [
     styles.tile, onImage && styles.tilePhoto, kind === 'link' && styles.tileLink,
     fit === 'small' && styles.tileSmall, fit === 'row' && styles.tileRow, long && styles.tileLong, edgeL && styles.tileEdgeL, edgeR && styles.tileEdgeR,
-    dark && kind === 'quote' && styles.tileDark, className,
+    dark && kind === 'quote' && styles.tileDark, bare && styles.tileBare, className,
   ].filter(Boolean).join(' ')
   const body = (
     <>
       {/* the picture with its text and marks, cropped to the tile */}
       {onImage && <ImageWithOverlay src={imageUrl} overlay={overlay} fit="cover" className={styles.tileImg} />}
       {kind === 'link' && <span className={styles.tileArrow} aria-hidden="true">↗</span>}
-      {long && <span className={styles.tileFoot}>{foot}</span>}
+      {long && !bare && <span className={styles.tileFoot}>{foot}</span>}
       {(kind === 'entry' || kind === 'note') && text && <p className={styles.tileText}>{text}</p>}
       {kind === 'quote' && text && <p className={`${styles.tileText} ${styles.tileQuote}`}>“{text}”</p>}
       {/* a link is named by the person's own line, after its lens glyph */}
@@ -146,6 +150,8 @@ export function Tile({ kind = 'entry', text, imageUrl, overlay, lens, meta, onTo
           <span className={styles.tileFade} aria-hidden="true" />
           <span className={styles.tileMore}><b aria-hidden="true">+</b> read more</span>
         </>
+      ) : bare ? (
+        kind === 'link' && text ? <span className={styles.tileLine}>{text}</span> : null
       ) : (
         <span className={styles.tileFoot}>{kind === 'link' && text ? [lensGlyph(lens), text].filter(Boolean).join(' ') : foot}</span>
       )}
@@ -154,7 +160,7 @@ export function Tile({ kind = 'entry', text, imageUrl, overlay, lens, meta, onTo
   return (
     <div className={cls} style={style}>
       {onOpen
-        ? <button type="button" className={styles.tileOpen} onClick={onOpen} aria-expanded={expanded} aria-controls={controls}>{body}</button>
+        ? <button type="button" className={styles.tileOpen} onClick={onOpen} aria-expanded={expanded} aria-controls={controls} aria-label={bare ? label : undefined}>{body}</button>
         : <div className={styles.tileOpen}>{body}</div>}
       {onToday !== undefined && (
         <button
