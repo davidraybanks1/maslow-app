@@ -209,6 +209,26 @@ button.practiceText { cursor: pointer; }
   border-left: var(--bloom-rule-grid);
 }
 .keptEnd { margin: 12px 0 0; text-align: center; text-transform: none; }
+/* the scroll grid (phone): four columns 13px wider than the screen on each
+   side, so the tiles run off both edges (98px columns at 390px); clipped at
+   the screen so the page never scrolls sideways */
+.bleed { margin: 0 -22px; overflow-x: clip; }
+.scrollGrid {
+  display: grid;
+  grid-auto-rows: 104px;
+  grid-auto-flow: dense;
+  gap: 8px;
+  margin-left: -13px;
+  width: calc(100% + 26px);
+}
+.scrollGrid .scrollTile { border: var(--bloom-rule-grid); }
+/* over the grid the right of the heading stays clear for the hanging + tag:
+   the lenses go on their own line, on the left, and the hint stops short */
+.keptHeadScroll { flex-direction: column; align-items: flex-start; gap: 6px; }
+.keptHeadScroll .lenses { margin-left: -4px; }
+.keptHintScroll { max-width: calc(100% - 96px); }
+/* no photo for the top-right corner: room under the hanging + tag instead */
+.scrollPad { padding-top: 28px; }
 
 /* ── desktop ── */
 .deskHeadline { margin-top: 56px; }

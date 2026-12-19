@@ -1069,6 +1069,7 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
       onImage={setLightboxImage}
       error={keptError}
       desk={isDesktop}
+      scroll={!isDesktop}
     />
   )
 

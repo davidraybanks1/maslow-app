@@ -106,27 +106,51 @@ export function Ruled({ children, strong = false, onClick, className = '', ...re
    note to self, as plain text). The red dot is the person's own "today" tag:
    a button that takes it off (or puts it back). onToday undefined: no dot.
      kind     'photo' | 'entry' | 'link' | 'quote' | 'note'
-     meta     the mono line at the foot ("oct 2"), after the lens or kind */
+     meta     the mono line at the foot ("oct 2"), after the lens or kind
+   On the scroll grid (Today's kept for today):
+     fit      'small' (one cell: smaller type) | 'row' (one row, wider: two
+              lines) | 'long' (a long entry: its
+              first lines, a fade and "+ read more")
+     narrow   one column wide: the foot is the lens glyph and the date
+     edgeL, edgeR  the tile runs off that side of the screen: its words and
+              marks sit further in
+     dark     a quote set white on ink
+     className, style  the grid's own placement */
 export { default as ImageWithOverlay } from './ImageWithOverlay'
 
-export function Tile({ kind = 'entry', text, imageUrl, overlay, lens, meta, onToday, onToggleToday, onOpen, todayLabel }) {
+export function Tile({ kind = 'entry', text, imageUrl, overlay, lens, meta, onToday, onToggleToday, onOpen, todayLabel, fit, narrow = false, edgeL = false, edgeR = false, dark = false, className = '', style }) {
   const word = lens || (kind === 'quote' ? 'quote' : kind === 'note' ? 'note to self' : kind === 'link' ? 'link' : '')
-  const foot = [lensGlyph(lens) ? `${lensGlyph(lens)} ${word}` : word, meta].filter(Boolean).join(' · ')
+  const foot = narrow && meta
+    ? [lensGlyph(lens), meta].filter(Boolean).join(' ') // one column: the glyph and the date
+    : [lensGlyph(lens) ? `${lensGlyph(lens)} ${word}` : word, meta].filter(Boolean).join(' · ')
   const onImage = kind === 'photo' && imageUrl
-  const cls = `${styles.tile} ${onImage ? styles.tilePhoto : ''} ${kind === 'link' ? styles.tileLink : ''}`
+  const long = fit === 'long'
+  const cls = [
+    styles.tile, onImage && styles.tilePhoto, kind === 'link' && styles.tileLink,
+    fit === 'small' && styles.tileSmall, fit === 'row' && styles.tileRow, long && styles.tileLong, edgeL && styles.tileEdgeL, edgeR && styles.tileEdgeR,
+    dark && kind === 'quote' && styles.tileDark, className,
+  ].filter(Boolean).join(' ')
   const body = (
     <>
       {/* the picture with its text and marks, cropped to the tile */}
       {onImage && <ImageWithOverlay src={imageUrl} overlay={overlay} fit="cover" className={styles.tileImg} />}
       {kind === 'link' && <span className={styles.tileArrow} aria-hidden="true">↗</span>}
+      {long && <span className={styles.tileFoot}>{foot}</span>}
       {(kind === 'entry' || kind === 'note') && text && <p className={styles.tileText}>{text}</p>}
       {kind === 'quote' && text && <p className={`${styles.tileText} ${styles.tileQuote}`}>“{text}”</p>}
       {/* a link is named by the person's own line, after its lens glyph */}
-      <span className={styles.tileFoot}>{kind === 'link' && text ? [lensGlyph(lens), text].filter(Boolean).join(' ') : foot}</span>
+      {long ? (
+        <>
+          <span className={styles.tileFade} aria-hidden="true" />
+          <span className={styles.tileMore}><b aria-hidden="true">+</b> read more</span>
+        </>
+      ) : (
+        <span className={styles.tileFoot}>{kind === 'link' && text ? [lensGlyph(lens), text].filter(Boolean).join(' ') : foot}</span>
+      )}
     </>
   )
   return (
-    <div className={cls}>
+    <div className={cls} style={style}>
       {onOpen
         ? <button type="button" className={styles.tileOpen} onClick={onOpen}>{body}</button>
         : <div className={styles.tileOpen}>{body}</div>}
