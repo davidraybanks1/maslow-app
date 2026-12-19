@@ -1069,7 +1069,7 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
       onImage={setLightboxImage}
       error={keptError}
       desk={isDesktop}
-      scroll={!isDesktop}
+      scroll
       userId={state.userId}
     />
   )
@@ -1095,8 +1095,9 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
             </>
           )}
         >
-          <div className={bloomStyles.deskCols}>
-            <div>
+          <HangTag desk onClick={() => setAddOpen(true)} expanded={addOpen} />
+          <div className={bloomStyles.deskStack}>
+            <div className={bloomStyles.deskDo}>
               {needView || (
                 <>
                   <div className={bloomStyles.colHead}>
@@ -1107,7 +1108,7 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
                 </>
               )}
             </div>
-            <div className={bloomStyles.keptCol}>{kept}</div>
+            <div className={bloomStyles.keptRow}>{kept}</div>
           </div>
         </BloomDesk>
       ) : (
@@ -1139,8 +1140,10 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
           onClose={() => setAddOpen(false)}
           onAdd={preset => {
             setAddOpen(false)
-            // the existing capture sheet takes it from here (App listens)
-            window.dispatchEvent(new CustomEvent('maslow:open-capture', { detail: preset }))
+            // the existing capture takes it from here: the sheet on a phone
+            // (App listens), the write page on a desktop
+            if (isDesktop) navigate('/capture', { state: { preset } })
+            else window.dispatchEvent(new CustomEvent('maslow:open-capture', { detail: preset }))
           }}
         />
       )}

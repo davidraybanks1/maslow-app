@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { LENSES, shortDate } from '../../lib/bloom'
 import { keptForToday, tileKind, tileText, packScroll } from '../../lib/todayBloom'
 import { Tile, Label } from '../../components/bloom/index.jsx'
@@ -12,12 +12,15 @@ import styles from './TodayBloom.module.css'
 // For a need's focus: onlyToday false, a title ("kept for movement") and a
 // hint of its own; every row tagged with the need, its dot showing whether it
 // is also on Today.
-// scroll: Today's scroll grid (packScroll), `cols` columns of tiles in
-// different sizes that run off the screen's edges; otherwise the plain
+// scroll: Today's scroll grid (packScroll), tiles in different sizes that run
+// off the screen's edges: 4 columns on a phone (both edges); on a desktop 6 to
+// 8 by the room there is, running off the right edge only. Otherwise the plain
 // two-column grid.
-export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, onImage, onOpen, error, desk = false, onlyToday = true, title = 'kept for today', hint, empty, scroll = false, cols = 4, userId }) {
+export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, onImage, onOpen, error, desk = false, onlyToday = true, title = 'kept for today', hint, empty, scroll = false, userId }) {
   const [lens, setLens] = useState('all')
   const [openId, setOpenId] = useState(null) // the long entry opened in place
+  const deskCols = useDeskCols(scroll && desk)
+  const cols = desk ? deskCols.cols : 4
   const items = keptForToday(rows, deck, lens, { onlyToday })
   const tagged = rows.filter(r => !onlyToday || r.on_today).length
   const total = tagged + deck.filter(c => (c.text || '').trim()).length
@@ -55,8 +58,8 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
     if (!list.length) return null
     const packed = packScroll(list, cols, { corner })
     return (
-      <div className={styles.bleed}>
-        <div className={`${styles.scrollGrid} ${packed.padTop ? styles.scrollPad : ''}`} style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
+      <div className={desk ? styles.bleedDesk : styles.bleed}>
+        <div className={`${styles.scrollGrid} ${desk ? styles.scrollGridDesk : ''} ${packed.padTop ? styles.scrollPad : ''}`} style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
           {packed.tiles.map(t => {
             const long = t.shape === 'long'
             const own = t.item.type !== 'note' ? t.item.row : null
@@ -65,7 +68,7 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
               style: { gridColumn: `${t.col + 1} / span ${t.w}`, gridRow: `${t.row + 1} / span ${t.h}` },
               fit: long ? 'long' : t.h > 1 ? undefined : t.w === 1 ? 'small' : 'row',
               narrow: t.w === 1,
-              edgeL: t.edgeL,
+              edgeL: t.edgeL && !desk, // a desktop grid runs off the right only
               edgeR: t.edgeR,
               dark: true,
               // a long one opens here; anything else closes what is open and
@@ -86,7 +89,7 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
     else if (own.image_url && tileKind(own) === 'photo') onImage?.(own.image_url)
   }
   return (
-    <section className={styles.kept} aria-labelledby="bloom-kept">
+    <section ref={deskCols.ref} className={styles.kept} aria-labelledby="bloom-kept">
       <div className={`${styles.keptHead} ${scroll ? styles.keptHeadScroll : ''}`}>
         <Label id="bloom-kept" as="h2" className={styles.keptTitle}>{title} · {total} {total === 1 ? 'thing' : 'things'}</Label>
         <div className={styles.lenses} role="group" aria-label="lens">
@@ -114,7 +117,7 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
         <>
           {grid(before, true)}
           {opened && (
-            <div className={styles.openWrap}>
+            <div className={`${styles.openWrap} ${desk ? styles.openWrapDesk : ''}`}>
               <KeptOpen key={opened.id} row={opened.row} id={openDom(opened)} userId={userId} onToggle={onToggle} onFold={() => fold(opened.id)} />
             </div>
           )}
@@ -132,4 +135,20 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
       {items.length > 0 && <Label faint as="p" className={styles.keptEnd}>{`that’s all ${items.length}.`}</Label>}
     </section>
   )
+}
+
+// A desktop grid's columns: 6 to 8, by the width it has (about 110px each).
+function useDeskCols(on) {
+  const ref = useRef(null)
+  const [cols, setCols] = useState(6)
+  useEffect(() => {
+    const el = ref.current
+    if (!on || !el || typeof ResizeObserver === 'undefined') return
+    const fit = () => setCols(Math.max(6, Math.min(8, Math.floor((el.clientWidth + 8) / 118))))
+    fit()
+    const ro = new ResizeObserver(fit)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [on])
+  return { ref, cols }
 }

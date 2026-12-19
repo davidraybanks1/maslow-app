@@ -227,6 +227,12 @@ button.practiceText { cursor: pointer; }
 .keptHeadScroll { flex-direction: column; align-items: flex-start; gap: 6px; }
 .keptHeadScroll .lenses { margin-left: -4px; }
 .keptHintScroll { max-width: calc(100% - 96px); }
+/* desktop: the grid runs to the window's right edge and 13px past it (the
+   main column's right padding is 52px) */
+.bleedDesk { margin-right: -52px; overflow-x: clip; }
+.scrollGridDesk { margin-left: 0; width: calc(100% + 13px); grid-auto-rows: 116px; }
+.openWrapDesk { margin: 8px 0 18px; }
+
 /* a long entry opened in place: full width, an ink edge and an offset ink
    shadow; the grid carries on below it */
 .openWrap { margin: 8px -8px 14px; }
@@ -292,6 +298,9 @@ button.practiceText { cursor: pointer; }
 .keptCol .kept { border-top: 0; padding-top: 0; }
 .keptCol .grid { grid-auto-rows: 150px; }
 
+/* Today on a desktop: the mandala, then kept for today across the whole width */
+.deskDo { max-width: 560px; }
+.keptRow { margin-top: 36px; }
 @media (min-width: 900px) {
   .progress .pct { font-size: 128px; margin: 6px 0 10px; }
 }

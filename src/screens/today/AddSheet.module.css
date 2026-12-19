@@ -188,4 +188,7 @@
   box-shadow: 6px 6px 0 var(--bloom-ink);
   animation: none;
 }
-.hangDesk { right: 32px; }
+/* a desktop has no top bar: the tag hangs from the top of the window, over
+   the right of the main column, and stays put while the page scrolls */
+.hangDesk { position: fixed; top: 0; right: 32px; z-index: 30; }
+.hangDesk .string { height: 22px; }
