@@ -139,10 +139,15 @@ function AppInner() {
     () => onSignInRef.current?.()
   )
 
-  // Sticky "add a draft" — one composer, opened from the same button on
-  // every screen (Today/Data/Log), rather than only living at the bottom
-  // of Today. See GlobalComposer.jsx.
-  const [composerOpen, setComposerOpen] = useState(false)
+  // The capture sheet (BloomWrite): opened by the floating "+ write", or by
+  // `maslow:open-capture` ({ detail: { kind, onToday, needId } }) from Today's
+  // hanging + with what to add and its tags already chosen. null: closed.
+  const [composer, setComposer] = useState(null)
+  useEffect(() => {
+    const onOpen = e => setComposer({ preset: e.detail || null, at: Date.now() })
+    window.addEventListener('maslow:open-capture', onOpen)
+    return () => window.removeEventListener('maslow:open-capture', onOpen)
+  }, [])
 
   // The shape picker / writing rooms. Any screen opens them by dispatching
   // `maslow:open-shapes` ({ detail: { shape?, source? } }); they open as this
@@ -335,10 +340,10 @@ function AppInner() {
       </div>
       {state.onboarded && !typing && <BloomTabBar />}
       {/* The floating "+ write" (phone): every screen but the ones that edit
-          the canvas and practices. Today (Bloom Scroll) has no composer of its own. */}
-      {state.onboarded && !typing && !PERSONALIZE_PATHS.includes(location.pathname) && location.pathname !== '/rewrite' && <BloomWriteButton onClick={() => setComposerOpen(true)} />}
+          the canvas and practices, and Today, where the hanging + tag adds. */}
+      {state.onboarded && !typing && !PERSONALIZE_PATHS.includes(location.pathname) && location.pathname !== '/rewrite' && location.pathname !== '/today' && <BloomWriteButton onClick={() => setComposer({ preset: null, at: Date.now() })} />}
       {state.onboarded && (
-        composerOpen && <BloomWrite key={state.userId} state={state} variant="sheet" onClose={() => setComposerOpen(false)} />
+        composer && <BloomWrite key={`${state.userId}-${composer.at}`} state={state} variant="sheet" preset={composer.preset} onClose={() => setComposer(null)} />
       )}
       {state.onboarded && (
         <ShapesFlow state={state} logMood={logMood} open={shapesOpen} onClose={() => setShapesOpen(null)} />

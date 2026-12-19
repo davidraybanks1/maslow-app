@@ -36,6 +36,8 @@ import KeptForToday from './today/KeptForToday'
 import { needsWithPractices, practicePercent, withOnToday, needProgress } from '../lib/todayBloom'
 import { readMandala, ringAndBench } from '../lib/mandala'
 import TodayMandala, { NeedView } from './today/TodayMandala'
+import HangTag from './today/HangTag'
+import AddSheet from './today/AddSheet'
 import bloomStyles from './today/TodayBloom.module.css'
 
 const MODE_THRESHOLDS = { exploration: 80, appreciation: 60, nourishment: 50, survival: 20 }
@@ -168,6 +170,7 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
 
   const [lightboxImage, setLightboxImage] = useState(null)
   const [manageDeckOpen, setManageDeckOpen] = useState(false)
+  const [addOpen, setAddOpen] = useState(false) // "add to your scroll", from the hanging +
   const [manageTagsOpen, setManageTagsOpen] = useState(false)
   const [customTags, setCustomTags] = useState([])
   const [profileReturnTo, setProfileReturnTo] = useState(null)
@@ -1054,6 +1057,9 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
     </>
   )
 
+  // the needs offered as tags in "add to your scroll", in canvas order
+  const addNeeds = allNeeds().filter(n => state.canvas?.[n.id]).map(n => ({ id: n.id, name: needName(n.id) }))
+
   const kept = (
     <KeptForToday
       rows={keptRows}
@@ -1110,6 +1116,7 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
               <Label faint>{nowLabel}</Label>
               {account}
             </span>
+            <HangTag onClick={() => setAddOpen(true)} expanded={addOpen} />
           </div>
           <Headline size="phone" className={bloomStyles.phoneHeadline}>today</Headline>
           {progressBlock}
@@ -1121,6 +1128,19 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
           </div>
           {kept}
         </div>
+      )}
+
+      {addOpen && (
+        <AddSheet
+          needs={addNeeds}
+          desk={isDesktop}
+          onClose={() => setAddOpen(false)}
+          onAdd={preset => {
+            setAddOpen(false)
+            // the existing capture sheet takes it from here (App listens)
+            window.dispatchEvent(new CustomEvent('maslow:open-capture', { detail: preset }))
+          }}
+        />
       )}
 
       {manageDeckOpen && (

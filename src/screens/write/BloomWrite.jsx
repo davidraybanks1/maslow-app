@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { allNeeds, needName } from '../../lib/constants'
 import { LENSES } from '../../lib/bloom'
@@ -51,7 +51,7 @@ const KIND_WORD = { entry: 'free write', photo: 'photo', screenshot: 'screenshot
    A link is only its address, the person's own line and a preview image they
    chose: the app never opens the page.
      variant  'sheet' (phone: full sheet from "+ write") | 'page' (desktop) */
-export default function BloomWrite({ state, variant = 'sheet', onClose, profileAccount }) {
+export default function BloomWrite({ state, variant = 'sheet', onClose, profileAccount, preset = null }) {
   // The writing rooms (three truths, tension...) open as the overlay App
   // renders for `maslow:open-shapes`, from the phone sheet and the desktop page.
   const openRooms = () => { onClose?.(); window.dispatchEvent(new CustomEvent('maslow:open-shapes', { detail: {} })) }
@@ -70,6 +70,18 @@ export default function BloomWrite({ state, variant = 'sheet', onClose, profileA
   const today = todayKey()
   const slot = currentSlot()
   const page = variant === 'page'
+
+  // Opened from "add to your scroll" (Today's hanging +): what to add and its
+  // tags are already chosen. Applied once, through the same chooseKind as the
+  // sheet's own buttons, so a photo or screenshot opens the picker at once
+  // (a layout effect: still inside the tap, so the browser allows it).
+  const presetDone = useRef(false)
+  useLayoutEffect(() => {
+    if (!preset || presetDone.current) return
+    presetDone.current = true
+    set({ onToday: !!preset.onToday, needId: preset.needId || null })
+    if (preset.kind) chooseKind(preset.kind)
+  }, [])
 
   useEffect(() => { writeDraft(draft) }, [draft])
   useEffect(() => { if (variant === 'sheet') textRef.current?.focus({ preventScroll: true }) }, [variant])

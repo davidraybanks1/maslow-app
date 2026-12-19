@@ -70,6 +70,23 @@ export function keptForToday(rows = [], deck = [], lens = 'all', { onlyToday = t
   return [...kept, ...notes]
 }
 
+// "add to your scroll" (the hanging + on Today): the five ways in, in the
+// sheet's order, each the capture kind it opens (capture.js CAPTURE_KINDS).
+export const ADD_TYPES = [
+  { type: 'photo', label: 'photo', glyph: '▣' },
+  { type: 'entry', label: 'write', glyph: '✎' },
+  { type: 'link', label: 'link', glyph: '↗' },
+  { type: 'screenshot', label: 'screenshot', glyph: '▭' },
+  { type: 'quote', label: 'quote', glyph: '“' },
+]
+
+// What the add sheet hands the capture sheet: the kind, and the tags chosen
+// (none required). null until a type is picked.
+export function addPreset({ type, onToday = true, needId = null } = {}) {
+  if (!ADD_TYPES.some(t => t.type === type)) return null
+  return { kind: type, onToday: !!onToday, needId: needId || null }
+}
+
 // The rows after the person's "today" dot is tapped on one of them.
 export function withOnToday(rows = [], id, on) {
   return rows.map(r => (r.id === id ? { ...r, on_today: !!on } : r))

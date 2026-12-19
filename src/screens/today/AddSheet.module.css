@@ -1,0 +1,191 @@
+/* The hanging "+" tag and the "add to your scroll" sheet (design canvas board
+   31, "Today: the hanging + and the scroll grid"). Ink, not red. */
+
+/* ── the tag: hangs from the bottom edge of the bar it sits in ── */
+.hang {
+  position: absolute;
+  top: 100%;
+  right: 24px;
+  z-index: 6;
+  width: 66px;
+  transform-origin: 50% 0;
+  transform: rotate(-3deg);
+  pointer-events: none; /* only the square takes taps */
+}
+.string {
+  display: block;
+  width: 1.5px;
+  height: 14px;
+  margin: 0 auto;
+  background: var(--bloom-ink);
+}
+.tag {
+  pointer-events: auto;
+  position: relative;
+  width: 66px;
+  height: 66px;
+  min-width: 66px;
+  min-height: 66px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--bloom-ink);
+  color: #FFFFFF;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 10px 18px rgba(12, 12, 16, .28);
+  cursor: pointer;
+}
+/* the punched hole the string goes through */
+.tag::before {
+  content: '';
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+  border-radius: 50%;
+  background: var(--bloom-ground);
+}
+.plus { font: 300 38px/1 var(--bloom-font); margin-top: 6px; }
+.add {
+  margin-top: -2px;
+  font: 500 var(--bloom-label)/1 var(--bloom-mono);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  opacity: .85;
+}
+.tag:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset: 3px; }
+@media (hover: hover) { .tag:hover { box-shadow: 0 12px 22px rgba(12, 12, 16, .34); } }
+
+/* ── the sheet ── */
+.layer { position: fixed; inset: 0; z-index: 70; }
+.dim {
+  position: absolute;
+  inset: 0;
+  background: rgba(12, 12, 16, .45);
+  animation: dimIn 180ms ease both;
+}
+.sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-height: 92vh;
+  max-height: 92dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  box-sizing: border-box;
+  padding: 12px 22px calc(28px + var(--safe-bottom));
+  background: var(--bloom-ground);
+  color: var(--bloom-ink);
+  border-top: 2px solid var(--bloom-ink);
+  border-radius: 22px 22px 0 0;
+  transition: transform 160ms ease;
+  animation: sheetUp 240ms cubic-bezier(.2, .8, .25, 1) both;
+}
+@keyframes dimIn { from { opacity: 0; } }
+@keyframes sheetUp { from { transform: translateY(100%); } }
+@media (prefers-reduced-motion: reduce) {
+  .dim, .sheet { animation: none; transition: none; }
+}
+
+.pull { touch-action: none; }
+.grab {
+  display: block;
+  width: 44px;
+  height: 5px;
+  margin: 0 auto 14px;
+  border-radius: 3px;
+  background: rgba(12, 12, 16, .25);
+}
+.head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.title {
+  margin: 0;
+  font: 800 34px/.95 var(--bloom-font);
+  letter-spacing: var(--bloom-track-head);
+  outline: none;
+}
+.close {
+  min-height: 44px;
+  padding: 0 0 0 12px;
+  border: 0;
+  background: none;
+  font: 400 var(--bloom-label)/1 var(--bloom-mono);
+  letter-spacing: var(--bloom-track-label);
+  text-transform: uppercase;
+  color: var(--bloom-ink);
+  opacity: .6;
+  cursor: pointer;
+}
+.close:hover { opacity: 1; }
+
+.types {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 16px;
+}
+.type {
+  aspect-ratio: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 10px;
+  border: 1.5px solid var(--bloom-ink);
+  border-radius: 0;
+  background: #FFFFFF;
+  color: var(--bloom-ink);
+  text-align: left;
+  cursor: pointer;
+}
+.typeOn { background: var(--bloom-ink); color: var(--bloom-ground); }
+.glyph { font: 300 30px/1 var(--bloom-mono); }
+.typeName { font: 600 15px/1 var(--bloom-font); letter-spacing: -.03em; }
+
+.tags { margin-top: 20px; padding-top: 12px; border-top: var(--bloom-rule-open); }
+.chips { display: flex; flex-wrap: wrap; gap: 7px 5px; margin-top: 10px; }
+.todayDot { color: var(--bloom-signal); }
+
+.addBtn {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 14px;
+  border: 0;
+  border-radius: var(--bloom-radius);
+  background: var(--bloom-ink);
+  color: #FFFFFF;
+  font: 500 13px/1 var(--bloom-mono);
+  letter-spacing: var(--bloom-track-label);
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.addBtn:disabled { opacity: .35; cursor: default; }
+.pickFirst { margin: 8px 0 0; }
+
+.type:focus-visible, .close:focus-visible, .addBtn:focus-visible {
+  outline: 2px solid var(--bloom-ink);
+  outline-offset: 2px;
+}
+
+/* ── desktop: a centred panel ── */
+.layerDesk { display: flex; align-items: center; justify-content: center; }
+.sheetDesk {
+  position: relative;
+  left: auto;
+  right: auto;
+  bottom: auto;
+  width: 460px;
+  max-width: calc(100vw - 48px);
+  max-height: calc(100vh - 64px);
+  padding: 22px 24px 24px;
+  border: 2px solid var(--bloom-ink);
+  border-radius: var(--bloom-radius);
+  box-shadow: 6px 6px 0 var(--bloom-ink);
+  animation: none;
+}
+.hangDesk { right: 32px; }
