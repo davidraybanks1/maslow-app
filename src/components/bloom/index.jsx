@@ -115,10 +115,12 @@ export function Ruled({ children, strong = false, onClick, className = '', ...re
      edgeL, edgeR  the tile runs off that side of the screen: its words and
               marks sit further in
      dark     a quote set white on ink
+     expanded, controls  a tile that opens in place: aria-expanded and the
+              id of what it opens
      className, style  the grid's own placement */
 export { default as ImageWithOverlay } from './ImageWithOverlay'
 
-export function Tile({ kind = 'entry', text, imageUrl, overlay, lens, meta, onToday, onToggleToday, onOpen, todayLabel, fit, narrow = false, edgeL = false, edgeR = false, dark = false, className = '', style }) {
+export function Tile({ kind = 'entry', text, imageUrl, overlay, lens, meta, onToday, onToggleToday, onOpen, todayLabel, fit, narrow = false, edgeL = false, edgeR = false, dark = false, expanded, controls, className = '', style }) {
   const word = lens || (kind === 'quote' ? 'quote' : kind === 'note' ? 'note to self' : kind === 'link' ? 'link' : '')
   const foot = narrow && meta
     ? [lensGlyph(lens), meta].filter(Boolean).join(' ') // one column: the glyph and the date
@@ -152,7 +154,7 @@ export function Tile({ kind = 'entry', text, imageUrl, overlay, lens, meta, onTo
   return (
     <div className={cls} style={style}>
       {onOpen
-        ? <button type="button" className={styles.tileOpen} onClick={onOpen}>{body}</button>
+        ? <button type="button" className={styles.tileOpen} onClick={onOpen} aria-expanded={expanded} aria-controls={controls}>{body}</button>
         : <div className={styles.tileOpen}>{body}</div>}
       {onToday !== undefined && (
         <button

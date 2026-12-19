@@ -186,7 +186,8 @@ function place(items, cols, reserve, small = new Set()) {
 
 // [{ item, shape, w, h, text, col, row, edgeL, edgeR }] in grid order (top to
 // bottom, left to right), with rows and padTop. col and row count from 0.
-export function packScroll(items = [], cols = 4) {
+// corner false: no corner to keep (the grid below a tile opened in place).
+export function packScroll(items = [], cols = 4, { corner = true } = {}) {
   // where growing cannot close a hole, the tile beside it takes a smaller
   // shape and the grid is placed again (a tall photo first, then a big one,
   // then anything else); one change at a time, so the result is the same each
@@ -204,12 +205,12 @@ export function packScroll(items = [], cols = 4) {
     }
     return g
   }
-  let g = fit(true)
-  if (g.holes || (items.length && !tilesAt(g, 0, cols - 1))) g = fit(false)
+  let g = fit(corner)
+  if (corner && (g.holes || (items.length && !tilesAt(g, 0, cols - 1)))) g = fit(false)
   const tiles = g.tiles
     .map(t => ({ ...t, edgeL: t.col === 0, edgeR: t.col + t.w === cols }))
     .sort((a, b) => a.row - b.row || a.col - b.col)
-  return { tiles, rows: g.rows, holes: g.holes, padTop: g.cornerText }
+  return { tiles, rows: g.rows, holes: g.holes, padTop: corner && g.cornerText }
 }
 function tilesAt(g, r, c) { return g.tiles.find(t => r >= t.row && r < t.row + t.h && c >= t.col && c < t.col + t.w) }
 

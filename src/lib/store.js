@@ -1183,6 +1183,22 @@ export async function loadRewrites(userId, needId) {
   return data || []
 }
 
+// The newest rewrite that pinned this one thing, or null: its one line is the
+// person's "in my words" for it. Read only; null until the rewrites table
+// exists (migration 20261218000002).
+export async function loadRewriteFor(userId, itemId) {
+  if (!userId || !itemId) return null
+  const { data, error } = await supabase
+    .from('rewrites')
+    .select('id, one_line, created_at')
+    .eq('user_id', userId)
+    .contains('pinned_item_ids', [itemId])
+    .order('created_at', { ascending: false })
+    .limit(1)
+  if (error) { console.warn('[loadRewriteFor] not available yet', error.message); return null }
+  return data?.[0] || null
+}
+
 // Put a journal row on today (the red dot) or take it off.
 export async function setJournalOnToday(id, on) {
   const { error } = await supabase.from('journal').update({ on_today: !!on }).eq('id', id)

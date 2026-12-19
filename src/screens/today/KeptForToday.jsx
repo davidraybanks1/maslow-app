@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { LENSES, shortDate } from '../../lib/bloom'
 import { keptForToday, tileKind, tileText, packScroll } from '../../lib/todayBloom'
 import { Tile, Label } from '../../components/bloom/index.jsx'
+import KeptOpen from './KeptOpen'
 import styles from './TodayBloom.module.css'
 
 /* "Kept for today": what the person tagged today with the red dot, then their
@@ -14,8 +15,9 @@ import styles from './TodayBloom.module.css'
 // scroll: Today's scroll grid (packScroll), `cols` columns of tiles in
 // different sizes that run off the screen's edges; otherwise the plain
 // two-column grid.
-export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, onImage, onOpen, error, desk = false, onlyToday = true, title = 'kept for today', hint, empty, scroll = false, cols = 4 }) {
+export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, onImage, onOpen, error, desk = false, onlyToday = true, title = 'kept for today', hint, empty, scroll = false, cols = 4, userId }) {
   const [lens, setLens] = useState('all')
+  const [openId, setOpenId] = useState(null) // the long entry opened in place
   const items = keptForToday(rows, deck, lens, { onlyToday })
   const tagged = rows.filter(r => !onlyToday || r.on_today).length
   const total = tagged + deck.filter(c => (c.text || '').trim()).length
@@ -37,7 +39,52 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
       {...grid}
     />
   )
-  const packed = scroll && items.length > 0 ? packScroll(items, cols) : null
+  // a long entry opens in place: the grid splits round it, the tiles before it
+  // above, the whole entry across the full width, the rest placed again below
+  const at = openId ? items.findIndex(it => it.id === openId) : -1
+  const before = at >= 0 ? items.slice(0, at) : items
+  const after = at >= 0 ? items.slice(at + 1) : []
+  const opened = at >= 0 ? items[at] : null
+  const openDom = it => `kept-open-${it.id}`
+  const fold = id => {
+    setOpenId(null)
+    // focus back on the tile it opened from
+    requestAnimationFrame(() => document.querySelector(`[aria-controls="${openDom({ id })}"]`)?.focus({ preventScroll: true }))
+  }
+  const grid = (list, corner) => {
+    if (!list.length) return null
+    const packed = packScroll(list, cols, { corner })
+    return (
+      <div className={styles.bleed}>
+        <div className={`${styles.scrollGrid} ${packed.padTop ? styles.scrollPad : ''}`} style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
+          {packed.tiles.map(t => {
+            const long = t.shape === 'long'
+            const own = t.item.type !== 'note' ? t.item.row : null
+            return tile(t.item, {
+              className: styles.scrollTile,
+              style: { gridColumn: `${t.col + 1} / span ${t.w}`, gridRow: `${t.row + 1} / span ${t.h}` },
+              fit: long ? 'long' : t.h > 1 ? undefined : t.w === 1 ? 'small' : 'row',
+              narrow: t.w === 1,
+              edgeL: t.edgeL,
+              edgeR: t.edgeR,
+              dark: true,
+              // a long one opens here; anything else closes what is open and
+              // does what it always does
+              ...(long
+                ? { onOpen: () => setOpenId(t.item.id), expanded: false, controls: openDom(t.item) }
+                : openId ? { onOpen: wrapOpen(t.item, own) } : {}),
+            })
+          })}
+        </div>
+      </div>
+    )
+  }
+  const wrapOpen = (it, own) => () => {
+    setOpenId(null)
+    if (it.type === 'note') onOpenNote?.()
+    else if (onOpen) onOpen(own)
+    else if (own.image_url && tileKind(own) === 'photo') onImage?.(own.image_url)
+  }
   return (
     <section className={styles.kept} aria-labelledby="bloom-kept">
       <div className={`${styles.keptHead} ${scroll ? styles.keptHeadScroll : ''}`}>
@@ -63,20 +110,16 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
           : 'tap the dot to take something off today.')}
       </p>
       {error && <p className={styles.keptError} role="alert">{error}</p>}
-      {packed ? (
-        <div className={styles.bleed}>
-          <div className={`${styles.scrollGrid} ${packed.padTop ? styles.scrollPad : ''}`} style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
-            {packed.tiles.map(t => tile(t.item, {
-              className: styles.scrollTile,
-              style: { gridColumn: `${t.col + 1} / span ${t.w}`, gridRow: `${t.row + 1} / span ${t.h}` },
-              fit: t.shape === 'long' ? 'long' : t.h > 1 ? undefined : t.w === 1 ? 'small' : 'row',
-              narrow: t.w === 1,
-              edgeL: t.edgeL,
-              edgeR: t.edgeR,
-              dark: true,
-            }))}
-          </div>
-        </div>
+      {scroll && items.length > 0 ? (
+        <>
+          {grid(before, true)}
+          {opened && (
+            <div className={styles.openWrap}>
+              <KeptOpen key={opened.id} row={opened.row} id={openDom(opened)} userId={userId} onToggle={onToggle} onFold={() => fold(opened.id)} />
+            </div>
+          )}
+          {grid(after, !before.length)}
+        </>
       ) : items.length > 0 ? (
         <div className={styles.grid}>
           {items.map(it => tile(it))}

@@ -1,0 +1,63 @@
+import { useEffect, useRef, useState } from 'react'
+import { LENSES, shortDate } from '../../lib/bloom'
+import { formatClock } from '../../lib/formatTime'
+import { loadRewriteFor, updateScrollItem } from '../../lib/store'
+import { Chip, Label } from '../../components/bloom/index.jsx'
+import styles from './TodayBloom.module.css'
+
+/* A long entry opened in place on the scroll grid: the whole entry, the
+   person's own "in my words" line if a rewrite pinned it, its lens and its
+   "today" dot, and "fold ↑". Not a page and not a dialog: the grid moves down
+   to make room, and fold (or tapping another tile) puts it back.
+     id        the element id the tile's aria-controls names
+     onToggle  (row) => void, the today dot, as on the tile
+     onFold    () => void */
+export default function KeptOpen({ row, id, userId, onToggle, onFold }) {
+  const [line, setLine] = useState(null)
+  const [lens, setLens] = useState(row.lens || null)
+  const [error, setError] = useState(null)
+  const foldRef = useRef(null)
+
+  useEffect(() => { foldRef.current?.focus({ preventScroll: true }) }, [])
+  useEffect(() => {
+    let live = true
+    loadRewriteFor(userId, row.id).then(r => { if (live) setLine(r?.one_line || null) })
+    return () => { live = false }
+  }, [userId, row.id])
+
+  // the lens is the person's own: tap one to set it, tap it again to clear it
+  async function pick(key) {
+    const prev = lens
+    const next = lens === key ? null : key
+    setLens(next); setError(null)
+    const { error: e } = await updateScrollItem(row.id, { lens: next })
+    if (e) { setLens(prev); setError('couldn’t save that. try again.'); return }
+    window.dispatchEvent(new CustomEvent('maslow:entry-updated', { detail: { entry: { ...row, lens: next } } }))
+  }
+
+  const when = [shortDate(row.date_key || row.created_at), row.created_at ? formatClock(row.created_at) : ''].filter(Boolean).join(' ')
+  return (
+    <div className={styles.open} id={id} role="region" aria-label="the whole entry">
+      <div className={styles.openHead}>
+        <Label faint as="span">entry · {when}</Label>
+        <button ref={foldRef} type="button" className={styles.fold} aria-expanded="true" aria-controls={id} onClick={onFold}>fold ↑</button>
+      </div>
+      <p className={styles.openText}>{(row.entry || '').trim()}</p>
+      {line && (
+        <div className={styles.mine}>
+          <Label faint as="span">in my words</Label>
+          <p className={styles.mineLine}>{line}</p>
+        </div>
+      )}
+      <div className={styles.openChips} role="group" aria-label="lens and today">
+        {LENSES.map(l => (
+          <Chip key={l.key} small on={lens === l.key} onClick={() => pick(l.key)}>{l.glyph} {l.key}</Chip>
+        ))}
+        <Chip small on={!!row.on_today} onClick={() => onToggle(row)} aria-label={row.on_today ? 'take this off today' : 'keep this for today'}>
+          <span className={styles.openDot} aria-hidden="true">●</span> today
+        </Chip>
+      </div>
+      {error && <p className={styles.keptError} role="alert">{error}</p>}
+    </div>
+  )
+}

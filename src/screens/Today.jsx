@@ -1070,6 +1070,7 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
       error={keptError}
       desk={isDesktop}
       scroll={!isDesktop}
+      userId={state.userId}
     />
   )
 
