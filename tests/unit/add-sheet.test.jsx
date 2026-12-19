@@ -2,7 +2,6 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent } from '@testing-library/react'
 import { ADD_TYPES, addPreset } from '../../src/lib/todayBloom'
 import AddSheet from '../../src/screens/today/AddSheet'
-import HangTag from '../../src/screens/today/HangTag'
 
 afterEach(cleanup)
 
@@ -20,17 +19,6 @@ describe('addPreset', () => {
     expect(addPreset({ type: 'quote', onToday: false, needId: 'rest' })).toEqual({ kind: 'quote', onToday: false, needId: 'rest' })
     expect(addPreset({ type: 'video' })).toBeNull()
     expect(addPreset()).toBeNull()
-  })
-})
-
-describe('HangTag', () => {
-  it('is a labelled button that says whether the sheet is open', () => {
-    const onClick = vi.fn()
-    render(<HangTag onClick={onClick} expanded={false} />)
-    const tag = screen.getByRole('button', { name: 'add to your scroll' })
-    expect(tag.getAttribute('aria-expanded')).toBe('false')
-    fireEvent.click(tag)
-    expect(onClick).toHaveBeenCalled()
   })
 })
 
@@ -63,5 +51,17 @@ describe('AddSheet', () => {
     fireEvent.click(screen.getByRole('button', { name: 'close' }))
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(onClose).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('the lifted add square', () => {
+  it('shows a copy of the square above the dim on a phone only', () => {
+    const box = { left: -13, top: 300, width: 98, height: 104 }
+    render(<AddSheet needs={NEEDS} onClose={() => {}} onAdd={() => {}} lift={box} />)
+    expect(document.body.textContent).toContain('add to your scroll')
+    expect([...document.querySelectorAll('[aria-hidden="true"]')].some(el => el.style.top === '300px')).toBe(true)
+    cleanup()
+    render(<AddSheet needs={NEEDS} onClose={() => {}} onAdd={() => {}} lift={box} desk />)
+    expect([...document.querySelectorAll('[aria-hidden="true"]')].some(el => el.style.top === '300px')).toBe(false)
   })
 })

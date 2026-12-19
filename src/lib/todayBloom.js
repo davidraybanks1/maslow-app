@@ -88,6 +88,7 @@ const SHAPES = { note: [2, 1], link: [2, 1], quote: [4, 1], entry: [1, 1], long:
 // The shape of one kept item: { shape, w, h, text } (text: words on the tile,
 // not a picture).
 export function gridShape(item, photoIndex = 0) {
+  if (item.type === 'add') return { shape: 'add', w: 1, h: 1, text: false }
   if (item.type === 'note') return { shape: 'note', w: 2, h: 1, text: true }
   const kind = tileKind(item.row)
   if (kind === 'photo') {
@@ -130,7 +131,7 @@ function place(items, cols, reserve, small = new Set()) {
 
   let photos = 0
   const tiles = items.map((item, i) => {
-    let s = gridShape(item, item.type !== 'note' && tileKind(item.row) === 'photo' ? photos++ : 0)
+    let s = gridShape(item, item.type === 'journal' && tileKind(item.row) === 'photo' ? photos++ : 0)
     if (small.has(i)) s = { ...s, ...SMALLER(s) }
     const t = { item, ...s, w: Math.min(s.w, cols), col: 0, row: 0 }
     for (let r = 0; ; r++) {
@@ -157,6 +158,7 @@ function place(items, cols, reserve, small = new Set()) {
         const try1 = (i, change) => {
           if (i === undefined) return false
           const t = tiles[i]
+          if (t.shape === 'add') return false // the add square stays one square
           const next = { ...t, ...change(t) }
           if (blocks(t, next.row, next.col, next.w, 1) && next.row === 0) return false
           Object.assign(t, next); fill(t, i); return true

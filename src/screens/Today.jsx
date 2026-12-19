@@ -36,7 +36,6 @@ import KeptForToday from './today/KeptForToday'
 import { needsWithPractices, practicePercent, withOnToday, needProgress } from '../lib/todayBloom'
 import { readMandala, ringAndBench } from '../lib/mandala'
 import TodayMandala, { NeedView } from './today/TodayMandala'
-import HangTag from './today/HangTag'
 import AddSheet from './today/AddSheet'
 import bloomStyles from './today/TodayBloom.module.css'
 
@@ -170,7 +169,8 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
 
   const [lightboxImage, setLightboxImage] = useState(null)
   const [manageDeckOpen, setManageDeckOpen] = useState(false)
-  const [addOpen, setAddOpen] = useState(false) // "add to your scroll", from the hanging +
+  const [addOpen, setAddOpen] = useState(false) // "add to your scroll", from the add square
+  const [addLift, setAddLift] = useState(null) // the add square's box, lifted above the dim
   const [manageTagsOpen, setManageTagsOpen] = useState(false)
   const [customTags, setCustomTags] = useState([])
   const [profileReturnTo, setProfileReturnTo] = useState(null)
@@ -1071,6 +1071,8 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
       desk={isDesktop}
       scroll
       userId={state.userId}
+      onAdd={box => { setAddLift(box); setAddOpen(true) }}
+      addOpen={addOpen}
     />
   )
 
@@ -1095,7 +1097,6 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
             </>
           )}
         >
-          <HangTag desk onClick={() => setAddOpen(true)} expanded={addOpen} />
           <div className={bloomStyles.deskStack}>
             <div className={bloomStyles.deskDo}>
               {needView || (
@@ -1119,7 +1120,6 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
               <Label faint>{nowLabel}</Label>
               {account}
             </span>
-            <HangTag onClick={() => setAddOpen(true)} expanded={addOpen} />
           </div>
           <Headline size="phone" className={bloomStyles.phoneHeadline}>today</Headline>
           {progressBlock}
@@ -1137,6 +1137,7 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
         <AddSheet
           needs={addNeeds}
           desk={isDesktop}
+          lift={addLift}
           onClose={() => setAddOpen(false)}
           onAdd={preset => {
             setAddOpen(false)

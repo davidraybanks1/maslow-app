@@ -62,3 +62,22 @@ describe('kept for today: a long entry opens in place', () => {
     expect(link.textContent).not.toContain('example.test')
   })
 })
+
+describe('kept for today: the add square', () => {
+  it('is the first tile, labelled, and opens the sheet with its box', () => {
+    const onAdd = vi.fn()
+    render(<KeptForToday rows={ROWS} deck={[]} onToggle={() => {}} scroll userId="u-1" onAdd={onAdd} />)
+    const buttons = [...document.querySelectorAll('section button')].filter(b => !b.closest('[role=group]'))
+    expect(buttons[0].getAttribute('aria-label')).toBe('add to your scroll')
+    fireEvent.click(buttons[0])
+    expect(onAdd).toHaveBeenCalledTimes(1)
+    expect(onAdd.mock.calls[0][0]).toHaveProperty('top')
+  })
+
+  it('stays when nothing is kept, with the one line under it', () => {
+    render(<KeptForToday rows={[]} deck={[]} onToggle={() => {}} scroll userId="u-1" onAdd={() => {}} />)
+    expect(screen.getByRole('button', { name: 'add to your scroll' })).toBeTruthy()
+    expect(screen.getByText('nothing kept for today yet.')).toBeTruthy()
+    expect(screen.queryByText(/that’s all/)).toBeNull()
+  })
+})

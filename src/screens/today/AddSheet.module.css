@@ -1,65 +1,42 @@
-/* The hanging "+" tag and the "add to your scroll" sheet (design canvas board
-   31, "Today: the hanging + and the scroll grid"). Ink, not red. */
+/* The add square (the first tile of the kept-for-today grid) and the "add to
+   your scroll" sheet it opens (design canvas board 32, "Today, round two").
+   Ink, not red. */
 
-/* ── the tag: hangs from the bottom edge of the bar it sits in ── */
-.hang {
-  position: absolute;
-  top: 100%;
-  right: 24px;
-  z-index: 6;
-  width: 66px;
-  transform-origin: 50% 0;
-  transform: rotate(-3deg);
-  pointer-events: none; /* only the square takes taps */
-}
-.string {
-  display: block;
-  width: 1.5px;
-  height: 14px;
-  margin: 0 auto;
-  background: var(--bloom-ink);
-}
-.tag {
-  pointer-events: auto;
+/* ── the add square: a 1x1 ink tile, a thin "+" and a small mono "add" ── */
+.addSq {
   position: relative;
-  width: 66px;
-  height: 66px;
-  min-width: 66px;
-  min-height: 66px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
   padding: 0;
   border: 0;
   border-radius: 0;
   background: var(--bloom-ink);
   color: #FFFFFF;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 10px 18px rgba(12, 12, 16, .28);
   cursor: pointer;
 }
-/* the punched hole the string goes through */
-.tag::before {
-  content: '';
-  position: absolute;
-  top: 6px;
-  left: 50%;
-  width: 6px;
-  height: 6px;
-  margin-left: -3px;
-  border-radius: 50%;
-  background: var(--bloom-ground);
-}
-.plus { font: 300 38px/1 var(--bloom-font); margin-top: 6px; }
-.add {
-  margin-top: -2px;
+/* on a phone the first column runs 13px off the screen: centre the + in what shows */
+.addSqEdge { padding-left: 13px; }
+.addPlus { font: 200 56px/.8 var(--bloom-font); margin-top: -4px; }
+.addWord {
+  margin-top: 6px;
   font: 500 var(--bloom-label)/1 var(--bloom-mono);
-  letter-spacing: .08em;
+  letter-spacing: .1em;
   text-transform: uppercase;
   opacity: .85;
 }
-.tag:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset: 3px; }
-@media (hover: hover) { .tag:hover { box-shadow: 0 12px 22px rgba(12, 12, 16, .34); } }
+/* the ring sits inside the square, so it shows even where the square runs off the screen */
+.addSq:focus-visible { outline: 2px solid #FFFFFF; outline-offset: -7px; }
+/* a copy of the square lifted above the dim while the sheet is open (phone) */
+.lift {
+  position: fixed;
+  z-index: 1;
+  pointer-events: none;
+  box-shadow: 0 0 0 3px #FFFFFF, 0 12px 24px rgba(0, 0, 0, .4);
+}
 
 /* ── the sheet ── */
 .layer { position: fixed; inset: 0; z-index: 70; }
@@ -71,6 +48,7 @@
 }
 .sheet {
   position: absolute;
+  z-index: 2;
   left: 0;
   right: 0;
   bottom: 0;
@@ -188,7 +166,4 @@
   box-shadow: 6px 6px 0 var(--bloom-ink);
   animation: none;
 }
-/* a desktop has no top bar: the tag hangs from the top of the window, over
-   the right of the main column, and stays put while the page scrolls */
-.hangDesk { position: fixed; top: 0; right: 32px; z-index: 30; }
-.hangDesk .string { height: 22px; }
+

@@ -16,8 +16,7 @@
    container's own bottom padding is not counted (WebKit). */
 .phone { padding: 30px 22px calc(140px + var(--safe-bottom)); }
 /* The top bar stays put while Today scrolls under it (it reaches up under the
-   safe area, so nothing shows above it); the hanging + tag hangs from its
-   bottom edge. */
+   safe area, so nothing shows above it). */
 .phoneTop {
   position: sticky;
   top: 0;
@@ -222,50 +221,6 @@ button.practiceText { cursor: pointer; }
   width: calc(100% + 26px);
 }
 .scrollGrid .scrollTile { border: var(--bloom-rule-grid); }
-/* over the grid the right of the heading stays clear for the hanging + tag:
-   the lenses go on their own line, on the left, and the hint stops short */
-.keptHeadScroll { flex-direction: column; align-items: flex-start; gap: 6px; }
-.keptHeadScroll .lenses { margin-left: -4px; }
-.keptHintScroll { max-width: calc(100% - 96px); }
-/* desktop: the grid runs to the window's right edge and 13px past it (the
-   main column's right padding is 52px) */
-.bleedDesk { margin-right: -52px; overflow-x: clip; }
-.scrollGridDesk { margin-left: 0; width: calc(100% + 13px); grid-auto-rows: 116px; }
-.openWrapDesk { margin: 8px 0 18px; }
-
-/* a long entry opened in place: full width, an ink edge and an offset ink
-   shadow; the grid carries on below it */
-.openWrap { margin: 8px -8px 14px; }
-.open {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 16px 16px 14px;
-  border: 2px solid var(--bloom-ink);
-  border-radius: var(--bloom-radius);
-  background: var(--bloom-field-white);
-  box-shadow: 6px 6px 0 var(--bloom-ink);
-}
-.openHead { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.fold {
-  min-height: 44px;
-  margin: -12px -8px -12px 0;
-  padding: 0 8px;
-  border: 0;
-  background: none;
-  font: 500 var(--bloom-label)/1 var(--bloom-mono);
-  letter-spacing: var(--bloom-track-label);
-  text-transform: uppercase;
-  color: var(--bloom-ink);
-  cursor: pointer;
-}
-.openText { margin: 0; font: 500 16.5px/1.4 var(--bloom-font); letter-spacing: -.015em; white-space: pre-wrap; overflow-wrap: anywhere; }
-/* the person's own line, from a rewrite that pinned this */
-.mine { padding: 12px 14px; background: #F2AE1A; color: var(--bloom-ink); }
-.mineLine { margin: 5px 0 0; font: 800 25px/.98 var(--bloom-font); letter-spacing: -.05em; }
-.openChips { display: flex; flex-wrap: wrap; gap: 6px; }
-.openDot { color: var(--bloom-signal); }
-
 /* no photo for the top-right corner: room under the hanging + tag instead */
 .scrollPad { padding-top: 28px; }
 

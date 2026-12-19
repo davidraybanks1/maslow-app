@@ -4,6 +4,7 @@ import { keptForToday, tileKind, tileText, packScroll } from '../../lib/todayBlo
 import { Tile, Label } from '../../components/bloom/index.jsx'
 import KeptOpen from './KeptOpen'
 import styles from './TodayBloom.module.css'
+import addStyles from './AddSheet.module.css'
 
 /* "Kept for today": what the person tagged today with the red dot, then their
    notes to self as plain tiles (so nothing that used to be on Today goes
@@ -16,7 +17,9 @@ import styles from './TodayBloom.module.css'
 // off the screen's edges: 4 columns on a phone (both edges); on a desktop 6 to
 // 8 by the room there is, running off the right edge only. Otherwise the plain
 // two-column grid.
-export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, onImage, onOpen, error, desk = false, onlyToday = true, title = 'kept for today', hint, empty, scroll = false, userId }) {
+// onAdd: the grid starts with the add square (always first, even with nothing
+// kept); onAdd(box) gets the square's box, so a phone can lift it above the dim.
+export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, onImage, onOpen, error, desk = false, onlyToday = true, title = 'kept for today', hint, empty, scroll = false, userId, onAdd, addOpen = false }) {
   const [lens, setLens] = useState('all')
   const [openId, setOpenId] = useState(null) // the long entry opened in place
   const deskCols = useDeskCols(scroll && desk)
@@ -44,10 +47,11 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
   )
   // a long entry opens in place: the grid splits round it, the tiles before it
   // above, the whole entry across the full width, the rest placed again below
-  const at = openId ? items.findIndex(it => it.id === openId) : -1
-  const before = at >= 0 ? items.slice(0, at) : items
-  const after = at >= 0 ? items.slice(at + 1) : []
-  const opened = at >= 0 ? items[at] : null
+  const wall = scroll && onAdd ? [{ type: 'add', id: 'add' }, ...items] : items
+  const at = openId ? wall.findIndex(it => it.id === openId) : -1
+  const before = at >= 0 ? wall.slice(0, at) : wall
+  const after = at >= 0 ? wall.slice(at + 1) : []
+  const opened = at >= 0 ? wall[at] : null
   const openDom = it => `kept-open-${it.id}`
   const fold = id => {
     setOpenId(null)
@@ -61,6 +65,21 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
       <div className={desk ? styles.bleedDesk : styles.bleed}>
         <div className={`${styles.scrollGrid} ${desk ? styles.scrollGridDesk : ''} ${packed.padTop ? styles.scrollPad : ''}`} style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
           {packed.tiles.map(t => {
+            if (t.shape === 'add') return (
+              <button
+                key="add"
+                type="button"
+                className={`${addStyles.addSq} ${t.edgeL && !desk ? addStyles.addSqEdge : ''}`}
+                style={{ gridColumn: `${t.col + 1} / span 1`, gridRow: `${t.row + 1} / span 1` }}
+                aria-label="add to your scroll"
+                aria-haspopup="dialog"
+                aria-expanded={addOpen}
+                onClick={e => { setOpenId(null); onAdd(e.currentTarget.getBoundingClientRect()) }}
+              >
+                <span className={addStyles.addPlus} aria-hidden="true">+</span>
+                <span className={addStyles.addWord} aria-hidden="true">add</span>
+              </button>
+            )
             const long = t.shape === 'long'
             const own = t.item.type !== 'note' ? t.item.row : null
             return tile(t.item, {
@@ -90,7 +109,7 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
   }
   return (
     <section ref={deskCols.ref} className={styles.kept} aria-labelledby="bloom-kept">
-      <div className={`${styles.keptHead} ${scroll ? styles.keptHeadScroll : ''}`}>
+      <div className={styles.keptHead}>
         <Label id="bloom-kept" as="h2" className={styles.keptTitle}>{title} · {total} {total === 1 ? 'thing' : 'things'}</Label>
         <div className={styles.lenses} role="group" aria-label="lens">
           <button type="button" className={`${styles.lensBtn} ${lens === 'all' ? styles.lensOn : ''}`} aria-pressed={lens === 'all'} aria-label="show all" onClick={() => setLens('all')}>all</button>
@@ -107,13 +126,13 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
           ))}
         </div>
       </div>
-      <p className={`${styles.keptHint} ${scroll ? styles.keptHintScroll : ''}`}>
+      <p className={styles.keptHint}>
         {hint || (desk
           ? 'the dot is your “today” tag. tap it to take something off. tag anything from the scroll to bring it here.'
           : 'tap the dot to take something off today.')}
       </p>
       {error && <p className={styles.keptError} role="alert">{error}</p>}
-      {scroll && items.length > 0 ? (
+      {scroll && wall.length > 0 ? (
         <>
           {grid(before, true)}
           {opened && (
@@ -122,6 +141,11 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
             </div>
           )}
           {grid(after, !before.length)}
+          {items.length === 0 && (
+            <p className={styles.quiet}>
+              {lens === 'all' ? (empty || 'nothing kept for today yet.') : `nothing ${title} seen as ${lens}.`}
+            </p>
+          )}
         </>
       ) : items.length > 0 ? (
         <div className={styles.grid}>

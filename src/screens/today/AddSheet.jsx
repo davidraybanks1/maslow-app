@@ -14,8 +14,10 @@ const SHOWN_NEEDS = 3 // needs shown before "+ need" opens the rest
    A bottom sheet over a dim on a phone (closes by "close", the dim, a swipe
    down or Escape); a centred panel on a desktop.
      needs  the person's needs, [{ id, name }]
+     lift   the add square's box ({ left, top, width, height }) on a phone: a
+            copy of it sits above the dim, so it is clear what opened the sheet
      onAdd  ({ kind, onToday, needId }) => void */
-export default function AddSheet({ needs = [], onClose, onAdd, desk = false }) {
+export default function AddSheet({ needs = [], onClose, onAdd, desk = false, lift = null }) {
   const [type, setType] = useState(null)
   const [onToday, setOnToday] = useState(true)
   const [needId, setNeedId] = useState(null)
@@ -60,6 +62,11 @@ export default function AddSheet({ needs = [], onClose, onAdd, desk = false }) {
   return createPortal(
     <div className={`${styles.layer} ${desk ? styles.layerDesk : ''}`}>
       <div className={styles.dim} onClick={() => closeRef.current()} aria-hidden="true" />
+      {lift && !desk && (
+        <span className={`${styles.addSq} ${styles.lift} ${lift.left < 0 ? styles.addSqEdge : ''}`} style={{ left: lift.left, top: lift.top, width: lift.width, height: lift.height }} aria-hidden="true">
+          <span className={styles.addPlus}>+</span><span className={styles.addWord}>add</span>
+        </span>
+      )}
       <div
         ref={sheetRef}
         className={`${styles.sheet} ${desk ? styles.sheetDesk : ''}`}

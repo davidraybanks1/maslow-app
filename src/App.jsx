@@ -141,7 +141,7 @@ function AppInner() {
 
   // The capture sheet (BloomWrite): opened by the floating "+ write", or by
   // `maslow:open-capture` ({ detail: { kind, onToday, needId } }) from Today's
-  // hanging + with what to add and its tags already chosen. null: closed.
+  // add square with what to add and its tags already chosen. null: closed.
   const [composer, setComposer] = useState(null)
   useEffect(() => {
     const onOpen = e => setComposer({ preset: e.detail || null, at: Date.now() })
@@ -340,7 +340,7 @@ function AppInner() {
       </div>
       {state.onboarded && !typing && <BloomTabBar />}
       {/* The floating "+ write" (phone): every screen but the ones that edit
-          the canvas and practices, and Today, where the hanging + tag adds. */}
+          the canvas and practices, and Today, where the add square adds. */}
       {state.onboarded && !typing && !PERSONALIZE_PATHS.includes(location.pathname) && location.pathname !== '/rewrite' && location.pathname !== '/today' && <BloomWriteButton onClick={() => setComposer({ preset: null, at: Date.now() })} />}
       {state.onboarded && (
         composer && <BloomWrite key={`${state.userId}-${composer.at}`} state={state} variant="sheet" preset={composer.preset} onClose={() => setComposer(null)} />
