@@ -70,21 +70,32 @@ export function keptForToday(rows = [], deck = [], lens = 'all', { onlyToday = t
   return [...kept, ...notes]
 }
 
-// "add to your scroll" (the add square on Today): the five ways in, in the
-// sheet's order, each the capture kind it opens (capture.js CAPTURE_KINDS).
+// "add to your scroll" (the add square on Today): four ways in, in the
+// sheet's order, a 2x2 grid of big tiles. Each opens its capture at once; the
+// tags come after, on the capture itself. Image is a photo or a screenshot
+// (one kind, 'photo': a screenshot is chosen from the photos). Words is one
+// field, the person's own or someone else's (a quote). Sound waits for its
+// recorder: hidden while SOUND_ENABLED is false, so nothing leads nowhere.
+export const SOUND_ENABLED = false
 export const ADD_TYPES = [
-  { type: 'photo', label: 'photo', glyph: '▣' },
-  { type: 'entry', label: 'write', glyph: '✎' },
-  { type: 'link', label: 'link', glyph: '↗' },
-  { type: 'screenshot', label: 'screenshot', glyph: '▭' },
-  { type: 'quote', label: 'quote', glyph: '“' },
+  { type: 'image', label: 'image', glyph: '▣', line: 'photo · screenshot' },
+  { type: 'words', label: 'words', glyph: '✎', line: 'a line · a page · a quote' },
+  { type: 'link', label: 'link', glyph: '↗', line: 'a pointer + your line' },
+  { type: 'sound', label: 'sound', glyph: '∿', line: 'up to 30 seconds' },
 ]
+// the tiles the sheet shows
+export function shownAddTypes(sound = SOUND_ENABLED) {
+  return ADD_TYPES.filter(t => sound || t.type !== 'sound')
+}
+const ADD_KIND = { image: 'photo', words: 'words', link: 'link' }
 
-// What the add sheet hands the capture sheet: the kind, and the tags chosen
-// (none required). null until a type is picked.
-export function addPreset({ type, onToday = true, needId = null } = {}) {
-  if (!ADD_TYPES.some(t => t.type === type)) return null
-  return { kind: type, onToday: !!onToday, needId: needId || null }
+// What the add sheet hands the capture: the kind it opens ('photo', 'words',
+// 'link'), "for today" on (the capture's chip can turn it off), and for an
+// image where it comes from ('camera' | 'library'). null for anything else.
+export function addPreset({ type, source = null } = {}) {
+  const kind = ADD_KIND[type]
+  if (!kind) return null
+  return { kind, onToday: true, needId: null, ...(kind === 'photo' && source ? { source } : {}) }
 }
 
 // The rows after the person's "today" dot is tapped on one of them.

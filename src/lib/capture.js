@@ -2,8 +2,8 @@
 // as a journal row. Pure, so every payload can be tested.
 //
 //   entry       a free write: the words (kind stays null, as for every older entry)
-//   photo       a photo, with optional words           kind 'photo', image_url
-//   screenshot  a screenshot, with optional words      kind 'screenshot', image_url
+//   photo       a photo or a screenshot, with optional words   kind 'photo', image_url
+//               (older rows may say 'screenshot': read as a photo, never written)
 //   link        an address, the person's own line, and an optional preview
 //               image they chose. The app never fetches the page or keeps
 //               anything from it.                      kind 'link', link_url, link_title, image_url
@@ -15,7 +15,9 @@
 
 import { cleanOverlay } from './overlay'
 
-export const CAPTURE_KINDS = ['entry', 'photo', 'screenshot', 'link', 'quote']
+export const CAPTURE_KINDS = ['entry', 'photo', 'link', 'quote']
+// an older draft's screenshot is a photo now
+const kindOf = k => (k === 'screenshot' ? 'photo' : CAPTURE_KINDS.includes(k) ? k : 'entry')
 const LENS_KEYS = ['calm', 'confident', 'curious']
 
 const clean = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
@@ -35,8 +37,8 @@ export function normalizeUrl(raw) {
 
 // Is there enough to save? (The save button waits for this.)
 export function canSave(draft) {
-  const kind = draft?.kind || 'entry'
-  if (kind === 'photo' || kind === 'screenshot') return !!draft.imageUrl
+  const kind = kindOf(draft?.kind)
+  if (kind === 'photo') return !!draft.imageUrl
   if (kind === 'link') return !!normalizeUrl(draft.linkUrl)
   return !!clean(draft?.text, 20000)
 }
@@ -45,11 +47,11 @@ export function canSave(draft) {
 // the store adds), or null when there is nothing to save.
 export function capturePayload(draft, { moodBand = null, moodFeeling = null } = {}) {
   if (!canSave(draft)) return null
-  const kind = CAPTURE_KINDS.includes(draft.kind) ? draft.kind : 'entry'
+  const kind = kindOf(draft.kind)
   const text = clean(draft.text, 20000)
   const row = { entry: text }
-  if (kind === 'photo' || kind === 'screenshot') {
-    row.kind = kind
+  if (kind === 'photo') {
+    row.kind = 'photo'
     row.image_url = draft.imageUrl
     // its own size, so the scroll keeps its proportions (none: measured later)
     if (pixels(draft.imageW) && pixels(draft.imageH)) { row.image_w = draft.imageW; row.image_h = draft.imageH }
@@ -90,7 +92,7 @@ export function restoreDraft(raw) {
   const base = emptyDraft()
   if (!raw || typeof raw !== 'object') return base
   return {
-    kind: CAPTURE_KINDS.includes(raw.kind) ? raw.kind : 'entry',
+    kind: kindOf(raw.kind),
     text: typeof raw.text === 'string' ? raw.text : '',
     lens: LENS_KEYS.includes(raw.lens) ? raw.lens : null,
     needId: typeof raw.needId === 'string' ? raw.needId : null,

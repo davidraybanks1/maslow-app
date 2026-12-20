@@ -101,19 +101,22 @@
 }
 .close:hover { opacity: 1; }
 
+/* four big tiles, two by two: a glyph top left, the name in heavy type and
+   a small mono line under it */
 .types {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 8px;
-  margin-top: 16px;
+  margin-top: 18px;
 }
 .type {
-  aspect-ratio: 1;
+  min-height: 150px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   align-items: flex-start;
-  padding: 10px;
+  gap: 14px;
+  padding: 14px;
   border: 1.5px solid var(--bloom-ink);
   border-radius: 0;
   background: #FFFFFF;
@@ -121,31 +124,31 @@
   text-align: left;
   cursor: pointer;
 }
-.typeOn { background: var(--bloom-ink); color: var(--bloom-ground); }
+.type:active { background: var(--bloom-ink); color: var(--bloom-ground); }
 .glyph { font: 300 30px/1 var(--bloom-mono); }
-.typeName { font: 600 15px/1 var(--bloom-font); letter-spacing: -.03em; }
+.typeText { display: flex; flex-direction: column; gap: 8px; }
+.typeName { font: 800 34px/.95 var(--bloom-font); letter-spacing: var(--bloom-track-head); }
+.typeLine { font: 400 var(--bloom-label)/1.3 var(--bloom-mono); letter-spacing: var(--bloom-track-label); opacity: .7; }
 
-.tags { margin-top: 20px; padding-top: 12px; border-top: var(--bloom-rule-open); }
-.chips { display: flex; flex-wrap: wrap; gap: 7px 5px; margin-top: 10px; }
-.todayDot { color: var(--bloom-signal); }
-
-.addBtn {
-  width: 100%;
-  min-height: 48px;
-  margin-top: 14px;
-  border: 0;
-  border-radius: var(--bloom-radius);
-  background: var(--bloom-ink);
-  color: #FFFFFF;
-  font: 500 13px/1 var(--bloom-mono);
-  letter-spacing: var(--bloom-track-label);
-  text-transform: uppercase;
+/* image: where it comes from */
+.sources { display: flex; flex-direction: column; gap: 8px; margin-top: 18px; }
+.source {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 16px 14px;
+  border: 1.5px solid var(--bloom-ink);
+  border-radius: 0;
+  background: #FFFFFF;
+  color: var(--bloom-ink);
+  text-align: left;
   cursor: pointer;
 }
-.addBtn:disabled { opacity: .35; cursor: default; }
-.pickFirst { margin: 8px 0 0; }
+.source:active { background: var(--bloom-ink); color: var(--bloom-ground); }
+.sourceName { font: 800 26px/1 var(--bloom-font); letter-spacing: -.045em; }
 
-.type:focus-visible, .close:focus-visible, .addBtn:focus-visible {
+.type:focus-visible, .source:focus-visible, .close:focus-visible {
   outline: 2px solid var(--bloom-ink);
   outline-offset: 2px;
 }

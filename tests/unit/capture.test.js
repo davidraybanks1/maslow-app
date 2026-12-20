@@ -16,9 +16,9 @@ describe('save payloads, one per kind', () => {
     expect(capturePayload({ kind: 'photo', imageUrl: IMG, text: '' }))
       .toEqual({ entry: '', kind: 'photo', image_url: IMG })
   })
-  it('screenshot: its own kind', () => {
+  it('a screenshot (an older draft) saves as a photo: no new row is a screenshot', () => {
     expect(capturePayload({ kind: 'screenshot', imageUrl: IMG, text: 'from a friend', lens: 'confident' }))
-      .toEqual({ entry: 'from a friend', kind: 'screenshot', image_url: IMG, lens: 'confident' })
+      .toEqual({ entry: 'from a friend', kind: 'photo', image_url: IMG, lens: 'confident' })
   })
   it('link: the address, their line, their own preview image; nothing from the page', () => {
     expect(capturePayload({ kind: 'link', linkUrl: 'quietwork.example/one-thing', linkTitle: ' the case for one thing ', imageUrl: IMG }))

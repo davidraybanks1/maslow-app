@@ -1057,9 +1057,6 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
     </>
   )
 
-  // the needs offered as tags in "add to your scroll", in canvas order
-  const addNeeds = allNeeds().filter(n => state.canvas?.[n.id]).map(n => ({ id: n.id, name: needName(n.id) }))
-
   const kept = (
     <KeptForToday
       rows={keptRows}
@@ -1141,15 +1138,15 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
 
       {addOpen && (
         <AddSheet
-          needs={addNeeds}
           desk={isDesktop}
           lift={addLift}
           onClose={() => setAddOpen(false)}
           onAdd={preset => {
             setAddOpen(false)
-            // the existing capture takes it from here: the sheet on a phone
-            // (App listens), the write page on a desktop
-            if (isDesktop) navigate('/capture', { state: { preset } })
+            // the capture takes it from here: the sheet on a phone (App
+            // listens), the write page on a desktop; words open as their own
+            // sheet (a centred panel on a desktop)
+            if (isDesktop && preset.kind !== 'words') navigate('/capture', { state: { preset } })
             else window.dispatchEvent(new CustomEvent('maslow:open-capture', { detail: preset }))
           }}
         />

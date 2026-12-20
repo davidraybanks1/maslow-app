@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { allNeeds, needName } from '../../lib/constants'
-import { LENSES } from '../../lib/bloom'
 import { currentSlot } from '../../lib/slots'
 import { normalizeBand } from '../../lib/frequency'
 import { formatClock } from '../../lib/formatTime'
@@ -12,7 +11,8 @@ import SignedImg from '../../components/SignedImg'
 import ImageWithOverlay from '../../components/bloom/ImageWithOverlay'
 import OverlayEditor from '../../components/bloom/OverlayEditor'
 import { hasOverlay } from '../../lib/overlay'
-import { BloomDesk, BloomMark, Headline, Label, Chip } from '../../components/bloom/index.jsx'
+import { BloomDesk, BloomMark, Headline, Label } from '../../components/bloom/index.jsx'
+import CaptureTags from './CaptureTags'
 import styles from './BloomWrite.module.css'
 
 const DRAFT_KEY = 'bloom_write_draft'
@@ -35,17 +35,17 @@ function writeDraft(d) {
   } catch { /* storage unavailable */ }
 }
 
+// (a screenshot is a photo: chosen from the photos)
 const KIND_ADDS = [
   { kind: 'photo', label: '+ photo' },
-  { kind: 'screenshot', label: '+ screenshot' },
   { kind: 'link', label: '+ link' },
   { kind: 'quote', label: '+ quote' },
 ]
-const KIND_WORD = { entry: 'free write', photo: 'photo', screenshot: 'screenshot', link: 'link', quote: 'quote' }
+const KIND_WORD = { entry: 'free write', photo: 'photo', link: 'link', quote: 'quote' }
 
-/* Capture and write (Bloom Scroll, phase 3). A free write, or a photo,
-   screenshot, link or quote, each tagged (if the person wants) with a lens, a
-   need and "today", saved as one journal row (lib/capture.js). Everything
+/* Capture and write (Bloom Scroll, phase 3). A free write, or a photo
+   (or screenshot), link or quote, then tagged if the person wants (CaptureTags:
+   "for today", a lens, a need) and kept as one journal row (lib/capture.js). Everything
    saved lands on the scroll; tagged "today", it is kept on Today too.
    The draft is kept on this device as it is typed, and closing never loses it.
    A link is only its address, the person's own line and a preview image they
@@ -61,11 +61,10 @@ export default function BloomWrite({ state, variant = 'sheet', onClose, profileA
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState(null)
   const [saved, setSaved] = useState(null)
-  const [allNeedsOpen, setAllNeedsOpen] = useState(false)
   const [overlayTab, setOverlayTab] = useState(null) // the text and marks editor, open on 'text' or 'highlight'
   const [earlier, setEarlier] = useState([])
   const fileRef = useRef(null)
-  const pickFor = useRef('photo') // 'photo' | 'screenshot' | 'preview'
+  const pickFor = useRef('photo') // 'photo' | 'preview'
   const textRef = useRef(null)
   const today = todayKey()
   const slot = currentSlot()
@@ -73,14 +72,14 @@ export default function BloomWrite({ state, variant = 'sheet', onClose, profileA
 
   // Opened from "add to your scroll" (Today's hanging +): what to add and its
   // tags are already chosen. Applied once, through the same chooseKind as the
-  // sheet's own buttons, so a photo or screenshot opens the picker at once
+  // sheet's own buttons, so an image opens the camera or the photos at once
   // (a layout effect: still inside the tap, so the browser allows it).
   const presetDone = useRef(false)
   useLayoutEffect(() => {
     if (!preset || presetDone.current) return
     presetDone.current = true
     set({ onToday: !!preset.onToday, needId: preset.needId || null })
-    if (preset.kind) chooseKind(preset.kind)
+    if (preset.kind) chooseKind(preset.kind === 'words' ? 'entry' : preset.kind, preset.source)
   }, [])
 
   useEffect(() => { writeDraft(draft) }, [draft])
@@ -98,23 +97,31 @@ export default function BloomWrite({ state, variant = 'sheet', onClose, profileA
 
   const set = patch => { setSaved(null); setError(null); setDraft(d => ({ ...d, ...patch })) }
   const needs = allNeeds().filter(n => state.canvas?.[n.id])
-  const shownNeeds = allNeedsOpen || needs.length <= 5 ? needs : needs.slice(0, 4)
 
   // the mood of the moment, as the old composer kept it on a free write
   const slotMood = (state.moods || []).find(m => m.date_key === today && m.prompt_time === slot)
   const moodBand = slotMood ? normalizeBand(slotMood.mood) : null
   const moodFeeling = slotMood?.feeling || null
 
-  function chooseKind(kind) {
-    if (kind === 'photo' || kind === 'screenshot') {
-      if (draft.kind === kind && draft.imageUrl) return
-      const fromImage = draft.kind === 'photo' || draft.kind === 'screenshot'
-      // a photo and a screenshot share the picture; a link's preview is not one
-      set({ kind, ...(fromImage ? {} : { imageUrl: null }) })
-      if (!fromImage || !draft.imageUrl) { pickFor.current = kind; fileRef.current?.click() }
+  // source: 'camera' (straight to the camera) | 'library' | undefined (the
+  // device's own choice)
+  function chooseKind(kind, source) {
+    if (kind === 'photo') {
+      if (draft.kind === 'photo' && draft.imageUrl) return
+      // a link's preview is not the photo
+      set({ kind, imageUrl: null })
+      pickImage('photo', source)
       return
     }
-    set({ kind, ...(draft.kind === 'photo' || draft.kind === 'screenshot' ? { imageUrl: null } : {}) })
+    set({ kind, ...(draft.kind === 'photo' ? { imageUrl: null } : {}) })
+  }
+  function pickImage(forWhat, source) {
+    const input = fileRef.current
+    if (!input) return
+    pickFor.current = forWhat
+    if (source === 'camera') input.setAttribute('capture', 'environment')
+    else input.removeAttribute('capture')
+    input.click()
   }
 
   async function onFile(e) {
@@ -149,7 +156,7 @@ export default function BloomWrite({ state, variant = 'sheet', onClose, profileA
   }
 
   const kind = draft.kind
-  const isImage = kind === 'photo' || kind === 'screenshot'
+  const isImage = kind === 'photo'
   const ready = canSave(draft)
   const stamp = `${KIND_WORD[kind]} · ${new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }).toLowerCase().replace(',', '')} · ${formatClock(new Date()).toLowerCase()}`
 
@@ -173,14 +180,14 @@ export default function BloomWrite({ state, variant = 'sheet', onClose, profileA
           </div>
           <div className={styles.imageActions}>
             <button type="button" className={styles.textBtn} onClick={() => setOverlayTab('highlight')}>highlight</button>
-            <button type="button" className={styles.textBtn} onClick={() => { pickFor.current = kind; fileRef.current?.click() }}>replace</button>
+            <button type="button" className={styles.textBtn} onClick={() => pickImage('photo')}>replace</button>
             <button type="button" className={styles.textBtn} onClick={() => set({ imageUrl: null, overlay: null })}>remove</button>
           </div>
           <p className={styles.untouched}>your original stays untouched. text sits on top and can be edited any time.</p>
         </>
       ) : (
-        <button type="button" className={styles.pick} onClick={() => { pickFor.current = kind; fileRef.current?.click() }} disabled={uploading}>
-          {uploading ? 'adding…' : `choose a ${kind}`}
+        <button type="button" className={styles.pick} onClick={() => pickImage('photo')} disabled={uploading}>
+          {uploading ? 'adding…' : 'choose a photo'}
         </button>
       )}
     </div>
@@ -204,7 +211,7 @@ export default function BloomWrite({ state, variant = 'sheet', onClose, profileA
             <button type="button" className={styles.textBtn} onClick={() => set({ imageUrl: null })}>remove</button>
           </div>
         ) : (
-          <button type="button" className={styles.textBtn} onClick={() => { pickFor.current = 'preview'; fileRef.current?.click() }} disabled={uploading}>{uploading ? 'adding…' : '+ choose one'}</button>
+          <button type="button" className={styles.textBtn} onClick={() => pickImage('preview')} disabled={uploading}>{uploading ? 'adding…' : '+ choose one'}</button>
         )}
       </div>
       <Label faint as="p" className={styles.linkNote}>only the address and your line are kept. the app never opens the page.</Label>
@@ -242,27 +249,11 @@ export default function BloomWrite({ state, variant = 'sheet', onClose, profileA
     </>
   )
 
-  const tags = (
-    <div className={styles.tags}>
-      <Label faint as="div" className={styles.tagsHead}>tag it if you like · optional</Label>
-      <div role="group" aria-label="lens">
-        {LENSES.map(l => <Chip key={l.key} on={draft.lens === l.key} onClick={() => set({ lens: draft.lens === l.key ? null : l.key })}>{l.glyph} {l.key}</Chip>)}
-      </div>
-      <div role="group" aria-label="need">
-        {shownNeeds.map(n => <Chip key={n.id} on={draft.needId === n.id} onClick={() => set({ needId: draft.needId === n.id ? null : n.id })}>{n.name}</Chip>)}
-        {!allNeedsOpen && needs.length > shownNeeds.length && <Chip onClick={() => setAllNeedsOpen(true)}>+ a need</Chip>}
-        {draft.needId && !shownNeeds.some(n => n.id === draft.needId) && <Chip on onClick={() => set({ needId: null })}>{needName(draft.needId)}</Chip>}
-      </div>
-      <button type="button" className={styles.today} aria-pressed={draft.onToday} onClick={() => set({ onToday: !draft.onToday })}>
-        <span className={`${styles.dot} ${draft.onToday ? '' : styles.dotOff}`} aria-hidden="true" />
-        {draft.onToday ? 'kept for today' : 'keep it for today'}
-      </button>
-    </div>
-  )
+  const tags = <CaptureTags onToday={draft.onToday} lens={draft.lens} needId={draft.needId} needs={needs} set={set} />
 
   const saveButton = (
     <button type="button" className={styles.save} onClick={save} disabled={!ready || saving || uploading}>
-      {saving ? 'saving…' : page ? 'save →' : 'save'}
+      {saving ? 'keeping…' : 'keep it'}
     </button>
   )
   const note = <Label faint as="p" className={styles.note}>everything you save is on your scroll. keep it for today and it’s on Today too.</Label>
@@ -278,7 +269,7 @@ export default function BloomWrite({ state, variant = 'sheet', onClose, profileA
       {overlayTab && draft.imageUrl && (
         <OverlayEditor
           src={draft.imageUrl}
-          kind={kind === 'screenshot' ? 'screenshot' : 'photo'}
+          kind="photo"
           overlay={draft.overlay}
           tab={overlayTab}
           onDone={o => { set({ overlay: o }); setOverlayTab(null) }}

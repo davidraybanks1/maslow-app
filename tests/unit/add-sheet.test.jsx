@@ -1,53 +1,76 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent } from '@testing-library/react'
-import { ADD_TYPES, addPreset } from '../../src/lib/todayBloom'
+import { ADD_TYPES, SOUND_ENABLED, shownAddTypes, addPreset } from '../../src/lib/todayBloom'
 import AddSheet from '../../src/screens/today/AddSheet'
 
 afterEach(cleanup)
 
-const NEEDS = [{ id: 'rest', name: 'rest' }, { id: 'movement', name: 'movement' }]
-
-describe('addPreset', () => {
-  it('offers the five ways in, in the board order', () => {
-    expect(ADD_TYPES.map(t => t.label)).toEqual(['photo', 'write', 'link', 'screenshot', 'quote'])
-    expect(ADD_TYPES.map(t => t.type)).toEqual(['photo', 'entry', 'link', 'screenshot', 'quote'])
+describe('ADD_TYPES and addPreset', () => {
+  it('four ways in, in order: image, words, link, sound, each with its line', () => {
+    expect(ADD_TYPES.map(t => t.type)).toEqual(['image', 'words', 'link', 'sound'])
+    expect(ADD_TYPES.map(t => t.line)).toEqual(['photo · screenshot', 'a line · a page · a quote', 'a pointer + your line', 'up to 30 seconds'])
+    expect(ADD_TYPES.every(t => t.glyph && t.label)).toBe(true)
   })
-  it('defaults to for today, no need', () => {
-    expect(addPreset({ type: 'photo' })).toEqual({ kind: 'photo', onToday: true, needId: null })
+  it('no screenshot, write or quote way in; sound waits for its recorder', () => {
+    expect(ADD_TYPES.some(t => ['screenshot', 'entry', 'quote', 'photo'].includes(t.type))).toBe(false)
+    expect(SOUND_ENABLED).toBe(false)
+    expect(shownAddTypes().map(t => t.type)).toEqual(['image', 'words', 'link'])
+    expect(shownAddTypes(true).map(t => t.type)).toEqual(['image', 'words', 'link', 'sound'])
   })
-  it('keeps the tags as chosen and refuses an unknown type', () => {
-    expect(addPreset({ type: 'quote', onToday: false, needId: 'rest' })).toEqual({ kind: 'quote', onToday: false, needId: 'rest' })
-    expect(addPreset({ type: 'video' })).toBeNull()
+  it('opens its capture with for today on; an image says where it comes from', () => {
+    expect(addPreset({ type: 'words' })).toEqual({ kind: 'words', onToday: true, needId: null })
+    expect(addPreset({ type: 'link' })).toEqual({ kind: 'link', onToday: true, needId: null })
+    expect(addPreset({ type: 'image', source: 'camera' })).toEqual({ kind: 'photo', onToday: true, needId: null, source: 'camera' })
+    expect(addPreset({ type: 'image', source: 'library' })).toEqual({ kind: 'photo', onToday: true, needId: null, source: 'library' })
+    expect(addPreset({ type: 'sound' })).toBeNull()
+    expect(addPreset({ type: 'screenshot' })).toBeNull()
     expect(addPreset()).toBeNull()
   })
 })
 
 describe('AddSheet', () => {
-  it('needs a type, never a tag; for today is on by default', () => {
-    const onAdd = vi.fn()
-    render(<AddSheet needs={NEEDS} onClose={() => {}} onAdd={onAdd} />)
-    const go = screen.getByRole('button', { name: 'add to my scroll' })
-    expect(go.disabled).toBe(true)
-    expect(screen.getByRole('button', { name: /for today/ }).getAttribute('aria-pressed')).toBe('true')
-    fireEvent.click(screen.getByRole('button', { name: /link/ }))
-    expect(go.disabled).toBe(false)
-    fireEvent.click(go)
-    expect(onAdd).toHaveBeenCalledWith({ kind: 'link', onToday: true, needId: null })
+  it('shows the tiles as a 2x2 grid of big tiles, with no tags and no add button', () => {
+    render(<AddSheet onClose={() => {}} onAdd={() => {}} />)
+    const group = screen.getByRole('group', { name: 'what to add' })
+    expect([...group.querySelectorAll('button')].map(b => b.textContent)).toEqual([
+      '▣imagephoto · screenshot', '✎wordsa line · a page · a quote', '↗linka pointer + your line',
+    ])
+    expect(screen.queryByText(/screenshot$/, { selector: 'button' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /for today/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'add to my scroll' })).toBeNull()
   })
 
-  it('passes the chosen need and an untagged today', () => {
+  it('one tap goes straight into words or link', () => {
     const onAdd = vi.fn()
-    render(<AddSheet needs={NEEDS} onClose={() => {}} onAdd={onAdd} />)
-    fireEvent.click(screen.getByRole('button', { name: /write/ }))
-    fireEvent.click(screen.getByRole('button', { name: /for today/ }))
-    fireEvent.click(screen.getByRole('button', { name: 'rest' }))
-    fireEvent.click(screen.getByRole('button', { name: 'add to my scroll' }))
-    expect(onAdd).toHaveBeenCalledWith({ kind: 'entry', onToday: false, needId: 'rest' })
+    render(<AddSheet onClose={() => {}} onAdd={onAdd} />)
+    fireEvent.click(screen.getByRole('button', { name: /^words/ }))
+    expect(onAdd).toHaveBeenLastCalledWith({ kind: 'words', onToday: true, needId: null })
+    fireEvent.click(screen.getByRole('button', { name: /^link/ }))
+    expect(onAdd).toHaveBeenLastCalledWith({ kind: 'link', onToday: true, needId: null })
+  })
+
+  it('image asks camera or photos first; Escape steps back, then closes', () => {
+    const onAdd = vi.fn()
+    const onClose = vi.fn()
+    render(<AddSheet onClose={onClose} onAdd={onAdd} />)
+    fireEvent.click(screen.getByRole('button', { name: /^image/ }))
+    expect(onAdd).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: /take a photo/ }))
+    expect(onAdd).toHaveBeenLastCalledWith({ kind: 'photo', onToday: true, needId: null, source: 'camera' })
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(onClose).not.toHaveBeenCalled()
+    expect(screen.getByRole('group', { name: 'what to add' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /^image/ }))
+    fireEvent.click(screen.getByRole('button', { name: /choose from photos/ }))
+    expect(onAdd).toHaveBeenLastCalledWith({ kind: 'photo', onToday: true, needId: null, source: 'library' })
+    fireEvent.click(screen.getByRole('button', { name: '← back' }))
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(onClose).toHaveBeenCalledTimes(1)
   })
 
   it('closes by the close control and by Escape', () => {
     const onClose = vi.fn()
-    render(<AddSheet needs={NEEDS} onClose={onClose} onAdd={() => {}} />)
+    render(<AddSheet onClose={onClose} onAdd={() => {}} />)
     fireEvent.click(screen.getByRole('button', { name: 'close' }))
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(onClose).toHaveBeenCalledTimes(2)
@@ -57,11 +80,11 @@ describe('AddSheet', () => {
 describe('the lifted add square', () => {
   it('shows a copy of the square above the dim on a phone only', () => {
     const box = { left: -13, top: 300, width: 98, height: 104 }
-    render(<AddSheet needs={NEEDS} onClose={() => {}} onAdd={() => {}} lift={box} />)
+    render(<AddSheet onClose={() => {}} onAdd={() => {}} lift={box} />)
     expect(document.body.textContent).toContain('add to your scroll')
     expect([...document.querySelectorAll('[aria-hidden="true"]')].some(el => el.style.top === '300px')).toBe(true)
     cleanup()
-    render(<AddSheet needs={NEEDS} onClose={() => {}} onAdd={() => {}} lift={box} desk />)
+    render(<AddSheet onClose={() => {}} onAdd={() => {}} lift={box} desk />)
     expect([...document.querySelectorAll('[aria-hidden="true"]')].some(el => el.style.top === '300px')).toBe(false)
   })
 })
