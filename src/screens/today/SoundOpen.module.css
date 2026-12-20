@@ -1,0 +1,27 @@
+/* a sound opened in place: ink on the card, nothing red */
+.sound { display: flex; flex-direction: column; gap: 10px; }
+.wave {
+  height: 96px;
+  color: var(--bloom-ink);
+  touch-action: none;
+  cursor: pointer;
+}
+.wave:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset: 4px; }
+.controls { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.time { font: 400 13px/1 var(--bloom-mono); letter-spacing: var(--bloom-track-label); font-variant-numeric: tabular-nums; }
+.buttons { display: flex; gap: 8px; }
+.play, .loop {
+  min-width: 88px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1.5px solid var(--bloom-ink);
+  border-radius: var(--bloom-radius);
+  font: 500 13px/1 var(--bloom-mono);
+  letter-spacing: var(--bloom-track-label);
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.play { background: var(--bloom-ink); color: #FFFFFF; }
+.loop { background: #FFFFFF; color: var(--bloom-ink); }
+.loop[aria-pressed="true"] { background: var(--bloom-ink); color: #FFFFFF; }
+.play:focus-visible, .loop:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset: 2px; }

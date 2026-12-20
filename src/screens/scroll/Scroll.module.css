@@ -231,3 +231,6 @@
   cursor: pointer;
 }
 .markWords:disabled { opacity: .35; cursor: default; }
+
+/* a sound's editor: the sound itself can't change */
+.soundNote { margin: 0; text-transform: none; }

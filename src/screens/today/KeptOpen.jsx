@@ -9,6 +9,7 @@ import { isBg, onDark } from '../../lib/wordsStyle'
 import ImageWithOverlay from '../../components/bloom/ImageWithOverlay'
 import { Chip, Label, noteWords, markedText } from '../../components/bloom/index.jsx'
 import { useScrollEdit, ScrollEditForm, PictureActions, useNoteEdit, NoteEditForm } from '../scroll/ScrollEditForm'
+import SoundOpen from './SoundOpen'
 import styles from './TodayBloom.module.css'
 
 // a field (or a chosen background) on an opened card
@@ -18,14 +19,15 @@ const OPEN_FIELD = {
 }
 const fieldClass = key => `${OPEN_FIELD[key] || ''} ${onDark(key) ? styles.openDark : ''}`
 
-const WHAT = { photo: 'the photo', link: 'the link', quote: 'the quote', entry: 'the whole entry' }
+const WHAT = { photo: 'the photo', link: 'the link', quote: 'the quote', entry: 'the whole entry', sound: 'the sound' }
 
 /* A card opened in place on Today's wall, across the full width: everything
    saved on it. Its date, time and lens at the top (the only place they
    show); the photo with its own words ("view photo" for the old full-screen
    view), the link's address ("open link →") and the person's line, a
-   quote and its source, or the whole entry; the person's own "in my words"
-   line if a rewrite pinned it; its lens and its "● today" chip (the way to
+   quote and its source, or the whole entry, or a sound (SoundOpen: it plays
+   from the tap that opened it); the person's own "in my words" line (a
+   sound's own line, or a rewrite's that pinned it); its lens and its "● today" chip (the way to
    take it off today); "edit" and "fold ↑". Not a page and not a dialog: the
    wall moves down to make room, and fold puts it back.
    "edit" turns it into the scroll's own editor (ScrollEditForm), in place:
@@ -118,7 +120,9 @@ export default function KeptOpen({ row, id, userId, canvas, onToggle, onImage, o
               )}
             </>
           )}
-          {kind === 'quote' ? (
+          {kind === 'sound' ? (
+            <SoundOpen row={row} />
+          ) : kind === 'quote' ? (
             <>
               {onBg(<p className={styles.openText}>{text ? markedText(text, tileMarks(row)) : row.quoted_text}</p>)}
               {text && row.quoted_text && row.quoted_text !== text && <blockquote className={styles.openQuote}>{row.quoted_text}</blockquote>}
@@ -130,10 +134,10 @@ export default function KeptOpen({ row, id, userId, canvas, onToggle, onImage, o
               {text && onBg(<p className={styles.openText}>{markedText(text, tileMarks(row))}</p>)}
             </>
           )}
-          {line && (
+          {(kind === 'sound' ? text || line : line) && (
             <div className={styles.mine}>
               <Label faint as="span">in my words</Label>
-              <p className={styles.mineLine}>{line}</p>
+              <p className={styles.mineLine}>{kind === 'sound' ? text || line : line}</p>
             </div>
           )}
           <div className={styles.openChips} role="group" aria-label="lens and today">

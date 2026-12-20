@@ -8,6 +8,7 @@ import OverlayEditor from '../../components/bloom/OverlayEditor'
 import { hasOverlay } from '../../lib/overlay'
 import { shownBg, storedBg, storedMarks, marksForTrimmed } from '../../lib/wordsStyle'
 import { noteField } from '../../lib/scrollWall'
+import { SOUND_LINE_MAX } from '../../lib/capture'
 import { Chip, Label } from '../../components/bloom/index.jsx'
 import { BgRow } from '../../components/bloom/WordsStyle'
 import MarkWords from '../../components/bloom/MarkWords'
@@ -17,7 +18,9 @@ import styles from './Scroll.module.css'
    source), the words and marks on a photo, its lens, its need, the "today"
    tag, and delete (asked twice). Words (an entry or a quote) also take a
    background and the person's marks ("mark words", its own screen). The one editor: the scroll's sheet
-   (ScrollDetail) and a card opened in place on Today both use it. Save writes
+   (ScrollDetail) and a card opened in place on Today both use it. A sound
+   edits its line, background and tags; the sound itself never changes (to
+   change it, delete it and add a new one), and delete takes its file too. Save writes
    the changes in one go and announces the new row (maslow:entry-updated);
    delete announces maslow:entry-deleted. The photo itself is never changed.
 
@@ -38,12 +41,13 @@ export function useScrollEdit(row, { bloom, onSaved, onDeleted, onClose }) {
   const [confirmDelete, setConfirmDelete] = useState(false)
   // words: their background (a palette key, as shown) and marks
   const words = kind === 'entry' || kind === 'quote'
+  const sound = kind === 'sound'
   const [bgKey, setBgKey] = useState(() => shownBg(kind, row.tile_bg))
   const [marks, setMarks] = useState(() => row.marks || [])
   const [marking, setMarking] = useState(false)
 
   // a photo or a link can stand without words; anything else needs them
-  const blank = !text.trim() && kind !== 'photo' && kind !== 'link' && !row.quoted_text
+  const blank = !text.trim() && kind !== 'photo' && kind !== 'link' && !sound && !row.quoted_text
 
   async function save() {
     if (busy || blank) return
@@ -53,6 +57,7 @@ export function useScrollEdit(row, { bloom, onSaved, onDeleted, onClose }) {
       ...(kind === 'link' || kind === 'quote' ? { linkTitle } : {}),
       ...(bloom ? { onToday, overlay } : {}),
       ...(bloom && words ? { tileBg: storedBg(kind, bgKey), marks } : {}),
+      ...(bloom && sound ? { tileBg: storedBg(kind, bgKey) } : {}),
     })
     if (!bloom) { delete changes.lens; delete changes.linkTitle; delete changes.tileBg; delete changes.marks }
     if (!Object.keys(changes).length) { onClose(); return }
@@ -68,7 +73,7 @@ export function useScrollEdit(row, { bloom, onSaved, onDeleted, onClose }) {
   async function remove() {
     if (!confirmDelete) { setConfirmDelete(true); return }
     setBusy(true); setError(null)
-    const { error: e } = await deleteJournalEntry(row.id, row.image_url)
+    const { error: e } = await deleteJournalEntry(row.id, row.image_url, row.audio_path)
     setBusy(false)
     if (e) { setError('couldn’t delete that. try again.'); return }
     window.dispatchEvent(new CustomEvent('maslow:entry-deleted', { detail: { id: row.id } }))
@@ -79,7 +84,7 @@ export function useScrollEdit(row, { bloom, onSaved, onDeleted, onClose }) {
     row, kind, bloom, onClose,
     text, setText, linkTitle, setLinkTitle, lens, setLens, needId, setNeedId, onToday, setOnToday,
     overlay, setOverlay, showOriginal, setShowOriginal, editing, setEditing,
-    words, bgKey, setBgKey, marks, setMarks, marking, setMarking,
+    words, sound, bgKey, setBgKey, marks, setMarks, marking, setMarking,
     busy, error, confirmDelete, blank, save, remove,
   }
 }
@@ -115,6 +120,20 @@ export function ScrollEditForm({ edit, canvas, idPrefix = 'detail' }) {
             <Label faint as="span">your line</Label>
             <input className={styles.input} value={edit.linkTitle} maxLength={300} onChange={e => edit.setLinkTitle(e.target.value)} />
           </label>
+        </>
+      ) : kind === 'sound' ? (
+        <>
+          <label className={styles.field}>
+            <Label faint as="span">a line in your words · optional</Label>
+            <input className={styles.input} value={edit.text} maxLength={SOUND_LINE_MAX} onChange={e => edit.setText(e.target.value)} />
+          </label>
+          {bloom && (
+            <div className={styles.field}>
+              <Label faint as="span" id={`${idPrefix}-bg`}>background</Label>
+              <BgRow value={edit.bgKey} onChange={edit.setBgKey} label="background" />
+            </div>
+          )}
+          <Label faint as="p" className={styles.soundNote}>the sound itself stays as it is. to change it, delete this and add a new one.</Label>
         </>
       ) : (
         <label className={styles.field}>

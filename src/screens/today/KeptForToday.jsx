@@ -5,6 +5,8 @@ import { packWall, noteField, TYPE } from '../../lib/scrollWall'
 import { useImageRatios } from '../../lib/imageRatio'
 import { Tile, Label } from '../../components/bloom/index.jsx'
 import KeptOpen, { NoteOpen } from './KeptOpen'
+import { playRow, warmSounds } from './SoundOpen'
+import * as player from '../../lib/soundPlayer'
 import { overlayText } from '../../lib/overlay'
 import styles from './TodayBloom.module.css'
 import addStyles from './AddSheet.module.css'
@@ -71,6 +73,10 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
     requestAnimationFrame(() => document.querySelector(`[aria-controls="${openDom({ id })}"]`)?.focus({ preventScroll: true }))
   }
   const ratios = useImageRatios(rows)
+  // a sound plays from the tap that opens it: its URL is signed ahead; and
+  // leaving Today (this going) stops whatever plays
+  useEffect(() => { if (scroll) warmSounds(rows) }, [scroll, rows])
+  useEffect(() => () => player.stop(), [])
   const [whole, setWhole] = useState({}) // id -> a long entry's words all fit its tile (no fade)
   const wallWidth = useWallWidth(scroll, desk)
   const grid = (list, key) => {
@@ -122,9 +128,17 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
                   bare: true,
                   label: own && tileKind(own) === 'photo'
                     ? [overlayText(own.overlay) || 'photo', shortDate(own.date_key || own.created_at)].filter(Boolean).join(', ')
+                    : own && tileKind(own) === 'sound'
+                    ? ['sound', `${Math.round((own.audio_ms || 0) / 1000)} seconds`, (own.entry || '').trim()].filter(Boolean).join(', ')
                     : undefined,
                   // any card opens here (another one open folds as it does)
-                  onOpen: () => { setOpenId(id); setOpenField(t.field || null) },
+                  onOpen: () => {
+                    // a sound starts here, in the tap (never on load); another
+                    // card opening stops the one before
+                    if (t.kind === 'sound') playRow(own)
+                    else player.stop()
+                    setOpenId(id); setOpenField(t.field || null)
+                  },
                   expanded: false,
                   controls: openDom(t.item),
                 })}

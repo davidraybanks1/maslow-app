@@ -262,7 +262,7 @@ describe('edit, on the opened card', () => {
     fireEvent.click(del)
     expect(deleteJournalEntry).not.toHaveBeenCalled()
     fireEvent.click(within(region).getByRole('button', { name: 'delete for good?' }))
-    await waitFor(() => expect(deleteJournalEntry).toHaveBeenCalledWith('a', undefined))
+    await waitFor(() => expect(deleteJournalEntry).toHaveBeenCalledWith('a', undefined, undefined))
   })
 
   it('a note edits its text alone, and hands the saved note back', async () => {
