@@ -94,4 +94,22 @@ describe('kept for today: nothing on a card but its content', () => {
     // the today dots stay
     expect(container.querySelectorAll('[aria-label="take this off today"]').length).toBe(4)
   })
+
+  it('sets a note as type on its field, with its own marks and no label', () => {
+    const deck = [
+      { id: 'n1', text: 'take up space.' },
+      { id: 'n2', text: 'Slower is not the same as behind.', field: 'pink', parts: [{ t: 'Slower', mark: 'underline' }, ' is not the same as behind.'] },
+    ]
+    const { container } = render(<KeptForToday rows={[]} deck={deck} onToggle={() => {}} scroll userId="u-1" />)
+    const tileOf = id => container.querySelector(`[data-wall-id="note-${id}"]`).firstElementChild
+    // the picked field wins; otherwise the id picks one, the same each time
+    expect(tileOf('n2').className).toMatch(/fieldPink/)
+    expect(tileOf('n1').className).toMatch(/field(White|Pink|Blue)/)
+    expect(tileOf('n1').className).toBe(render(<KeptForToday rows={[]} deck={deck} onToggle={() => {}} scroll userId="u-1" />).container.querySelector('[data-wall-id="note-n1"]').firstElementChild.className)
+    // the person's mark, on their own words
+    const mark = tileOf('n2').querySelector('[class*="markUnderline"]')
+    expect(mark?.textContent).toBe('Slower')
+    expect(tileOf('n2').textContent).toBe('Slower is not the same as behind.')
+    expect(container.textContent).not.toMatch(/note to self/i)
+  })
 })

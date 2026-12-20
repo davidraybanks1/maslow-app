@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { packWall, widthsFor, wallKind, isLong, idHash, wallGaps, wallOverlaps, LONG_CHARS } from '../../src/lib/scrollWall'
+import { packWall, widthsFor, wallKind, isLong, idHash, wallGaps, wallHoles, wallOverlaps, LONG_CHARS } from '../../src/lib/scrollWall'
+const TEXT = new Set(['note', 'entry', 'long', 'quote', 'link'])
 
 const J = (id, row) => ({ type: 'journal', id, row: { id, entry: '', ...row } })
 const photo = id => J(id, { kind: 'photo', image_url: 'u' })
@@ -36,6 +37,11 @@ describe('what goes on the wall', () => {
   it('sets quotes across the whole width and keeps the add square square', () => {
     expect(widthsFor(quote('q'), { cols: 4 })).toEqual([4])
     expect(widthsFor(quote('q'), { cols: 7 })).toEqual([7])
+    // a note goes one column only when its words fit it at 20px bold
+    expect(widthsFor(note('n', 'take up space.'), { cols: 4, colW: 98 })).toEqual([2])
+    expect(widthsFor(note('n', 'yes.'), { cols: 4, colW: 98 })).toEqual([1, 2])
+    expect(widthsFor(note('n', 'rest.'), { cols: 4, colW: 98 })).toEqual([2])
+    expect(widthsFor(note('n', 'rest.'), { cols: 6, colW: 116 })).toEqual([1, 2])
     const wall = packWall([ADD, quote('q')], { cols: 4, width: 416 })
     const add = wall.tiles.find(t => t.kind === 'add')
     expect(add).toMatchObject({ col: 0, top: 0, w: 1 })
@@ -63,9 +69,26 @@ describe('packWall', () => {
     expect(packWall(items, opts)).toEqual(packWall(items, opts))
   })
 
-  it('grows a text tile to close the gap beside a photo', () => {
-    const wall = packWall([ADD, photo('a'), entry('b'), entry('c'), quote('q')], { cols: 4, width: 416, ratios: { a: 0.5 } })
-    expect(wallGaps(wall, 4)).toBe(0)
+  it('never stretches a one-line note into a tall box', () => {
+    const wall = packWall([ADD, photo('a'), note('n'), photo('b'), quote('q')], { cols: 4, width: 416, ratios: { a: 0.5, b: 0.5 } })
+    const n = wall.tiles.find(t => t.item.id === 'n')
+    expect(n.h).toBeLessThanOrEqual(Math.round(n.need * 1.5) + 1)
+    expect(n.h).toBeLessThan(200)
+  })
+
+  it('grows a text tile, within its cap, to close a small gap beside a photo', () => {
+    const wall = packWall([photo('a'), entry('b', 'ok.'), quote('q')], { cols: 2, width: 204, ratios: { a: 0.75 } })
+    const b = wall.tiles.find(t => t.item.id === 'b')
+    expect(wallGaps(wall, 2)).toBe(0)
+    expect(b.h).toBeGreaterThan(b.need)
+    expect(b.h).toBeLessThanOrEqual(Math.round(b.need * 1.5))
+  })
+
+  it('leaves the gap rather than stretch text past its cap', () => {
+    const wall = packWall([photo('a'), entry('b', 'ok.'), quote('q')], { cols: 2, width: 204, ratios: { a: 0.4 } })
+    const b = wall.tiles.find(t => t.item.id === 'b')
+    expect(b.h).toBeLessThanOrEqual(Math.round(b.need * 1.5))
+    expect(wallGaps(wall, 2)).toBeGreaterThan(0)
   })
 
   it('grows a tile that measured taller than the guess', () => {
@@ -75,7 +98,7 @@ describe('packWall', () => {
     expect(a.tiles[1].h).toBeLessThan(300)
   })
 
-  it('never overlaps, and leaves no gap in an everyday mix, on 4, 6 or 8 columns', () => {
+  it('never overlaps, never stretches text past 1.5x, and rarely leaves a hole bigger than a row, on 4, 6 or 8 columns', () => {
     let seed = 7
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
     const kinds = ['photo', 'photo', 'photo', 'photo', 'entry', 'entry', 'note', 'note', 'long', 'link']
@@ -94,12 +117,26 @@ describe('packWall', () => {
         const wall = packWall(items, { cols, width: cols === 4 ? 416 : cols * 110, ratios })
         expect(wallOverlaps(wall)).toBe(0)
         expect(wall.tiles.length).toBe(items.length)
+        for (const t of wall.tiles) if (TEXT.has(t.kind)) expect(t.h).toBeLessThanOrEqual(Math.round(t.need * 1.5) + 1)
+        for (const t of wall.tiles) expect(t.h).toBeGreaterThanOrEqual(t.need - 0.5)
         runs++
-        if (wallGaps(wall, cols) > 1) gapped++
+        if (wallHoles(wall, cols, wall.colW) > 0) gapped++
       }
     }
-    // a gap is left only where closing it would mean cropping or stretching a
-    // photo; keep that rare
+    // a gap is left where closing it would mean cropping a photo or stretching
+    // text; small ones are fine, a hole taller than a row of tiles stays rare
+
     expect(gapped / runs).toBeLessThan(0.03)
+  })
+})
+
+describe('a note\'s field', () => {
+  it('is the one picked, or white, pink or blue by its id', async () => {
+    const { noteField, FIELDS } = await import('../../src/lib/scrollWall')
+    expect(noteField({ id: 'a', field: 'blue' })).toBe('blue')
+    expect(noteField({ id: 'a', field: 'green' })).toBe(noteField({ id: 'a' }))
+    const seen = new Set(Array.from({ length: 30 }, (_, i) => noteField({ id: `n${i}` })))
+    expect([...seen].every(f => FIELDS.includes(f))).toBe(true)
+    expect(seen.size).toBe(3)
   })
 })

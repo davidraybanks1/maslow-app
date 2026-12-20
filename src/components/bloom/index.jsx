@@ -2,6 +2,10 @@ import { NavLink, useLocation } from 'react-router-dom'
 import ImageWithOverlay from './ImageWithOverlay'
 import { BLOOM_TABS, bloomTabFor, lensGlyph } from '../../lib/bloom'
 import styles from './bloom.module.css'
+import { markedWords } from './markedWords'
+
+// a note's marks on a tile
+const MARKS = { underline: styles.markUnderline, marker: styles.markMarker, box: styles.markBox }
 
 /* The Bloom Scroll's shared pieces (design/bloom-scroll). Import this file by
    its full path (components/bloom/index.jsx): components/Bloom.jsx, the old
@@ -121,20 +125,26 @@ export function Ruled({ children, strong = false, onClick, className = '', ...re
               more" label and no shade on a photo; a photo keeps the words and
               marks the person put on it, a link its own line. label names the
               tile for a screen reader instead.
+     field, parts  a bare note is a text treatment: bold type on its field
+              ('white' | 'pink' | 'blue'), with the person's own marks when
+              its words come as parts
      className, style  the grid's own placement */
 export { default as ImageWithOverlay } from './ImageWithOverlay'
 
-export function Tile({ kind = 'entry', text, imageUrl, overlay, lens, meta, onToday, onToggleToday, onOpen, todayLabel, fit, narrow = false, edgeL = false, edgeR = false, dark = false, expanded, controls, bare = false, label, className = '', style }) {
+export function Tile({ kind = 'entry', text, imageUrl, overlay, lens, meta, onToday, onToggleToday, onOpen, todayLabel, fit, narrow = false, edgeL = false, edgeR = false, dark = false, expanded, controls, bare = false, label, field, parts, className = '', style }) {
   const word = lens || (kind === 'quote' ? 'quote' : kind === 'note' ? 'note to self' : kind === 'link' ? 'link' : '')
   const foot = narrow && meta
     ? [lensGlyph(lens), meta].filter(Boolean).join(' ') // one column: the glyph and the date
     : [lensGlyph(lens) ? `${lensGlyph(lens)} ${word}` : word, meta].filter(Boolean).join(' · ')
   const onImage = kind === 'photo' && imageUrl
   const long = fit === 'long'
+  const type = bare && kind === 'note' // a note as type on its own field
+  const fieldCls = type && { white: styles.fieldWhite, pink: styles.fieldPink, blue: styles.fieldBlue }[field]
   const cls = [
     styles.tile, onImage && styles.tilePhoto, kind === 'link' && styles.tileLink,
     fit === 'small' && styles.tileSmall, fit === 'row' && styles.tileRow, long && styles.tileLong, edgeL && styles.tileEdgeL, edgeR && styles.tileEdgeR,
-    dark && kind === 'quote' && styles.tileDark, bare && styles.tileBare, className,
+    dark && kind === 'quote' && styles.tileDark, bare && styles.tileBare,
+    type && styles.tileNote, type && String(text || '').trim().length <= 24 && styles.tileNoteShort, fieldCls, className,
   ].filter(Boolean).join(' ')
   const body = (
     <>
@@ -142,7 +152,9 @@ export function Tile({ kind = 'entry', text, imageUrl, overlay, lens, meta, onTo
       {onImage && <ImageWithOverlay src={imageUrl} overlay={overlay} fit="cover" className={styles.tileImg} />}
       {kind === 'link' && <span className={styles.tileArrow} aria-hidden="true">↗</span>}
       {long && !bare && <span className={styles.tileFoot}>{foot}</span>}
-      {(kind === 'entry' || kind === 'note') && text && <p className={styles.tileText}>{text}</p>}
+      {type && text
+        ? <p className={styles.tileText}>{parts?.length ? markedWords(parts, MARKS).words : text}</p>
+        : (kind === 'entry' || kind === 'note') && text && <p className={styles.tileText}>{text}</p>}
       {kind === 'quote' && text && <p className={`${styles.tileText} ${styles.tileQuote}`}>“{text}”</p>}
       {/* a link is named by the person's own line, after its lens glyph */}
       {long ? (

@@ -208,6 +208,33 @@ button.tileOpen { cursor: pointer; }
 .tileBare .tileLine { display: block; -webkit-line-clamp: unset; overflow-wrap: anywhere; }
 .tileLine { font: 600 15px/1.2 var(--bloom-font); letter-spacing: -.02em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
+/* a note on the wall: bold, tight type on white, pink or blue, like the
+   onboarding type cards, with the person's own marks and nothing else */
+.tileNote.fieldWhite { background: var(--bloom-field-white); }
+.tileNote.fieldPink { background: var(--bloom-field-pink); border-color: transparent; }
+.tileNote.fieldBlue { background: var(--bloom-field-blue); border-color: transparent; }
+.tileNote .tileOpen { justify-content: flex-start; padding: 14px; }
+.tileNote.tileEdgeL .tileOpen { padding-left: 28px; }
+.tileNote.tileEdgeR .tileOpen { padding-right: 28px; }
+.tileBare.tileNote .tileText {
+  margin: 0;
+  font: 800 24px/1.06 var(--bloom-font);
+  letter-spacing: -.045em;
+  word-spacing: .06em;
+  overflow-wrap: break-word;
+}
+.tileBare.tileNote.tileNoteShort .tileText { font-size: 26px; }
+.tileBare.tileNote.tileSmall .tileText { font-size: 20px; letter-spacing: -.04em; }
+.markUnderline, .markMarker, .markBox { -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.markUnderline {
+  text-decoration: underline;
+  text-decoration-color: var(--bloom-signal);
+  text-decoration-thickness: 3px;
+  text-underline-offset: 4px;
+}
+.markMarker { background: linear-gradient(transparent 40%, var(--bloom-signal) 40%); }
+.markBox { display: inline-block; line-height: 1; margin: .15em 0; padding: 0 .02em; outline: 2.5px solid var(--bloom-signal); outline-offset: 3px; }
+
 /* the person's own "today" tag */
 .dotBtn {
   position: absolute;

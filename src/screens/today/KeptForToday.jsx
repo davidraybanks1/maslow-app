@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { LENSES, shortDate } from '../../lib/bloom'
 import { keptForToday, tileKind, tileText } from '../../lib/todayBloom'
-import { packWall } from '../../lib/scrollWall'
+import { packWall, noteField } from '../../lib/scrollWall'
 import { useImageRatios } from '../../lib/imageRatio'
 import { Tile, Label } from '../../components/bloom/index.jsx'
 import KeptOpen from './KeptOpen'
@@ -31,7 +31,7 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
   const tagged = rows.filter(r => !onlyToday || r.on_today).length
   const total = tagged + deck.filter(c => (c.text || '').trim()).length
   const tile = (it, grid = {}) => it.type === 'note' ? (
-    <Tile key={it.id} kind="note" text={it.card.text} onOpen={onOpenNote} {...grid} />
+    <Tile key={it.id} kind="note" text={it.card.text} field={noteField(it.card)} parts={it.card.parts} onOpen={onOpenNote} {...grid} />
   ) : (
     <Tile
       key={it.id}

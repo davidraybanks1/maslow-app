@@ -1,6 +1,7 @@
 import { NEED_BY_ID } from './data'
 import { cardText } from './swipeDeck'
 import styles from './TextCard.module.css'
+import { markedWords } from '../../../components/bloom/markedWords'
 
 /* A note to self as a card in the onboarding deck (kind: 'text'): a small
    "note to self" label, the words in the headline face with their marks, and
@@ -14,26 +15,7 @@ export function lengthOf(card) {
 
 export default function TextCard({ card, thumb = false, quiet = false, className = '' }) {
   const field = ['white', 'pink', 'blue'].includes(card.field) ? card.field : 'white'
-  const words = []
-  const chips = []
-  // A space is never lost beside a marked phrase: the mark covers only the
-  // words, and the spaces around it are plain text, added where the manifest
-  // runs two parts together.
-  let prevEnd = ''
-  ;(card.parts || []).forEach((p, i) => {
-    if (p && typeof p === 'object' && p.chip) {
-      chips.push(<span key={i} className={`${styles.chip} ${p.chip === 'ink' ? styles.chipInk : styles.chipRed}`}>{String(p.t).trim()}</span>)
-      return
-    }
-    const raw = typeof p === 'string' ? p : String(p?.t ?? '')
-    const t = raw.trim()
-    if (!t) { if (raw) words.push(' '); prevEnd = raw ? ' ' : prevEnd; return }
-    if (words.length && !/\s$/.test(prevEnd) && !/^\s/.test(raw) && !/^[.,;:!?…’]/.test(t)) words.push(' ')
-    else if (/^\s/.test(raw) && words.length) words.push(' ')
-    words.push(typeof p === 'string' ? <span key={i}>{t}</span> : <span key={i} className={styles[p.mark] || ''}>{t}</span>)
-    if (/\s$/.test(raw)) words.push(' ')
-    prevEnd = raw
-  })
+  const { words, chips } = markedWords(card.parts, styles)
   return (
     <div className={`${styles.card} ${styles[field]} ${thumb ? styles.thumb : ''} ${className}`} role="img" aria-label={`note to self: ${cardText(card).toLowerCase()}`}>
       <span className={styles.label} aria-hidden="true" style={quiet ? { visibility: 'hidden' } : undefined}>note to self</span>
