@@ -6,12 +6,17 @@ import { scrollChanges, applyChanges } from '../../lib/scroll'
 import { updateScrollItem, deleteJournalEntry } from '../../lib/store'
 import OverlayEditor from '../../components/bloom/OverlayEditor'
 import { hasOverlay } from '../../lib/overlay'
+import { shownBg, storedBg, storedMarks, marksForTrimmed } from '../../lib/wordsStyle'
+import { noteField } from '../../lib/scrollWall'
 import { Chip, Label } from '../../components/bloom/index.jsx'
+import { BgRow } from '../../components/bloom/WordsStyle'
+import MarkWords from '../../components/bloom/MarkWords'
 import styles from './Scroll.module.css'
 
 /* Editing one captured thing: its words (a link's own line, a quote's
    source), the words and marks on a photo, its lens, its need, the "today"
-   tag, and delete (asked twice). The one editor: the scroll's sheet
+   tag, and delete (asked twice). Words (an entry or a quote) also take a
+   background and the person's marks ("mark words", its own screen). The one editor: the scroll's sheet
    (ScrollDetail) and a card opened in place on Today both use it. Save writes
    the changes in one go and announces the new row (maslow:entry-updated);
    delete announces maslow:entry-deleted. The photo itself is never changed.
@@ -31,6 +36,11 @@ export function useScrollEdit(row, { bloom, onSaved, onDeleted, onClose }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  // words: their background (a palette key, as shown) and marks
+  const words = kind === 'entry' || kind === 'quote'
+  const [bgKey, setBgKey] = useState(() => shownBg(kind, row.tile_bg))
+  const [marks, setMarks] = useState(() => row.marks || [])
+  const [marking, setMarking] = useState(false)
 
   // a photo or a link can stand without words; anything else needs them
   const blank = !text.trim() && kind !== 'photo' && kind !== 'link' && !row.quoted_text
@@ -42,8 +52,9 @@ export function useScrollEdit(row, { bloom, onSaved, onDeleted, onClose }) {
       needId,
       ...(kind === 'link' || kind === 'quote' ? { linkTitle } : {}),
       ...(bloom ? { onToday, overlay } : {}),
+      ...(bloom && words ? { tileBg: storedBg(kind, bgKey), marks } : {}),
     })
-    if (!bloom) { delete changes.lens; delete changes.linkTitle }
+    if (!bloom) { delete changes.lens; delete changes.linkTitle; delete changes.tileBg; delete changes.marks }
     if (!Object.keys(changes).length) { onClose(); return }
     setBusy(true); setError(null)
     const { error: e } = await updateScrollItem(row.id, changes)
@@ -68,6 +79,7 @@ export function useScrollEdit(row, { bloom, onSaved, onDeleted, onClose }) {
     row, kind, bloom, onClose,
     text, setText, linkTitle, setLinkTitle, lens, setLens, needId, setNeedId, onToday, setOnToday,
     overlay, setOverlay, showOriginal, setShowOriginal, editing, setEditing,
+    words, bgKey, setBgKey, marks, setMarks, marking, setMarking,
     busy, error, confirmDelete, blank, save, remove,
   }
 }
@@ -110,6 +122,7 @@ export function ScrollEditForm({ edit, canvas, idPrefix = 'detail' }) {
           <textarea className={styles.textarea} value={edit.text} rows={kind === 'photo' ? 2 : 5} maxLength={20000} onChange={e => edit.setText(e.target.value)} />
         </label>
       )}
+      {bloom && edit.words && <WordsStyleFields edit={edit} idPrefix={idPrefix} />}
       {kind === 'quote' && (
         <label className={styles.field}>
           <Label faint as="span">source · optional</Label>
@@ -167,31 +180,55 @@ export function ScrollEditForm({ edit, canvas, idPrefix = 'detail' }) {
   )
 }
 
-// A note to self's text, edited in place (notes are text alone). onSave(text)
-// -> Promise<{ error }>.
-export function useNoteEdit(card, { onSave, onClose }) {
+// A words row's background and "mark words" (the marks open on their own
+// screen, over the editor), below its text field.
+function WordsStyleFields({ edit, idPrefix }) {
+  return (
+    <div className={styles.field}>
+      <Label faint as="span" id={`${idPrefix}-bg`}>background</Label>
+      <BgRow value={edit.bgKey} onChange={edit.setBgKey} label="background" />
+      <button type="button" className={styles.markWords} onClick={() => edit.setMarking(true)} disabled={!edit.text.trim()}>mark words</button>
+      {edit.marking && <MarkWords text={edit.text} marks={edit.marks} bg={edit.bgKey} onDone={m => { edit.setMarks(m); edit.setMarking(false) }} />}
+    </div>
+  )
+}
+
+// A note to self, edited in place: its words, its background and its marks.
+// field: the field it shows now. onSave({ text, tileBg?, marks? }) ->
+// Promise<{ error }>; tileBg and marks only when they changed.
+export function useNoteEdit(card, { onSave, onClose, field }) {
+  const shown = field || noteField(card)
   const [text, setText] = useState(card.text || '')
+  const [bgKey, setBgKey] = useState(shown)
+  const [marks, setMarks] = useState(() => card.marks || [])
+  const [marking, setMarking] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   async function save() {
     if (busy || !text.trim()) return
-    if (text.trim() === (card.text || '').trim()) { onClose(); return }
+    const t = text.trim()
+    const tileBg = bgKey !== (card.tile_bg || shown) ? bgKey : undefined
+    const next = storedMarks(t, marksForTrimmed(text, marks))
+    const prev = card.marks?.length ? card.marks : null
+    const marksChange = JSON.stringify(next) !== JSON.stringify(prev) ? next : undefined
+    if (t === (card.text || '').trim() && tileBg === undefined && marksChange === undefined) { onClose(); return }
     setBusy(true); setError(null)
-    const { error: e } = await onSave(text.trim())
+    const { error: e } = await onSave({ text: t, tileBg, marks: marksChange })
     setBusy(false)
     if (e) { setError('couldn’t save that. try again.'); return }
     onClose()
   }
-  return { text, setText, busy, error, save, onClose }
+  return { text, setText, bgKey, setBgKey, marks, setMarks, marking, setMarking, busy, error, save, onClose }
 }
 
-export function NoteEditForm({ edit }) {
+export function NoteEditForm({ edit, idPrefix = 'note' }) {
   return (
     <>
       <label className={styles.field}>
         <Label faint as="span">your note</Label>
         <textarea className={styles.textarea} value={edit.text} rows={4} maxLength={2000} onChange={e => edit.setText(e.target.value)} />
       </label>
+      <WordsStyleFields edit={edit} idPrefix={idPrefix} />
       {edit.error && <p className={styles.error} role="alert">{edit.error}</p>}
       <div className={styles.sheetFoot}>
         <span />

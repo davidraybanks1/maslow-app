@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { LENSES, shortDate } from '../../lib/bloom'
-import { keptForToday, tileKind, tileText } from '../../lib/todayBloom'
+import { keptForToday, tileKind, tileText, tileMarks } from '../../lib/todayBloom'
 import { packWall, noteField, TYPE } from '../../lib/scrollWall'
 import { useImageRatios } from '../../lib/imageRatio'
 import { Tile, Label } from '../../components/bloom/index.jsx'
@@ -35,12 +35,13 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
   const tagged = rows.filter(r => !onlyToday || r.on_today).length
   const total = tagged + deck.filter(c => (c.text || '').trim()).length
   const tile = (it, grid = {}) => it.type === 'note' ? (
-    <Tile key={it.id} kind="note" text={it.card.text} field={noteField(it.card)} parts={it.card.parts} onOpen={onOpenNote} {...grid} />
+    <Tile key={it.id} kind="note" text={it.card.text} field={noteField(it.card)} parts={it.card.parts} marks={it.card.marks || undefined} onOpen={onOpenNote} {...grid} />
   ) : (
     <Tile
       key={it.id}
       kind={tileKind(it.row)}
       bg={it.row.tile_bg || undefined}
+      marks={tileMarks(it.row)}
       text={tileText(it.row)}
       imageUrl={it.row.image_url || undefined}
       overlay={it.row.overlay || undefined}

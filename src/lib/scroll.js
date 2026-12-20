@@ -1,4 +1,5 @@
 import { cleanOverlay } from './overlay'
+import { storedMarks } from './wordsStyle'
 
 // The Scroll (Bloom Scroll, phase 2): everything the person captured, a month
 // at a time, grouped by day. Pure, so it can be tested.
@@ -79,6 +80,14 @@ export function scrollChanges(row, draft) {
   if (draft.lens !== undefined && (draft.lens || null) !== (row.lens || null)) out.lens = draft.lens || null
   if (draft.needId !== undefined && (draft.needId || null) !== (row.need_id || null)) out.needId = draft.needId || null
   if (draft.onToday !== undefined && !!draft.onToday !== !!row.on_today) out.onToday = !!draft.onToday
+  // the words' own style: a background (null: the tile's own), and marks on
+  // the words as edited (those that no longer fit them are dropped)
+  if (draft.tileBg !== undefined && (draft.tileBg || null) !== (row.tile_bg || null)) out.tileBg = draft.tileBg || null
+  if (draft.marks !== undefined) {
+    const next = storedMarks(draft.text ?? row.entry ?? '', draft.marks)
+    const prev = row.marks?.length ? row.marks : null
+    if (JSON.stringify(next) !== JSON.stringify(prev)) out.marks = next
+  }
   return out
 }
 
@@ -92,5 +101,7 @@ export function applyChanges(row, c) {
     ...(c.needId !== undefined ? { need_id: c.needId } : {}),
     ...(c.onToday !== undefined ? { on_today: c.onToday } : {}),
     ...(c.overlay !== undefined ? { overlay: c.overlay } : {}),
+    ...(c.tileBg !== undefined ? { tile_bg: c.tileBg } : {}),
+    ...(c.marks !== undefined ? { marks: c.marks } : {}),
   }
 }

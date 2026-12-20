@@ -4,11 +4,22 @@ import ImageWithOverlay from './ImageWithOverlay'
 import { BLOOM_TABS, bloomTabFor, lensGlyph } from '../../lib/bloom'
 import styles from './bloom.module.css'
 import { markedWords } from './markedWords'
+import { markSegments } from '../../lib/wordsStyle'
 
 // a note's marks on a tile
 const MARKS = { underline: styles.markUnderline, marker: styles.markMarker, box: styles.markBox }
-// a note's words with its marks (or plain), for a tile or a note opened in place
-export function noteWords(text, parts) {
+// words with the person's marks (lib/wordsStyle: [{ s, e, k, t }]), or
+// plain; a mark whose words were edited since is skipped
+export function markedText(text, marks) {
+  if (!marks?.length) return text
+  const segs = markSegments(text, marks)
+  if (!segs.some(p => p.k)) return text
+  return segs.map((p, i) => (p.k ? <span key={i} className={MARKS[p.k]} data-mark={p.k}>{p.t}</span> : p.t))
+}
+// a note's words with its marks (or plain), for a tile or a note opened in
+// place: its own marks, or the parts an onboarding card came with
+export function noteWords(text, parts, marks) {
+  if (marks?.length) return markedText(text, marks)
   return parts?.length ? markedWords(parts, MARKS).words : text
 }
 // a note's field class, and a words tile's chosen background (lib/wordsStyle)
@@ -171,6 +182,8 @@ export function Ruled({ children, strong = false, onClick, className = '', ...re
      field, parts  a bare note is a text treatment: bold type on its field
               (a palette key: lib/wordsStyle), with the person's own marks
               when its words come as parts
+     marks    the person's marks on the words ([{ s, e, k, t }], offsets
+              into text; lib/wordsStyle)
      bg       an entry's or quote's chosen background (a palette key; white
               words on green and ink). undefined: the tile as it always was
      fitType  [least, most] px: the words take the largest size that fits
@@ -180,9 +193,9 @@ export function Ruled({ children, strong = false, onClick, className = '', ...re
      className, style  the grid's own placement */
 export { default as ImageWithOverlay } from './ImageWithOverlay'
 
-export function Tile({ kind = 'entry', bg, text, imageUrl, overlay, lens, meta, onToday, onToggleToday, onOpen, todayLabel, fit, narrow = false, edgeL = false, edgeR = false, dark = false, expanded, controls, bare = false, label, field, parts, whole = false, fitType, onCut, cut = false, className = '', style }) {
+export function Tile({ kind = 'entry', bg, marks, text, imageUrl, overlay, lens, meta, onToday, onToggleToday, onOpen, todayLabel, fit, narrow = false, edgeL = false, edgeR = false, dark = false, expanded, controls, bare = false, label, field, parts, whole = false, fitType, onCut, cut = false, className = '', style }) {
   const textRef = useRef(null)
-  useFitText(textRef, fitType, onCut, [text, parts])
+  useFitText(textRef, fitType, onCut, [text, parts, marks?.length ? JSON.stringify(marks) : null])
   const word = lens || (kind === 'quote' ? 'quote' : kind === 'note' ? 'note to self' : kind === 'link' ? 'link' : '')
   const foot = narrow && meta
     ? [lensGlyph(lens), meta].filter(Boolean).join(' ') // one column: the glyph and the date
@@ -206,9 +219,9 @@ export function Tile({ kind = 'entry', bg, text, imageUrl, overlay, lens, meta, 
       {kind === 'link' && <span className={styles.tileArrow} aria-hidden="true">↗</span>}
       {long && !bare && <span className={styles.tileFoot}>{foot}</span>}
       {type && text
-        ? <p ref={textRef} className={styles.tileText}>{noteWords(text, parts)}</p>
-        : (kind === 'entry' || kind === 'note') && text && <p ref={long ? undefined : textRef} className={styles.tileText}>{text}</p>}
-      {kind === 'quote' && text && <p ref={textRef} className={`${styles.tileText} ${styles.tileQuote}`}>“{text}”</p>}
+        ? <p ref={textRef} className={styles.tileText}>{noteWords(text, parts, marks)}</p>
+        : (kind === 'entry' || kind === 'note') && text && <p ref={long ? undefined : textRef} className={styles.tileText}>{markedText(text, marks)}</p>}
+      {kind === 'quote' && text && <p ref={textRef} className={`${styles.tileText} ${styles.tileQuote}`}>“{markedText(text, marks)}”</p>}
       {cut && !long && <span className={styles.tileFade} aria-hidden="true" />}
       {/* a link is named by the person's own line, after its lens glyph */}
       {long ? (whole ? null : (

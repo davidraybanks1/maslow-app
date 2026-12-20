@@ -129,6 +129,7 @@
   font: 500 15px/1 var(--bloom-font);
   cursor: pointer;
 }
+.markBtn:disabled { opacity: .35; cursor: default; }
 
 .error { margin: 0; font: 400 var(--bloom-label)/1.4 var(--bloom-mono); }
 .keep {

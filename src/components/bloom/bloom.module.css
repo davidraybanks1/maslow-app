@@ -266,7 +266,7 @@ button.tileOpen { cursor: pointer; }
   text-underline-offset: 4px;
 }
 .markMarker { background: linear-gradient(transparent 40%, var(--bloom-signal) 40%); }
-.markBox { display: inline-block; line-height: 1; margin: .15em 0; padding: 0 .02em; outline: 2.5px solid var(--bloom-signal); outline-offset: 3px; }
+.markBox { display: inline-block; line-height: 1; margin: .15em .14em; padding: 0 .02em; outline: 2.5px solid var(--bloom-signal); outline-offset: 3px; }
 
 /* the person's own "today" tag */
 .dotBtn {

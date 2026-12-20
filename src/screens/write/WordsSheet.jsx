@@ -4,8 +4,9 @@ import { currentSlot } from '../../lib/slots'
 import { normalizeBand } from '../../lib/frequency'
 import { todayKey, addCapture } from '../../lib/store'
 import { capturePayload, canSave } from '../../lib/capture'
-import { lastBg, rememberBg } from '../../lib/wordsStyle'
+import { lastBg, rememberBg, marksForTrimmed } from '../../lib/wordsStyle'
 import { BgRow, WordsPreview } from '../../components/bloom/WordsStyle'
+import MarkWords from '../../components/bloom/MarkWords'
 import { Label } from '../../components/bloom/index.jsx'
 import CaptureTags from './CaptureTags'
 import styles from './WordsSheet.module.css'
@@ -27,8 +28,8 @@ function writeDraft(d) {
 
 /* Words (from "add to your scroll"): one field, the person's own words or
    someone else's ("someone else's" makes it a quote, with where it's from),
-   a live preview of the tile it will be on the wall, its background, then
-   the tags and "keep it". Length decides the tile, as on the wall: a short
+   a live preview of the tile it will be on the wall, its background, its
+   marks ("mark words", its own screen), then the tags and "keep it". Length decides the tile, as on the wall: a short
    line is set as type, a long one is an entry with "read more". The draft is
    kept on this device as it is typed; closing never loses it.
    A full sheet on a phone, a centred panel on a desktop.
@@ -38,6 +39,8 @@ export default function WordsSheet({ state, preset = null, onClose, desk = false
   const [bg, setBg] = useState(() => (readDraft().quote ? 'ink' : lastBg() || 'white'))
   const [bgChosen, setBgChosen] = useState(false) // picked here: a quote no longer turns it ink
   const [tags, setTags] = useState({ onToday: preset ? !!preset.onToday : true, lens: null, needId: preset?.needId || null })
+  const [marks, setMarks] = useState([]) // on the words as typed
+  const [marking, setMarking] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
   const textRef = useRef(null)
@@ -63,7 +66,7 @@ export default function WordsSheet({ state, preset = null, onClose, desk = false
   const moodBand = slotMood ? normalizeBand(slotMood.mood) : null
   const moodFeeling = slotMood?.feeling || null
 
-  const capture = { kind, text: draft.text, source: draft.source, tileBg: bg, ...tags }
+  const capture = { kind, text: draft.text, source: draft.source, tileBg: bg, marks, ...tags }
   const ready = canSave(capture)
 
   async function keep() {
@@ -80,7 +83,7 @@ export default function WordsSheet({ state, preset = null, onClose, desk = false
 
   function onKeyDown(e) {
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); keep() }
-    else if (e.key === 'Escape') { e.preventDefault(); onClose?.() }
+    else if (e.key === 'Escape' && !marking) { e.preventDefault(); onClose?.() }
   }
 
   return (
@@ -117,7 +120,7 @@ export default function WordsSheet({ state, preset = null, onClose, desk = false
         <div className={styles.block}>
           <Label faint as="div">how it will sit on the wall</Label>
           <div className={styles.previewBox}>
-            <WordsPreview text={draft.text} quote={draft.quote} bg={bg} />
+            <WordsPreview text={draft.text} quote={draft.quote} bg={bg} marks={marksForTrimmed(draft.text, marks)} />
           </div>
         </div>
 
@@ -125,12 +128,14 @@ export default function WordsSheet({ state, preset = null, onClose, desk = false
           <Label faint as="div" id="words-bg">background</Label>
           <BgRow value={bg} onChange={pickBg} label="background" />
         </div>
+        <button type="button" className={styles.markBtn} onClick={() => setMarking(true)} disabled={!draft.text.trim()}>mark words</button>
 
         <CaptureTags onToday={tags.onToday} lens={tags.lens} needId={tags.needId} needs={needs} set={p => setTags(t => ({ ...t, ...p }))} />
 
         {error && <p className={styles.error} role="alert">{error}</p>}
         <button type="button" className={styles.keep} onClick={keep} disabled={!ready || saving}>{saving ? 'keeping…' : 'keep it'}</button>
       </div>
+      {marking && <MarkWords text={draft.text} marks={marks} bg={bg} onDone={m => { setMarks(m); setMarking(false) }} />}
     </div>
   )
 }

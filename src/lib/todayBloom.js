@@ -1,3 +1,4 @@
+import { marksForTrimmed } from './wordsStyle'
 // Today (Bloom Scroll): the pure parts, kept apart from the screen so they can
 // be tested. Nothing here reads or writes the database.
 import { allNeeds, MODE_ORDER } from './constants'
@@ -52,6 +53,15 @@ export function tileText(row) {
   if (kind === 'link') return row.link_title || row.link_url || ''
   if (kind === 'quote') return (row.entry || '').trim() || row.quoted_text || ''
   return (row.entry || '').trim()
+}
+
+// The person's marks on a words tile's text (tileText): entries and quotes
+// only, moved onto the words as shown (trimmed); undefined when none fit.
+export function tileMarks(row) {
+  const kind = tileKind(row)
+  if ((kind !== 'entry' && kind !== 'quote') || !row.marks?.length || !(row.entry || '').trim()) return undefined
+  const m = marksForTrimmed(row.entry, row.marks)
+  return m.length ? m : undefined
 }
 
 // "Kept for today": the journal rows the person tagged today (newest first),

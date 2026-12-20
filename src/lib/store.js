@@ -1085,8 +1085,8 @@ export async function updateJournalEntryTags(id, { needId, customLabel, moodBand
 const KEPT_COLS = 'id, date_key, entry, slot, need_id, image_url, quoted_text, quoted_date, created_at, mood_band, mood_feeling, shape, kind, lens, on_today, link_url, link_title, overlay'
 // The words' own style (migration 20261220000001): asked for first; until the
 // migration has been run, the same rows without it.
-const STYLE_COLS = 'tile_bg'
-const STYLE_NAMES = ['tile_bg']
+const STYLE_COLS = 'tile_bg, marks'
+const STYLE_NAMES = ['tile_bg', 'marks']
 
 export async function loadKeptForToday(userId) {
   if (!userId) return []
@@ -1137,10 +1137,11 @@ export async function loadScroll(userId) {
 // One captured thing, edited from the scroll: its words (or a link's own
 // line), lens, need and "today" dot, in one write. undefined leaves a field
 // alone; null clears it.
-// tileBg (and, from 13c, marks): the words' own style, written only when given.
-export async function updateScrollItem(id, { text, linkTitle, lens, needId, onToday, overlay, tileBg }) {
+// tileBg and marks: the words' own style, written only when given.
+export async function updateScrollItem(id, { text, linkTitle, lens, needId, onToday, overlay, tileBg, marks }) {
   const updates = {}
   if (tileBg !== undefined)    updates.tile_bg    = tileBg
+  if (marks !== undefined)     updates.marks      = marks
   if (overlay !== undefined)   updates.overlay    = overlay // text and marks only; image_url is never written
   if (text !== undefined)      updates.entry      = text
   if (linkTitle !== undefined) updates.link_title = linkTitle
@@ -1432,14 +1433,14 @@ async function appendNoteHistory(userId, text) {
   if (error) logSupabaseError('appendNoteHistory', error)
 }
 
-// tileBg (and, from 13c, marks): the note's own style, written only when given.
-export async function updateNoteDeckCard(id, { text, imageUrl, userId, previousText, tileBg }) {
+// tileBg and marks: the note's own style, written only when given.
+export async function updateNoteDeckCard(id, { text, imageUrl, userId, previousText, tileBg, marks }) {
   if (userId && previousText?.trim() && previousText.trim() !== text?.trim()) {
     await appendNoteHistory(userId, previousText)
   }
   const { data, error } = await supabase
     .from('note_deck')
-    .update({ text, image_url: imageUrl || null, ...(tileBg !== undefined ? { tile_bg: tileBg } : {}) })
+    .update({ text, image_url: imageUrl || null, ...(tileBg !== undefined ? { tile_bg: tileBg } : {}), ...(marks !== undefined ? { marks } : {}) })
     .eq('id', id)
     .select()
     .single()

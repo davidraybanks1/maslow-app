@@ -213,3 +213,17 @@
   cursor: pointer;
 }
 .deleteSure { opacity: 1; text-decoration: underline; text-underline-offset: 3px; }
+/* "mark words", under a words row's background */
+.markWords {
+  align-self: flex-start;
+  min-height: 44px;
+  margin-top: 6px;
+  padding: 0 14px;
+  border: 1.5px solid var(--bloom-ink);
+  border-radius: 0;
+  background: #FFFFFF;
+  color: var(--bloom-ink);
+  font: 500 15px/1 var(--bloom-font);
+  cursor: pointer;
+}
+.markWords:disabled { opacity: .35; cursor: default; }

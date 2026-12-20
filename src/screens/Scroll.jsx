@@ -2,7 +2,7 @@ import { cloneElement, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { needName } from '../lib/constants'
 import { LENSES } from '../lib/bloom'
-import { tileKind, tileText, withOnToday } from '../lib/todayBloom'
+import { tileKind, tileText, tileMarks, withOnToday } from '../lib/todayBloom'
 import { monthsOf, monthName, scrollDays, needsIn, dayLabel } from '../lib/scroll'
 import { formatClock } from '../lib/formatTime'
 import { loadScroll, setJournalOnToday } from '../lib/store'
@@ -131,6 +131,7 @@ export default function Scroll({ state, profileMenu, profileMenuRef }) {
                   key={r.id}
                   kind={kind}
                   bg={r.tile_bg || undefined}
+                  marks={tileMarks(r)}
                   text={tileText(r)}
                   imageUrl={r.image_url || undefined}
                   overlay={r.overlay || undefined}

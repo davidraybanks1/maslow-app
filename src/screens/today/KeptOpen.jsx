@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { LENSES, lensGlyph, shortDate } from '../../lib/bloom'
 import { formatClock } from '../../lib/formatTime'
-import { tileKind } from '../../lib/todayBloom'
+import { tileKind, tileMarks } from '../../lib/todayBloom'
 import { loadRewriteFor, updateScrollItem, updateNoteDeckCard } from '../../lib/store'
 import { overlayText } from '../../lib/overlay'
 import { knownRatio } from '../../lib/imageRatio'
 import { isBg, onDark } from '../../lib/wordsStyle'
 import ImageWithOverlay from '../../components/bloom/ImageWithOverlay'
-import { Chip, Label, noteWords } from '../../components/bloom/index.jsx'
+import { Chip, Label, noteWords, markedText } from '../../components/bloom/index.jsx'
 import { useScrollEdit, ScrollEditForm, PictureActions, useNoteEdit, NoteEditForm } from '../scroll/ScrollEditForm'
 import styles from './TodayBloom.module.css'
 
@@ -120,14 +120,14 @@ export default function KeptOpen({ row, id, userId, canvas, onToggle, onImage, o
           )}
           {kind === 'quote' ? (
             <>
-              {onBg(<p className={styles.openText}>{text || row.quoted_text}</p>)}
+              {onBg(<p className={styles.openText}>{text ? markedText(text, tileMarks(row)) : row.quoted_text}</p>)}
               {text && row.quoted_text && row.quoted_text !== text && <blockquote className={styles.openQuote}>{row.quoted_text}</blockquote>}
               {row.link_title && <Label faint as="p">{row.link_title}</Label>}
             </>
           ) : (
             <>
               {kind === 'entry' && row.quoted_text && <blockquote className={styles.openQuote}>{row.quoted_text}</blockquote>}
-              {text && onBg(<p className={styles.openText}>{text}</p>)}
+              {text && onBg(<p className={styles.openText}>{markedText(text, tileMarks(row))}</p>)}
             </>
           )}
           {line && (
@@ -168,7 +168,7 @@ function KeptEdit({ row, canvas, onDone }) {
   const box = useRef(null)
   useEffect(() => { box.current?.querySelector('textarea, input')?.focus({ preventScroll: true }) }, [])
   function onKeyDown(e) {
-    if (e.key === 'Escape') { if (edit.editing) return; e.stopPropagation(); onDone() }
+    if (e.key === 'Escape') { if (edit.editing || edit.marking) return; e.stopPropagation(); onDone() }
     else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); edit.save() }
   }
   return (
@@ -187,8 +187,8 @@ function KeptEdit({ row, canvas, onDone }) {
 }
 
 /* A note to self opened in place: the whole note in large type on its own
-   field, and "fold ↑". "edit" turns its words into a field (a note is text
-   alone: no colour or marks here). A note has no date or lens.
+   field, with its marks, and "fold ↑". "edit" turns its words into a field,
+   with its background and "mark words". A note has no date or lens.
      field   'white' | 'pink' | 'blue', as on its tile
      onSaved (card) => void, the note as saved */
 export function NoteOpen({ card, field, id, userId, onSaved, onFold }) {
@@ -217,18 +217,25 @@ export function NoteOpen({ card, field, id, userId, onSaved, onFold }) {
         </span>
       </div>
       {editing
-        ? <NoteEdit card={card} userId={userId} onSaved={onSaved} onDone={() => setEditing(false)} />
-        : <p className={styles.noteOpenText}>{noteWords(card.text || '', card.parts)}</p>}
+        ? <NoteEdit card={card} field={field} userId={userId} onSaved={onSaved} onDone={() => setEditing(false)} />
+        : <p className={styles.noteOpenText}>{noteWords(card.text || '', card.parts, card.marks)}</p>}
     </div>
   )
 }
 
-function NoteEdit({ card, userId, onSaved, onDone }) {
+function NoteEdit({ card, field, userId, onSaved, onDone }) {
   const edit = useNoteEdit(card, {
+    field,
     onClose: onDone,
-    onSave: async text => {
-      const { data, error } = await updateNoteDeckCard(card.id, { text, imageUrl: card.image_url, userId, previousText: card.text })
-      if (!error) onSaved?.({ ...card, ...(data || {}), text, parts: undefined })
+    onSave: async ({ text, tileBg, marks }) => {
+      const { data, error } = await updateNoteDeckCard(card.id, { text, imageUrl: card.image_url, userId, previousText: card.text, tileBg, marks })
+      if (!error) {
+        onSaved?.({
+          ...card, ...(data || {}), text, parts: undefined,
+          ...(tileBg !== undefined ? { tile_bg: tileBg } : {}),
+          ...(marks !== undefined ? { marks } : {}),
+        })
+      }
       return { error }
     },
   })
@@ -236,7 +243,7 @@ function NoteEdit({ card, userId, onSaved, onDone }) {
   useEffect(() => { box.current?.querySelector('textarea')?.focus({ preventScroll: true }) }, [])
   return (
     <div ref={box} className={styles.openEdit} onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); edit.save() } }}>
-      <NoteEditForm edit={edit} />
+      <NoteEditForm edit={edit} idPrefix={`note-${card.id}`} />
     </div>
   )
 }
