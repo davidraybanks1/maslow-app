@@ -208,21 +208,51 @@ button.practiceText { cursor: pointer; }
   border-left: var(--bloom-rule-grid);
 }
 .keptEnd { margin: 12px 0 0; text-align: center; text-transform: none; }
-/* the scroll grid (phone): four columns 13px wider than the screen on each
-   side, so the tiles run off both edges (98px columns at 390px); clipped at
-   the screen so the page never scrolls sideways */
+/* the scroll wall (phone): 13px wider than the screen on each side, so the
+   tiles run off both edges (98px columns at 390px); clipped at the screen so
+   the page never scrolls sideways. Tiles are placed by packWall. */
 .bleed { margin: 0 -22px; overflow-x: clip; }
-.scrollGrid {
-  display: grid;
-  grid-auto-rows: 104px;
-  grid-auto-flow: dense;
-  gap: 8px;
-  margin-left: -13px;
-  width: calc(100% + 26px);
+.wall { position: relative; margin-left: -13px; width: calc(100% + 26px); }
+.wall .wallTile { position: absolute; }
+.scrollTile { border: var(--bloom-rule-grid); }
+/* desktop: the wall runs to the window's right edge and 13px past it (the
+   main column's right padding is 52px) */
+.bleedDesk { margin-right: -52px; overflow-x: clip; }
+.wall.wallDesk { margin-left: 0; width: calc(100% + 13px); }
+.openWrapDesk { margin: 8px 0 18px; }
+
+/* a long entry opened in place: full width, an ink edge and an offset ink
+   shadow; the wall carries on below it */
+.openWrap { margin: 8px -8px 14px; }
+.open {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 16px 14px;
+  border: 2px solid var(--bloom-ink);
+  border-radius: var(--bloom-radius);
+  background: var(--bloom-field-white);
+  box-shadow: 6px 6px 0 var(--bloom-ink);
 }
-.scrollGrid .scrollTile { border: var(--bloom-rule-grid); }
-/* no photo for the top-right corner: room under the hanging + tag instead */
-.scrollPad { padding-top: 28px; }
+.openHead { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.fold {
+  min-height: 44px;
+  margin: -12px -8px -12px 0;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  font: 500 var(--bloom-label)/1 var(--bloom-mono);
+  letter-spacing: var(--bloom-track-label);
+  text-transform: uppercase;
+  color: var(--bloom-ink);
+  cursor: pointer;
+}
+.openText { margin: 0; font: 500 16.5px/1.4 var(--bloom-font); letter-spacing: -.015em; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* the person's own line, from a rewrite that pinned this */
+.mine { padding: 12px 14px; background: #F2AE1A; color: var(--bloom-ink); }
+.mineLine { margin: 5px 0 0; font: 800 25px/.98 var(--bloom-font); letter-spacing: -.05em; }
+.openChips { display: flex; flex-wrap: wrap; gap: 6px; }
+.openDot { color: var(--bloom-signal); }
 
 /* ── desktop ── */
 .deskHeadline { margin-top: 56px; }

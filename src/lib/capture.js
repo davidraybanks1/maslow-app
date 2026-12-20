@@ -51,6 +51,8 @@ export function capturePayload(draft, { moodBand = null, moodFeeling = null } = 
   if (kind === 'photo' || kind === 'screenshot') {
     row.kind = kind
     row.image_url = draft.imageUrl
+    // its own size, so the scroll keeps its proportions (none: measured later)
+    if (pixels(draft.imageW) && pixels(draft.imageH)) { row.image_w = draft.imageW; row.image_h = draft.imageH }
     // text and marks on it, as data only (the picture itself is untouched)
     const overlay = cleanOverlay(draft.overlay)
     if (overlay) row.overlay = overlay
@@ -75,9 +77,12 @@ export function capturePayload(draft, { moodBand = null, moodFeeling = null } = 
   return row
 }
 
+// A picture's side in pixels: a whole number above 0.
+const pixels = n => Number.isInteger(n) && n > 0 && n < 100000
+
 // A draft with nothing in it.
 export function emptyDraft() {
-  return { kind: 'entry', text: '', lens: null, needId: null, onToday: false, imageUrl: null, linkUrl: '', linkTitle: '', source: '', overlay: null }
+  return { kind: 'entry', text: '', lens: null, needId: null, onToday: false, imageUrl: null, imageW: null, imageH: null, linkUrl: '', linkTitle: '', source: '', overlay: null }
 }
 
 // Read back a saved draft, keeping only what a draft may hold.
@@ -91,6 +96,8 @@ export function restoreDraft(raw) {
     needId: typeof raw.needId === 'string' ? raw.needId : null,
     onToday: !!raw.onToday,
     imageUrl: typeof raw.imageUrl === 'string' ? raw.imageUrl : null,
+    imageW: typeof raw.imageUrl === 'string' && pixels(raw.imageW) ? raw.imageW : null,
+    imageH: typeof raw.imageUrl === 'string' && pixels(raw.imageH) ? raw.imageH : null,
     linkUrl: typeof raw.linkUrl === 'string' ? raw.linkUrl : '',
     linkTitle: typeof raw.linkTitle === 'string' ? raw.linkTitle : '',
     source: typeof raw.source === 'string' ? raw.source : '',

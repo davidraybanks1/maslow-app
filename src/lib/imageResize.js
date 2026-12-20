@@ -51,3 +51,15 @@ export async function shrinkImage(file, { max = MAX_SIDE, quality = JPEG_QUALITY
     bitmap.close?.()
   }
 }
+
+// A picture's size in pixels ({ width, height }), or null when it can't be read.
+// Used to keep a photo's own proportions on Today's scroll.
+export async function imageSize(file) {
+  if (!file || typeof createImageBitmap !== 'function') return null
+  try {
+    const bitmap = await createImageBitmap(file)
+    const size = { width: bitmap.width, height: bitmap.height }
+    bitmap.close?.()
+    return size.width > 0 && size.height > 0 ? size : null
+  } catch { return null }
+}

@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { LENSES, shortDate } from '../../lib/bloom'
-import { keptForToday, tileKind, tileText, packScroll } from '../../lib/todayBloom'
+import { keptForToday, tileKind, tileText } from '../../lib/todayBloom'
+import { packWall } from '../../lib/scrollWall'
+import { useImageRatios } from '../../lib/imageRatio'
 import { Tile, Label } from '../../components/bloom/index.jsx'
 import KeptOpen from './KeptOpen'
 import { overlayText } from '../../lib/overlay'
@@ -14,10 +16,10 @@ import addStyles from './AddSheet.module.css'
 // For a need's focus: onlyToday false, a title ("kept for movement") and a
 // hint of its own; every row tagged with the need, its dot showing whether it
 // is also on Today.
-// scroll: Today's scroll grid (packScroll), tiles in different sizes that run
-// off the screen's edges: 4 columns on a phone (both edges); on a desktop 6 to
-// 8 by the room there is, running off the right edge only. Otherwise the plain
-// two-column grid.
+// scroll: Today's scroll wall (packWall): photos at their own proportions,
+// text as tall as its words, running off the screen's edges: 4 columns on a
+// phone (both edges); on a desktop 6 to 8 by the room there is, running off
+// the right edge only. Otherwise the plain two-column grid.
 // onAdd: the grid starts with the add square (always first, even with nothing
 // kept); onAdd(box) gets the square's box, so a phone can lift it above the dim.
 export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, onImage, onOpen, error, desk = false, onlyToday = true, title = 'kept for today', hint, empty, scroll = false, userId, onAdd, addOpen = false }) {
@@ -59,19 +61,23 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
     // focus back on the tile it opened from
     requestAnimationFrame(() => document.querySelector(`[aria-controls="${openDom({ id })}"]`)?.focus({ preventScroll: true }))
   }
-  const grid = (list, corner) => {
+  const ratios = useImageRatios(rows)
+  const [minH, setMinH] = useState({}) // id -> the height a text tile turned out to need
+  const wallWidth = useWallWidth(scroll, desk)
+  const grid = (list, key) => {
     if (!list.length) return null
-    const packed = packScroll(list, cols, { corner })
+    const wall = packWall(list, { cols, width: wallWidth.width, ratios, minH })
     return (
       <div className={desk ? styles.bleedDesk : styles.bleed}>
-        <div className={`${styles.scrollGrid} ${desk ? styles.scrollGridDesk : ''} ${packed.padTop ? styles.scrollPad : ''}`} style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
-          {packed.tiles.map(t => {
-            if (t.shape === 'add') return (
+        <div ref={key === 'before' ? wallWidth.ref : undefined} className={`${styles.wall} ${desk ? styles.wallDesk : ''}`} style={{ height: Math.ceil(wall.height) }} data-wall={key}>
+          {wall.tiles.map(t => {
+            const place = { left: t.left, top: t.top, width: t.width, height: t.h }
+            if (t.kind === 'add') return (
               <button
                 key="add"
                 type="button"
-                className={`${addStyles.addSq} ${t.edgeL && !desk ? addStyles.addSqEdge : ''}`}
-                style={{ gridColumn: `${t.col + 1} / span 1`, gridRow: `${t.row + 1} / span 1` }}
+                className={`${addStyles.addSq} ${styles.wallTile} ${t.edgeL && !desk ? addStyles.addSqEdge : ''}`}
+                style={place}
                 aria-label="add to your scroll"
                 aria-haspopup="dialog"
                 aria-expanded={addOpen}
@@ -81,33 +87,53 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
                 <span className={addStyles.addWord} aria-hidden="true">add</span>
               </button>
             )
-            const long = t.shape === 'long'
+            const long = t.kind === 'long'
             const own = t.item.type !== 'note' ? t.item.row : null
-            return tile(t.item, {
-              className: styles.scrollTile,
-              style: { gridColumn: `${t.col + 1} / span ${t.w}`, gridRow: `${t.row + 1} / span ${t.h}` },
-              fit: long ? 'long' : t.h > 1 ? undefined : t.w === 1 ? 'small' : 'row',
-              narrow: t.w === 1,
-              edgeL: t.edgeL && !desk, // a desktop grid runs off the right only
-              edgeR: t.edgeR,
-              dark: true,
-              // nothing on the face but the content; a photo is named for a
-              // screen reader by its own words, or as a photo and its date
-              bare: true,
-              label: own && tileKind(own) === 'photo'
-                ? [overlayText(own.overlay) || 'photo', shortDate(own.date_key || own.created_at)].filter(Boolean).join(', ')
-                : undefined,
-              // a long one opens here; anything else closes what is open and
-              // does what it always does
-              ...(long
-                ? { onOpen: () => setOpenId(t.item.id), expanded: false, controls: openDom(t.item) }
-                : openId ? { onOpen: wrapOpen(t.item, own) } : {}),
-            })
+            return (
+              <div key={t.item.id} className={styles.wallTile} style={place} data-wall-id={t.item.id} data-grows={long || t.kind === 'photo' ? undefined : ''}>
+                {tile(t.item, {
+                  className: styles.scrollTile,
+                  style: { width: '100%', height: '100%' },
+                  fit: long ? 'long' : t.w === 1 ? 'small' : undefined,
+                  narrow: t.w === 1,
+                  edgeL: t.edgeL && !desk, // a desktop wall runs off the right only
+                  edgeR: t.edgeR,
+                  dark: true,
+                  // nothing on the face but the content; a photo is named for a
+                  // screen reader by its own words, or as a photo and its date
+                  bare: true,
+                  label: own && tileKind(own) === 'photo'
+                    ? [overlayText(own.overlay) || 'photo', shortDate(own.date_key || own.created_at)].filter(Boolean).join(', ')
+                    : undefined,
+                  // a long one opens here; anything else closes what is open and
+                  // does what it always does
+                  ...(long
+                    ? { onOpen: () => setOpenId(t.item.id), expanded: false, controls: openDom(t.item) }
+                    : openId ? { onOpen: wrapOpen(t.item, own) } : {}),
+                })}
+              </div>
+            )
           })}
         </div>
       </div>
     )
   }
+  // after drawing: a text tile whose words need more room than the guess gets
+  // it (heights only grow, so this settles)
+  const sectionRef = deskCols.ref
+  useLayoutEffect(() => {
+    if (!scroll) return
+    const root = sectionRef.current
+    if (!root) return
+    const more = {}
+    for (const el of root.querySelectorAll('[data-wall-id][data-grows]')) {
+      const face = el.firstElementChild?.firstElementChild
+      if (!face) continue
+      const need = face.scrollHeight
+      if (need > el.clientHeight + 1 && need > (minH[el.dataset.wallId] || 0)) more[el.dataset.wallId] = Math.ceil(need)
+    }
+    if (Object.keys(more).length) setMinH(m => ({ ...m, ...more }))
+  })
   const wrapOpen = (it, own) => () => {
     setOpenId(null)
     if (it.type === 'note') onOpenNote?.()
@@ -141,13 +167,13 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
       {error && <p className={styles.keptError} role="alert">{error}</p>}
       {scroll && wall.length > 0 ? (
         <>
-          {grid(before, true)}
+          {grid(before, 'before')}
           {opened && (
             <div className={`${styles.openWrap} ${desk ? styles.openWrapDesk : ''}`}>
               <KeptOpen key={opened.id} row={opened.row} id={openDom(opened)} userId={userId} onToggle={onToggle} onFold={() => fold(opened.id)} />
             </div>
           )}
-          {grid(after, !before.length)}
+          {grid(after, 'after')}
           {items.length === 0 && (
             <p className={styles.quiet}>
               {lens === 'all' ? (empty || 'nothing kept for today yet.') : `nothing ${title} seen as ${lens}.`}
@@ -182,4 +208,21 @@ function useDeskCols(on) {
     return () => ro.disconnect()
   }, [on])
   return { ref, cols }
+}
+
+// The wall's width in px (it is wider than its column: it runs off the edges).
+function useWallWidth(on, desk) {
+  const ref = useRef(null)
+  const [width, setWidth] = useState(() => (typeof window !== 'undefined' && !desk ? window.innerWidth + 26 : 760))
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!on || !el) return
+    const fit = () => { if (el.clientWidth) setWidth(el.clientWidth) }
+    fit()
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(fit)
+    ro.observe(el)
+    return () => ro.disconnect()
+  })
+  return { ref, width }
 }

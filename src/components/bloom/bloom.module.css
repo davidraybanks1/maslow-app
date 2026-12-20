@@ -203,6 +203,9 @@ button.tileOpen { cursor: pointer; }
    and marks are the only layer on it) */
 .tileBare.tilePhoto .tileOpen::after { display: none; }
 .tileBare .tileArrow { margin-top: 2px; font-size: 24px; }
+/* on the wall a tile is as tall as its words: nothing is cut short */
+.tileBare:not(.tileLong) .tileText { display: block; -webkit-line-clamp: unset; overflow: visible; overflow-wrap: anywhere; }
+.tileBare .tileLine { display: block; -webkit-line-clamp: unset; overflow-wrap: anywhere; }
 .tileLine { font: 600 15px/1.2 var(--bloom-font); letter-spacing: -.02em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
 /* the person's own "today" tag */

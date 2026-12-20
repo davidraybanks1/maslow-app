@@ -122,10 +122,10 @@ export default function BloomWrite({ state, variant = 'sheet', onClose, profileA
     e.target.value = ''
     if (!file || !state.userId) return
     setUploading(true); setError(null)
-    const { url, error: err } = await uploadNoteImage(state.userId, file)
+    const { url, width, height, error: err } = await uploadNoteImage(state.userId, file)
     setUploading(false)
     if (!url) { setError(err?.message || 'couldn’t add that picture. try again.'); return }
-    set({ imageUrl: url, ...(pickFor.current === 'preview' ? {} : { overlay: null }) })
+    set({ imageUrl: url, imageW: width || null, imageH: height || null, ...(pickFor.current === 'preview' ? {} : { overlay: null }) })
   }
 
   async function save() {

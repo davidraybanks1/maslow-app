@@ -12,7 +12,7 @@ const { default: KeptForToday } = await import('../../src/screens/today/KeptForT
 
 afterEach(cleanup)
 
-const LONG = 'i keep saying i need more time. what i think i need is one quiet hour with nothing in it. not a plan, not a list.'
+const LONG = 'i keep saying i need more time. what i think i need is one quiet hour with nothing in it. not a plan, not a list. yesterday i got twenty minutes by accident, on the walk home.'
 const ROWS = [
   { id: 'a', entry: LONG, lens: 'calm', on_today: true, created_at: '2026-12-19T07:40:00Z', date_key: '2026-12-19' },
   { id: 'b', kind: 'photo', image_url: 'x.jpg', entry: '', on_today: true, created_at: '2026-12-18T07:40:00Z' },
@@ -87,7 +87,7 @@ describe('kept for today: nothing on a card but its content', () => {
     const rows = [...ROWS, { id: 'd', kind: 'photo', image_url: 'y.jpg', entry: '', lens: 'curious', on_today: true, created_at: '2026-12-16T07:40:00Z',
       overlay: { texts: [{ text: 'did it.', style: 'headline', size: 'm', color: 'white', x: 0.1, y: 0.7 }], marks: [] } }]
     const { container } = render(<KeptForToday rows={rows} deck={[{ id: 'n1', text: 'take up space.' }]} onToggle={() => {}} scroll userId="u-1" />)
-    const faces = [...container.querySelectorAll('[class*=scrollGrid]')].map(g => g.textContent).join(' ')
+    const faces = [...container.querySelectorAll('[data-wall]')].map(g => g.textContent).join(' ')
     expect(faces).not.toMatch(/dec \d|calm|curious|note to self|\bentry\b|\bphoto\b|\blink\b/i)
     expect(faces).toContain('my own line')
     expect(faces).toContain('take up space.')

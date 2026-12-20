@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { supabase } from './supabase'
-import { shrinkImage } from './imageResize'
+import { shrinkImage, imageSize } from './imageResize'
 import { STARTER_PRACTICES, STARTER_NOTES } from './starterContent.js'
 import { TIME_RE, setCustomNeeds, MAX_CUSTOM_NEEDS, MAX_CUSTOM_NEED_NAME, allNeeds } from './constants'
 import { sanitizeConfig } from './practiceTypes'
@@ -1082,15 +1082,23 @@ export async function updateJournalEntryTags(id, { needId, customLabel, moodBand
 // The journal rows the person tagged "today" (on_today), any date. Until
 // migration 20261218000001_bloom_journal.sql has been run the column does not
 // exist; the request then fails and Today shows nothing kept, without error.
+const KEPT_COLS = 'id, date_key, entry, slot, need_id, image_url, quoted_text, quoted_date, created_at, mood_band, mood_feeling, shape, kind, lens, on_today, link_url, link_title, overlay'
 export async function loadKeptForToday(userId) {
   if (!userId) return []
   const { data, error } = await supabase
     .from('journal')
-    .select('id, date_key, entry, slot, need_id, image_url, quoted_text, quoted_date, created_at, mood_band, mood_feeling, shape, kind, lens, on_today, link_url, link_title, overlay')
+    .select(`${KEPT_COLS}, image_w, image_h`)
     .eq('user_id', userId)
     .eq('on_today', true)
     .order('created_at', { ascending: false })
     .limit(200)
+  if (error && missingColumn(error, ['image_w', 'image_h'])) {
+    // before migration 20261219000001: the same rows, without the sizes
+    const again = await supabase.from('journal').select(KEPT_COLS).eq('user_id', userId).eq('on_today', true)
+      .order('created_at', { ascending: false }).limit(200)
+    if (again.error) { console.warn('[loadKeptForToday] not available yet', again.error.message); return [] }
+    return again.data || []
+  }
   if (error) { console.warn('[loadKeptForToday] not available yet', error.message); return [] }
   return data || []
 }
@@ -1139,14 +1147,27 @@ export async function updateScrollItem(id, { text, linkTitle, lens, needId, onTo
 // journal row. row comes from capturePayload() in lib/capture.js and holds only
 // the columns it uses, so a plain free write saves even before migration
 // 20261218000001 has been run. Returns the saved row.
+// A photo's image_w / image_h come with migration 20261219000001; until it has
+// been run the insert is tried again without them, so nothing is lost.
 export async function addCapture(userId, dateKey, slot, row) {
-  const { data, error } = await supabase
+  const insert = r => supabase
     .from('journal')
-    .insert({ user_id: userId, date_key: dateKey, slot: slot || null, ...row })
+    .insert({ user_id: userId, date_key: dateKey, slot: slot || null, ...r })
     .select('*')
     .single()
+  let { data, error } = await insert(row)
+  if (error && ('image_w' in row || 'image_h' in row) && missingColumn(error, ['image_w', 'image_h'])) {
+    const { image_w: _w, image_h: _h, ...rest } = row
+    ;({ data, error } = await insert(rest))
+  }
   if (error) logSupabaseError('addCapture', error)
   return { data, error }
+}
+
+// Whether a request failed because one of these columns isn't there yet.
+export function missingColumn(error, names) {
+  const text = `${error?.code || ''} ${error?.message || ''} ${error?.details || ''}`
+  return /42703|PGRST204|column/i.test(text) && names.some(n => text.includes(n))
 }
 
 // ── Bloom Scroll: the mandala and rewrites ─────────────────────────────────
@@ -1460,7 +1481,9 @@ export async function uploadNoteImage(userId, original) {
   // Stored in the same public-URL shape as before so existing rows keep working.
   // The bucket is private, so every display goes through signedNoteImageUrl().
   const { data } = supabase.storage.from('note-images').getPublicUrl(path)
-  return { url: data.publicUrl, error: null }
+  // the stored picture's own size, so the scroll can keep its proportions
+  const size = await imageSize(file)
+  return { url: data.publicUrl, error: null, width: size?.width || null, height: size?.height || null }
 }
 
 // Turn a stored note-image URL into a short-lived signed URL the browser can load.
