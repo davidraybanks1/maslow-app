@@ -150,6 +150,32 @@
 }
 .sheetSteps { display: flex; justify-content: space-between; gap: 12px; padding-top: 14px; }
 
+/* the phone (board 31, phone 1): the grid runs to both screen edges past
+   the page's 22px gutter, white cells in rows of 92px, the ink rule across
+   its top, hairlines between cells and along the bottom, none on the screen
+   edges. The bench's own row keeps the gutter; its grid runs edge to edge too. */
+.wrap:not(.desk) { border-top: 0; }
+.wrap:not(.desk) .grid {
+  margin: 0 -22px;
+  aspect-ratio: auto;
+  grid-template-rows: repeat(3, 92px);
+  grid-auto-rows: 92px;
+  border-top: var(--bloom-rule-open);
+  border-left: 0;
+}
+.wrap:not(.desk) .benchGrid { margin: 0 -22px; grid-auto-rows: 92px; border-left: 0; }
+.wrap:not(.desk) .grid > :nth-child(3n),
+.wrap:not(.desk) .grid > :nth-child(3n) > .cell,
+.wrap:not(.desk) .benchGrid > :nth-child(3n) > .cell { border-right: 0; }
+.wrap:not(.desk) .cell:not(.done):not(.middle) { background: var(--bloom-field-white); }
+.wrap:not(.desk) .needCell:not(.done):hover,
+.wrap:not(.desk) .needCell:not(.done):active { background: linear-gradient(var(--bloom-wash), var(--bloom-wash)), var(--bloom-field-white); }
+.wrap:not(.desk) .done:active { background: var(--bloom-ink); }
+.wrap:not(.desk) .cell { gap: 4px; }
+.wrap:not(.desk) .name { hyphens: manual; }
+/* the middle line in a 92px row: three lines at most */
+.wrap:not(.desk) .middleText { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
 @media (min-width: 900px) {
   .desk .cell { padding: 12px; }
   .desk .name { font-size: 18px; letter-spacing: -.04em; }
