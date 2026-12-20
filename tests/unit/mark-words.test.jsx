@@ -263,3 +263,68 @@ describe('the mark bar never covers words (13d)', () => {
     expect(w(6).style.display).toBe('inline-block')
   })
 })
+
+// jsdom draws nothing, so the room a box needs is read from the styles that
+// draw it: every box that clips the words must leave the box's full reach
+// (outline offset + outline width, less the box's own side margin) inside it.
+describe('a box on the first word is drawn whole (13e)', () => {
+  const { readFileSync } = require('node:fs')
+  const { join } = require('node:path')
+  const css = f => readFileSync(join(__dirname, '../../src', f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+  const rules = text => [...text.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(m => ({ sel: m[1].trim(), body: m[2] }))
+  const px = (v, em = 12) => (v.endsWith('em') ? parseFloat(v) * em : parseFloat(v)) || 0
+  const sides = v => { const p = v.trim().split(/\s+/); return { t: p[0], r: p[1] ?? p[0], b: p[2] ?? p[0], l: p[3] ?? p[1] ?? p[0] } }
+  const get = (body, prop) => body.match(new RegExp(`(?:^|;|\\s)${prop}\\s*:\\s*([^;]+)`))?.[1].trim()
+  const bloom = rules(css('components/bloom/bloom.module.css'))
+  const box = bloom.find(r => r.sel === '.markBox').body
+  // the reach past the word's edge, at the smallest type a tile sets (12px)
+  const ring = px(get(box, 'outline-offset')) + px(get(box, 'outline').split(/\s+/)[0])
+  const m = sides(get(box, 'margin'))
+  const reach = { t: ring - px(m.t), l: ring - px(m.l), r: ring - px(m.r) }
+
+  it('the tile’s words leave room for it on top and both sides, and give it back', () => {
+    const base = bloom.find(r => r.sel === '.tileText').body
+    const pad = sides(get(base, 'padding'))
+    const mar = sides(get(base, 'margin'))
+    for (const k of ['t', 'l', 'r']) expect(px(pad[k])).toBeGreaterThanOrEqual(reach[k])
+    // the words do not move: the room comes back out of the side margins
+    expect(px(mar.l)).toBe(-px(pad.l))
+    expect(px(mar.r)).toBe(-px(pad.r))
+  })
+
+  it('every rule that clips a tile’s words keeps that room', () => {
+    const clipping = bloom.filter(r => /\.tileText\b/.test(r.sel) && /overflow\s*:\s*hidden/.test(r.body))
+    expect(clipping.length).toBeGreaterThan(0)
+    for (const r of clipping) {
+      const own = get(r.body, 'padding')
+      const pad = sides(own || get(bloom.find(x => x.sel === '.tileText').body, 'padding'))
+      for (const k of ['t', 'l', 'r']) expect(px(pad[k]), `${r.sel} ${k}`).toBeGreaterThanOrEqual(reach[k])
+    }
+    // no rule takes the room away again
+    for (const r of bloom.filter(x => /\.tileText\b/.test(x.sel))) {
+      const p = get(r.body, 'padding')
+      if (p) for (const k of ['t', 'l', 'r']) expect(px(sides(p)[k]), r.sel).toBeGreaterThanOrEqual(reach[k])
+    }
+  })
+
+  it('a note tile with a box on its first word draws it inside the words’ box', () => {
+    const t = 'Slower is not the same as behind.'
+    const c = render(<Tile kind="note" text={t} marks={[{ ...at(t, 'Slower'), k: 'box', t: 'Slower' }]} bare />).container
+    const mark = c.querySelector('[data-mark="box"]')
+    expect(mark.textContent).toBe('Slower')
+    expect(mark.className).toMatch(/markBox/)
+    expect(mark.closest('[class*="tileText"]')).toBeTruthy()
+  })
+
+  it('the opened card never clips its words', () => {
+    const open = rules(css('screens/today/TodayBloom.module.css'))
+      .filter(r => /noteOpen|openWords|openText|openDark/.test(r.sel))
+    expect(open.length).toBeGreaterThan(0)
+    for (const r of open) expect(r.body, r.sel).not.toMatch(/overflow(-[xy])?\s*:\s*(hidden|clip)/)
+    const t = 'Slower is not the same as behind.'
+    const card = { id: 'n', text: t, tile_bg: 'pink', marks: [{ ...at(t, 'Slower'), k: 'box', t: 'Slower' }] }
+    render(<NoteOpen card={card} field="pink" id="kept-open-n" onFold={() => {}} />)
+    const region = document.getElementById('kept-open-n')
+    expect(region.querySelector('[data-mark="box"]').textContent).toBe('Slower')
+  })
+})

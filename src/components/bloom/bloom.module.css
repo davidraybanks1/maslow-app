@@ -129,8 +129,14 @@
   text-align: left;
 }
 button.tileOpen { cursor: pointer; }
+/* the words' box reaches 6px past the words on every side (padding, taken
+   back by a negative margin) so a mark's box, marker or underline on the
+   first or last word is drawn whole; the tile's own padding still keeps
+   everything inside the tile. Clamped words get no bottom room: a hidden
+   line must not peek in. */
 .tileText {
-  margin: 14px 0 0;
+  margin: 8px -6px 0;
+  padding: 6px 6px 0;
   font: 500 15.5px/1.18 var(--bloom-font);
   letter-spacing: -.02em;
   display: -webkit-box;
@@ -169,11 +175,11 @@ button.tileOpen { cursor: pointer; }
 
 /* on the scroll grid (Today): one cell, a long entry, the edges, a dark quote */
 .tileSmall .tileOpen { padding: 9px; gap: 4px; }
-.tileSmall .tileText { margin-top: 10px; font-size: 13px; line-height: 1.25; letter-spacing: -.01em; -webkit-line-clamp: 3; }
+.tileSmall .tileText { margin-top: 4px; font-size: 13px; line-height: 1.25; letter-spacing: -.01em; -webkit-line-clamp: 3; }
 .tileSmall .tileFoot, .tileRow .tileFoot { -webkit-line-clamp: 1; }
-.tileRow .tileText { margin-top: 6px; -webkit-line-clamp: 2; }
+.tileRow .tileText { margin-top: 0; -webkit-line-clamp: 2; }
 .tileLong .tileOpen { justify-content: flex-start; gap: 8px; padding: 12px; }
-.tileLong .tileText { margin: 0; font-size: 14px; line-height: 1.32; letter-spacing: -.012em; display: block; -webkit-line-clamp: unset; }
+.tileLong .tileText { margin: -6px -6px 0; font-size: 14px; line-height: 1.32; letter-spacing: -.012em; display: block; -webkit-line-clamp: unset; }
 .tileFade {
   position: absolute;
   left: 0; right: 0; bottom: 0;
@@ -195,7 +201,7 @@ button.tileOpen { cursor: pointer; }
 .tileBare.tileLong { background: var(--bloom-field-white); }
 /* the words stop above "+ read more"; the fade covers their last line */
 .tileBare.tileLong .tileOpen { padding-bottom: 34px; }
-.tileBare.tileLong .tileText { min-height: 0; overflow: hidden; }
+.tileBare.tileLong .tileText { min-height: 0; overflow: hidden; padding-bottom: 6px; margin-bottom: -6px; }
 .tileBare.tileLong .tileText { font-weight: 400; font-size: 14.5px; line-height: 1.28; letter-spacing: -.01em; white-space: pre-line; }
 .tileBare.tileLong .tileFade { background: linear-gradient(rgba(255, 255, 255, 0), var(--bloom-field-white) 78%); }
 /* the tile runs off the screen on that side: words and marks sit ~28px in */
@@ -204,7 +210,7 @@ button.tileOpen { cursor: pointer; }
 .tileEdgeR .tileOpen { padding-right: 28px; }
 .tileEdgeR .dotBtn { right: 17px; }
 .tileDark { background: var(--bloom-ink); color: var(--bloom-ground); }
-.tileDark .tileQuote { font-size: 24px; font-weight: 800; line-height: .95; letter-spacing: -.05em; -webkit-line-clamp: 2; margin-top: 0; }
+.tileDark .tileQuote { font-size: 24px; font-weight: 800; line-height: .95; letter-spacing: -.05em; -webkit-line-clamp: 2; margin-top: -6px; }
 .tileDark .tileOpen { flex-direction: column-reverse; }
 .tileDark .dotOff { box-shadow: inset 0 0 0 1.5px var(--bloom-on-signal); }
 
@@ -226,7 +232,8 @@ button.tileOpen { cursor: pointer; }
 .tileNote.tileEdgeL .tileOpen { padding-left: 28px; }
 .tileNote.tileEdgeR .tileOpen { padding-right: 28px; }
 .tileBare.tileNote .tileText {
-  margin: 0;
+  margin: -6px;
+  padding: 6px;
   font: 800 24px/1.06 var(--bloom-font);
   letter-spacing: -.045em;
   word-spacing: .06em;
@@ -244,7 +251,8 @@ button.tileOpen { cursor: pointer; }
 .tileBare.tileFit .tileText {
   flex: 1 1 auto;
   min-height: 0;
-  margin: 0;
+  margin: -6px;
+  padding: 6px;
   display: block;
   -webkit-line-clamp: unset;
   overflow: hidden;
