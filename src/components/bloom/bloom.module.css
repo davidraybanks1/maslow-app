@@ -232,6 +232,30 @@ button.tileOpen { cursor: pointer; }
 }
 .tileBare.tileNote.tileNoteShort .tileText { font-size: 26px; }
 .tileBare.tileNote.tileSmall .tileText { font-size: 20px; letter-spacing: -.04em; }
+/* on the wall a note, short entry or quote takes its shape's size and its
+   words the largest type that fits it (set by the tile): no word is split,
+   and the tile never grows to fit them; if they don't all fit at the least
+   size, as many lines as fit show and fade */
+.tileFit .tileOpen { justify-content: flex-start; padding: 10px; }
+.tileFit.tileEdgeL .tileOpen { padding-left: 23px; }
+.tileFit.tileEdgeR .tileOpen { padding-right: 23px; }
+.tileBare.tileFit .tileText {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  display: block;
+  -webkit-line-clamp: unset;
+  overflow: hidden;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.tileBare.tileFit:not(.tileNote) .tileText { line-height: 1.2; }
+.tileFit.tileDark .tileQuote { line-height: .98; }
+.tileCut .tileFade { height: 40px; }
+.tileNote.fieldWhite .tileFade { background: linear-gradient(rgba(255, 255, 255, 0), var(--bloom-field-white) 85%); }
+.tileNote.fieldPink .tileFade { background: linear-gradient(rgba(244, 196, 208, 0), var(--bloom-field-pink) 85%); }
+.tileNote.fieldBlue .tileFade { background: linear-gradient(rgba(180, 208, 234, 0), var(--bloom-field-blue) 85%); }
+.tileDark .tileFade { background: linear-gradient(rgba(12, 12, 16, 0), var(--bloom-ink) 85%); }
 .markUnderline, .markMarker, .markBox { -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .markUnderline {
   text-decoration: underline;

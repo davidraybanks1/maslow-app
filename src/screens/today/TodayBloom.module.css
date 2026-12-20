@@ -252,6 +252,11 @@ button.practiceText { cursor: pointer; }
 .mine { padding: 12px 14px; background: #F2AE1A; color: var(--bloom-ink); }
 .mineLine { margin: 5px 0 0; font: 800 25px/.98 var(--bloom-font); letter-spacing: -.05em; }
 .openChips { display: flex; flex-wrap: wrap; gap: 6px; }
+/* a note opened in place: its own field, its words large */
+.noteOpen { padding: 16px 18px 22px; }
+.noteOpenPink { background: var(--bloom-field-pink); }
+.noteOpenBlue { background: var(--bloom-field-blue); }
+.noteOpenText { margin: 0; font: 800 30px/1.04 var(--bloom-font); letter-spacing: -.045em; word-spacing: .06em; overflow-wrap: break-word; }
 .openDot { color: var(--bloom-signal); }
 
 /* ── desktop ── */

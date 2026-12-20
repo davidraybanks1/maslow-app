@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { LENSES, shortDate } from '../../lib/bloom'
 import { keptForToday, tileKind, tileText } from '../../lib/todayBloom'
-import { packWall, noteField } from '../../lib/scrollWall'
+import { packWall, noteField, TYPE } from '../../lib/scrollWall'
 import { useImageRatios } from '../../lib/imageRatio'
 import { Tile, Label } from '../../components/bloom/index.jsx'
-import KeptOpen from './KeptOpen'
+import KeptOpen, { NoteOpen } from './KeptOpen'
 import { overlayText } from '../../lib/overlay'
 import styles from './TodayBloom.module.css'
 import addStyles from './AddSheet.module.css'
@@ -24,7 +24,9 @@ import addStyles from './AddSheet.module.css'
 // kept); onAdd(box) gets the square's box, so a phone can lift it above the dim.
 export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, onImage, onOpen, error, desk = false, onlyToday = true, title = 'kept for today', hint, empty, scroll = false, userId, onAdd, addOpen = false }) {
   const [lens, setLens] = useState('all')
-  const [openId, setOpenId] = useState(null) // the long entry opened in place
+  const [openId, setOpenId] = useState(null) // the long entry (or cut note) opened in place
+  const [openField, setOpenField] = useState(null) // an opened note's field, as on its tile
+  const [cut, setCut] = useState({}) // id -> its words don't all fit its tile
   const deskCols = useDeskCols(scroll && desk)
   const cols = desk ? deskCols.cols : 4
   const items = keptForToday(rows, deck, lens, { onlyToday })
@@ -62,12 +64,11 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
     requestAnimationFrame(() => document.querySelector(`[aria-controls="${openDom({ id })}"]`)?.focus({ preventScroll: true }))
   }
   const ratios = useImageRatios(rows)
-  const [minH, setMinH] = useState({}) // id -> the height a text tile turned out to need
   const [whole, setWhole] = useState({}) // id -> a long entry's words all fit its tile (no fade)
   const wallWidth = useWallWidth(scroll, desk)
   const grid = (list, key) => {
     if (!list.length) return null
-    const wall = packWall(list, { cols, width: wallWidth.width, ratios, minH })
+    const wall = packWall(list, { cols, width: wallWidth.width, ratios })
     return (
       <div className={desk ? styles.bleedDesk : styles.bleed}>
         <div ref={key === 'before' ? wallWidth.ref : undefined} className={`${styles.wall} ${desk ? styles.wallDesk : ''}`} style={{ height: Math.ceil(wall.height) }} data-wall={key}>
@@ -90,13 +91,23 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
             )
             const long = t.kind === 'long'
             const own = t.item.type !== 'note' ? t.item.row : null
+            const id = t.item.id
+            // a note, short entry or quote: its words at the largest size that
+            // fits its shape; if they don't all fit, it opens in place
+            const fitType = TYPE[t.kind]?.[t.shape]
+            const cutShort = !!fitType && !!cut[id] && t.kind !== 'quote'
+            const inPlace = long || cutShort
             return (
-              <div key={t.item.id} className={styles.wallTile} style={place} data-wall-id={t.item.id} data-grows={long || t.kind === 'photo' ? undefined : ''} data-long={long ? '' : undefined}>
+              <div key={id} className={styles.wallTile} style={place} data-wall-id={id} data-shape={t.shape} data-long={long ? '' : undefined}>
                 {tile(t.item, {
                   className: styles.scrollTile,
                   style: { width: '100%', height: '100%' },
                   fit: long ? 'long' : t.w === 1 ? 'small' : undefined,
-                  whole: long && !!whole[t.item.id],
+                  whole: long && !!whole[id],
+                  ...(t.kind === 'note' ? { field: t.field } : {}),
+                  fitType,
+                  cut: !!fitType && !!cut[id],
+                  onCut: fitType ? v => setCut(c => (!!c[id] === v ? c : { ...c, [id]: v })) : undefined,
                   narrow: t.w === 1,
                   edgeL: t.edgeL && !desk, // a desktop wall runs off the right only
                   edgeR: t.edgeR,
@@ -109,8 +120,8 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
                     : undefined,
                   // a long one opens here; anything else closes what is open and
                   // does what it always does
-                  ...(long
-                    ? { onOpen: () => setOpenId(t.item.id), expanded: false, controls: openDom(t.item) }
+                  ...(inPlace
+                    ? { onOpen: () => { setOpenId(id); setOpenField(t.field || null) }, expanded: false, controls: openDom(t.item) }
                     : openId ? { onOpen: wrapOpen(t.item, own) } : {}),
                 })}
               </div>
@@ -120,21 +131,12 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
       </div>
     )
   }
-  // after drawing: a text tile whose words need more room than the guess gets
-  // it (heights only grow, so this settles)
+  // after drawing: a long entry whose words all fit shows them in full
   const sectionRef = deskCols.ref
   useLayoutEffect(() => {
     if (!scroll) return
     const root = sectionRef.current
     if (!root) return
-    const more = {}
-    for (const el of root.querySelectorAll('[data-wall-id][data-grows]')) {
-      const face = el.firstElementChild?.firstElementChild
-      if (!face) continue
-      const need = face.scrollHeight
-      if (need > el.clientHeight + 1 && need > (minH[el.dataset.wallId] || 0)) more[el.dataset.wallId] = Math.ceil(need)
-    }
-    if (Object.keys(more).length) setMinH(m => ({ ...m, ...more }))
     // a long entry whose words all fit shows them in full: no fade, no "read more"
     const fits = {}
     for (const el of root.querySelectorAll('[data-wall-id][data-long]')) {
@@ -182,7 +184,9 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
           {grid(before, 'before')}
           {opened && (
             <div className={`${styles.openWrap} ${desk ? styles.openWrapDesk : ''}`}>
-              <KeptOpen key={opened.id} row={opened.row} id={openDom(opened)} userId={userId} onToggle={onToggle} onFold={() => fold(opened.id)} />
+              {opened.type === 'note'
+                ? <NoteOpen key={opened.id} card={opened.card} field={openField || noteField(opened.card)} id={openDom(opened)} onFold={() => fold(opened.id)} />
+                : <KeptOpen key={opened.id} row={opened.row} id={openDom(opened)} userId={userId} onToggle={onToggle} onFold={() => fold(opened.id)} />}
             </div>
           )}
           {grid(after, 'after')}

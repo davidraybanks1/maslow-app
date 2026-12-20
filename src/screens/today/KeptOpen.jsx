@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { LENSES, lensGlyph, shortDate } from '../../lib/bloom'
 import { formatClock } from '../../lib/formatTime'
 import { loadRewriteFor, updateScrollItem } from '../../lib/store'
-import { Chip, Label } from '../../components/bloom/index.jsx'
+import { Chip, Label, noteWords } from '../../components/bloom/index.jsx'
 import styles from './TodayBloom.module.css'
 
 /* A long entry opened in place on the scroll grid: its date, time and lens
@@ -64,6 +64,24 @@ export default function KeptOpen({ row, id, userId, onToggle, onFold }) {
         </Chip>
       </div>
       {error && <p className={styles.keptError} role="alert">{error}</p>}
+    </div>
+  )
+}
+
+/* A note to self opened in place on the scroll grid (one whose words didn't
+   all fit its tile): the whole note in large type on its own field, with the
+   person's own marks, and "fold ↑". Nothing else: a note has no date or lens.
+     field  'white' | 'pink' | 'blue', as on its tile */
+export function NoteOpen({ card, field, id, onFold }) {
+  const foldRef = useRef(null)
+  useEffect(() => { foldRef.current?.focus({ preventScroll: true }) }, [])
+  return (
+    <div className={`${styles.open} ${styles.noteOpen} ${{ pink: styles.noteOpenPink, blue: styles.noteOpenBlue }[field] || ''}`} id={id} role="region" aria-label="the whole note">
+      <div className={styles.openHead}>
+        <span />
+        <button ref={foldRef} type="button" className={styles.fold} aria-expanded="true" aria-controls={id} onClick={onFold}>fold ↑</button>
+      </div>
+      <p className={styles.noteOpenText}>{noteWords(card.text || '', card.parts)}</p>
     </div>
   )
 }

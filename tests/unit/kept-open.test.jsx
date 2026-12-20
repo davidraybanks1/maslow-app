@@ -135,3 +135,35 @@ describe('a long entry tile whose words all fit', () => {
     expect(container.textContent).toContain('one\ntwo')
   })
 })
+
+describe('a note whose words don’t all fit its tile', () => {
+  it('fades its last lines and keeps its words in the tile’s shape', async () => {
+    const { Tile } = await import('../../src/components/bloom/index.jsx')
+    const { container } = render(<Tile kind="note" text="Look discomfort in the eyes long enough." bare field="pink" fitType={[18, 26]} cut onOpen={() => {}} />)
+    expect(container.querySelector('[class*="tileFade"]')).not.toBeNull()
+    expect(container.querySelector('[class*="tileFit"]')).not.toBeNull()
+    expect(container.textContent).not.toMatch(/read more|note to self/)
+  })
+
+  it('opens in place: its whole text in large type on its field, and fold', async () => {
+    const { NoteOpen } = await import('../../src/screens/today/KeptOpen')
+    const onFold = vi.fn()
+    render(<NoteOpen card={{ id: 'n', text: 'Slower is not the same as behind.', parts: [{ t: 'Slower', mark: 'underline' }, ' is not the same as behind.'] }} field="blue" id="kept-open-n" onFold={onFold} />)
+    const region = screen.getByRole('region', { name: 'the whole note' })
+    expect(region.className).toMatch(/noteOpenBlue/)
+    expect(region.textContent).toMatch(/Slower is not the same as behind\./)
+    expect(region.querySelector('[class*="markUnderline"]').textContent).toBe('Slower')
+    fireEvent.click(within(region).getByRole('button', { name: /fold/ }))
+    expect(onFold).toHaveBeenCalled()
+  })
+
+  it('takes its colour and shape from the wall', () => {
+    const deck = [{ id: 'n1', text: 'BANKS' }, { id: 'n2', text: 'Take up space.' }]
+    const { container } = render(<KeptForToday rows={[]} deck={deck} onToggle={() => {}} scroll onAdd={() => {}} />)
+    for (const id of ['note-n1', 'note-n2']) {
+      const cell = container.querySelector(`[data-wall-id="${id}"]`)
+      expect(['S', 'W', 'T', 'M']).toContain(cell.dataset.shape)
+      expect(cell.querySelector('[class*="field"]')).not.toBeNull()
+    }
+  })
+})

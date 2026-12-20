@@ -1,33 +1,34 @@
 // Today's scroll: a masonry wall (design canvas board 32, "Today, round two").
-// Columns of equal width (4 on a phone, 6 to 8 on a desktop); every tile is
-// some columns wide and as tall as it needs to be:
-//   photo    its own proportions: portrait or square 1 or 2 columns, landscape
-//            3 or 4 (4 is the full width of a phone). The height is the width
-//            over the photo's ratio; a photo is never stretched.
-//   add      the add square: 1 column, square
-//   note     1 or 2 columns (1 only for a few short words; 3 to fill a row),
-//            as tall as its words
-//   entry    1 or 2 columns (3 to fill a row), as tall as its words; a long
-//            one 3 columns and at most 160px (its first lines, a fade and
-//            "+ read more")
-//   quote    the full width
-//   link     2 or 3 columns
+// Columns of equal width (4 on a phone, 6 to 8 on a desktop); every tile
+// takes one of a few shapes (SHAPES; design canvas board 31, phone 2), the
+// same card always the same, so the wall mixes small squares, strips, blocks,
+// tall tiles, a 3x2 entry and full-width bands:
+//   photo    its own proportions: portrait or square 1 or 2 columns (a plain
+//            one 1 then 2 by turns; one with the person's words never 1),
+//            landscape 3 or 4. Never stretched.
+//   add      S, the add square
+//   note     S, W, T or M: a shape its words fit at that shape's least type
+//   entry    the same; a long one L (its first lines, a fade, "+ read more")
+//   quote    F, the full width (F2 if it needs two rows)
+//   link     W
+// A text tile is as tall as its shape, not its words: the words take the
+// largest type that fits it (TYPE), and if they don't fit even the least, as
+// many lines as fit show, fading, and it opens in place. Along the order given
+// the shapes mix (planWall): a third or more one column wide where they can
+// be, never three alike in a row; and no more than two notes of one colour
+// touch (colourNotes).
 // Placing (a skyline packer): each tile goes where it sits lowest, leftmost on
 // a tie, in the order given, so the same things always make the same wall.
 // Where a tile would leave a gap under it, the text tile above the gap grows
-// down to close it (to at most 1.5 times the height its words need), or a
-// text tile beside it widens into it; a gap above a photo can't be closed that
-// way, so the other width a tile may take is tried first, then a tile a little
-// further on that fits the low columns (the same when a column falls a third
-// of a row behind). A column must not be left behind either: with nothing
-// one column wide still to come, two-column tiles stacked in the same two
-// columns would leave the others empty all the way down (a wall of one narrow
-// column), so leaving a column behind costs like a gap, a square or portrait
-// photo may drop to one column to sit higher, and a note or short entry may
-// widen to three. The wall is packed a few ways and the one with the least
-// empty space inside it kept. If nothing fits, the gap stays: a short note is
-// never stretched into a tall empty box. Tiles stand 8px apart both ways; the
-// bottom edge may be uneven by about a row.
+// down to close it (by half again at most, never past two rows); a gap above
+// a photo can't be closed that way, so another shape the tile may take is
+// tried, then a tile a little further on that fits the low columns (the same
+// when a column falls a third of a row behind, or the next tile would strand
+// one). A column must not be left behind either: leaving one (that nothing
+// still to come can fill) costs like a gap. The shapes are planned a few ways
+// and each packed a few ways; the wall with the least empty space inside it,
+// and the fewest faults in its mix, is kept. If nothing fits, the gap stays.
+// Tiles stand 8px apart both ways; the bottom edge may be uneven.
 import { tileKind, tileText } from './todayBloom'
 
 export const GAP = 8
@@ -37,8 +38,8 @@ const SLACK = 24 // px of extra space under a tile that reads as spacing, not a 
 const TEXT_CAP = 1.5 // a text tile grows to at most this times the height its words need
 const STRETCH_WAIT = 240 // px of growing (summed over columns) worth taking another tile first
 
-// A note's field: the one the person picked, or one of white, pink and blue
-// chosen by its id (the same note always has the same colour).
+// A note's field off the wall: the one the person picked, or white, pink or
+// blue by its id (on the wall, colourNotes keeps three of one from touching).
 export const FIELDS = ['white', 'pink', 'blue']
 export function noteField(card = {}) {
   return FIELDS.includes(card.field) ? card.field : FIELDS[idHash(card.id) % FIELDS.length]
@@ -66,46 +67,31 @@ export function wallKind(item) {
   return kind // photo | link | quote
 }
 
-// Short words that fit one narrow column without breaking a word in two.
-const LONG_WORD = 8
-function oneColumn(text, most) {
-  const t = String(text || '').trim()
-  return t.length <= most && t.split(/\s+/).every(w => w.length <= LONG_WORD)
-}
-// A note is set in 20px bold in one column: only a few words, each narrower
-// than the column less its padding (14px a side; 28px at a phone's edge)
-const NOTE_CHAR = 12.5
-function noteFitsOne(text, colW, pad) {
-  const t = String(text || '').trim()
-  return t.length <= 24 && t.split(/\s+/).every(w => w.length * NOTE_CHAR <= colW - pad)
-}
-
 // A photo carrying the person's own words (its overlay text)
 export function ownWords(item) {
   return !!item.row?.overlay?.texts?.some(t => String(t?.text || '').trim())
 }
 
-// The widths a tile may take, the one it prefers first.
-export function widthsFor(item, { ratio = 1, cols = 4, colW = 98 } = {}) {
-  const kind = wallKind(item)
-  const pick = (a, b) => (idHash(item.id) % 2 ? [a, b] : [b, a])
-  let ws
-  if (kind === 'add') ws = [1]
-  else if (kind === 'photo') {
-    if (ratio > 1.2) ws = ratio >= 1.6 ? [4, 3] : pick(3, 4) // landscape
-    else if (ownWords(item)) ws = [2] // the person's words on it: never one column
-    else if (ratio < 0.6) ws = [1, 2] // very tall: one column
-    else ws = pick(1, 2) // portrait or square
-  } else if (kind === 'note') ws = noteFitsOne(item.card?.text, colW, cols <= 4 ? 42 : 28) ? [1, 2] : [2]
-  else if (kind === 'entry') ws = oneColumn(tileText(item.row), 40) ? [1, 2] : [2]
-  else if (kind === 'long') ws = [3]
-  else if (kind === 'quote') ws = [cols]
-  else ws = [2, 3] // link
-  return [...new Set(ws.map(w => Math.max(1, Math.min(w, cols))))]
+// The shapes a tile takes, [columns, rows] (a row is one column's width, so
+// S is square): every tile is one of these, the same card always the same.
+//   S 1x1  W 2x1  T 1x2  M 2x2  L 3x2 (a long entry)  F the full width, one
+//   row (F2: two, for a quote that needs them). A photo is 1 to 4 columns wide
+//   and as tall as its own proportions make it.
+export const SHAPES = { S: [1, 1], W: [2, 1], T: [1, 2], M: [2, 2], L: [3, 2], F: [0, 1], F2: [0, 2] }
+// The type a text tile's words may take in each shape, px [least, most]: the
+// wall uses the largest size at which they fit without splitting a word.
+export const TYPE = {
+  note: { S: [14, 18], T: [14, 18], W: [16, 21], M: [18, 26] },
+  entry: { S: [14, 16], T: [14, 16], W: [14, 17], M: [15, 20] },
+  quote: { F: [16, 24], F2: [16, 24] },
 }
+const PAD = 10 // a text tile's padding a side (13px more at a phone's edge)
+// the face of each kind of text: average and widest letter, in em, and line height
+// (measured in Schibsted Grotesk: a capital is about 0.67em in bold)
+const FACE = { note: { em: 0.48, word: 0.5, lh: 1.06 }, entry: { em: 0.46, word: 0.47, lh: 1.2 }, quote: { em: 0.48, word: 0.5, lh: 0.98 } }
+const wordW = (w, size, face) => [...w].reduce((s, ch) => s + (ch !== ch.toLowerCase() ? 0.68 : face.word), 0) * size
 
-// A guess at the lines some words take at a width (the wall measures the real
-// thing after it draws and grows a tile that needs more).
+// A guess at the lines some words take at a width.
 export function lineCount(text, { width, size, charEm = 0.52 }) {
   const per = Math.max(1, Math.floor(width / (size * charEm)))
   let lines = 0
@@ -120,21 +106,105 @@ export function lineCount(text, { width, size, charEm = 0.52 }) {
   return Math.max(1, lines)
 }
 
-// How tall a tile is at a width (px), before any growing.
-function heightFor(item, kind, pxW, colW, ratio, minH) {
-  let h
-  if (kind === 'photo') return Math.round(pxW / ratio)
-  if (kind === 'add') return Math.round(colW)
-  const inner = pxW - 36
-  if (kind === 'note') {
-    const text = item.card?.text || ''
-    const size = pxW > colW * 1.5 ? (text.trim().length <= 24 ? 26 : 24) : 20
-    h = lineCount(text, { width: inner + 8, size, charEm: 0.55 }) * size * 1.06 + 28
-  } else if (kind === 'entry') h = lineCount(tileText(item.row), { width: inner, size: 15.5 }) * 18.5 + 34
-  else if (kind === 'long') h = Math.min(160, lineCount(tileText(item.row), { width: inner + 12, size: 14.5, charEm: 0.5 }) * 18.6 + 52)
-  else if (kind === 'quote') h = Math.max(104, lineCount(tileText(item.row), { width: inner, size: 24, charEm: 0.5 }) * 23 + 40)
-  else h = 104 // link
-  return Math.max(Math.round(h), Math.round(Math.min(colW, 104)), minH || 0)
+// Do these words fit a box of w by h px at this size, no word split? (A guess
+// for choosing a shape; the wall measures the real thing when it draws.)
+export function fitsAt(text, w, h, size, face = FACE.note) {
+  const inner = w - 2 * PAD - 6, tall = h - 2 * PAD
+  const words = String(text || '').trim().split(/\s+/).filter(Boolean)
+  if (words.some(x => wordW(x, size, face) > inner)) return false
+  return lineCount(text, { width: inner, size, charEm: face.em }) * size * face.lh <= tall
+}
+
+// A shape's size in px: [columns, height] (a photo's height from its ratio).
+function shapePx(key, { cols, colW, gap, ratio = 1 }) {
+  if (key[0] === 'P') { const w = Number(key.slice(1)); return [w, Math.round((w * colW + (w - 1) * gap) / ratio)] }
+  const [w, r] = SHAPES[key]
+  return [w || cols, Math.round(r * colW + (r - 1) * gap)]
+}
+
+// The text of a text tile, and which TYPE it is set in.
+function textOf(item, kind) {
+  if (kind === 'note') return [item.card?.text || '', 'note']
+  if (kind === 'quote') return [tileText(item.row), 'quote']
+  return [tileText(item.row), 'entry']
+}
+
+// The shapes an item may take, the one it would rather take first (by its id).
+// A note or short entry takes a shape its words fit at that shape's least
+// size; one that fits none is set in M with as many lines as fit.
+export function shapesFor(item, { cols = 4, colW = 98, gap = GAP, ratio = 1 } = {}) {
+  const kind = wallKind(item)
+  const h = idHash(item.id)
+  const pick = (a, b) => (h % 2 ? [a, b] : [b, a])
+  const full = w => Math.max(1, Math.min(w, cols))
+  if (kind === 'add') return ['S']
+  if (kind === 'long') return ['L']
+  if (kind === 'link') return ['W']
+  if (kind === 'photo') {
+    let ws
+    if (ratio > 1.2) ws = ratio >= 1.6 ? [4, 3] : pick(3, 4) // landscape
+    else if (ownWords(item)) ws = [2] // the person's words on it: never one column
+    else ws = pick(1, 2) // portrait or square
+    return [...new Set(ws.map(full))].map(w => `P${w}`)
+  }
+  const [text, type] = textOf(item, kind)
+  const fits = key => { const [w, ht] = shapePx(key, { cols, colW, gap }); return fitsAt(text, w * colW + (w - 1) * gap, ht, TYPE[type][key][0], FACE[type]) }
+  if (kind === 'quote') return [fits('F') ? 'F' : 'F2']
+  const ok = ['S', 'W', 'T', 'M'].filter(fits)
+  if (!ok.length) return ['M']
+  const k = h % ok.length
+  return [...ok.slice(k), ...ok.slice(0, k)]
+}
+
+// The widths (columns) an item may take, the one it would rather take first.
+export function widthsFor(item, opts = {}) {
+  return [...new Set(shapesFor(item, opts).map(k => shapePx(k, { cols: 4, colW: 98, gap: GAP, ...opts })[0]))]
+}
+
+// Choosing shapes along the wall, in order, so they mix: one tile in every
+// three at most is wider than a column if a narrow one can be had, never three
+// alike (the same width and height) in a row, and a portrait or square photo
+// without words on it one column, then two, by turns. -> each item's shapes,
+// the chosen one first.
+// prefer: how a note or short entry orders the shapes its words fit before
+// that: 'id' (by its id), 'small' (the least first) or 'big'.
+const SMALL = ['S', 'W', 'T', 'M']
+export function planWall(items, { cols = 4, colW = 98, gap = GAP, ratios = {}, prefer = 'id' } = {}) {
+  const plan = []
+  let turn = null // the next plain portrait photo: one column or two
+  for (const item of items) {
+    const kind = wallKind(item)
+    const ratio = kind === 'photo' ? (ratios[item.id] || 1) : 1
+    let keys = shapesFor(item, { cols, colW, gap, ratio })
+    const px = k => shapePx(k, { cols, colW, gap, ratio })
+    if (prefer !== 'id' && (kind === 'note' || kind === 'entry')) {
+      keys = [...keys].sort((a, b) => SMALL.indexOf(a) - SMALL.indexOf(b))
+      if (prefer === 'big') keys.reverse()
+    }
+    const plain = kind === 'photo' && ratio <= 1.2 && !ownWords(item) && keys.length > 1
+    if (plain) {
+      if (turn == null) turn = px(keys[0])[0]
+      keys = [...keys].sort((a, b) => (px(a)[0] === turn ? 0 : 1) - (px(b)[0] === turn ? 0 : 1))
+      turn = turn === 1 ? 2 : 1
+    }
+    const last2 = plan.slice(-2).map(p => p.size)
+    // a narrow one when neither of the last two was, or fewer than 4 of the
+    // last 11 were (so any 12 in a row have 4, where narrow ones can be had)
+    const narrow = plan.slice(-11).filter(p => p.size[0] === 1).length
+    if (!plain && ((last2.length === 2 && last2.every(s => s[0] > 1)) || narrow < 4)) {
+      // (then only narrow: S or T, whichever packs better)
+      const ones = keys.filter(k => px(k)[0] === 1)
+      if (ones.length) keys = ones
+    }
+    // never three alike in a row
+    const same = k => last2.length === 2 && last2.every(s => s[0] === px(k)[0] && Math.abs(s[1] - px(k)[1]) < 2)
+    if (same(keys[0])) {
+      const other = keys.find(k => !same(k))
+      if (other) keys = [other, ...keys.filter(k => k !== other)]
+    }
+    plan.push({ item, kind, ratio, keys, size: px(keys[0]) })
+  }
+  return plan
 }
 
 const GROWS = new Set(['note', 'entry', 'long', 'quote', 'link']) // text: may grow to close a gap
@@ -160,7 +230,27 @@ const POLICIES = [
   { mode: 'sum', alone: true },
   { mode: 'sum', even: true, alone: true },
 ]
-const HOLE_WEIGHT = 5 // a gap taller than a tile counts this many times over
+const PREFER = ['id', 'small', 'big'] // the shapes are planned these ways too
+const HOLE_WEIGHT = 5
+const MIX_WEIGHT = 300 // px of empty space a fault in the mix counts as (a hole a row tall counts more)
+
+// What's off in a wall's mix, along the order given: in any 12 in a row (or
+// all, if fewer), fewer than a third (4) one column wide where they could be,
+// and three alike (the same width and height) in a row.
+export function mixFaults(wall, items, narrow) {
+  const byItem = new Map(wall.tiles.map(t => [t.item, t]))
+  const ts = items.map(it => byItem.get(it)).filter(Boolean)
+  let faults = 0
+  const n = Math.min(12, ts.length)
+  for (let i = 0; i + n <= ts.length; i++) {
+    const run = ts.slice(i, i + n)
+    const want = Math.min(4, Math.ceil(run.length / 3), run.filter(t => narrow.has(t.item)).length)
+    faults += Math.max(0, want - run.filter(t => t.w === 1).length)
+  }
+  const same = (a, b) => a.w === b.w && Math.abs(a.need - b.need) < 2
+  for (let i = 2; i < ts.length; i++) if (same(ts[i], ts[i - 1]) && same(ts[i], ts[i - 2])) faults++
+  return faults
+} // a gap taller than a tile counts this many times over
 
 // items: [{ type, id, row | card }] in order. ratios: id -> width / height of
 // a photo (1 until known). minH: id -> the least height a tile needs (from the
@@ -169,13 +259,51 @@ const HOLE_WEIGHT = 5 // a gap taller than a tile counts this many times over
 // POLICIES with the least empty space inside it (wallEmpty); the first on a
 // tie, so the same things always make the same wall.
 export function packWall(items = [], opts = {}) {
+  const { cols = 4, width = 416, gap = GAP, ratios = {} } = opts
+  const colW = (width - gap * (cols - 1)) / cols
   let best = null
-  for (const policy of POLICIES) {
-    const wall = packOnce(items, opts, policy)
-    wall.empty = wallEmpty(wall, opts.cols || 4)
-    if (!best || wall.empty < best.empty - 0.5) best = wall
+  for (const prefer of PREFER) {
+    const plan = new Map(planWall(items, { cols, colW, gap, ratios, prefer }).map(p => [p.item, p]))
+    const narrow = new Set(items.filter(it => plan.get(it).keys.some(k => k === 'S' || k === 'T' || k === 'P1')))
+    for (const policy of POLICIES) {
+      const wall = packOnce(items, { cols, width, gap, plan }, policy)
+      wall.empty = wallEmpty(wall, cols) + MIX_WEIGHT * mixFaults(wall, items, narrow)
+      if (!best || wall.empty < best.empty - 0.5) best = wall
+    }
   }
+  colourNotes(best)
   return best
+}
+
+// Each note's field: the one the person picked, or white, pink or blue by its
+// id, unless that would make three of one colour touching (side by side or one
+// above the other); then the next colour that doesn't.
+function colourNotes(wall) {
+  const gap = wall.gap ?? GAP
+  const notes = wall.tiles.filter(t => t.kind === 'note')
+  const touch = (a, b) => {
+    const ax = [a.left, a.left + a.width], bx = [b.left, b.left + b.width]
+    const ay = [a.top, a.top + a.h], by = [b.top, b.top + b.h]
+    const over = (p, q) => Math.min(p[1], q[1]) - Math.max(p[0], q[0]) > 1
+    const near = (p, q) => Math.abs(p[1] + gap - q[0]) < 2 || Math.abs(q[1] + gap - p[0]) < 2
+    return (over(ax, bx) && near(ay, by)) || (over(ay, by) && near(ax, bx))
+  }
+  // how many of this colour would be joined, touching one another, with t
+  const group = (t, field) => {
+    const seen = new Set([t]), stack = [t]
+    while (stack.length) {
+      const a = stack.pop()
+      for (const b of notes) if (!seen.has(b) && b.field === field && touch(a, b)) { seen.add(b); stack.push(b) }
+    }
+    return seen.size
+  }
+  for (const t of notes) {
+    const card = t.item.card || {}
+    if (FIELDS.includes(card.field)) { t.field = card.field; continue }
+    const start = idHash(card.id) % FIELDS.length
+    const order = FIELDS.map((_, k) => FIELDS[(start + k) % FIELDS.length])
+    t.field = order.find(f => group(t, f) <= 2) || order[0]
+  }
 }
 
 // The empty space inside a wall, px tall (its columns are all one width): the
@@ -199,7 +327,7 @@ export function wallEmpty(wall, cols) {
   return Math.round(empty)
 }
 
-function packOnce(items, { cols = 4, width = 416, gap = GAP, ratios = {}, minH = {} } = {}, policy = POLICIES[0]) {
+function packOnce(items, { cols = 4, width = 416, gap = GAP, plan } = {}, policy = POLICIES[0]) {
   const colW = (width - gap * (cols - 1)) / cols
   const pxW = w => w * colW + (w - 1) * gap
   const tops = Array(cols).fill(0)
@@ -216,49 +344,6 @@ function packOnce(items, { cols = 4, width = 416, gap = GAP, ratios = {}, minH =
     t.h = Math.max(t.h, y - gap - t.top)
     for (const c of columnsOf(t)) tops[c] = y
   }
-  // a text tile next to column c (at the bottom of its own columns, starting
-  // level with c's top) can widen into c and grow to y: its index, or -1
-  const neighbour = (c, y) => {
-    for (const n of [c - 1, c + 1]) {
-      if (n < 0 || n >= cols) continue
-      const i = last[n]
-      if (!canGrow(i, y) || tiles[i].kind === 'long') continue // a long entry stays 3 columns
-      const t = tiles[i]
-      if ((t.col + t.w === c || t.col === c + 1) && Math.abs(t.top - tops[c]) < 0.5) return i
-    }
-    return -1
-  }
-  const widen = (i, c, y) => {
-    const t = tiles[i]
-    if (c < t.col) t.col = c
-    t.w += 1
-    last[c] = i
-    grow(i, y)
-  }
-  // a stack of text tiles beside column c, the first level with c's top and
-  // each next one starting where the last ended, can each widen sideways into
-  // c (their tops and feet stay); the bottom one then grows down to y if
-  // nothing sits under it. Is column c closed that way up to y? apply: do it.
-  const sideChain = (c, y, apply) => {
-    let tc = tops[c]
-    const steps = []
-    while (tc < y - 0.5) {
-      const i = tiles.findIndex(t => GROWS.has(t.kind) && t.kind !== 'long' && (t.col + t.w === c || t.col === c + 1) &&
-        Math.abs(t.top - tc) < 0.5 && t.top + t.h + gap <= y + 0.5)
-      if (i < 0) break
-      steps.push(i)
-      tc = tiles[i].top + tiles[i].h + gap
-    }
-    if (!steps.length) return false
-    const end = steps[steps.length - 1]
-    const ok = tc >= y - 0.5 || (columnsOf(tiles[end]).every(k => last[k] === end) && y - gap - tiles[end].top <= tiles[end].cap + 0.5)
-    if (!ok || !apply) return ok
-    for (const i of steps) { const t = tiles[i]; if (c < t.col) t.col = c; t.w += 1 }
-    last[c] = end
-    tops[c] = tc
-    if (tc < y - 0.5) grow(end, y)
-    return true
-  }
   // how far down the text at the bottom of column c can reach (its cap): the
   // column's new top, or the old one if it can't grow
   const reach = c => {
@@ -266,8 +351,8 @@ function packOnce(items, { cols = 4, width = 416, gap = GAP, ratios = {}, minH =
     if (i < 0 || !GROWS.has(tiles[i].kind) || !columnsOf(tiles[i]).every(k => last[k] === i)) return tops[c]
     return Math.max(tops[c], tiles[i].top + tiles[i].cap + gap)
   }
-  // can the gap over column c, up to y, be closed (growing down, or widening)?
-  const closable = (c, y) => tops[c] >= y || canGrow(last[c], y) || neighbour(c, y) >= 0 || sideChain(c, y, false)
+  // can the gap over column c, up to y, be closed (the text above growing down)?
+  const closable = (c, y) => tops[c] >= y || canGrow(last[c], y)
 
   // the columns left behind if a tile goes at col..col+w-1 with its foot at
   // foot, px: each column alone that sits lower than both columns beside it
@@ -295,16 +380,11 @@ function packOnce(items, { cols = 4, width = 416, gap = GAP, ratios = {}, minH =
   // columns early), lowest first. ones: how many tiles still to come may be
   // one column wide.
   const bestFor = (item, below = null, ones = 0, more = 0) => {
-    const kind = wallKind(item)
-    const ratio = kind === 'photo' ? (ratios[item.id] || 1) : 1
+    const { kind, ratio, keys } = plan.get(item)
     let best = null
-    const widths = widthsFor(item, { ratio, cols, colW })
-    // a note or short entry may widen to 3 columns, only where that leaves
-    // less of a gap than its own widths would (a column it can't strand)
-    const wider = (kind === 'note' || kind === 'entry') && cols >= 4 && !widths.includes(3) ? 3 : null
-    ;[...widths, ...(wider ? [wider] : [])].forEach((w, rank) => {
-      const extra = w === wider
-      const h = heightFor(item, kind, pxW(w), colW, ratio, minH[item.id])
+    // its chosen shape first; the others only where they leave less of a gap
+    keys.forEach((shape, rank) => {
+      const [w, h] = shapePx(shape, { cols, colW, gap, ratio })
       for (let col = 0; col + w <= cols; col++) {
         let y = 0
         for (let c = col; c < col + w; c++) y = Math.max(y, tops[c])
@@ -347,10 +427,8 @@ function packOnce(items, { cols = 4, width = 416, gap = GAP, ratios = {}, minH =
           bad = big * 1e6 + Math.round((big ? 0 : waste) + st)
           cost = [big, big ? Math.round(waste) : 0, Math.round((big ? 0 : waste) + st), edge, ...order(trap, far, lift), rank, y, col]
         } else { bad = Math.round(waste + st); cost = [bad > 0 ? 1 : 0, bad, edge, ...order(trap, far, lift), rank, y, col] }
-        if (below != null) cost = [edge, y, rank, col]
-        // the wider width only where it leaves less of a gap than the tile's own
-        if (extra && (below != null || !best || bad >= best.bad)) continue
-        if (!best || less(cost, best.cost)) best = { cost, bad, col, w, h, y, waste, stretch, kind }
+        if (below != null) cost = policy.mode === 'tie' ? [edge, y, rank, col] : [Math.round(st), edge, y, rank, col]
+        if (!best || less(cost, best.cost)) best = { cost, bad, col, w, h, y, waste, stretch, kind, shape }
       }
     })
     return best
@@ -358,18 +436,6 @@ function packOnce(items, { cols = 4, width = 416, gap = GAP, ratios = {}, minH =
   const put = (item, best) => {
     // close the gaps under it by growing the text above
     for (let c = best.col; c < best.col + best.w; c++) if (tops[c] < best.y && canGrow(last[c], best.y)) grow(last[c], best.y)
-    // or by widening the text stacked beside it
-    for (let c = best.col; c < best.col + best.w; c++) if (tops[c] < best.y && neighbour(c, best.y) < 0) sideChain(c, best.y, true)
-    // then widen a neighbour into what is left (both ways, so a run of
-    // columns fills from either side)
-    for (const order of [1, -1]) {
-      for (let k = 0; k < best.w; k++) {
-        const c = order > 0 ? best.col + k : best.col + best.w - 1 - k
-        if (tops[c] >= best.y) continue
-        const i = neighbour(c, best.y)
-        if (i >= 0) widen(i, c, best.y)
-      }
-    }
     // where text can't reach all the way, it still grows to its cap, so what
     // gap is left is small
     for (let c = best.col; c < best.col + best.w; c++) {
@@ -377,8 +443,11 @@ function packOnce(items, { cols = 4, width = 416, gap = GAP, ratios = {}, minH =
       const to = Math.min(best.y, reach(c))
       if (to > tops[c] + 0.5) grow(last[c], to)
     }
-    const cap = GROWS.has(best.kind) ? Math.round(best.h * TEXT_CAP) : best.h
-    const t = { item, kind: best.kind, col: best.col, w: best.w, top: best.y, h: best.h, need: best.h, cap }
+    // text grows to close a gap beside a photo by half again at most, and never
+    // past two rows (a note is never a slab); a long entry and a band don't grow
+    const fixed = !GROWS.has(best.kind) || best.kind === 'long' || best.kind === 'quote'
+    const cap = fixed ? best.h : Math.max(best.h, Math.min(Math.round(best.h * TEXT_CAP), Math.floor(2 * colW + gap)))
+    const t = { item, kind: best.kind, shape: best.shape, col: best.col, w: best.w, top: best.y, h: best.h, need: best.h, cap }
     tiles.push(t)
     for (const c of columnsOf(t)) { tops[c] = t.top + t.h + gap; last[c] = tiles.length - 1 }
   }
@@ -387,14 +456,23 @@ function packOnce(items, { cols = 4, width = 416, gap = GAP, ratios = {}, minH =
   // above it far, one of the few after it that fits without a gap goes first
   // (filling the low columns), and the wide one is tried again
   const queue = [...items]
-  const one = item => widthsFor(item, { ratio: wallKind(item) === 'photo' ? (ratios[item.id] || 1) : 1, cols, colW }).includes(1)
-  const ones = new Map(items.map(it => [it, one(it)]))
+  const ones = new Map(items.map(it => { const p = plan.get(it); return [it, p.keys.some(k => shapePx(k, { cols, colW, gap, ratio: p.ratio })[0] === 1)] }))
   while (queue.length) {
     const left = queue.reduce((n, it) => n + (ones.get(it) ? 1 : 0), 0)
     const others = it => left - (ones.get(it) ? 1 : 0)
     const first = bestFor(queue[0], null, others(queue[0]), queue.length - 1)
     // a column left more than a third of a row behind: fill it first if a tile fits there
     const behind = first.y - Math.min(...tops) > colW / 3
+    // or one that would strand a column: a tile after it that strands less,
+    // as high up, goes first
+    if (policy.mode !== 'tie' && first.bad > SLACK && first.bad < 1e6) {
+      let k = -1, alt = null
+      for (let n = 1; n < Math.min(queue.length, LOOK_AHEAD + 1); n++) {
+        const b = bestFor(queue[n], null, others(queue[n]), queue.length - 1)
+        if (b && b.y <= first.y + 0.5 && b.bad < first.bad - SLACK && (!alt || b.bad < alt.bad)) { k = n; alt = b }
+      }
+      if (k > 0) { const [item] = queue.splice(k, 1); put(item, alt); continue }
+    }
     if (!first.waste && first.stretch <= STRETCH_WAIT && !behind) { put(queue.shift(), first); continue }
     let k = -1, early = null
     for (let n = 1; n < Math.min(queue.length, LOOK_AHEAD + 1); n++) {

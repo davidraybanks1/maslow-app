@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import ImageWithOverlay from './ImageWithOverlay'
 import { BLOOM_TABS, bloomTabFor, lensGlyph } from '../../lib/bloom'
@@ -6,6 +7,41 @@ import { markedWords } from './markedWords'
 
 // a note's marks on a tile
 const MARKS = { underline: styles.markUnderline, marker: styles.markMarker, box: styles.markBox }
+// a note's words with its marks (or plain), for a tile or a note opened in place
+export function noteWords(text, parts) {
+  return parts?.length ? markedWords(parts, MARKS).words : text
+}
+// a note's field class
+export const FIELD_CLASS = { white: styles.fieldWhite, pink: styles.fieldPink, blue: styles.fieldBlue }
+
+// Sets the words in el at the largest whole px size in range [least, most] at
+// which they fit its box without a word overflowing; at the least size if none
+// does. onCut(true) then: as many lines as fit show (the tile fades them).
+function useFitText(ref, range, onCut, deps) {
+  const cutRef = useRef(null)
+  const cb = useRef(onCut)
+  cb.current = onCut
+  const [lo, hi] = range || []
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el || !lo) return undefined
+    const fit = () => {
+      let ok = false
+      for (let s = hi; s >= lo; s--) {
+        el.style.fontSize = `${s}px`
+        if (el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1) { ok = true; break }
+      }
+      if (!ok) el.style.fontSize = `${lo}px`
+      if (cutRef.current !== !ok) { cutRef.current = !ok; cb.current?.(!ok) }
+    }
+    fit()
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null
+    ro?.observe(el.parentElement)
+    let live = true
+    document.fonts?.ready?.then(() => { if (live) fit() })
+    return () => { live = false; ro?.disconnect() }
+  }, [lo, hi, ...deps])
+}
 
 /* The Bloom Scroll's shared pieces (design/bloom-scroll). Import this file by
    its full path (components/bloom/index.jsx): components/Bloom.jsx, the old
@@ -129,10 +165,16 @@ export function Ruled({ children, strong = false, onClick, className = '', ...re
      field, parts  a bare note is a text treatment: bold type on its field
               ('white' | 'pink' | 'blue'), with the person's own marks when
               its words come as parts
+     fitType  [least, most] px: the words take the largest size that fits
+              the tile (a note, a short entry, a quote on the wall)
+     onCut, cut  onCut(bool): the words don't all fit even at the least size;
+              cut: show them faded at the foot (the wall opens the rest)
      className, style  the grid's own placement */
 export { default as ImageWithOverlay } from './ImageWithOverlay'
 
-export function Tile({ kind = 'entry', text, imageUrl, overlay, lens, meta, onToday, onToggleToday, onOpen, todayLabel, fit, narrow = false, edgeL = false, edgeR = false, dark = false, expanded, controls, bare = false, label, field, parts, whole = false, className = '', style }) {
+export function Tile({ kind = 'entry', text, imageUrl, overlay, lens, meta, onToday, onToggleToday, onOpen, todayLabel, fit, narrow = false, edgeL = false, edgeR = false, dark = false, expanded, controls, bare = false, label, field, parts, whole = false, fitType, onCut, cut = false, className = '', style }) {
+  const textRef = useRef(null)
+  useFitText(textRef, fitType, onCut, [text, parts])
   const word = lens || (kind === 'quote' ? 'quote' : kind === 'note' ? 'note to self' : kind === 'link' ? 'link' : '')
   const foot = narrow && meta
     ? [lensGlyph(lens), meta].filter(Boolean).join(' ') // one column: the glyph and the date
@@ -140,12 +182,12 @@ export function Tile({ kind = 'entry', text, imageUrl, overlay, lens, meta, onTo
   const onImage = kind === 'photo' && imageUrl
   const long = fit === 'long'
   const type = bare && kind === 'note' // a note as type on its own field
-  const fieldCls = type && { white: styles.fieldWhite, pink: styles.fieldPink, blue: styles.fieldBlue }[field]
+  const fieldCls = type && FIELD_CLASS[field]
   const cls = [
     styles.tile, onImage && styles.tilePhoto, kind === 'link' && styles.tileLink,
     fit === 'small' && styles.tileSmall, fit === 'row' && styles.tileRow, long && styles.tileLong, edgeL && styles.tileEdgeL, edgeR && styles.tileEdgeR,
     dark && kind === 'quote' && styles.tileDark, bare && styles.tileBare,
-    type && styles.tileNote, type && String(text || '').trim().length <= 24 && styles.tileNoteShort, fieldCls, className,
+    type && styles.tileNote, type && String(text || '').trim().length <= 24 && styles.tileNoteShort, fieldCls, fitType && styles.tileFit, cut && styles.tileCut, className,
   ].filter(Boolean).join(' ')
   const body = (
     <>
@@ -154,9 +196,10 @@ export function Tile({ kind = 'entry', text, imageUrl, overlay, lens, meta, onTo
       {kind === 'link' && <span className={styles.tileArrow} aria-hidden="true">↗</span>}
       {long && !bare && <span className={styles.tileFoot}>{foot}</span>}
       {type && text
-        ? <p className={styles.tileText}>{parts?.length ? markedWords(parts, MARKS).words : text}</p>
-        : (kind === 'entry' || kind === 'note') && text && <p className={styles.tileText}>{text}</p>}
-      {kind === 'quote' && text && <p className={`${styles.tileText} ${styles.tileQuote}`}>“{text}”</p>}
+        ? <p ref={textRef} className={styles.tileText}>{noteWords(text, parts)}</p>
+        : (kind === 'entry' || kind === 'note') && text && <p ref={long ? undefined : textRef} className={styles.tileText}>{text}</p>}
+      {kind === 'quote' && text && <p ref={textRef} className={`${styles.tileText} ${styles.tileQuote}`}>“{text}”</p>}
+      {cut && !long && <span className={styles.tileFade} aria-hidden="true" />}
       {/* a link is named by the person's own line, after its lens glyph */}
       {long ? (whole ? null : (
         <>
