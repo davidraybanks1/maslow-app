@@ -20,7 +20,7 @@ export const onDark = key => key === 'green' || key === 'ink'
 
 // The background a words tile has when none is chosen: 'quote' or anything else.
 export function defaultBg(kind) {
-  return kind === 'quote' ? 'ink' : 'white'
+  return kind === 'quote' || kind === 'sound' ? 'ink' : 'white'
 }
 // What to store for a chosen background: null when it is the tile's own
 // (nothing new is written for words left as they were).

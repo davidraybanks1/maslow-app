@@ -1144,9 +1144,9 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
           onAdd={preset => {
             setAddOpen(false)
             // the capture takes it from here: the sheet on a phone (App
-            // listens), the write page on a desktop; words open as their own
-            // sheet (a centred panel on a desktop)
-            if (isDesktop && preset.kind !== 'words') navigate('/capture', { state: { preset } })
+            // listens), the write page on a desktop; words and sound open as
+            // their own sheet (a centred panel on a desktop)
+            if (isDesktop && (preset.kind === 'photo' || preset.kind === 'link')) navigate('/capture', { state: { preset } })
             else window.dispatchEvent(new CustomEvent('maslow:open-capture', { detail: preset }))
           }}
         />

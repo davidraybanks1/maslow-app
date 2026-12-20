@@ -135,6 +135,8 @@ export default function Scroll({ state, profileMenu, profileMenuRef }) {
                   text={tileText(r)}
                   imageUrl={r.image_url || undefined}
                   overlay={r.overlay || undefined}
+                  peaks={r.audio_peaks || undefined}
+                  ms={r.audio_ms || undefined}
                   lens={r.lens || undefined}
                   meta={[r.need_id ? needName(r.need_id) : null, r.created_at ? formatClock(r.created_at).toLowerCase() : null].filter(Boolean).join(' · ')}
                   onToday={bloom ? !!r.on_today : undefined}

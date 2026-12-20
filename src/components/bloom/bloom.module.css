@@ -389,3 +389,21 @@ button.tileOpen { cursor: pointer; }
 .tileNote.fieldInk .tileFade, .tileBg.fieldInk .tileFade { background: linear-gradient(rgba(12, 12, 16, 0), var(--bloom-ink) 78%); }
 /* a long entry's "+ read more" on a dark background */
 .tileBg.fieldGreen .tileMore, .tileBg.fieldInk .tileMore { color: #FFFFFF; }
+
+/* a sound (phase 14): its length small at the top, its waveform, and the
+   person's own line in heavy type at the foot if there is one. No play
+   button and no label: the waveform is the tell. White bars on a dark
+   background, ink on a light one (the text colour). */
+.tileSound { background: var(--bloom-ink); color: #FFFFFF; }
+.tileSound .tileOpen { justify-content: flex-start; gap: 6px; }
+.soundTime { font: 400 var(--bloom-label)/1 var(--bloom-mono); letter-spacing: var(--bloom-track-label); opacity: .85; }
+.soundWave { position: relative; flex: 1 1 0; min-height: 0; }
+.soundWave > svg { position: absolute; inset: 0; }
+.soundLine {
+  font: 800 19px/1.08 var(--bloom-font);
+  letter-spacing: -.035em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tileSmall .soundLine { font-size: 16px; }

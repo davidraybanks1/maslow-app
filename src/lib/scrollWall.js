@@ -11,6 +11,8 @@
 //   entry    the same; a long one L (its first lines, a fade, "+ read more")
 //   quote    F, the full width (F2 if it needs two rows)
 //   link     W
+//   sound    A (2 columns, one row) or, with the person's own line, AL (4
+//            columns, 124px on a phone: a row and a quarter). Never grows.
 // A text tile is as tall as its shape, not its words: the words take the
 // largest type that fits it (TYPE), and if they don't fit even the least, as
 // many lines as fit show, fading, and it opens in place. Along the order given
@@ -69,7 +71,7 @@ export function wallKind(item) {
   if (item.type === 'note') return 'note'
   const kind = tileKind(item.row)
   if (kind === 'entry') return isLong(tileText(item.row)) ? 'long' : 'entry'
-  return kind // photo | link | quote
+  return kind // photo | link | quote | sound
 }
 
 // A photo carrying the person's own words (its overlay text)
@@ -82,7 +84,9 @@ export function ownWords(item) {
 //   S 1x1  W 2x1  T 1x2  M 2x2  L 3x2 (a long entry)  F the full width, one
 //   row (F2: two, for a quote that needs them). A photo is 1 to 4 columns wide
 //   and as tall as its own proportions make it.
-export const SHAPES = { S: [1, 1], W: [2, 1], T: [1, 2], M: [2, 2], L: [3, 2], F: [0, 1], F2: [0, 2] }
+export const SHAPES = { S: [1, 1], W: [2, 1], T: [1, 2], M: [2, 2], L: [3, 2], F: [0, 1], F2: [0, 2], A: [2, 1], AL: [4, 124 / 98] }
+// a sound with its line: as tall as 124px is on a phone's 98px column
+const SOUND_LINE_ROWS = 124 / 98
 // The type a text tile's words may take in each shape, px [least, most]: the
 // wall uses the largest size at which they fit without splitting a word.
 export const TYPE = {
@@ -124,6 +128,7 @@ export function fitsAt(text, w, h, size, face = FACE.note) {
 function shapePx(key, { cols, colW, gap, ratio = 1 }) {
   if (key[0] === 'P') { const w = Number(key.slice(1)); return [w, Math.round((w * colW + (w - 1) * gap) / ratio)] }
   const [w, r] = SHAPES[key]
+  if (key === 'A' || key === 'AL') return [Math.min(w, cols), Math.round(key === 'AL' ? SOUND_LINE_ROWS * colW : colW)]
   return [w || cols, Math.round(r * colW + (r - 1) * gap)]
 }
 
@@ -193,6 +198,7 @@ export function shapesFor(item, { cols = 4, colW = 98, gap = GAP, ratio = 1 } = 
   if (kind === 'add') return ['S']
   if (kind === 'long') return ['L']
   if (kind === 'link') return ['W']
+  if (kind === 'sound') return [String(item.row?.entry || '').trim() ? 'AL' : 'A']
   if (kind === 'photo') {
     let ws
     if (ratio > 1.2) ws = ratio >= 1.6 ? [4, 3] : pick(3, 4) // landscape

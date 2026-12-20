@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { shownAddTypes, addPreset } from '../../lib/todayBloom'
+import { ADD_TYPES, addPreset } from '../../lib/todayBloom'
 import styles from './AddSheet.module.css'
 
 /* "add to your scroll": four big tiles (image, words, link, sound), and one
@@ -26,7 +26,8 @@ function ImageGlyph() {
 }
 
 export default function AddSheet({ onClose, onAdd, desk = false, lift = null }) {
-  const [image, setImage] = useState(false) // the second sheet: camera or photos
+  const [step, setStep] = useState(null) // the second sheet: 'image' (camera or photos) | 'sound' (record or a file)
+  const image = step != null
   const [drag, setDrag] = useState(0)
   const sheetRef = useRef(null)
   const headRef = useRef(null)
@@ -45,7 +46,7 @@ export default function AddSheet({ onClose, onAdd, desk = false, lift = null }) 
     const onKey = e => {
       if (e.key !== 'Escape') return
       e.preventDefault()
-      if (imageRef.current) setImage(false)
+      if (imageRef.current) setStep(null)
       else closeRef.current()
     }
     document.addEventListener('keydown', onKey)
@@ -71,7 +72,9 @@ export default function AddSheet({ onClose, onAdd, desk = false, lift = null }) 
     if (pulled > 80) closeRef.current()
   }
 
-  useEffect(() => { headRef.current?.focus({ preventScroll: true }) }, [image])
+  useEffect(() => { headRef.current?.focus({ preventScroll: true }) }, [step])
+  // recording needs a microphone the browser will hand over
+  const canRecord = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia
   const go = (type, source) => { const p = addPreset({ type, source }); if (p) onAdd(p) }
 
   return createPortal(
@@ -93,14 +96,27 @@ export default function AddSheet({ onClose, onAdd, desk = false, lift = null }) 
         <div className={styles.pull} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
           {!desk && <span className={styles.grab} aria-hidden="true" />}
           <div className={styles.head}>
-            <h2 id="add-sheet-title" ref={headRef} tabIndex={-1} className={styles.title}>{image ? 'image' : 'add to your scroll'}</h2>
+            <h2 id="add-sheet-title" ref={headRef} tabIndex={-1} className={styles.title}>{step || 'add to your scroll'}</h2>
             {image
-              ? <button type="button" className={styles.close} onClick={() => setImage(false)}>← back</button>
+              ? <button type="button" className={styles.close} onClick={() => setStep(null)}>← back</button>
               : <button type="button" className={styles.close} onClick={() => closeRef.current()}>close</button>}
           </div>
         </div>
 
-        {image ? (
+        {step === 'sound' ? (
+          <div className={styles.sources} role="group" aria-label="where the sound comes from">
+            {canRecord && (
+              <button type="button" className={styles.source} onClick={() => go('sound', 'record')}>
+                <span className={styles.sourceName}>record</span>
+                <span className={styles.typeLine}>up to 30 seconds</span>
+              </button>
+            )}
+            <button type="button" className={styles.source} onClick={() => go('sound', 'file')}>
+              <span className={styles.sourceName}>choose a file</span>
+              <span className={styles.typeLine}>mp3 · m4a · wav</span>
+            </button>
+          </div>
+        ) : image ? (
           <div className={styles.sources} role="group" aria-label="where the image comes from">
             <button type="button" className={styles.source} onClick={() => go('image', 'camera')}>
               <span className={styles.sourceName}>take a photo</span>
@@ -113,13 +129,13 @@ export default function AddSheet({ onClose, onAdd, desk = false, lift = null }) 
           </div>
         ) : (
           <div className={styles.types} role="group" aria-label="what to add">
-            {shownAddTypes().map(t => (
+            {ADD_TYPES.map(t => (
               <button
                 key={t.type}
                 type="button"
                 className={styles.type}
-                aria-haspopup={t.type === 'image' ? 'true' : undefined}
-                onClick={() => (t.type === 'image' ? setImage(true) : go(t.type))}
+                aria-haspopup={t.type === 'image' || t.type === 'sound' ? 'true' : undefined}
+                onClick={() => (t.type === 'image' || t.type === 'sound' ? setStep(t.type) : go(t.type))}
               >
                 <span className={`${styles.glyph} ${t.type === 'words' ? styles.glyphWords : ''}`} aria-hidden="true">{t.glyph === 'svg:image' ? <ImageGlyph /> : t.glyph}</span>
                 <span className={styles.typeText}>

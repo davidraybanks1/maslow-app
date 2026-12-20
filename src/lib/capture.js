@@ -90,6 +90,28 @@ export function capturePayload(draft, { moodBand = null, moodFeeling = null } = 
   return row
 }
 
+// A sound (phase 14): its stored clip (path, length, waveform) and the
+// person's own optional line (120 characters), tagged like everything else.
+// Its background defaults to ink and is written only when it isn't.
+// -> the journal row, or null without a clip.
+export const SOUND_LINE_MAX = 120
+export function soundPayload({ audioPath, ms, peaks, line = '', tileBg, lens, needId, onToday } = {}) {
+  if (!audioPath || !(ms > 0)) return null
+  const row = {
+    kind: 'sound',
+    entry: clean(line, SOUND_LINE_MAX),
+    audio_path: audioPath,
+    audio_ms: Math.min(30000, Math.round(ms)),
+    audio_peaks: (Array.isArray(peaks) ? peaks : []).map(x => Math.max(0, Math.min(100, Math.round(Number(x) || 0)))),
+  }
+  const bg = storedBg('sound', tileBg)
+  if (bg) row.tile_bg = bg
+  if (needId) row.need_id = needId
+  if (LENS_KEYS.includes(lens)) row.lens = lens
+  if (onToday) row.on_today = true
+  return row
+}
+
 // A picture's side in pixels: a whole number above 0.
 const pixels = n => Number.isInteger(n) && n > 0 && n < 100000
 

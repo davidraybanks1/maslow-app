@@ -40,6 +40,7 @@ export function practicePercent(groups, isDone) {
 
 // What a journal row is, as a tile.
 export function tileKind(row) {
+  if (row.kind === 'sound') return 'sound'
   if (row.kind === 'photo' || row.kind === 'screenshot') return 'photo'
   if (row.kind === 'link') return 'link'
   if (row.kind === 'quote' || (row.quoted_text && !row.entry)) return 'quote'
@@ -84,28 +85,24 @@ export function keptForToday(rows = [], deck = [], lens = 'all', { onlyToday = t
 // sheet's order, a 2x2 grid of big tiles. Each opens its capture at once; the
 // tags come after, on the capture itself. Image is a photo or a screenshot
 // (one kind, 'photo': a screenshot is chosen from the photos). Words is one
-// field, the person's own or someone else's (a quote). Sound waits for its
-// recorder: hidden while SOUND_ENABLED is false, so nothing leads nowhere.
-export const SOUND_ENABLED = false
+// field, the person's own or someone else's (a quote). Sound is a recording
+// of up to 30 seconds, or 30 seconds chosen from a file.
 export const ADD_TYPES = [
   { type: 'image', label: 'image', glyph: 'svg:image', line: 'photo · screenshot' },
   { type: 'words', label: 'words', glyph: 'Aa', line: 'a line · a page · a quote' },
   { type: 'link', label: 'link', glyph: '↗', line: 'a pointer + your line' },
   { type: 'sound', label: 'sound', glyph: '∿', line: 'up to 30 seconds' },
 ]
-// the tiles the sheet shows
-export function shownAddTypes(sound = SOUND_ENABLED) {
-  return ADD_TYPES.filter(t => sound || t.type !== 'sound')
-}
-const ADD_KIND = { image: 'photo', words: 'words', link: 'link' }
+const ADD_KIND = { image: 'photo', words: 'words', link: 'link', sound: 'sound' }
 
 // What the add sheet hands the capture: the kind it opens ('photo', 'words',
 // 'link'), "for today" on (the capture's chip can turn it off), and for an
-// image where it comes from ('camera' | 'library'). null for anything else.
+// image where it comes from ('camera' | 'library'), for a sound ('record' |
+// 'file'). null for anything else.
 export function addPreset({ type, source = null } = {}) {
   const kind = ADD_KIND[type]
   if (!kind) return null
-  return { kind, onToday: true, needId: null, ...(kind === 'photo' && source ? { source } : {}) }
+  return { kind, onToday: true, needId: null, ...((kind === 'photo' || kind === 'sound') && source ? { source } : {}) }
 }
 
 // The rows after the person's "today" dot is tapped on one of them.

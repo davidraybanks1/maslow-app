@@ -5,6 +5,8 @@ import { BLOOM_TABS, bloomTabFor, lensGlyph } from '../../lib/bloom'
 import styles from './bloom.module.css'
 import { markedWords } from './markedWords'
 import { markSegments } from '../../lib/wordsStyle'
+import { formatTime } from '../../lib/audio'
+import { WaveBars } from './Wave'
 
 // a note's marks on a tile
 const MARKS = { underline: styles.markUnderline, marker: styles.markMarker, box: styles.markBox }
@@ -162,7 +164,10 @@ export function Ruled({ children, strong = false, onClick, className = '', ...re
    One captured thing in a grid: a photo, an entry, a link or a quote (and a
    note to self, as plain text). The red dot is the person's own "today" tag:
    a button that takes it off (or puts it back). onToday undefined: no dot.
-     kind     'photo' | 'entry' | 'link' | 'quote' | 'note'
+     kind     'photo' | 'entry' | 'link' | 'quote' | 'note' | 'sound'
+     peaks, ms  a sound's waveform (0..100 each) and length: the face is its
+              length (small, top left), the waveform, and its line if it has
+              one (text, heavy, bottom left); never a play button
      meta     the mono line at the foot ("oct 2"), after the lens or kind
    On the scroll grid (Today's kept for today):
      fit      'small' (one cell: smaller type) | 'row' (one row, wider: two
@@ -193,10 +198,10 @@ export function Ruled({ children, strong = false, onClick, className = '', ...re
      className, style  the grid's own placement */
 export { default as ImageWithOverlay } from './ImageWithOverlay'
 
-export function Tile({ kind = 'entry', bg, marks, text, imageUrl, overlay, lens, meta, onToday, onToggleToday, onOpen, todayLabel, fit, narrow = false, edgeL = false, edgeR = false, dark = false, expanded, controls, bare = false, label, field, parts, whole = false, fitType, onCut, cut = false, className = '', style }) {
+export function Tile({ kind = 'entry', bg, marks, text, peaks, ms, imageUrl, overlay, lens, meta, onToday, onToggleToday, onOpen, todayLabel, fit, narrow = false, edgeL = false, edgeR = false, dark = false, expanded, controls, bare = false, label, field, parts, whole = false, fitType, onCut, cut = false, className = '', style }) {
   const textRef = useRef(null)
   useFitText(textRef, fitType, onCut, [text, parts, marks?.length ? JSON.stringify(marks) : null])
-  const word = lens || (kind === 'quote' ? 'quote' : kind === 'note' ? 'note to self' : kind === 'link' ? 'link' : '')
+  const word = lens || (kind === 'quote' ? 'quote' : kind === 'note' ? 'note to self' : kind === 'link' ? 'link' : kind === 'sound' ? 'sound' : '')
   const foot = narrow && meta
     ? [lensGlyph(lens), meta].filter(Boolean).join(' ') // one column: the glyph and the date
     : [lensGlyph(lens) ? `${lensGlyph(lens)} ${word}` : word, meta].filter(Boolean).join(' · ')
@@ -205,9 +210,10 @@ export function Tile({ kind = 'entry', bg, marks, text, imageUrl, overlay, lens,
   const type = bare && kind === 'note' // a note as type on its own field
   const fieldCls = type && FIELD_CLASS[field]
   // words on the background the person chose (null: the tile as it always was)
-  const bgCls = !type && (kind === 'entry' || kind === 'quote') && FIELD_CLASS[bg]
+  // (a sound is on ink unless the person chose another)
+  const bgCls = !type && ((kind === 'entry' || kind === 'quote') ? FIELD_CLASS[bg] : kind === 'sound' ? (FIELD_CLASS[bg] || FIELD_CLASS.ink) : null)
   const cls = [
-    styles.tile, onImage && styles.tilePhoto, kind === 'link' && styles.tileLink,
+    styles.tile, onImage && styles.tilePhoto, kind === 'link' && styles.tileLink, kind === 'sound' && styles.tileSound,
     fit === 'small' && styles.tileSmall, fit === 'row' && styles.tileRow, long && styles.tileLong, edgeL && styles.tileEdgeL, edgeR && styles.tileEdgeR,
     dark && kind === 'quote' && styles.tileDark, bare && styles.tileBare,
     type && styles.tileNote, type && String(text || '').trim().length <= 24 && styles.tileNoteShort, fieldCls, bgCls && styles.tileBg, bgCls, fitType && styles.tileFit, cut && styles.tileCut, className,
@@ -217,6 +223,13 @@ export function Tile({ kind = 'entry', bg, marks, text, imageUrl, overlay, lens,
       {/* the picture with its text and marks, cropped to the tile */}
       {onImage && <ImageWithOverlay src={imageUrl} overlay={overlay} fit="cover" className={styles.tileImg} />}
       {kind === 'link' && <span className={styles.tileArrow} aria-hidden="true">↗</span>}
+      {kind === 'sound' && (
+        <>
+          <span className={styles.soundTime}>{formatTime((ms || 0) / 1000)}</span>
+          <WaveBars peaks={peaks} fit height={null} className={styles.soundWave} />
+          {text && <span className={styles.soundLine}>{text}</span>}
+        </>
+      )}
       {long && !bare && <span className={styles.tileFoot}>{foot}</span>}
       {type && text
         ? <p ref={textRef} className={styles.tileText}>{noteWords(text, parts, marks)}</p>

@@ -39,6 +39,7 @@ const DeckPreview = import.meta.env.DEV ? lazy(() => import('./screens/DeckPrevi
 import UpdateToast from './components/UpdateToast'
 import BloomWrite from './screens/write/BloomWrite'
 import WordsSheet from './screens/write/WordsSheet'
+import SoundSheet from './screens/write/SoundSheet'
 import ShapesFlow from './components/shapes/ShapesFlow'
 import styles from './App.module.css'
 
@@ -143,7 +144,8 @@ function AppInner() {
   // The capture: opened by the floating "+ write", or by `maslow:open-capture`
   // ({ detail: { kind, onToday, needId, source? } }) from Today's add square
   // and every "write something". A photo or a link opens BloomWrite; anything
-  // else is words, which have one screen (WordsSheet). null: closed.
+  // else is words, which have one screen (WordsSheet); a sound has its own
+  // (SoundSheet). null: closed.
   const [composer, setComposer] = useState(null)
   useEffect(() => {
     const onOpen = e => setComposer({ preset: e.detail || null, at: Date.now() })
@@ -349,6 +351,8 @@ function AppInner() {
       {state.onboarded && (
         composer && (['photo', 'link'].includes(composer.preset?.kind)
           ? <BloomWrite key={`${state.userId}-${composer.at}`} state={state} variant="sheet" preset={composer.preset} onClose={() => setComposer(null)} />
+          : composer.preset?.kind === 'sound'
+          ? <SoundSheet key={`${state.userId}-${composer.at}`} state={state} preset={composer.preset} desk={isDesktop} onClose={() => setComposer(null)} />
           : <WordsSheet key={`${state.userId}-${composer.at}`} state={state} preset={composer.preset} desk={isDesktop} onClose={() => setComposer(null)} />)
       )}
       {state.onboarded && (

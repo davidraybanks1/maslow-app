@@ -1087,6 +1087,9 @@ const KEPT_COLS = 'id, date_key, entry, slot, need_id, image_url, quoted_text, q
 // migration has been run, the same rows without it.
 const STYLE_COLS = 'tile_bg, marks'
 const STYLE_NAMES = ['tile_bg', 'marks']
+// A sound's clip (migration 20261220000002), likewise: asked for first.
+const SOUND_COLS = 'audio_path, audio_ms, audio_peaks'
+const SOUND_NAMES = ['audio_path', 'audio_ms', 'audio_peaks']
 
 export async function loadKeptForToday(userId) {
   if (!userId) return []
@@ -1097,7 +1100,8 @@ export async function loadKeptForToday(userId) {
     .eq('on_today', true)
     .order('created_at', { ascending: false })
     .limit(200)
-  let { data, error } = await kept(`${KEPT_COLS}, image_w, image_h, ${STYLE_COLS}`)
+  let { data, error } = await kept(`${KEPT_COLS}, image_w, image_h, ${STYLE_COLS}, ${SOUND_COLS}`)
+  if (error && missingColumn(error, SOUND_NAMES)) ({ data, error } = await kept(`${KEPT_COLS}, image_w, image_h, ${STYLE_COLS}`))
   if (error && missingColumn(error, STYLE_NAMES)) ({ data, error } = await kept(`${KEPT_COLS}, image_w, image_h`))
   if (error && missingColumn(error, ['image_w', 'image_h'])) {
     // before migration 20261219000001: the same rows, without the sizes
@@ -1122,7 +1126,8 @@ export async function loadScroll(userId) {
     .select(cols)
     .eq('user_id', userId)
     .order('created_at', { ascending: false })
-  let full = await scroll(`${SCROLL_BASE}, kind, lens, on_today, link_url, link_title, overlay, ${STYLE_COLS}`)
+  let full = await scroll(`${SCROLL_BASE}, kind, lens, on_today, link_url, link_title, overlay, ${STYLE_COLS}, ${SOUND_COLS}`)
+  if (full.error && missingColumn(full.error, SOUND_NAMES)) full = await scroll(`${SCROLL_BASE}, kind, lens, on_today, link_url, link_title, overlay, ${STYLE_COLS}`)
   if (full.error && missingColumn(full.error, STYLE_NAMES)) full = await scroll(`${SCROLL_BASE}, kind, lens, on_today, link_url, link_title, overlay`)
   if (!full.error) return { rows: full.data || [], bloom: true }
   const base = await supabase
@@ -1310,14 +1315,59 @@ export async function loadCustomTagUsageCounts(userId) {
   return counts
 }
 
-export async function deleteJournalEntry(id, imageUrl) {
+// audioPath: a sound's stored clip, removed too (best effort: the row is
+// what matters, and a file left behind is only the person's own)
+export async function deleteJournalEntry(id, imageUrl, audioPath) {
   const { error } = await supabase
     .from('journal')
     .delete()
     .eq('id', id)
   if (error) { logSupabaseError('deleteJournalEntry', error); return { error } }
   removeStorageImage(imageUrl)
+  if (audioPath) {
+    try {
+      const r = supabase.storage.from(AUDIO_BUCKET).remove([audioPath])
+      r?.catch?.(() => {})
+    } catch { /* best effort */ }
+  }
   return { error: null }
+}
+
+// ── Bloom Scroll: sound (phase 14) ─────────────────────────────────────────
+// A clip is the app's own WAV (lib/audio.js), kept in the private
+// journal-audio bucket at {user_id}/{uuid}.wav (migration 20261220000002).
+// The row stores the PATH; the app signs it for a few minutes to play.
+export const AUDIO_BUCKET = 'journal-audio'
+const AUDIO_TTL_S = 600
+const audioCache = new Map() // path -> { url, exp }
+
+const uuid = () => (globalThis.crypto?.randomUUID
+  ? globalThis.crypto.randomUUID()
+  : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`)
+
+export async function uploadSound(userId, blob) {
+  if (!userId || !blob) return { path: null, error: new Error('nothing to keep') }
+  const path = `${userId}/${uuid()}.wav`
+  const { error } = await supabase.storage.from(AUDIO_BUCKET).upload(path, blob, { contentType: 'audio/wav', upsert: false })
+  if (error) { logSupabaseError('uploadSound', error); return { path: null, error } }
+  return { path, error: null }
+}
+
+// A short-lived URL for a stored clip (cached until a minute before it ends),
+// or null.
+export async function signedSoundUrl(path) {
+  if (!path) return null
+  const hit = audioCache.get(path)
+  if (hit && hit.exp > Date.now()) return hit.url
+  const { data, error } = await supabase.storage.from(AUDIO_BUCKET).createSignedUrl(path, AUDIO_TTL_S)
+  if (error || !data?.signedUrl) { logSupabaseError('signedSoundUrl', error); return null }
+  audioCache.set(path, { url: data.signedUrl, exp: Date.now() + (AUDIO_TTL_S - 60) * 1000 })
+  return data.signedUrl
+}
+// the signed URL if one is ready now (a tap plays it at once)
+export function cachedSoundUrl(path) {
+  const hit = path && audioCache.get(path)
+  return hit && hit.exp > Date.now() ? hit.url : null
 }
 
 // Legacy single-blob helpers — kept for Log/Data screens that haven't migrated yet
