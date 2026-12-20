@@ -38,6 +38,7 @@ const Primitives = import.meta.env.DEV ? lazy(() => import('./screens/Primitives
 const DeckPreview = import.meta.env.DEV ? lazy(() => import('./screens/DeckPreview')) : null
 import UpdateToast from './components/UpdateToast'
 import BloomWrite from './screens/write/BloomWrite'
+import WordsSheet from './screens/write/WordsSheet'
 import ShapesFlow from './components/shapes/ShapesFlow'
 import styles from './App.module.css'
 
@@ -140,8 +141,9 @@ function AppInner() {
   )
 
   // The capture sheet (BloomWrite): opened by the floating "+ write", or by
-  // `maslow:open-capture` ({ detail: { kind, onToday, needId } }) from Today's
-  // add square with what to add and its tags already chosen. null: closed.
+  // `maslow:open-capture` ({ detail: { kind, onToday, needId, source? } })
+  // from Today's add square. kind 'words' opens the words sheet instead.
+  // null: closed.
   const [composer, setComposer] = useState(null)
   useEffect(() => {
     const onOpen = e => setComposer({ preset: e.detail || null, at: Date.now() })
@@ -343,7 +345,9 @@ function AppInner() {
           the canvas and practices, and Today, where the add square adds. */}
       {state.onboarded && !typing && !PERSONALIZE_PATHS.includes(location.pathname) && location.pathname !== '/rewrite' && location.pathname !== '/today' && <BloomWriteButton onClick={() => setComposer({ preset: null, at: Date.now() })} />}
       {state.onboarded && (
-        composer && <BloomWrite key={`${state.userId}-${composer.at}`} state={state} variant="sheet" preset={composer.preset} onClose={() => setComposer(null)} />
+        composer && (composer.preset?.kind === 'words'
+          ? <WordsSheet key={`${state.userId}-${composer.at}`} state={state} preset={composer.preset} desk={isDesktop} onClose={() => setComposer(null)} />
+          : <BloomWrite key={`${state.userId}-${composer.at}`} state={state} variant="sheet" preset={composer.preset} onClose={() => setComposer(null)} />)
       )}
       {state.onboarded && (
         <ShapesFlow state={state} logMood={logMood} open={shapesOpen} onClose={() => setShapesOpen(null)} />

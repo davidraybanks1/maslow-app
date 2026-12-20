@@ -130,6 +130,7 @@ export default function Scroll({ state, profileMenu, profileMenuRef }) {
                 <Tile
                   key={r.id}
                   kind={kind}
+                  bg={r.tile_bg || undefined}
                   text={tileText(r)}
                   imageUrl={r.image_url || undefined}
                   overlay={r.overlay || undefined}

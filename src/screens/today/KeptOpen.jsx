@@ -5,10 +5,18 @@ import { tileKind } from '../../lib/todayBloom'
 import { loadRewriteFor, updateScrollItem, updateNoteDeckCard } from '../../lib/store'
 import { overlayText } from '../../lib/overlay'
 import { knownRatio } from '../../lib/imageRatio'
+import { isBg, onDark } from '../../lib/wordsStyle'
 import ImageWithOverlay from '../../components/bloom/ImageWithOverlay'
 import { Chip, Label, noteWords } from '../../components/bloom/index.jsx'
 import { useScrollEdit, ScrollEditForm, PictureActions, useNoteEdit, NoteEditForm } from '../scroll/ScrollEditForm'
 import styles from './TodayBloom.module.css'
+
+// a field (or a chosen background) on an opened card
+const OPEN_FIELD = {
+  pink: styles.noteOpenPink, blue: styles.noteOpenBlue, gold: styles.noteOpenGold,
+  sage: styles.noteOpenSage, green: styles.noteOpenGreen, ink: styles.noteOpenInk,
+}
+const fieldClass = key => `${OPEN_FIELD[key] || ''} ${onDark(key) ? styles.openDark : ''}`
 
 const WHAT = { photo: 'the photo', link: 'the link', quote: 'the quote', entry: 'the whole entry' }
 
@@ -73,6 +81,9 @@ export default function KeptOpen({ row, id, userId, canvas, onToggle, onImage, o
     lens ? `${lensGlyph(lens)} ${lens}` : '',
   ].filter(Boolean).join(' · ')
   const text = (row.entry || '').trim()
+  // words on the background the person chose, as on their tile
+  const bg = (kind === 'entry' || kind === 'quote') && isBg(row.tile_bg) ? row.tile_bg : null
+  const onBg = node => (bg ? <div className={`${styles.openWords} ${fieldClass(bg)}`}>{node}</div> : node)
   return (
     <div className={styles.open} id={id} role="region" aria-label={WHAT[kind]} onKeyDown={onKeyDown}>
       <div className={styles.openHead}>
@@ -109,14 +120,14 @@ export default function KeptOpen({ row, id, userId, canvas, onToggle, onImage, o
           )}
           {kind === 'quote' ? (
             <>
-              <p className={styles.openText}>{text || row.quoted_text}</p>
+              {onBg(<p className={styles.openText}>{text || row.quoted_text}</p>)}
               {text && row.quoted_text && row.quoted_text !== text && <blockquote className={styles.openQuote}>{row.quoted_text}</blockquote>}
               {row.link_title && <Label faint as="p">{row.link_title}</Label>}
             </>
           ) : (
             <>
               {kind === 'entry' && row.quoted_text && <blockquote className={styles.openQuote}>{row.quoted_text}</blockquote>}
-              {text && <p className={styles.openText}>{text}</p>}
+              {text && onBg(<p className={styles.openText}>{text}</p>)}
             </>
           )}
           {line && (
@@ -197,7 +208,7 @@ export function NoteOpen({ card, field, id, userId, onSaved, onFold }) {
     else onFold()
   }
   return (
-    <div className={`${styles.open} ${styles.noteOpen} ${{ pink: styles.noteOpenPink, blue: styles.noteOpenBlue }[field] || ''}`} id={id} role="region" aria-label="the whole note" onKeyDown={onKeyDown}>
+    <div className={`${styles.open} ${styles.noteOpen} ${editing ? '' : fieldClass(field)}`} id={id} role="region" aria-label="the whole note" onKeyDown={onKeyDown}>
       <div className={styles.openHead}>
         <span />
         <span className={styles.openHeadActions}>

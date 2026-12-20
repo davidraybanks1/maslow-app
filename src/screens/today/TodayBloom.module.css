@@ -256,6 +256,15 @@ button.practiceText { cursor: pointer; }
 .noteOpen { padding: 16px 18px 22px; }
 .noteOpenPink { background: var(--bloom-field-pink); }
 .noteOpenBlue { background: var(--bloom-field-blue); }
+.noteOpenGold { background: #F2AE1A; }
+.noteOpenSage { background: #A8BFA0; }
+.noteOpenGreen { background: #1E3B2E; }
+.noteOpenInk { background: var(--bloom-ink); }
+/* white words (and controls) on green and ink */
+.openDark { color: #FFFFFF; }
+.openDark .fold { color: #FFFFFF; }
+/* an entry's or quote's words on the background the person chose */
+.openWords { padding: 14px 14px 16px; }
 .noteOpenText { margin: 0; font: 800 30px/1.04 var(--bloom-font); letter-spacing: -.045em; word-spacing: .06em; overflow-wrap: break-word; }
 .openDot { color: var(--bloom-signal); }
 .openHeadActions { display: flex; align-items: center; gap: 14px; }

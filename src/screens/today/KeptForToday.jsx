@@ -40,6 +40,7 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
     <Tile
       key={it.id}
       kind={tileKind(it.row)}
+      bg={it.row.tile_bg || undefined}
       text={tileText(it.row)}
       imageUrl={it.row.image_url || undefined}
       overlay={it.row.overlay || undefined}

@@ -360,3 +360,24 @@ button.tileOpen { cursor: pointer; }
 }
 .deskNavOn { box-shadow: 0 2px 0 var(--bloom-ink); }
 .deskMain { flex: 1 1 640px; min-width: 0; padding: 30px 52px 40px 40px; }
+
+/* ── words on a background the person chose (lib/wordsStyle) ──
+   a note's field, or an entry's or quote's tile_bg; white words on green and
+   ink. The colour is the person's own: no red. */
+.tileNote.fieldGold, .tileBg.fieldGold { background: #F2AE1A; border-color: transparent; }
+.tileNote.fieldSage, .tileBg.fieldSage { background: #A8BFA0; border-color: transparent; }
+.tileNote.fieldGreen, .tileBg.fieldGreen { background: #1E3B2E; border-color: transparent; color: #FFFFFF; }
+.tileNote.fieldInk, .tileBg.fieldInk { background: var(--bloom-ink); border-color: transparent; color: #FFFFFF; }
+.tileBg.fieldWhite { background: var(--bloom-field-white); color: var(--bloom-ink); }
+.tileBg.fieldPink { background: var(--bloom-field-pink); border-color: transparent; color: var(--bloom-ink); }
+.tileBg.fieldBlue { background: var(--bloom-field-blue); border-color: transparent; color: var(--bloom-ink); }
+.tileBg.fieldGold, .tileBg.fieldSage { color: var(--bloom-ink); }
+.tileBg.fieldWhite .tileFade { background: linear-gradient(rgba(255, 255, 255, 0), var(--bloom-field-white) 78%); }
+.tileBg.fieldPink .tileFade { background: linear-gradient(rgba(244, 196, 208, 0), var(--bloom-field-pink) 78%); }
+.tileBg.fieldBlue .tileFade { background: linear-gradient(rgba(180, 208, 234, 0), var(--bloom-field-blue) 78%); }
+.tileNote.fieldGold .tileFade, .tileBg.fieldGold .tileFade { background: linear-gradient(rgba(242, 174, 26, 0), #F2AE1A 78%); }
+.tileNote.fieldSage .tileFade, .tileBg.fieldSage .tileFade { background: linear-gradient(rgba(168, 191, 160, 0), #A8BFA0 78%); }
+.tileNote.fieldGreen .tileFade, .tileBg.fieldGreen .tileFade { background: linear-gradient(rgba(30, 59, 46, 0), #1E3B2E 78%); }
+.tileNote.fieldInk .tileFade, .tileBg.fieldInk .tileFade { background: linear-gradient(rgba(12, 12, 16, 0), var(--bloom-ink) 78%); }
+/* a long entry's "+ read more" on a dark background */
+.tileBg.fieldGreen .tileMore, .tileBg.fieldInk .tileMore { color: #FFFFFF; }

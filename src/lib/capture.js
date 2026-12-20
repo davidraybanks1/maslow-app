@@ -12,8 +12,12 @@
 // Tags at save time: lens (calm | confident | curious), need, and "today"
 // (on_today). The new columns are only written when used, so a plain free
 // write still saves before migration 20261218000001 has been run.
+// Words (an entry or a quote) may carry their background (tileBg, a palette
+// key: tile_bg, migration 20261220000001), written only when it isn't the
+// tile's own, so unstyled words save exactly as before.
 
 import { cleanOverlay } from './overlay'
+import { storedBg } from './wordsStyle'
 
 export const CAPTURE_KINDS = ['entry', 'photo', 'link', 'quote']
 // an older draft's screenshot is a photo now
@@ -72,6 +76,10 @@ export function capturePayload(draft, { moodBand = null, moodFeeling = null } = 
     // a free write keeps the mood of the moment, as the old composer did
     if (moodBand) row.mood_band = moodBand
     if (moodBand && moodFeeling) row.mood_feeling = moodFeeling
+  }
+  if (kind === 'entry' || kind === 'quote') {
+    const bg = storedBg(kind, draft.tileBg)
+    if (bg) row.tile_bg = bg
   }
   if (draft.needId) row.need_id = draft.needId
   if (LENS_KEYS.includes(draft.lens)) row.lens = draft.lens

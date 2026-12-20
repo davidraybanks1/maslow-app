@@ -1083,15 +1083,22 @@ export async function updateJournalEntryTags(id, { needId, customLabel, moodBand
 // migration 20261218000001_bloom_journal.sql has been run the column does not
 // exist; the request then fails and Today shows nothing kept, without error.
 const KEPT_COLS = 'id, date_key, entry, slot, need_id, image_url, quoted_text, quoted_date, created_at, mood_band, mood_feeling, shape, kind, lens, on_today, link_url, link_title, overlay'
+// The words' own style (migration 20261220000001): asked for first; until the
+// migration has been run, the same rows without it.
+const STYLE_COLS = 'tile_bg'
+const STYLE_NAMES = ['tile_bg']
+
 export async function loadKeptForToday(userId) {
   if (!userId) return []
-  const { data, error } = await supabase
+  const kept = cols => supabase
     .from('journal')
-    .select(`${KEPT_COLS}, image_w, image_h`)
+    .select(cols)
     .eq('user_id', userId)
     .eq('on_today', true)
     .order('created_at', { ascending: false })
     .limit(200)
+  let { data, error } = await kept(`${KEPT_COLS}, image_w, image_h, ${STYLE_COLS}`)
+  if (error && missingColumn(error, STYLE_NAMES)) ({ data, error } = await kept(`${KEPT_COLS}, image_w, image_h`))
   if (error && missingColumn(error, ['image_w', 'image_h'])) {
     // before migration 20261219000001: the same rows, without the sizes
     const again = await supabase.from('journal').select(KEPT_COLS).eq('user_id', userId).eq('on_today', true)
@@ -1110,11 +1117,13 @@ export async function loadKeptForToday(userId) {
 const SCROLL_BASE = 'id, date_key, entry, slot, need_id, state, custom, image_url, favorite, revisit, quoted_text, quoted_date, created_at, mood_band, mood_feeling, shape'
 export async function loadScroll(userId) {
   if (!userId) return { rows: [], bloom: false }
-  const full = await supabase
+  const scroll = cols => supabase
     .from('journal')
-    .select(`${SCROLL_BASE}, kind, lens, on_today, link_url, link_title, overlay`)
+    .select(cols)
     .eq('user_id', userId)
     .order('created_at', { ascending: false })
+  let full = await scroll(`${SCROLL_BASE}, kind, lens, on_today, link_url, link_title, overlay, ${STYLE_COLS}`)
+  if (full.error && missingColumn(full.error, STYLE_NAMES)) full = await scroll(`${SCROLL_BASE}, kind, lens, on_today, link_url, link_title, overlay`)
   if (!full.error) return { rows: full.data || [], bloom: true }
   const base = await supabase
     .from('journal')
@@ -1128,8 +1137,10 @@ export async function loadScroll(userId) {
 // One captured thing, edited from the scroll: its words (or a link's own
 // line), lens, need and "today" dot, in one write. undefined leaves a field
 // alone; null clears it.
-export async function updateScrollItem(id, { text, linkTitle, lens, needId, onToday, overlay }) {
+// tileBg (and, from 13c, marks): the words' own style, written only when given.
+export async function updateScrollItem(id, { text, linkTitle, lens, needId, onToday, overlay, tileBg }) {
   const updates = {}
+  if (tileBg !== undefined)    updates.tile_bg    = tileBg
   if (overlay !== undefined)   updates.overlay    = overlay // text and marks only; image_url is never written
   if (text !== undefined)      updates.entry      = text
   if (linkTitle !== undefined) updates.link_title = linkTitle
@@ -1156,6 +1167,12 @@ export async function addCapture(userId, dateKey, slot, row) {
     .select('*')
     .single()
   let { data, error } = await insert(row)
+  // the words' style before its migration: the words are kept, plain
+  if (error && STYLE_NAMES.some(n => n in row) && missingColumn(error, STYLE_NAMES)) {
+    const plain = { ...row }
+    for (const n of STYLE_NAMES) delete plain[n]
+    ;({ data, error } = await insert(plain))
+  }
   if (error && ('image_w' in row || 'image_h' in row) && missingColumn(error, ['image_w', 'image_h'])) {
     const { image_w: _w, image_h: _h, ...rest } = row
     ;({ data, error } = await insert(rest))
@@ -1415,13 +1432,14 @@ async function appendNoteHistory(userId, text) {
   if (error) logSupabaseError('appendNoteHistory', error)
 }
 
-export async function updateNoteDeckCard(id, { text, imageUrl, userId, previousText }) {
+// tileBg (and, from 13c, marks): the note's own style, written only when given.
+export async function updateNoteDeckCard(id, { text, imageUrl, userId, previousText, tileBg }) {
   if (userId && previousText?.trim() && previousText.trim() !== text?.trim()) {
     await appendNoteHistory(userId, previousText)
   }
   const { data, error } = await supabase
     .from('note_deck')
-    .update({ text, image_url: imageUrl || null })
+    .update({ text, image_url: imageUrl || null, ...(tileBg !== undefined ? { tile_bg: tileBg } : {}) })
     .eq('id', id)
     .select()
     .single()

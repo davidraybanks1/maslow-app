@@ -11,8 +11,11 @@ const MARKS = { underline: styles.markUnderline, marker: styles.markMarker, box:
 export function noteWords(text, parts) {
   return parts?.length ? markedWords(parts, MARKS).words : text
 }
-// a note's field class
-export const FIELD_CLASS = { white: styles.fieldWhite, pink: styles.fieldPink, blue: styles.fieldBlue }
+// a note's field class, and a words tile's chosen background (lib/wordsStyle)
+export const FIELD_CLASS = {
+  white: styles.fieldWhite, pink: styles.fieldPink, blue: styles.fieldBlue,
+  gold: styles.fieldGold, sage: styles.fieldSage, green: styles.fieldGreen, ink: styles.fieldInk,
+}
 
 // Sets the words in el at the largest whole px size in range [least, most] at
 // which they fit its box without a word overflowing; at the least size if none
@@ -166,8 +169,10 @@ export function Ruled({ children, strong = false, onClick, className = '', ...re
               marks the person put on it, a link its own line. label names the
               tile for a screen reader instead.
      field, parts  a bare note is a text treatment: bold type on its field
-              ('white' | 'pink' | 'blue'), with the person's own marks when
-              its words come as parts
+              (a palette key: lib/wordsStyle), with the person's own marks
+              when its words come as parts
+     bg       an entry's or quote's chosen background (a palette key; white
+              words on green and ink). undefined: the tile as it always was
      fitType  [least, most] px: the words take the largest size that fits
               the tile (a note, a short entry, a quote on the wall)
      onCut, cut  onCut(bool): the words don't all fit even at the least size;
@@ -175,7 +180,7 @@ export function Ruled({ children, strong = false, onClick, className = '', ...re
      className, style  the grid's own placement */
 export { default as ImageWithOverlay } from './ImageWithOverlay'
 
-export function Tile({ kind = 'entry', text, imageUrl, overlay, lens, meta, onToday, onToggleToday, onOpen, todayLabel, fit, narrow = false, edgeL = false, edgeR = false, dark = false, expanded, controls, bare = false, label, field, parts, whole = false, fitType, onCut, cut = false, className = '', style }) {
+export function Tile({ kind = 'entry', bg, text, imageUrl, overlay, lens, meta, onToday, onToggleToday, onOpen, todayLabel, fit, narrow = false, edgeL = false, edgeR = false, dark = false, expanded, controls, bare = false, label, field, parts, whole = false, fitType, onCut, cut = false, className = '', style }) {
   const textRef = useRef(null)
   useFitText(textRef, fitType, onCut, [text, parts])
   const word = lens || (kind === 'quote' ? 'quote' : kind === 'note' ? 'note to self' : kind === 'link' ? 'link' : '')
@@ -186,11 +191,13 @@ export function Tile({ kind = 'entry', text, imageUrl, overlay, lens, meta, onTo
   const long = fit === 'long'
   const type = bare && kind === 'note' // a note as type on its own field
   const fieldCls = type && FIELD_CLASS[field]
+  // words on the background the person chose (null: the tile as it always was)
+  const bgCls = !type && (kind === 'entry' || kind === 'quote') && FIELD_CLASS[bg]
   const cls = [
     styles.tile, onImage && styles.tilePhoto, kind === 'link' && styles.tileLink,
     fit === 'small' && styles.tileSmall, fit === 'row' && styles.tileRow, long && styles.tileLong, edgeL && styles.tileEdgeL, edgeR && styles.tileEdgeR,
     dark && kind === 'quote' && styles.tileDark, bare && styles.tileBare,
-    type && styles.tileNote, type && String(text || '').trim().length <= 24 && styles.tileNoteShort, fieldCls, fitType && styles.tileFit, cut && styles.tileCut, className,
+    type && styles.tileNote, type && String(text || '').trim().length <= 24 && styles.tileNoteShort, fieldCls, bgCls && styles.tileBg, bgCls, fitType && styles.tileFit, cut && styles.tileCut, className,
   ].filter(Boolean).join(' ')
   const body = (
     <>

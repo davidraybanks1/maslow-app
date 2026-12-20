@@ -1,0 +1,152 @@
+/* Words (from "add to your scroll"): one field, someone else's, a preview,
+   the background, the tags, "keep it". A full sheet on a phone; a centred
+   panel on a desktop. */
+.layer { position: fixed; inset: 0; z-index: 300; }
+.layerDesk { display: flex; align-items: center; justify-content: center; }
+.dim { position: absolute; inset: 0; background: rgba(12, 12, 16, .45); }
+.sheet {
+  position: relative;
+  z-index: 1;
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  box-sizing: border-box;
+  padding: calc(24px + var(--safe-top)) 22px calc(28px + var(--safe-bottom));
+  background: var(--bloom-ground);
+  color: var(--bloom-ink);
+  font: 400 16px/1.5 var(--bloom-font);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.sheetDesk {
+  width: 520px;
+  max-width: calc(100vw - 48px);
+  height: auto;
+  max-height: calc(100vh - 64px);
+  padding: 22px 24px 24px;
+  border: 2px solid var(--bloom-ink);
+  border-radius: var(--bloom-radius);
+  box-shadow: 6px 6px 0 var(--bloom-ink);
+}
+
+.head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.title { margin: 0; font: 800 34px/.95 var(--bloom-font); letter-spacing: var(--bloom-track-head); }
+.close {
+  min-height: 44px;
+  padding: 0 0 0 12px;
+  border: 0;
+  background: none;
+  font: 400 var(--bloom-label)/1 var(--bloom-mono);
+  letter-spacing: var(--bloom-track-label);
+  text-transform: uppercase;
+  color: var(--bloom-ink);
+  opacity: .6;
+  cursor: pointer;
+}
+.close:hover { opacity: 1; }
+
+.text {
+  display: block;
+  width: 100%;
+  min-height: 120px;
+  padding: 12px 0 0;
+  border: 0;
+  border-top: var(--bloom-rule-open);
+  border-radius: 0;
+  background: none;
+  font: 500 22px/1.25 var(--bloom-font);
+  letter-spacing: -.025em;
+  color: var(--bloom-ink);
+  resize: vertical;
+}
+.text::placeholder { color: var(--bloom-ink); opacity: .35; }
+.text:focus { outline: none; }
+
+/* someone else's: a switch */
+.switchRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-top: var(--bloom-rule-row);
+  background: none;
+  color: var(--bloom-ink);
+  font: 500 16px/1 var(--bloom-font);
+  text-align: left;
+  cursor: pointer;
+}
+.switch {
+  position: relative;
+  width: 44px;
+  height: 24px;
+  border: 1.5px solid var(--bloom-ink);
+  border-radius: 12px;
+  background: #FFFFFF;
+  transition: background 120ms ease;
+}
+.knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: var(--bloom-ink);
+  transition: transform 120ms ease;
+}
+.switchOn { background: var(--bloom-ink); }
+.switchOn .knob { background: #FFFFFF; transform: translateX(20px); }
+@media (prefers-reduced-motion: reduce) { .switch, .knob { transition: none; } }
+
+.field { display: flex; flex-direction: column; gap: 4px; }
+.input {
+  width: 100%;
+  padding: 6px 0;
+  border: 0;
+  border-bottom: 1px solid var(--bloom-ink);
+  border-radius: 0;
+  background: none;
+  font: 500 17px/1.3 var(--bloom-font);
+  color: var(--bloom-ink);
+}
+.input:focus { outline: none; border-bottom-width: 2px; }
+.input::placeholder { color: var(--bloom-ink); opacity: .35; }
+
+.block { display: flex; flex-direction: column; gap: 10px; }
+.previewBox { padding: 12px; background: rgba(12, 12, 16, .05); }
+/* "mark words" */
+.markBtn {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1.5px solid var(--bloom-ink);
+  border-radius: 0;
+  background: #FFFFFF;
+  color: var(--bloom-ink);
+  font: 500 15px/1 var(--bloom-font);
+  cursor: pointer;
+}
+
+.error { margin: 0; font: 400 var(--bloom-label)/1.4 var(--bloom-mono); }
+.keep {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 15px 16px;
+  border: 0;
+  border-radius: var(--bloom-radius);
+  background: var(--bloom-ink);
+  color: var(--bloom-ground);
+  font: 600 16px/1 var(--bloom-font);
+  text-align: left;
+  cursor: pointer;
+}
+.keep:disabled { opacity: .35; cursor: default; }
+
+.close:focus-visible, .switchRow:focus-visible, .keep:focus-visible, .markBtn:focus-visible {
+  outline: 2px solid var(--bloom-ink);
+  outline-offset: 2px;
+}

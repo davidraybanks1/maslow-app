@@ -29,6 +29,7 @@
 // and each packed a few ways; the wall with the least empty space inside it,
 // and the fewest faults in its mix, is kept. If nothing fits, the gap stays.
 // Tiles stand 8px apart both ways; the bottom edge may be uneven.
+import { isBg } from './wordsStyle'
 import { tileKind, tileText } from './todayBloom'
 
 export const GAP = 8
@@ -38,10 +39,12 @@ const SLACK = 24 // px of extra space under a tile that reads as spacing, not a 
 const TEXT_CAP = 1.5 // a text tile grows to at most this times the height its words need
 const STRETCH_WAIT = 240 // px of growing (summed over columns) worth taking another tile first
 
-// A note's field off the wall: the one the person picked, or white, pink or
-// blue by its id (on the wall, colourNotes keeps three of one from touching).
+// A note's field off the wall: the background the person chose (tile_bg, any
+// of the palette), or the one it came with, or white, pink or blue by its id
+// (on the wall, colourNotes keeps three of one from touching).
 export const FIELDS = ['white', 'pink', 'blue']
 export function noteField(card = {}) {
+  if (isBg(card.tile_bg)) return card.tile_bg
   return FIELDS.includes(card.field) ? card.field : FIELDS[idHash(card.id) % FIELDS.length]
 }
 
@@ -120,6 +123,11 @@ function shapePx(key, { cols, colW, gap, ratio = 1 }) {
   if (key[0] === 'P') { const w = Number(key.slice(1)); return [w, Math.round((w * colW + (w - 1) * gap) / ratio)] }
   const [w, r] = SHAPES[key]
   return [w || cols, Math.round(r * colW + (r - 1) * gap)]
+}
+
+// A shape's size: [columns, px tall] (for a preview of a tile off the wall).
+export function shapeSize(key, { cols = 4, colW = 98, gap = GAP, ratio = 1 } = {}) {
+  return shapePx(key, { cols, colW, gap, ratio })
 }
 
 // The text of a text tile, and which TYPE it is set in.
@@ -299,6 +307,7 @@ function colourNotes(wall) {
   }
   for (const t of notes) {
     const card = t.item.card || {}
+    if (isBg(card.tile_bg)) { t.field = card.tile_bg; continue } // chosen: never moved
     if (FIELDS.includes(card.field)) { t.field = card.field; continue }
     const start = idHash(card.id) % FIELDS.length
     const order = FIELDS.map((_, k) => FIELDS[(start + k) % FIELDS.length])
