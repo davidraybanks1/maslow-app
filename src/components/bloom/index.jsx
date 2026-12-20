@@ -114,7 +114,8 @@ export function Ruled({ children, strong = false, onClick, className = '', ...re
    On the scroll grid (Today's kept for today):
      fit      'small' (one cell: smaller type) | 'row' (one row, wider: two
               lines) | 'long' (a long entry: its
-              first lines, a fade and "+ read more")
+              first lines, a fade and "+ read more"; whole: it all fits, so
+              neither)
      narrow   one column wide: the foot is the lens glyph and the date
      edgeL, edgeR  the tile runs off that side of the screen: its words and
               marks sit further in
@@ -131,7 +132,7 @@ export function Ruled({ children, strong = false, onClick, className = '', ...re
      className, style  the grid's own placement */
 export { default as ImageWithOverlay } from './ImageWithOverlay'
 
-export function Tile({ kind = 'entry', text, imageUrl, overlay, lens, meta, onToday, onToggleToday, onOpen, todayLabel, fit, narrow = false, edgeL = false, edgeR = false, dark = false, expanded, controls, bare = false, label, field, parts, className = '', style }) {
+export function Tile({ kind = 'entry', text, imageUrl, overlay, lens, meta, onToday, onToggleToday, onOpen, todayLabel, fit, narrow = false, edgeL = false, edgeR = false, dark = false, expanded, controls, bare = false, label, field, parts, whole = false, className = '', style }) {
   const word = lens || (kind === 'quote' ? 'quote' : kind === 'note' ? 'note to self' : kind === 'link' ? 'link' : '')
   const foot = narrow && meta
     ? [lensGlyph(lens), meta].filter(Boolean).join(' ') // one column: the glyph and the date
@@ -157,12 +158,12 @@ export function Tile({ kind = 'entry', text, imageUrl, overlay, lens, meta, onTo
         : (kind === 'entry' || kind === 'note') && text && <p className={styles.tileText}>{text}</p>}
       {kind === 'quote' && text && <p className={`${styles.tileText} ${styles.tileQuote}`}>“{text}”</p>}
       {/* a link is named by the person's own line, after its lens glyph */}
-      {long ? (
+      {long ? (whole ? null : (
         <>
           <span className={styles.tileFade} aria-hidden="true" />
           <span className={styles.tileMore}><b aria-hidden="true">+</b> read more</span>
         </>
-      ) : bare ? (
+      )) : bare ? (
         kind === 'link' && text ? <span className={styles.tileLine}>{text}</span> : null
       ) : (
         <span className={styles.tileFoot}>{kind === 'link' && text ? [lensGlyph(lens), text].filter(Boolean).join(' ') : foot}</span>

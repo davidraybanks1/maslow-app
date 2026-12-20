@@ -6,7 +6,8 @@
 //            over the photo's ratio; a photo is never stretched.
 //   add      the add square: 1 column, square
 //   note     1 or 2 columns (1 only for a few short words), as tall as its words
-//   entry    1 or 2 columns, as tall as its words; a long one 3 columns
+//   entry    1 or 2 columns, as tall as its words; a long one 3 columns and
+//            at most 160px (its first lines, a fade and "+ read more")
 //   quote    the full width
 //   link     2 or 3 columns
 // Placing (a skyline packer): each tile goes where it sits lowest, leftmost on
@@ -15,8 +16,8 @@
 // down to close it (to at most 1.5 times the height its words need), or a
 // text tile beside it widens into it; a gap above a photo can't be closed that
 // way, so the other width a tile may take is tried first, then a tile a little
-// further on that fits the low columns (the same when a column falls more than
-// half a row behind). If nothing fits, the gap stays: a
+// further on that fits the low columns (the same when a column falls a third
+// of a row behind). If nothing fits, the gap stays: a
 // short note is never stretched into a tall empty box. Tiles stand 8px apart
 // both ways; the bottom edge may be uneven.
 import { tileKind, tileText } from './todayBloom'
@@ -71,6 +72,11 @@ function noteFitsOne(text, colW, pad) {
   return t.length <= 24 && t.split(/\s+/).every(w => w.length * NOTE_CHAR <= colW - pad)
 }
 
+// A photo carrying the person's own words (its overlay text)
+export function ownWords(item) {
+  return !!item.row?.overlay?.texts?.some(t => String(t?.text || '').trim())
+}
+
 // The widths a tile may take, the one it prefers first.
 export function widthsFor(item, { ratio = 1, cols = 4, colW = 98 } = {}) {
   const kind = wallKind(item)
@@ -79,11 +85,12 @@ export function widthsFor(item, { ratio = 1, cols = 4, colW = 98 } = {}) {
   if (kind === 'add') ws = [1]
   else if (kind === 'photo') {
     if (ratio > 1.2) ws = ratio >= 1.6 ? [4, 3] : pick(3, 4) // landscape
+    else if (ownWords(item)) ws = [2] // the person's words on it: never one column
     else if (ratio < 0.6) ws = [1, 2] // very tall: one column
     else ws = pick(1, 2) // portrait or square
   } else if (kind === 'note') ws = noteFitsOne(item.card?.text, colW, cols <= 4 ? 42 : 28) ? [1, 2] : [2]
   else if (kind === 'entry') ws = oneColumn(tileText(item.row), 40) ? [1, 2] : [2]
-  else if (kind === 'long') ws = [3, 4, 2]
+  else if (kind === 'long') ws = [3]
   else if (kind === 'quote') ws = [cols]
   else ws = [2, 3] // link
   return [...new Set(ws.map(w => Math.max(1, Math.min(w, cols))))]
@@ -116,7 +123,7 @@ function heightFor(item, kind, pxW, colW, ratio, minH) {
     const size = pxW > colW * 1.5 ? (text.trim().length <= 24 ? 26 : 24) : 20
     h = lineCount(text, { width: inner + 8, size, charEm: 0.55 }) * size * 1.06 + 28
   } else if (kind === 'entry') h = lineCount(tileText(item.row), { width: inner, size: 15.5 }) * 18.5 + 34
-  else if (kind === 'long') h = 160
+  else if (kind === 'long') h = Math.min(160, lineCount(tileText(item.row), { width: inner + 12, size: 14.5, charEm: 0.5 }) * 18.6 + 52)
   else if (kind === 'quote') h = Math.max(104, lineCount(tileText(item.row), { width: inner, size: 24, charEm: 0.5 }) * 23 + 40)
   else h = 104 // link
   return Math.max(Math.round(h), Math.round(Math.min(colW, 104)), minH || 0)
@@ -151,7 +158,7 @@ export function packWall(items = [], { cols = 4, width = 416, gap = GAP, ratios 
     for (const n of [c - 1, c + 1]) {
       if (n < 0 || n >= cols) continue
       const i = last[n]
-      if (!canGrow(i, y)) continue
+      if (!canGrow(i, y) || tiles[i].kind === 'long') continue // a long entry stays 3 columns
       const t = tiles[i]
       if ((t.col + t.w === c || t.col === c + 1) && Math.abs(t.top - tops[c]) < 0.5) return i
     }
@@ -172,7 +179,7 @@ export function packWall(items = [], { cols = 4, width = 416, gap = GAP, ratios 
     let tc = tops[c]
     const steps = []
     while (tc < y - 0.5) {
-      const i = tiles.findIndex(t => GROWS.has(t.kind) && (t.col + t.w === c || t.col === c + 1) &&
+      const i = tiles.findIndex(t => GROWS.has(t.kind) && t.kind !== 'long' && (t.col + t.w === c || t.col === c + 1) &&
         Math.abs(t.top - tc) < 0.5 && t.top + t.h + gap <= y + 0.5)
       if (i < 0) break
       steps.push(i)
@@ -234,7 +241,10 @@ export function packWall(items = [], { cols = 4, width = 416, gap = GAP, ratios 
         // a text tile stretched far past its words reads as empty: prefer a
         // place that needs little growing
         const far = stretch > 60 ? 1 : 0
-        const cost = below != null ? [y, rank, col] : [waste > 0 ? 1 : 0, Math.round(waste), trap, far, rank, y, col]
+        // on a phone the edge columns run off the screen: a narrow photo with
+        // the person's words on it sits inside, where its words show
+        const edge = kind === 'photo' && cols <= 4 && w <= 2 && ownWords(item) && (col === 0 || col + w === cols) ? 1 : 0
+        const cost = below != null ? [edge, y, rank, col] : [waste > 0 ? 1 : 0, Math.round(waste), edge, trap, far, rank, y, col]
         if (!best || less(cost, best.cost)) best = { cost, col, w, h, y, waste, stretch, kind }
       }
     })
@@ -274,8 +284,8 @@ export function packWall(items = [], { cols = 4, width = 416, gap = GAP, ratios 
   const queue = [...items]
   while (queue.length) {
     const first = bestFor(queue[0])
-    // a column left more than half a row behind: fill it first if a tile fits there
-    const behind = first.y - Math.min(...tops) > colW / 2
+    // a column left more than a third of a row behind: fill it first if a tile fits there
+    const behind = first.y - Math.min(...tops) > colW / 3
     if (!first.waste && first.stretch <= STRETCH_WAIT && !behind) { put(queue.shift(), first); continue }
     let k = -1, early = null
     for (let n = 1; n < Math.min(queue.length, LOOK_AHEAD + 1); n++) {

@@ -119,6 +119,7 @@ describe('packWall', () => {
         expect(wall.tiles.length).toBe(items.length)
         for (const t of wall.tiles) if (TEXT.has(t.kind)) expect(t.h).toBeLessThanOrEqual(Math.round(t.need * 1.5) + 1)
         for (const t of wall.tiles) expect(t.h).toBeGreaterThanOrEqual(t.need - 0.5)
+        for (const t of wall.tiles) if (t.kind === 'long') expect(t.w).toBe(3)
         runs++
         if (wallHoles(wall, cols, wall.colW) > 0) gapped++
       }
@@ -138,5 +139,16 @@ describe('a note\'s field', () => {
     const seen = new Set(Array.from({ length: 30 }, (_, i) => noteField({ id: `n${i}` })))
     expect([...seen].every(f => FIELDS.includes(f))).toBe(true)
     expect(seen.size).toBe(3)
+  })
+})
+
+describe('a photo with the person\'s own words', () => {
+  it('is never one column, and on a phone sits off the edge columns when it can', () => {
+    const own = { type: 'journal', id: 'w', row: { id: 'w', kind: 'photo', image_url: 'u', entry: '', overlay: { texts: [{ text: 'did it.', x: 0.08, y: 0.7 }] } } }
+    expect(widthsFor(own, { ratio: 0.8, cols: 4 })).toEqual([2])
+    const wall = packWall([{ type: 'add', id: 'add' }, own], { cols: 4, width: 416, ratios: { w: 0.8 } })
+    const t = wall.tiles.find(x => x.item.id === 'w')
+    expect(t.col).toBe(1)
+    expect(t.col + t.w).toBeLessThan(4)
   })
 })

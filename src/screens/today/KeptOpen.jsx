@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { LENSES, shortDate } from '../../lib/bloom'
+import { LENSES, lensGlyph, shortDate } from '../../lib/bloom'
 import { formatClock } from '../../lib/formatTime'
 import { loadRewriteFor, updateScrollItem } from '../../lib/store'
 import { Chip, Label } from '../../components/bloom/index.jsx'
 import styles from './TodayBloom.module.css'
 
-/* A long entry opened in place on the scroll grid: the whole entry, the
+/* A long entry opened in place on the scroll grid: its date, time and lens
+   at the top (the only place they show), the whole entry, the
    person's own "in my words" line if a rewrite pinned it, its lens and its
    "today" dot, and "fold ↑". Not a page and not a dialog: the grid moves down
    to make room, and fold (or tapping another tile) puts it back.
@@ -35,11 +36,16 @@ export default function KeptOpen({ row, id, userId, onToggle, onFold }) {
     window.dispatchEvent(new CustomEvent('maslow:entry-updated', { detail: { entry: { ...row, lens: next } } }))
   }
 
-  const when = [shortDate(row.date_key || row.created_at), row.created_at ? formatClock(row.created_at) : ''].filter(Boolean).join(' ')
+  // the date, time and lens: shown here only, never on the tile
+  const when = [
+    shortDate(row.date_key || row.created_at),
+    row.created_at ? formatClock(row.created_at) : '',
+    lens ? `${lensGlyph(lens)} ${lens}` : '',
+  ].filter(Boolean).join(' · ')
   return (
     <div className={styles.open} id={id} role="region" aria-label="the whole entry">
       <div className={styles.openHead}>
-        <Label faint as="span">entry · {when}</Label>
+        <Label faint as="span">{when}</Label>
         <button ref={foldRef} type="button" className={styles.fold} aria-expanded="true" aria-controls={id} onClick={onFold}>fold ↑</button>
       </div>
       <p className={styles.openText}>{(row.entry || '').trim()}</p>

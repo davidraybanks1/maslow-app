@@ -63,6 +63,7 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
   }
   const ratios = useImageRatios(rows)
   const [minH, setMinH] = useState({}) // id -> the height a text tile turned out to need
+  const [whole, setWhole] = useState({}) // id -> a long entry's words all fit its tile (no fade)
   const wallWidth = useWallWidth(scroll, desk)
   const grid = (list, key) => {
     if (!list.length) return null
@@ -90,11 +91,12 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
             const long = t.kind === 'long'
             const own = t.item.type !== 'note' ? t.item.row : null
             return (
-              <div key={t.item.id} className={styles.wallTile} style={place} data-wall-id={t.item.id} data-grows={long || t.kind === 'photo' ? undefined : ''}>
+              <div key={t.item.id} className={styles.wallTile} style={place} data-wall-id={t.item.id} data-grows={long || t.kind === 'photo' ? undefined : ''} data-long={long ? '' : undefined}>
                 {tile(t.item, {
                   className: styles.scrollTile,
                   style: { width: '100%', height: '100%' },
                   fit: long ? 'long' : t.w === 1 ? 'small' : undefined,
+                  whole: long && !!whole[t.item.id],
                   narrow: t.w === 1,
                   edgeL: t.edgeL && !desk, // a desktop wall runs off the right only
                   edgeR: t.edgeR,
@@ -133,6 +135,16 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
       if (need > el.clientHeight + 1 && need > (minH[el.dataset.wallId] || 0)) more[el.dataset.wallId] = Math.ceil(need)
     }
     if (Object.keys(more).length) setMinH(m => ({ ...m, ...more }))
+    // a long entry whose words all fit shows them in full: no fade, no "read more"
+    const fits = {}
+    for (const el of root.querySelectorAll('[data-wall-id][data-long]')) {
+      const text = el.querySelector('p')
+      if (!text) continue
+      // (the words may be cut inside their own box, or by the tile's foot)
+      const ok = text.scrollHeight <= text.clientHeight + 1 && text.getBoundingClientRect().bottom <= el.getBoundingClientRect().bottom - 10
+      if (ok !== !!whole[el.dataset.wallId]) fits[el.dataset.wallId] = ok
+    }
+    if (Object.keys(fits).length) setWhole(w => ({ ...w, ...fits }))
   })
   const wrapOpen = (it, own) => () => {
     setOpenId(null)

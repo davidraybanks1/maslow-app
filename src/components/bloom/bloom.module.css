@@ -189,6 +189,13 @@ button.tileOpen { cursor: pointer; }
   text-transform: uppercase;
 }
 .tileMore b { font-weight: 600; }
+/* a long entry on the wall: plain white, regular weight, as many lines as fit */
+.tileBare.tileLong { background: var(--bloom-field-white); }
+/* the words stop above "+ read more"; the fade covers their last line */
+.tileBare.tileLong .tileOpen { padding-bottom: 34px; }
+.tileBare.tileLong .tileText { min-height: 0; overflow: hidden; }
+.tileBare.tileLong .tileText { font-weight: 400; font-size: 14.5px; line-height: 1.28; letter-spacing: -.01em; white-space: pre-line; }
+.tileBare.tileLong .tileFade { background: linear-gradient(rgba(255, 255, 255, 0), var(--bloom-field-white) 78%); }
 /* the tile runs off the screen on that side: words and marks sit ~28px in */
 .tileEdgeL .tileOpen { padding-left: 28px; }
 .tileEdgeL .tileMore { left: 28px; }

@@ -24,6 +24,15 @@ function mount() {
 }
 
 describe('kept for today: a long entry opens in place', () => {
+  it('is a 3-column tile with a fade and "+ read more", the whole tile the tap target', () => {
+    const { container } = mount()
+    const cell = container.querySelector('[data-wall-id="a"]')
+    expect(cell.hasAttribute('data-long')).toBe(true)
+    const tap = cell.querySelector('[aria-controls="kept-open-a"]')
+    expect(tap.textContent).toContain('read more')
+    expect(tap.textContent).toContain(LONG)
+  })
+
   it('opens with its whole text, the rewrite line and the lens chips, then folds', async () => {
     mount()
     const tile = document.querySelector('[aria-controls="kept-open-a"]')
@@ -33,6 +42,8 @@ describe('kept for today: a long entry opens in place', () => {
     expect(region.textContent).toContain(LONG)
     expect(await screen.findByText('one quiet hour is enough to start.')).toBeTruthy()
     expect(within(region).getByRole('button', { name: /calm/ }).getAttribute('aria-pressed')).toBe('true')
+    // the date, time and lens at the top: the only place they show
+    expect(region.firstElementChild.textContent).toMatch(/^dec 19 · \d{1,2}:\d\d[AP]M · ○ calm/i)
     const fold = screen.getByRole('button', { name: 'fold ↑' })
     expect(fold.getAttribute('aria-expanded')).toBe('true')
     fireEvent.click(fold)
@@ -111,5 +122,16 @@ describe('kept for today: nothing on a card but its content', () => {
     expect(mark?.textContent).toBe('Slower')
     expect(tileOf('n2').textContent).toBe('Slower is not the same as behind.')
     expect(container.textContent).not.toMatch(/note to self/i)
+  })
+})
+
+describe('a long entry tile whose words all fit', () => {
+  it('shows them in full, with no fade and no "read more"', async () => {
+    const { Tile } = await import('../../src/components/bloom/index.jsx')
+    const { container, rerender } = render(<Tile kind="entry" text={'one\ntwo'} fit="long" bare onOpen={() => {}} />)
+    expect(container.textContent).toContain('read more')
+    rerender(<Tile kind="entry" text={'one\ntwo'} fit="long" bare whole onOpen={() => {}} />)
+    expect(container.textContent).not.toContain('read more')
+    expect(container.textContent).toContain('one\ntwo')
   })
 })
