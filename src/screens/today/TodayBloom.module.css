@@ -258,6 +258,27 @@ button.practiceText { cursor: pointer; }
 .noteOpenBlue { background: var(--bloom-field-blue); }
 .noteOpenText { margin: 0; font: 800 30px/1.04 var(--bloom-font); letter-spacing: -.045em; word-spacing: .06em; overflow-wrap: break-word; }
 .openDot { color: var(--bloom-signal); }
+.openHeadActions { display: flex; align-items: center; gap: 14px; }
+/* a photo opened in place: whole, at its own proportions */
+.openImg { position: relative; width: 100%; height: min(62vh, 520px); background: var(--bloom-ink); }
+.openImgSized { height: auto; max-height: min(70vh, 560px); }
+.openActions { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.openAction {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: 500 var(--bloom-label)/1 var(--bloom-mono);
+  color: var(--bloom-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.openUrl { margin: 0; font: 400 13px/1.4 var(--bloom-mono); color: var(--bloom-ink); word-break: break-all; }
+.openQuote { margin: 0; padding-left: 12px; border-left: 2px solid var(--bloom-ink); font: 500 15px/1.35 var(--bloom-font); white-space: pre-wrap; }
+.openEdit { display: flex; flex-direction: column; }
 
 /* ── desktop ── */
 .deskHeadline { margin-top: 56px; }

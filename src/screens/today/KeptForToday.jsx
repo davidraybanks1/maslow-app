@@ -9,10 +9,12 @@ import { overlayText } from '../../lib/overlay'
 import styles from './TodayBloom.module.css'
 import addStyles from './AddSheet.module.css'
 
-/* "Kept for today": what the person tagged today with the red dot, then their
-   notes to self as plain tiles (so nothing that used to be on Today goes
-   missing). Tapping a dot takes that thing off today. A finite list: it ends
-   with "that's all n." */
+/* "Kept for today": what the person tagged "today", then their notes to self
+   as plain tiles (so nothing that used to be on Today goes missing). A finite
+   list: it ends with "that's all n."
+   On Today's wall (scroll) the faces carry only their content, no dot:
+   tapping any card opens it in place across the full width (KeptOpen /
+   NoteOpen), and its "● today" chip there takes it off today. */
 // For a need's focus: onlyToday false, a title ("kept for movement") and a
 // hint of its own; every row tagged with the need, its dot showing whether it
 // is also on Today.
@@ -22,9 +24,9 @@ import addStyles from './AddSheet.module.css'
 // the right edge only. Otherwise the plain two-column grid.
 // onAdd: the grid starts with the add square (always first, even with nothing
 // kept); onAdd(box) gets the square's box, so a phone can lift it above the dim.
-export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, onImage, onOpen, error, desk = false, onlyToday = true, title = 'kept for today', hint, empty, scroll = false, userId, onAdd, addOpen = false }) {
+export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, onImage, onOpen, error, desk = false, onlyToday = true, title = 'kept for today', hint, empty, scroll = false, userId, canvas, onNoteSaved, onAdd, addOpen = false }) {
   const [lens, setLens] = useState('all')
-  const [openId, setOpenId] = useState(null) // the long entry (or cut note) opened in place
+  const [openId, setOpenId] = useState(null) // the card opened in place on the wall
   const [openField, setOpenField] = useState(null) // an opened note's field, as on its tile
   const [cut, setCut] = useState({}) // id -> its words don't all fit its tile
   const deskCols = useDeskCols(scroll && desk)
@@ -43,15 +45,16 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
       overlay={it.row.overlay || undefined}
       lens={it.row.lens || undefined}
       meta={shortDate(it.row.date_key || it.row.created_at)}
-      onToday={!!it.row.on_today}
-      onToggleToday={() => onToggle(it.row)}
+      // on the wall the dot is gone: the opened card's chip is the control
+      onToday={scroll ? undefined : !!it.row.on_today}
+      onToggleToday={scroll ? undefined : () => onToggle(it.row)}
       todayLabel={it.row.on_today ? 'take this off today' : 'keep this for today'}
       onOpen={onOpen ? () => onOpen(it.row) : it.row.image_url && tileKind(it.row) === 'photo' ? () => onImage?.(it.row.image_url) : undefined}
       {...grid}
     />
   )
-  // a long entry opens in place: the grid splits round it, the tiles before it
-  // above, the whole entry across the full width, the rest placed again below
+  // a card opens in place: the grid splits round it, the tiles before it
+  // above, the opened card across the full width, the rest placed again below
   const wall = scroll && onAdd ? [{ type: 'add', id: 'add' }, ...items] : items
   const at = openId ? wall.findIndex(it => it.id === openId) : -1
   const before = at >= 0 ? wall.slice(0, at) : wall
@@ -95,8 +98,6 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
             // a note, short entry or quote: its words at the largest size that
             // fits its shape; if they don't all fit, it opens in place
             const fitType = TYPE[t.kind]?.[t.shape]
-            const cutShort = !!fitType && !!cut[id] && t.kind !== 'quote'
-            const inPlace = long || cutShort
             return (
               <div key={id} className={styles.wallTile} style={place} data-wall-id={id} data-shape={t.shape} data-long={long ? '' : undefined}>
                 {tile(t.item, {
@@ -118,11 +119,10 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
                   label: own && tileKind(own) === 'photo'
                     ? [overlayText(own.overlay) || 'photo', shortDate(own.date_key || own.created_at)].filter(Boolean).join(', ')
                     : undefined,
-                  // a long one opens here; anything else closes what is open and
-                  // does what it always does
-                  ...(inPlace
-                    ? { onOpen: () => { setOpenId(id); setOpenField(t.field || null) }, expanded: false, controls: openDom(t.item) }
-                    : openId ? { onOpen: wrapOpen(t.item, own) } : {}),
+                  // any card opens here (another one open folds as it does)
+                  onOpen: () => { setOpenId(id); setOpenField(t.field || null) },
+                  expanded: false,
+                  controls: openDom(t.item),
                 })}
               </div>
             )
@@ -148,12 +148,6 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
     }
     if (Object.keys(fits).length) setWhole(w => ({ ...w, ...fits }))
   })
-  const wrapOpen = (it, own) => () => {
-    setOpenId(null)
-    if (it.type === 'note') onOpenNote?.()
-    else if (onOpen) onOpen(own)
-    else if (own.image_url && tileKind(own) === 'photo') onImage?.(own.image_url)
-  }
   return (
     <section ref={deskCols.ref} className={styles.kept} aria-labelledby="bloom-kept">
       <div className={styles.keptHead}>
@@ -175,8 +169,8 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
       </div>
       <p className={styles.keptHint}>
         {hint || (desk
-          ? 'the dot is your “today” tag. tap it to take something off. tag anything from the scroll to bring it here.'
-          : 'tap the dot to take something off today.')}
+          ? 'tap a card to open it. take it off today there. tag anything from the scroll to bring it here.'
+          : 'tap a card to open it. take it off today there.')}
       </p>
       {error && <p className={styles.keptError} role="alert">{error}</p>}
       {scroll && wall.length > 0 ? (
@@ -185,8 +179,8 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
           {opened && (
             <div className={`${styles.openWrap} ${desk ? styles.openWrapDesk : ''}`}>
               {opened.type === 'note'
-                ? <NoteOpen key={opened.id} card={opened.card} field={openField || noteField(opened.card)} id={openDom(opened)} onFold={() => fold(opened.id)} />
-                : <KeptOpen key={opened.id} row={opened.row} id={openDom(opened)} userId={userId} onToggle={onToggle} onFold={() => fold(opened.id)} />}
+                ? <NoteOpen key={opened.id} card={opened.card} field={openField || noteField(opened.card)} id={openDom(opened)} userId={userId} onSaved={onNoteSaved} onFold={() => fold(opened.id)} />
+                : <KeptOpen key={opened.id} row={opened.row} id={openDom(opened)} userId={userId} canvas={canvas} onToggle={onToggle} onImage={onImage} onFold={() => fold(opened.id)} />}
             </div>
           )}
           {grid(after, 'after')}

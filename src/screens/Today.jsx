@@ -1071,6 +1071,12 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
       desk={isDesktop}
       scroll
       userId={state.userId}
+      canvas={state.canvas}
+      onNoteSaved={card => setNoteDeck(d => {
+        const next = d.map(c => (c.id === card.id ? card : c))
+        onActiveDeckChanged?.(next)
+        return next
+      })}
       onAdd={box => { setAddLift(box); setAddOpen(true) }}
       addOpen={addOpen}
     />

@@ -2,9 +2,13 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react'
 
 const updateScrollItem = vi.fn(() => Promise.resolve({ error: null }))
+const deleteJournalEntry = vi.fn(() => Promise.resolve({ error: null }))
+const updateNoteDeckCard = vi.fn((id, { text }) => Promise.resolve({ data: { id, text }, error: null }))
 vi.mock('../../src/lib/store', () => ({
   loadRewriteFor: vi.fn(() => Promise.resolve({ id: 'rw', one_line: 'one quiet hour is enough to start.' })),
   updateScrollItem: (...a) => updateScrollItem(...a),
+  deleteJournalEntry: (...a) => deleteJournalEntry(...a),
+  updateNoteDeckCard: (...a) => updateNoteDeckCard(...a),
   signedNoteImageUrl: vi.fn(() => Promise.resolve(null)),
 }))
 
@@ -50,12 +54,13 @@ describe('kept for today: a long entry opens in place', () => {
     expect(screen.queryByRole('region', { name: 'the whole entry' })).toBeNull()
   })
 
-  it('closes when another tile is tapped', async () => {
+  it('opens the other card when another tile is tapped', async () => {
     mount()
     fireEvent.click(document.querySelector('[aria-controls="kept-open-a"]'))
     await screen.findByRole('region', { name: 'the whole entry' })
     fireEvent.click(screen.getByRole('button', { name: /my own line/ }))
     expect(screen.queryByRole('region', { name: 'the whole entry' })).toBeNull()
+    expect(screen.getByRole('region', { name: 'the link' })).toBeTruthy()
   })
 
   it('saves a lens picked in the open entry', async () => {
@@ -102,8 +107,14 @@ describe('kept for today: nothing on a card but its content', () => {
     expect(faces).not.toMatch(/dec \d|calm|curious|note to self|\bentry\b|\bphoto\b|\blink\b/i)
     expect(faces).toContain('my own line')
     expect(faces).toContain('take up space.')
-    // the today dots stay
-    expect(container.querySelectorAll('[aria-label="take this off today"]').length).toBe(4)
+    // no today dot on any face: the opened card's chip is the control
+    expect(container.querySelectorAll('[aria-label="take this off today"]').length).toBe(0)
+    expect(container.querySelectorAll('[class*="dotBtn"]').length).toBe(0)
+    // every card is a button that opens in place
+    for (const cell of container.querySelectorAll('[data-wall-id]')) {
+      const tap = cell.querySelector('button[aria-expanded="false"]')
+      expect(tap?.getAttribute('aria-controls')).toBe(`kept-open-${cell.dataset.wallId}`)
+    }
   })
 
   it('sets a note as type on its field, with its own marks and no label', () => {
@@ -165,5 +176,106 @@ describe('a note whose words don’t all fit its tile', () => {
       expect(['S', 'W', 'T', 'M']).toContain(cell.dataset.shape)
       expect(cell.querySelector('[class*="field"]')).not.toBeNull()
     }
+  })
+})
+
+describe('any card opens in place: everything saved on it', () => {
+  it('a photo opens in place first, with "view photo" for the full-screen view', async () => {
+    const onImage = vi.fn()
+    render(<KeptForToday rows={ROWS} deck={[]} onToggle={() => {}} onImage={onImage} scroll userId="u-1" />)
+    fireEvent.click(document.querySelector('[aria-controls="kept-open-b"]'))
+    expect(onImage).not.toHaveBeenCalled()
+    const region = screen.getByRole('region', { name: 'the photo' })
+    fireEvent.click(within(region).getByRole('button', { name: 'view photo' }))
+    expect(onImage).toHaveBeenCalledWith('x.jpg')
+  })
+
+  it('a link shows its address, the person’s line and "open link →"', () => {
+    mount()
+    fireEvent.click(document.querySelector('[aria-controls="kept-open-c"]'))
+    const region = screen.getByRole('region', { name: 'the link' })
+    expect(region.textContent).toContain('my own line')
+    expect(region.textContent).toContain('https://example.test/a')
+    const a = within(region).getByRole('link', { name: 'open link →' })
+    expect(a.getAttribute('href')).toBe('https://example.test/a')
+    expect(a.getAttribute('rel')).toContain('noopener')
+  })
+
+  it('takes a card off today from its "today" chip', () => {
+    const onToggle = vi.fn()
+    render(<KeptForToday rows={ROWS} deck={[]} onToggle={onToggle} scroll userId="u-1" />)
+    fireEvent.click(document.querySelector('[aria-controls="kept-open-a"]'))
+    fireEvent.click(screen.getByRole('button', { name: 'take this off today' }))
+    expect(onToggle).toHaveBeenCalledWith(ROWS[0])
+  })
+})
+
+describe('edit, on the opened card', () => {
+  const open = () => {
+    mount()
+    fireEvent.click(document.querySelector('[aria-controls="kept-open-a"]'))
+    const region = screen.getByRole('region', { name: 'the whole entry' })
+    fireEvent.click(within(region).getByRole('button', { name: 'edit' }))
+    return region
+  }
+
+  it('turns the text into a field and saves it, announcing the new row', async () => {
+    updateScrollItem.mockClear()
+    const heard = vi.fn()
+    window.addEventListener('maslow:entry-updated', heard)
+    const region = open()
+    const box = within(region).getByRole('textbox')
+    expect(box.value).toBe(LONG)
+    expect(document.activeElement).toBe(box)
+    fireEvent.change(box, { target: { value: 'one quiet hour.' } })
+    fireEvent.click(within(region).getByRole('button', { name: 'save' }))
+    await waitFor(() => expect(updateScrollItem).toHaveBeenCalledWith('a', expect.objectContaining({ text: 'one quiet hour.' })))
+    await waitFor(() => expect(heard).toHaveBeenCalled())
+    expect(heard.mock.calls[0][0].detail.entry.entry).toBe('one quiet hour.')
+    expect(within(region).queryByRole('textbox')).toBeNull()
+    window.removeEventListener('maslow:entry-updated', heard)
+  })
+
+  it('cancel and Escape leave it as it was; a second Escape folds', () => {
+    updateScrollItem.mockClear()
+    let region = open()
+    fireEvent.change(within(region).getByRole('textbox'), { target: { value: 'changed' } })
+    fireEvent.click(within(region).getByRole('button', { name: 'cancel' }))
+    expect(within(region).queryByRole('textbox')).toBeNull()
+    expect(region.textContent).toContain(LONG)
+    fireEvent.click(within(region).getByRole('button', { name: 'edit' }))
+    fireEvent.keyDown(within(region).getByRole('textbox'), { key: 'Escape' })
+    expect(within(region).queryByRole('textbox')).toBeNull()
+    expect(screen.getByRole('region', { name: 'the whole entry' })).toBeTruthy()
+    fireEvent.keyDown(within(region).getByRole('button', { name: 'edit' }), { key: 'Escape' })
+    expect(screen.queryByRole('region', { name: 'the whole entry' })).toBeNull()
+    expect(updateScrollItem).not.toHaveBeenCalled()
+  })
+
+  it('has lens, need and today, and delete asks twice', async () => {
+    deleteJournalEntry.mockClear()
+    const region = open()
+    expect(within(region).getByRole('group', { name: 'seen as' })).toBeTruthy()
+    expect(within(region).getByRole('group', { name: 'need' })).toBeTruthy()
+    expect(within(region).getByRole('button', { name: /kept for today/ })).toBeTruthy()
+    const del = within(region).getByRole('button', { name: 'delete' })
+    fireEvent.click(del)
+    expect(deleteJournalEntry).not.toHaveBeenCalled()
+    fireEvent.click(within(region).getByRole('button', { name: 'delete for good?' }))
+    await waitFor(() => expect(deleteJournalEntry).toHaveBeenCalledWith('a', undefined))
+  })
+
+  it('a note edits its text alone, and hands the saved note back', async () => {
+    const onSaved = vi.fn()
+    const { NoteOpen } = await import('../../src/screens/today/KeptOpen')
+    render(<NoteOpen card={{ id: 'n', text: 'take up space.' }} field="pink" id="kept-open-n" userId="u-1" onSaved={onSaved} onFold={() => {}} />)
+    const region = screen.getByRole('region', { name: 'the whole note' })
+    fireEvent.click(within(region).getByRole('button', { name: 'edit' }))
+    expect(within(region).queryByRole('group')).toBeNull() // no colour, no marks
+    fireEvent.change(within(region).getByRole('textbox'), { target: { value: 'take up more space.' } })
+    fireEvent.click(within(region).getByRole('button', { name: 'save' }))
+    await waitFor(() => expect(updateNoteDeckCard).toHaveBeenCalledWith('n', expect.objectContaining({ text: 'take up more space.', previousText: 'take up space.', userId: 'u-1' })))
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({ id: 'n', text: 'take up more space.' })))
+    await waitFor(() => expect(within(region).queryByRole('textbox')).toBeNull())
   })
 })

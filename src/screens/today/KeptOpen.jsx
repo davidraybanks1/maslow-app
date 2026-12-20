@@ -1,30 +1,55 @@
 import { useEffect, useRef, useState } from 'react'
 import { LENSES, lensGlyph, shortDate } from '../../lib/bloom'
 import { formatClock } from '../../lib/formatTime'
-import { loadRewriteFor, updateScrollItem } from '../../lib/store'
+import { tileKind } from '../../lib/todayBloom'
+import { loadRewriteFor, updateScrollItem, updateNoteDeckCard } from '../../lib/store'
+import { overlayText } from '../../lib/overlay'
+import { knownRatio } from '../../lib/imageRatio'
+import ImageWithOverlay from '../../components/bloom/ImageWithOverlay'
 import { Chip, Label, noteWords } from '../../components/bloom/index.jsx'
+import { useScrollEdit, ScrollEditForm, PictureActions, useNoteEdit, NoteEditForm } from '../scroll/ScrollEditForm'
 import styles from './TodayBloom.module.css'
 
-/* A long entry opened in place on the scroll grid: its date, time and lens
-   at the top (the only place they show), the whole entry, the
-   person's own "in my words" line if a rewrite pinned it, its lens and its
-   "today" dot, and "fold ↑". Not a page and not a dialog: the grid moves down
-   to make room, and fold (or tapping another tile) puts it back.
+const WHAT = { photo: 'the photo', link: 'the link', quote: 'the quote', entry: 'the whole entry' }
+
+/* A card opened in place on Today's wall, across the full width: everything
+   saved on it. Its date, time and lens at the top (the only place they
+   show); the photo with its own words ("view photo" for the old full-screen
+   view), the link's address ("open link →") and the person's line, a
+   quote and its source, or the whole entry; the person's own "in my words"
+   line if a rewrite pinned it; its lens and its "● today" chip (the way to
+   take it off today); "edit" and "fold ↑". Not a page and not a dialog: the
+   wall moves down to make room, and fold puts it back.
+   "edit" turns it into the scroll's own editor (ScrollEditForm), in place:
+   its words, lens, need, the today tag, and delete. Escape cancels the edit,
+   then folds.
      id        the element id the tile's aria-controls names
-     onToggle  (row) => void, the today dot, as on the tile
+     canvas    the person's needs, for the need chips
+     onToggle  (row) => void, the today chip
+     onImage   (url) => void, the full-screen photo
      onFold    () => void */
-export default function KeptOpen({ row, id, userId, onToggle, onFold }) {
+export default function KeptOpen({ row, id, userId, canvas, onToggle, onImage, onFold }) {
+  const kind = tileKind(row)
   const [line, setLine] = useState(null)
   const [lens, setLens] = useState(row.lens || null)
   const [error, setError] = useState(null)
+  const [editing, setEditing] = useState(false)
   const foldRef = useRef(null)
+  const editRef = useRef(null)
+  const was = useRef(false)
 
   useEffect(() => { foldRef.current?.focus({ preventScroll: true }) }, [])
+  useEffect(() => { setLens(row.lens || null) }, [row.lens])
   useEffect(() => {
     let live = true
     loadRewriteFor(userId, row.id).then(r => { if (live) setLine(r?.one_line || null) })
     return () => { live = false }
   }, [userId, row.id])
+  // back from the editor: focus on "edit" again
+  useEffect(() => {
+    if (was.current && !editing) editRef.current?.focus({ preventScroll: true })
+    was.current = editing
+  }, [editing])
 
   // the lens is the person's own: tap one to set it, tap it again to clear it
   async function pick(key) {
@@ -36,52 +61,171 @@ export default function KeptOpen({ row, id, userId, onToggle, onFold }) {
     window.dispatchEvent(new CustomEvent('maslow:entry-updated', { detail: { entry: { ...row, lens: next } } }))
   }
 
+  function onKeyDown(e) {
+    if (e.key !== 'Escape' || editing) return // the editor cancels itself first
+    e.stopPropagation(); onFold()
+  }
+
   // the date, time and lens: shown here only, never on the tile
   const when = [
     shortDate(row.date_key || row.created_at),
     row.created_at ? formatClock(row.created_at) : '',
     lens ? `${lensGlyph(lens)} ${lens}` : '',
   ].filter(Boolean).join(' · ')
+  const text = (row.entry || '').trim()
   return (
-    <div className={styles.open} id={id} role="region" aria-label="the whole entry">
+    <div className={styles.open} id={id} role="region" aria-label={WHAT[kind]} onKeyDown={onKeyDown}>
       <div className={styles.openHead}>
         <Label faint as="span">{when}</Label>
-        <button ref={foldRef} type="button" className={styles.fold} aria-expanded="true" aria-controls={id} onClick={onFold}>fold ↑</button>
+        <span className={styles.openHeadActions}>
+          {!editing && <button ref={editRef} type="button" className={styles.fold} onClick={() => setEditing(true)}>edit</button>}
+          <button ref={foldRef} type="button" className={styles.fold} aria-expanded="true" aria-controls={id} onClick={onFold}>fold ↑</button>
+        </span>
       </div>
-      <p className={styles.openText}>{(row.entry || '').trim()}</p>
-      {line && (
-        <div className={styles.mine}>
-          <Label faint as="span">in my words</Label>
-          <p className={styles.mineLine}>{line}</p>
-        </div>
+      {editing ? (
+        <KeptEdit row={row} canvas={canvas} onDone={() => setEditing(false)} />
+      ) : (
+        <>
+          {kind === 'photo' && row.image_url && (
+            <>
+              <div {...imgBox(row)}>
+                <ImageWithOverlay src={row.image_url} overlay={row.overlay} fit="contain" alt={overlayText(row.overlay) || (row.kind === 'screenshot' ? 'screenshot' : 'photo')} />
+              </div>
+              <div className={styles.openActions}>
+                <button type="button" className={styles.openAction} onClick={() => onImage?.(row.image_url)}>view photo</button>
+              </div>
+            </>
+          )}
+          {kind === 'link' && (
+            <>
+              {row.link_title && <p className={styles.openText}>{row.link_title}</p>}
+              {row.link_url && <p className={styles.openUrl}>{row.link_url}</p>}
+              {row.link_url && (
+                <div className={styles.openActions}>
+                  <a className={styles.openAction} href={row.link_url} target="_blank" rel="noopener noreferrer">open link →</a>
+                </div>
+              )}
+            </>
+          )}
+          {kind === 'quote' ? (
+            <>
+              <p className={styles.openText}>{text || row.quoted_text}</p>
+              {text && row.quoted_text && row.quoted_text !== text && <blockquote className={styles.openQuote}>{row.quoted_text}</blockquote>}
+              {row.link_title && <Label faint as="p">{row.link_title}</Label>}
+            </>
+          ) : (
+            <>
+              {kind === 'entry' && row.quoted_text && <blockquote className={styles.openQuote}>{row.quoted_text}</blockquote>}
+              {text && <p className={styles.openText}>{text}</p>}
+            </>
+          )}
+          {line && (
+            <div className={styles.mine}>
+              <Label faint as="span">in my words</Label>
+              <p className={styles.mineLine}>{line}</p>
+            </div>
+          )}
+          <div className={styles.openChips} role="group" aria-label="lens and today">
+            {LENSES.map(l => (
+              <Chip key={l.key} small on={lens === l.key} onClick={() => pick(l.key)}>{l.glyph} {l.key}</Chip>
+            ))}
+            <Chip small on={!!row.on_today} onClick={() => onToggle(row)} aria-label={row.on_today ? 'take this off today' : 'keep this for today'}>
+              <span className={styles.openDot} aria-hidden="true">●</span> today
+            </Chip>
+          </div>
+          {error && <p className={styles.keptError} role="alert">{error}</p>}
+        </>
       )}
-      <div className={styles.openChips} role="group" aria-label="lens and today">
-        {LENSES.map(l => (
-          <Chip key={l.key} small on={lens === l.key} onClick={() => pick(l.key)}>{l.glyph} {l.key}</Chip>
-        ))}
-        <Chip small on={!!row.on_today} onClick={() => onToggle(row)} aria-label={row.on_today ? 'take this off today' : 'keep this for today'}>
-          <span className={styles.openDot} aria-hidden="true">●</span> today
-        </Chip>
-      </div>
-      {error && <p className={styles.keptError} role="alert">{error}</p>}
     </div>
   )
 }
 
-/* A note to self opened in place on the scroll grid (one whose words didn't
-   all fit its tile): the whole note in large type on its own field, with the
-   person's own marks, and "fold ↑". Nothing else: a note has no date or lens.
-     field  'white' | 'pink' | 'blue', as on its tile */
-export function NoteOpen({ card, field, id, onFold }) {
-  const foldRef = useRef(null)
-  useEffect(() => { foldRef.current?.focus({ preventScroll: true }) }, [])
+// The photo's box: at its own proportions when they're known (up to most of
+// the screen's height), else a tall box it sits inside whole.
+function imgBox(row) {
+  const r = knownRatio(row)
+  return r
+    ? { className: `${styles.openImg} ${styles.openImgSized}`, style: { aspectRatio: String(r) } }
+    : { className: styles.openImg }
+}
+
+// The scroll's editor, inside the opened card (mounted fresh each time, so
+// it starts from the card as it is saved). Saving announces the new row
+// (maslow:entry-updated) and Today's wall takes it; delete removes the card.
+function KeptEdit({ row, canvas, onDone }) {
+  const edit = useScrollEdit(row, { bloom: true, onSaved: onDone, onDeleted: () => {}, onClose: onDone })
+  const box = useRef(null)
+  useEffect(() => { box.current?.querySelector('textarea, input')?.focus({ preventScroll: true }) }, [])
+  function onKeyDown(e) {
+    if (e.key === 'Escape') { if (edit.editing) return; e.stopPropagation(); onDone() }
+    else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); edit.save() }
+  }
   return (
-    <div className={`${styles.open} ${styles.noteOpen} ${{ pink: styles.noteOpenPink, blue: styles.noteOpenBlue }[field] || ''}`} id={id} role="region" aria-label="the whole note">
+    <div ref={box} className={styles.openEdit} onKeyDown={onKeyDown}>
+      {row.image_url && edit.kind === 'photo' && (
+        <div>
+          <div {...imgBox(row)}>
+            <ImageWithOverlay src={row.image_url} overlay={edit.overlay} show={!edit.showOriginal} fit="contain" alt={row.kind === 'screenshot' ? 'screenshot' : 'photo'} />
+          </div>
+          <PictureActions edit={edit} />
+        </div>
+      )}
+      <ScrollEditForm edit={edit} canvas={canvas} idPrefix={`kept-${row.id}`} />
+    </div>
+  )
+}
+
+/* A note to self opened in place: the whole note in large type on its own
+   field, and "fold ↑". "edit" turns its words into a field (a note is text
+   alone: no colour or marks here). A note has no date or lens.
+     field   'white' | 'pink' | 'blue', as on its tile
+     onSaved (card) => void, the note as saved */
+export function NoteOpen({ card, field, id, userId, onSaved, onFold }) {
+  const [editing, setEditing] = useState(false)
+  const foldRef = useRef(null)
+  const editRef = useRef(null)
+  const was = useRef(false)
+  useEffect(() => { foldRef.current?.focus({ preventScroll: true }) }, [])
+  useEffect(() => {
+    if (was.current && !editing) editRef.current?.focus({ preventScroll: true })
+    was.current = editing
+  }, [editing])
+  function onKeyDown(e) {
+    if (e.key !== 'Escape') return
+    e.stopPropagation()
+    if (editing) setEditing(false)
+    else onFold()
+  }
+  return (
+    <div className={`${styles.open} ${styles.noteOpen} ${{ pink: styles.noteOpenPink, blue: styles.noteOpenBlue }[field] || ''}`} id={id} role="region" aria-label="the whole note" onKeyDown={onKeyDown}>
       <div className={styles.openHead}>
         <span />
-        <button ref={foldRef} type="button" className={styles.fold} aria-expanded="true" aria-controls={id} onClick={onFold}>fold ↑</button>
+        <span className={styles.openHeadActions}>
+          {!editing && <button ref={editRef} type="button" className={styles.fold} onClick={() => setEditing(true)}>edit</button>}
+          <button ref={foldRef} type="button" className={styles.fold} aria-expanded="true" aria-controls={id} onClick={onFold}>fold ↑</button>
+        </span>
       </div>
-      <p className={styles.noteOpenText}>{noteWords(card.text || '', card.parts)}</p>
+      {editing
+        ? <NoteEdit card={card} userId={userId} onSaved={onSaved} onDone={() => setEditing(false)} />
+        : <p className={styles.noteOpenText}>{noteWords(card.text || '', card.parts)}</p>}
+    </div>
+  )
+}
+
+function NoteEdit({ card, userId, onSaved, onDone }) {
+  const edit = useNoteEdit(card, {
+    onClose: onDone,
+    onSave: async text => {
+      const { data, error } = await updateNoteDeckCard(card.id, { text, imageUrl: card.image_url, userId, previousText: card.text })
+      if (!error) onSaved?.({ ...card, ...(data || {}), text, parts: undefined })
+      return { error }
+    },
+  })
+  const box = useRef(null)
+  useEffect(() => { box.current?.querySelector('textarea')?.focus({ preventScroll: true }) }, [])
+  return (
+    <div ref={box} className={styles.openEdit} onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); edit.save() } }}>
+      <NoteEditForm edit={edit} />
     </div>
   )
 }
