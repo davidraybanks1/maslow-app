@@ -1096,7 +1096,7 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
             <>
               {progressBlock}
               <div className={bloomStyles.sideRule}>{mood}</div>
-              <button type="button" className={bloomStyles.writeBtn} onClick={() => navigate('/capture')}>write something →</button>
+              <button type="button" className={bloomStyles.writeBtn} onClick={() => window.dispatchEvent(new CustomEvent('maslow:open-capture', { detail: { kind: 'words', onToday: false, needId: null } }))}>write something →</button>
             </>
           )}
         >

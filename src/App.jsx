@@ -140,10 +140,10 @@ function AppInner() {
     () => onSignInRef.current?.()
   )
 
-  // The capture sheet (BloomWrite): opened by the floating "+ write", or by
-  // `maslow:open-capture` ({ detail: { kind, onToday, needId, source? } })
-  // from Today's add square. kind 'words' opens the words sheet instead.
-  // null: closed.
+  // The capture: opened by the floating "+ write", or by `maslow:open-capture`
+  // ({ detail: { kind, onToday, needId, source? } }) from Today's add square
+  // and every "write something". A photo or a link opens BloomWrite; anything
+  // else is words, which have one screen (WordsSheet). null: closed.
   const [composer, setComposer] = useState(null)
   useEffect(() => {
     const onOpen = e => setComposer({ preset: e.detail || null, at: Date.now() })
@@ -320,7 +320,9 @@ function AppInner() {
           <Route path="/" element={<RootRedirect onboarded={state.onboarded} />} />
           <Route path="/onboarding" element={state.onboarded ? <Navigate to="/today" replace /> : <OnboardingFlow updateCanvas={updateCanvas} completeOnboarding={completeOnboarding} />} />
           <Route path="/today" element={<Protected onboarded={state.onboarded} userId={state.userId}><Today state={state} addPractice={addPractice} updateRemindersEnabled={updateRemindersEnabled} checkIn={checkIn} removeCheckin={removeCheckin} clearPracticeCheckins={clearPracticeCheckins} incrementCheckinCount={incrementCheckinCount} setCheckinDetail={setCheckinDetail} updatePractice={updatePractice} logMood={logMood} onActiveDeckChanged={updateNoteDeck} onCustomTagsChanged={setCustomTagCount} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
-          <Route path="/capture" element={<Protected onboarded={state.onboarded} userId={state.userId}>{isDesktop ? <BloomWrite state={state} variant="page" preset={location.state?.preset || null} /> : <BloomWrite state={state} variant="sheet" onClose={() => navigate('/today')} />}</Protected>} />
+          <Route path="/capture" element={<Protected onboarded={state.onboarded} userId={state.userId}>{['photo', 'link'].includes(location.state?.preset?.kind)
+            ? (isDesktop ? <BloomWrite state={state} variant="page" preset={location.state.preset} /> : <BloomWrite state={state} variant="sheet" preset={location.state.preset} onClose={() => navigate('/today')} />)
+            : <WordsSheet state={state} preset={{ kind: 'words', onToday: false, needId: null, ...location.state?.preset }} desk={isDesktop} onClose={() => navigate('/today')} />}</Protected>} />
           <Route path="/mandala" element={<Protected onboarded={state.onboarded} userId={state.userId}><MandalaHome state={state} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
           <Route path="/mandala/:needId" element={<Protected onboarded={state.onboarded} userId={state.userId}><MandalaFocus state={state} checkIn={checkIn} clearPracticeCheckins={clearPracticeCheckins} incrementCheckinCount={incrementCheckinCount} setCheckinDetail={setCheckinDetail} updatePractice={updatePractice} updateRemindersEnabled={updateRemindersEnabled} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
           <Route path="/rewrite" element={<Protected onboarded={state.onboarded} userId={state.userId}><Rewrite state={state} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
@@ -343,11 +345,11 @@ function AppInner() {
       {state.onboarded && !typing && <BloomTabBar />}
       {/* The floating "+ write" (phone): every screen but the ones that edit
           the canvas and practices, and Today, where the add square adds. */}
-      {state.onboarded && !typing && !PERSONALIZE_PATHS.includes(location.pathname) && location.pathname !== '/rewrite' && location.pathname !== '/today' && <BloomWriteButton onClick={() => setComposer({ preset: null, at: Date.now() })} />}
+      {state.onboarded && !typing && !PERSONALIZE_PATHS.includes(location.pathname) && location.pathname !== '/rewrite' && location.pathname !== '/today' && <BloomWriteButton onClick={() => setComposer({ preset: { kind: 'words', onToday: false, needId: null }, at: Date.now() })} />}
       {state.onboarded && (
-        composer && (composer.preset?.kind === 'words'
-          ? <WordsSheet key={`${state.userId}-${composer.at}`} state={state} preset={composer.preset} desk={isDesktop} onClose={() => setComposer(null)} />
-          : <BloomWrite key={`${state.userId}-${composer.at}`} state={state} variant="sheet" preset={composer.preset} onClose={() => setComposer(null)} />)
+        composer && (['photo', 'link'].includes(composer.preset?.kind)
+          ? <BloomWrite key={`${state.userId}-${composer.at}`} state={state} variant="sheet" preset={composer.preset} onClose={() => setComposer(null)} />
+          : <WordsSheet key={`${state.userId}-${composer.at}`} state={state} preset={composer.preset} desk={isDesktop} onClose={() => setComposer(null)} />)
       )}
       {state.onboarded && (
         <ShapesFlow state={state} logMood={logMood} open={shapesOpen} onClose={() => setShapesOpen(null)} />

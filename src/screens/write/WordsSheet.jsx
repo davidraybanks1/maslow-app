@@ -12,7 +12,28 @@ import CaptureTags from './CaptureTags'
 import styles from './WordsSheet.module.css'
 
 const DRAFT_KEY = 'bloom_words_draft'
+const WRITE_DRAFT_KEY = 'bloom_write_draft' // the old write sheet's words (photos and links stay there)
+const OLD_DRAFT_KEY = 'loam_composer_draft' // the old composer's words
+
+// Words left in the old write sheet or the old composer move here once, so
+// nothing typed before is lost. Words already here win; theirs are kept.
+export function carryWordsDraft() {
+  try {
+    if (localStorage.getItem(DRAFT_KEY)) return
+    const raw = JSON.parse(localStorage.getItem(WRITE_DRAFT_KEY) || 'null')
+    const old = localStorage.getItem(OLD_DRAFT_KEY)
+    let d = null
+    if (raw && (raw.kind === 'entry' || raw.kind === 'quote') && (String(raw.text || '').trim() || String(raw.source || '').trim())) {
+      d = { text: String(raw.text || ''), quote: raw.kind === 'quote', source: raw.kind === 'quote' ? String(raw.source || '') : '' }
+      localStorage.removeItem(WRITE_DRAFT_KEY)
+    } else if (old && old.trim()) d = { text: old, quote: false, source: '' }
+    localStorage.removeItem(OLD_DRAFT_KEY)
+    if (d) localStorage.setItem(DRAFT_KEY, JSON.stringify(d))
+  } catch { /* storage unavailable */ }
+}
+
 function readDraft() {
+  carryWordsDraft()
   try {
     const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null')
     if (d && typeof d === 'object') return { text: typeof d.text === 'string' ? d.text : '', quote: !!d.quote, source: typeof d.source === 'string' ? d.source : '' }
@@ -51,6 +72,7 @@ export default function WordsSheet({ state, preset = null, onClose, desk = false
   useEffect(() => { writeDraft(draft) }, [draft])
 
   const set = patch => { setError(null); setDraft(d => ({ ...d, ...patch })) }
+  const openRooms = () => { onClose?.(); window.dispatchEvent(new CustomEvent('maslow:open-shapes', { detail: {} })) }
   const needs = allNeeds().filter(n => state.canvas?.[n.id])
   const kind = draft.quote ? 'quote' : 'entry'
 
@@ -134,6 +156,8 @@ export default function WordsSheet({ state, preset = null, onClose, desk = false
 
         {error && <p className={styles.error} role="alert">{error}</p>}
         <button type="button" className={styles.keep} onClick={keep} disabled={!ready || saving}>{saving ? 'keeping…' : 'keep it'}</button>
+        {/* the writing rooms (three truths, tension...) still open from here */}
+        <button type="button" className={styles.rooms} onClick={openRooms}>the writing rooms →</button>
       </div>
       {marking && <MarkWords text={draft.text} marks={marks} bg={bg} onDone={m => { setMarks(m); setMarking(false) }} />}
     </div>

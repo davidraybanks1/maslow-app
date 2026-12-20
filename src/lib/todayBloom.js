@@ -88,8 +88,8 @@ export function keptForToday(rows = [], deck = [], lens = 'all', { onlyToday = t
 // recorder: hidden while SOUND_ENABLED is false, so nothing leads nowhere.
 export const SOUND_ENABLED = false
 export const ADD_TYPES = [
-  { type: 'image', label: 'image', glyph: '▣', line: 'photo · screenshot' },
-  { type: 'words', label: 'words', glyph: '✎', line: 'a line · a page · a quote' },
+  { type: 'image', label: 'image', glyph: 'svg:image', line: 'photo · screenshot' },
+  { type: 'words', label: 'words', glyph: 'Aa', line: 'a line · a page · a quote' },
   { type: 'link', label: 'link', glyph: '↗', line: 'a pointer + your line' },
   { type: 'sound', label: 'sound', glyph: '∿', line: 'up to 30 seconds' },
 ]

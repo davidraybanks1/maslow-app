@@ -14,6 +14,17 @@ import styles from './AddSheet.module.css'
      lift   the add square's box ({ left, top, width, height }) on a phone: a
             copy of it sits above the dim, so it is clear what opened the sheet
      onAdd  ({ kind, onToday, needId, source? }) => void */
+// the image tile's glyph: a frame, a hill, a sun
+function ImageGlyph() {
+  return (
+    <svg className={styles.glyphSvg} width="30" height="30" viewBox="0 0 30 30" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" focusable="false">
+      <rect x="3" y="3" width="24" height="24" />
+      <path d="M3 22l8-8 6 6 4-4 6 6" />
+      <circle cx="20.5" cy="9.5" r="2" fill="currentColor" stroke="none" />
+    </svg>
+  )
+}
+
 export default function AddSheet({ onClose, onAdd, desk = false, lift = null }) {
   const [image, setImage] = useState(false) // the second sheet: camera or photos
   const [drag, setDrag] = useState(0)
@@ -110,7 +121,7 @@ export default function AddSheet({ onClose, onAdd, desk = false, lift = null }) 
                 aria-haspopup={t.type === 'image' ? 'true' : undefined}
                 onClick={() => (t.type === 'image' ? setImage(true) : go(t.type))}
               >
-                <span className={styles.glyph} aria-hidden="true">{t.glyph}</span>
+                <span className={`${styles.glyph} ${t.type === 'words' ? styles.glyphWords : ''}`} aria-hidden="true">{t.glyph === 'svg:image' ? <ImageGlyph /> : t.glyph}</span>
                 <span className={styles.typeText}>
                   <span className={styles.typeName}>{t.label}</span>
                   <span className={styles.typeLine}>{t.line}</span>

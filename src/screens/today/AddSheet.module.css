@@ -125,7 +125,9 @@
   cursor: pointer;
 }
 .type:active { background: var(--bloom-ink); color: var(--bloom-ground); }
-.glyph { font: 300 30px/1 var(--bloom-mono); }
+.glyph { display: block; height: 30px; font: 300 30px/1 var(--bloom-mono); }
+.glyphWords { font: 900 28px/30px var(--bloom-font); letter-spacing: -.04em; }
+.glyphSvg { display: block; }
 .typeText { display: flex; flex-direction: column; gap: 8px; }
 .typeName { font: 800 34px/.95 var(--bloom-font); letter-spacing: var(--bloom-track-head); }
 .typeLine { font: 400 var(--bloom-label)/1.3 var(--bloom-mono); letter-spacing: var(--bloom-track-label); opacity: .7; }

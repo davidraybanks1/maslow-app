@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { allNeeds, needName } from '../../lib/constants'
 import { currentSlot } from '../../lib/slots'
 import { normalizeBand } from '../../lib/frequency'
@@ -13,25 +13,29 @@ import OverlayEditor from '../../components/bloom/OverlayEditor'
 import { hasOverlay } from '../../lib/overlay'
 import { BloomDesk, BloomMark, Headline, Label } from '../../components/bloom/index.jsx'
 import CaptureTags from './CaptureTags'
+import { carryWordsDraft } from './WordsSheet'
 import styles from './BloomWrite.module.css'
 
 const DRAFT_KEY = 'bloom_write_draft'
-const OLD_DRAFT_KEY = 'loam_composer_draft' // the old composer's words, carried over once
+const IMAGE_LINK = ['photo', 'link']
 
-function readDraft() {
+// Words left here from before move to the words screen first (carryWordsDraft),
+// so this sheet only ever holds a photo or a link.
+function readDraft(kind) {
+  carryWordsDraft()
   try {
     const raw = localStorage.getItem(DRAFT_KEY)
-    if (raw) return restoreDraft(JSON.parse(raw))
-    const old = localStorage.getItem(OLD_DRAFT_KEY)
-    if (old) return { ...emptyDraft(), text: old }
+    if (raw) {
+      const d = restoreDraft(JSON.parse(raw))
+      if (IMAGE_LINK.includes(d.kind)) return d
+    }
   } catch { /* storage unavailable */ }
-  return emptyDraft()
+  return { ...emptyDraft(), kind: IMAGE_LINK.includes(kind) ? kind : 'photo' }
 }
 function writeDraft(d) {
   try {
     if (draftIsEmpty(d)) localStorage.removeItem(DRAFT_KEY)
     else localStorage.setItem(DRAFT_KEY, JSON.stringify(d))
-    localStorage.removeItem(OLD_DRAFT_KEY)
   } catch { /* storage unavailable */ }
 }
 
@@ -39,24 +43,20 @@ function writeDraft(d) {
 const KIND_ADDS = [
   { kind: 'photo', label: '+ photo' },
   { kind: 'link', label: '+ link' },
-  { kind: 'quote', label: '+ quote' },
 ]
-const KIND_WORD = { entry: 'free write', photo: 'photo', link: 'link', quote: 'quote' }
+const KIND_WORD = { photo: 'photo', link: 'link' }
 
-/* Capture and write (Bloom Scroll, phase 3). A free write, or a photo
-   (or screenshot), link or quote, then tagged if the person wants (CaptureTags:
-   "for today", a lens, a need) and kept as one journal row (lib/capture.js). Everything
+/* A photo (or screenshot) or a link, from "add to your scroll", then tagged
+   if the person wants (CaptureTags: "for today", a lens, a need) and kept as
+   one journal row (lib/capture.js). Words have their own screen (WordsSheet):
+   "+ words" here closes this and opens it. Everything
    saved lands on the scroll; tagged "today", it is kept on Today too.
    The draft is kept on this device as it is typed, and closing never loses it.
    A link is only its address, the person's own line and a preview image they
    chose: the app never opens the page.
      variant  'sheet' (phone: full sheet from "+ write") | 'page' (desktop) */
 export default function BloomWrite({ state, variant = 'sheet', onClose, profileAccount, preset = null }) {
-  // The writing rooms (three truths, tension...) open as the overlay App
-  // renders for `maslow:open-shapes`, from the phone sheet and the desktop page.
-  const openRooms = () => { onClose?.(); window.dispatchEvent(new CustomEvent('maslow:open-shapes', { detail: {} })) }
-  const navigate = useNavigate()
-  const [draft, setDraft] = useState(readDraft)
+  const [draft, setDraft] = useState(() => readDraft(preset?.kind))
   const [saving, setSaving] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState(null)
@@ -79,7 +79,7 @@ export default function BloomWrite({ state, variant = 'sheet', onClose, profileA
     if (!preset || presetDone.current) return
     presetDone.current = true
     set({ onToday: !!preset.onToday, needId: preset.needId || null })
-    if (preset.kind) chooseKind(preset.kind === 'words' ? 'entry' : preset.kind, preset.source)
+    if (IMAGE_LINK.includes(preset.kind)) chooseKind(preset.kind, preset.source)
   }, [])
 
   useEffect(() => { writeDraft(draft) }, [draft])
@@ -160,13 +160,11 @@ export default function BloomWrite({ state, variant = 'sheet', onClose, profileA
   const ready = canSave(draft)
   const stamp = `${KIND_WORD[kind]} · ${new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }).toLowerCase().replace(',', '')} · ${formatClock(new Date()).toLowerCase()}`
 
-  const modes = (
-    <div className={styles.modes} role="group" aria-label="way in">
-      <button type="button" className={`${styles.mode} ${styles.modeOn}`} aria-pressed="true">free write</button>
-      {/* the other way in: pick a need (or the middle), pin what you gathered, say it again */}
-      <button type="button" className={styles.mode} onClick={() => { onClose?.(); navigate('/rewrite') }}>rewrite…</button>
-    </div>
-  )
+  // words have one screen: this closes and opens it, with the same tags
+  function toWords() {
+    onClose?.()
+    window.dispatchEvent(new CustomEvent('maslow:open-capture', { detail: { kind: 'words', onToday: !!draft.onToday, needId: draft.needId || null } }))
+  }
 
   const imageBlock = isImage && (
     <div className={styles.imageBlock}>
@@ -222,29 +220,23 @@ export default function BloomWrite({ state, variant = 'sheet', onClose, profileA
     <>
       {imageBlock}
       {linkBlock}
-      {kind !== 'link' && (
+      {isImage && (
         <textarea
           ref={textRef}
-          className={`${styles.text} ${isImage ? styles.textSmall : ''}`}
+          className={`${styles.text} ${styles.textSmall}`}
           value={draft.text}
           onChange={e => set({ text: e.target.value })}
-          placeholder={kind === 'quote' ? 'the words, as they were said' : isImage ? 'your words · optional' : 'what’s on your mind'}
-          aria-label={kind === 'quote' ? 'the quote' : 'your words'}
-          rows={isImage ? 2 : page ? 8 : 6}
+          placeholder="your words · optional"
+          aria-label="your words"
+          rows={2}
           maxLength={20000}
         />
       )}
-      {kind === 'quote' && (
-        <label className={styles.field}>
-          <Label faint as="span">source · optional</Label>
-          <input className={styles.input} placeholder="who said it, or where it’s from" value={draft.source} maxLength={300} onChange={e => set({ source: e.target.value })} />
-        </label>
-      )}
       <div className={styles.adds} role="group" aria-label="add something">
-        {kind !== 'entry' && <button type="button" className={styles.add} onClick={() => set({ kind: 'entry', imageUrl: null })}>words only</button>}
         {KIND_ADDS.filter(a => a.kind !== kind).map(a => (
           <button key={a.kind} type="button" className={styles.add} onClick={() => chooseKind(a.kind)}>{a.label}</button>
         ))}
+        <button type="button" className={styles.add} onClick={toWords}>+ words</button>
       </div>
     </>
   )
@@ -285,7 +277,7 @@ export default function BloomWrite({ state, variant = 'sheet', onClose, profileA
         <BloomDesk
           current={null}
           account={profileAccount}
-          head={<Headline size={104} className={styles.deskHeadline}>what’s<br />on your<br />mind</Headline>}
+          head={<Headline size={104} className={styles.deskHeadline}>{isImage ? 'a photo' : 'a link'}</Headline>}
           foot={(
             <>
               <Label faint as="div">about tags</Label>
@@ -302,7 +294,6 @@ export default function BloomWrite({ state, variant = 'sheet', onClose, profileA
         >
           <div className={styles.pageMain}>
             <div className={styles.pageTop}>
-              {modes}
               <Label faint>only you can see this · kept as you type</Label>
             </div>
             <Label faint as="div" className={styles.stamp}>{stamp}</Label>
@@ -314,13 +305,12 @@ export default function BloomWrite({ state, variant = 'sheet', onClose, profileA
                 <Label faint as="h2" className={styles.earlierHead}>earlier today</Label>
                 {[...earlier].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))).map(r => (
                   <div key={r.id} className={styles.earlierRow}>
-                    <span className={styles.earlierText}>{tileText(r) || KIND_WORD[tileKind(r)]}</span>
+                    <span className={styles.earlierText}>{tileText(r) || tileKind(r)}</span>
                     <Label faint>{formatClock(r.created_at).toLowerCase()}{r.need_id ? ` · ${needName(r.need_id)}` : ' · no tags'}</Label>
                   </div>
                 ))}
               </section>
             )}
-            <button type="button" className={`${styles.roomsBtn} ${styles.roomsPage}`} onClick={openRooms}>the writing rooms →</button>
           </div>
         </BloomDesk>
         {fileInput}
@@ -330,7 +320,7 @@ export default function BloomWrite({ state, variant = 'sheet', onClose, profileA
 
   return (
     <div className={styles.scrim}>
-      <div className={styles.sheet} role="dialog" aria-modal="true" aria-label="write" onKeyDown={onKeyDown}>
+      <div className={styles.sheet} role="dialog" aria-modal="true" aria-label={isImage ? 'a photo' : 'a link'} onKeyDown={onKeyDown}>
         <div className={styles.sheetTop}>
           <BloomMark />
           <span className={styles.sheetTopRight}>
@@ -338,16 +328,13 @@ export default function BloomWrite({ state, variant = 'sheet', onClose, profileA
             <button type="button" className={styles.close} onClick={onClose} aria-label="close (your draft is kept)">✕</button>
           </span>
         </div>
-        {modes}
-        <Headline size={84} className={styles.sheetHeadline}>write</Headline>
+        <Headline size={84} className={styles.sheetHeadline}>{isImage ? 'photo' : 'link'}</Headline>
         <div className={styles.editor}>{body}</div>
         <div className={styles.sheetFoot}>
           {tags}
           {status}
           {saveButton}
           {note}
-          {/* the writing rooms (three truths, tension...) still open as before */}
-          <button type="button" className={styles.roomsBtn} onClick={openRooms}>the writing rooms →</button>
         </div>
       </div>
       {fileInput}

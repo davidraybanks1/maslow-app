@@ -141,13 +141,30 @@
   border-radius: var(--bloom-radius);
   background: var(--bloom-ink);
   color: var(--bloom-ground);
-  font: 600 16px/1 var(--bloom-font);
-  text-align: left;
+  font: 500 13px/1 var(--bloom-mono);
+  letter-spacing: var(--bloom-track-label);
+  text-transform: uppercase;
+  text-align: center;
   cursor: pointer;
 }
 .keep:disabled { opacity: .35; cursor: default; }
+/* the writing rooms: a quiet line under "keep it" */
+.rooms {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--bloom-ink);
+  font: 400 var(--bloom-label)/1.4 var(--bloom-mono);
+  letter-spacing: var(--bloom-track-label);
+  text-transform: uppercase;
+  opacity: .6;
+  cursor: pointer;
+}
+.rooms:hover { opacity: 1; }
 
-.close:focus-visible, .switchRow:focus-visible, .keep:focus-visible, .markBtn:focus-visible {
+.close:focus-visible, .switchRow:focus-visible, .keep:focus-visible, .markBtn:focus-visible, .rooms:focus-visible {
   outline: 2px solid var(--bloom-ink);
   outline-offset: 2px;
 }

@@ -33,8 +33,16 @@ describe('AddSheet', () => {
     render(<AddSheet onClose={() => {}} onAdd={() => {}} />)
     const group = screen.getByRole('group', { name: 'what to add' })
     expect([...group.querySelectorAll('button')].map(b => b.textContent)).toEqual([
-      '▣imagephoto · screenshot', '✎wordsa line · a page · a quote', '↗linka pointer + your line',
+      'imagephoto · screenshot', 'Aawordsa line · a page · a quote', '↗linka pointer + your line',
     ])
+    // the mock's glyphs: a drawn frame, hill and sun for image; "Aa" in heavy type for words
+    const [image, words] = group.querySelectorAll('button')
+    const svg = image.querySelector('[aria-hidden="true"] svg')
+    expect(svg.querySelector('rect')).toBeTruthy()
+    expect(svg.querySelector('path')).toBeTruthy()
+    expect(svg.querySelector('circle')).toBeTruthy()
+    expect(words.querySelector('[aria-hidden="true"]').className).toMatch(/glyphWords/)
+    expect(group.textContent).not.toMatch(/✎/)
     expect(screen.queryByText(/screenshot$/, { selector: 'button' })).toBeNull()
     expect(screen.queryByRole('button', { name: /for today/ })).toBeNull()
     expect(screen.queryByRole('button', { name: 'add to my scroll' })).toBeNull()

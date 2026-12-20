@@ -39,7 +39,7 @@ describe('tags after the capture', () => {
   })
 
   it('offers no screenshot of its own: a photo is chosen from the photos', () => {
-    mount(null)
+    mount({ kind: 'link', onToday: false, needId: null })
     expect(screen.queryByRole('button', { name: /screenshot/ })).toBeNull()
     expect(screen.getByRole('button', { name: '+ photo' })).toBeTruthy()
   })

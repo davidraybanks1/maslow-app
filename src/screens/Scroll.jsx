@@ -173,7 +173,7 @@ export default function Scroll({ state, profileMenu, profileMenuRef }) {
             <>
               <Label faint as="div" className={styles.count}>{count} {count === 1 ? 'thing' : 'things'} · {name || 'nothing yet'} · only yours</Label>
               {lensFilter}
-              <Link to="/capture" className={styles.writeLink}>write something →</Link>
+              <button type="button" className={styles.writeLink} onClick={() => window.dispatchEvent(new CustomEvent('maslow:open-capture', { detail: { kind: 'words', onToday: false, needId: null } }))}>write something →</button>
             </>
           )}
         >
