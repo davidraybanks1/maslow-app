@@ -21,7 +21,7 @@ vi.mock('@sentry/capacitor', () => ({ captureException: () => {}, addBreadcrumb:
 
 const { addCapture, missingColumn } = await import('../../src/lib/store')
 const { capturePayload, emptyDraft, restoreDraft } = await import('../../src/lib/capture')
-const { storedRatio } = await import('../../src/lib/imageRatio')
+const { storedRatio, knownRatio, noteRatio } = await import('../../src/lib/imageRatio')
 
 beforeEach(() => { inserts.length = 0 })
 
@@ -65,5 +65,14 @@ describe('a photo’s own size', () => {
   it('reads a stored ratio', () => {
     expect(storedRatio({ image_w: 1200, image_h: 900 })).toBeCloseTo(4 / 3)
     expect(storedRatio({ image_w: null, image_h: 900 })).toBeNull()
+  })
+  it('takes the size a tile’s own picture loaded at, for a row without one', () => {
+    const row = { id: 'r', image_url: 'https://x/old.jpg' }
+    expect(knownRatio(row)).toBeNull()
+    noteRatio(row.image_url, 1, 1) // the blank placeholder: not a size
+    expect(knownRatio(row)).toBeNull()
+    noteRatio(row.image_url, 900, 1200)
+    expect(knownRatio(row)).toBeCloseTo(0.75)
+    expect(knownRatio({ ...row, image_w: 1600, image_h: 900 })).toBeCloseTo(16 / 9) // a stored size wins
   })
 })

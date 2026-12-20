@@ -85,10 +85,14 @@ describe('packWall', () => {
   })
 
   it('leaves the gap rather than stretch text past its cap', () => {
-    const wall = packWall([photo('a'), entry('b', 'ok.'), quote('q')], { cols: 2, width: 204, ratios: { a: 0.4 } })
+    // a tall photo with the person's words on it (two columns, never one) and a
+    // short entry beside it: the entry grows to its cap and the gap stays
+    const own = J('a', { kind: 'photo', image_url: 'u', overlay: { texts: [{ text: 'hi' }] } })
+    const wall = packWall([own, entry('b', 'ok.'), quote('q')], { cols: 3, width: 312, ratios: { a: 0.4 } })
     const b = wall.tiles.find(t => t.item.id === 'b')
+    expect(b.col).toBe(2)
     expect(b.h).toBeLessThanOrEqual(Math.round(b.need * 1.5))
-    expect(wallGaps(wall, 2)).toBeGreaterThan(0)
+    expect(wallGaps(wall, 3)).toBeGreaterThan(0)
   })
 
   it('grows a tile that measured taller than the guess', () => {
@@ -150,5 +154,73 @@ describe('a photo with the person\'s own words', () => {
     const t = wall.tiles.find(x => x.item.id === 'w')
     expect(t.col).toBe(1)
     expect(t.col + t.w).toBeLessThan(4)
+  })
+})
+
+// David's Today (the wall that fell into one column): the add square, a photo
+// with his own words on it, one without, then notes in bold type whose long
+// words (discomfort, ambition, anxiety) keep every one of them two columns wide.
+// Nothing on it can be one column but the plain photo.
+describe('a wall with almost nothing one column wide', () => {
+  const NOTES = ['sit with the discomfort', 'ambition is allowed', 'anxiety is weather', 'make room for discomfort', 'quiet ambition today']
+  const shape = n => [
+    ADD,
+    J('p1', { kind: 'photo', image_url: 'u', overlay: { texts: [{ text: 'did it.', x: 0.1, y: 0.7 }] } }),
+    photo('p2'),
+    ...Array.from({ length: Math.max(0, n - 2) }, (_, i) => note(`n${i}`, NOTES[i % NOTES.length])),
+  ]
+  // the photos as the phone first draws them (square, not yet measured), and
+  // at a few real proportions
+  const RATIOS = [{}, { p1: 1, p2: 0.75 }, { p1: 0.75, p2: 1 }, { p1: 0.8, p2: 0.8 }]
+
+  it('has no note that can be one column', () => {
+    for (const t of NOTES) expect(widthsFor(note('x', t), { cols: 4, colW: 98 })).toEqual([2])
+  })
+
+  for (const n of [2, 3, 5, 7, 8, 12]) {
+    it(`spreads ${n} things across both halves of the wall, at 416 and 419px`, () => {
+      for (const width of [416, 419]) for (const ratios of RATIOS) {
+        const wall = packWall(shape(n), { cols: 4, width, ratios })
+        const row = wall.colW + wall.gap
+        expect(wallOverlaps(wall)).toBe(0)
+        expect(wall.tiles.length).toBe(n + 1)
+        // two tiles side by side (not the add square) in the first three rows
+        const top3 = wall.tiles.filter(t => t.kind !== 'add' && t.top < 3 * row)
+        const side = top3.some(a => top3.some(b => a !== b && (a.col + a.w <= b.col || b.col + b.w <= a.col) && Math.abs(a.top - b.top) < row))
+        expect(side, `n ${n} ${width} ${JSON.stringify(ratios)}`).toBe(true)
+        // every column is used down to within a row of the wall's bottom edge,
+        // with no gap in it taller than a row (with only two photos the wall is
+        // one row of three tiles: a tall photo's column may run on below it)
+        for (let c = 0; c < 4; c++) {
+          const spans = wall.tiles.filter(t => c >= t.col && c < t.col + t.w).map(t => [t.top, t.top + t.h]).sort((a, b) => a[0] - b[0])
+          expect(spans.length, `column ${c} empty, n ${n}`).toBeGreaterThan(0)
+          let y = 0
+          for (const [a, b] of spans) { expect(a - y).toBeLessThanOrEqual(row + 0.5); y = b + wall.gap }
+          if (n > 2) expect(wall.height + wall.gap - y, `column ${c} stops short, n ${n} ${width} ${JSON.stringify(ratios)}`).toBeLessThanOrEqual(row + 0.5)
+        }
+        // the old rules still hold
+        for (const t of wall.tiles) {
+          if (t.kind === 'photo') expect(Math.abs(t.width / t.h - (ratios[t.item.id] || 1))).toBeLessThan(0.01)
+          if (TEXT.has(t.kind)) expect(t.h).toBeLessThanOrEqual(Math.round(t.need * 1.5) + 1)
+        }
+        const own = wall.tiles.find(t => t.item.id === 'p1')
+        expect(own.w).toBe(2)
+        expect(packWall(shape(n), { cols: 4, width, ratios })).toEqual(wall)
+      }
+    })
+  }
+
+  it('is not one column on a desktop either (6 or 7 columns: 1280px gives 6)', () => {
+    for (const cols of [6, 7]) for (const ratios of RATIOS) for (const n of [7, 8, 12]) {
+      const wall = packWall(shape(n), { cols, width: cols * 123.5 - 8, ratios })
+      const row = wall.colW + wall.gap
+      for (let c = 0; c < cols; c++) {
+        const spans = wall.tiles.filter(t => c >= t.col && c < t.col + t.w).map(t => [t.top, t.top + t.h]).sort((a, b) => a[0] - b[0])
+        expect(spans.length).toBeGreaterThan(0)
+        let y = 0
+        for (const [a, b] of spans) { expect(a - y).toBeLessThanOrEqual(1.5 * row); y = b + wall.gap }
+        expect(wall.height + wall.gap - y, `cols ${cols} n ${n} column ${c}`).toBeLessThanOrEqual(1.5 * row)
+      }
+    }
   })
 })

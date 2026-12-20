@@ -5,9 +5,11 @@
 //            3 or 4 (4 is the full width of a phone). The height is the width
 //            over the photo's ratio; a photo is never stretched.
 //   add      the add square: 1 column, square
-//   note     1 or 2 columns (1 only for a few short words), as tall as its words
-//   entry    1 or 2 columns, as tall as its words; a long one 3 columns and
-//            at most 160px (its first lines, a fade and "+ read more")
+//   note     1 or 2 columns (1 only for a few short words; 3 to fill a row),
+//            as tall as its words
+//   entry    1 or 2 columns (3 to fill a row), as tall as its words; a long
+//            one 3 columns and at most 160px (its first lines, a fade and
+//            "+ read more")
 //   quote    the full width
 //   link     2 or 3 columns
 // Placing (a skyline packer): each tile goes where it sits lowest, leftmost on
@@ -17,9 +19,15 @@
 // text tile beside it widens into it; a gap above a photo can't be closed that
 // way, so the other width a tile may take is tried first, then a tile a little
 // further on that fits the low columns (the same when a column falls a third
-// of a row behind). If nothing fits, the gap stays: a
-// short note is never stretched into a tall empty box. Tiles stand 8px apart
-// both ways; the bottom edge may be uneven.
+// of a row behind). A column must not be left behind either: with nothing
+// one column wide still to come, two-column tiles stacked in the same two
+// columns would leave the others empty all the way down (a wall of one narrow
+// column), so leaving a column behind costs like a gap, a square or portrait
+// photo may drop to one column to sit higher, and a note or short entry may
+// widen to three. The wall is packed a few ways and the one with the least
+// empty space inside it kept. If nothing fits, the gap stays: a short note is
+// never stretched into a tall empty box. Tiles stand 8px apart both ways; the
+// bottom edge may be uneven by about a row.
 import { tileKind, tileText } from './todayBloom'
 
 export const GAP = 8
@@ -131,11 +139,67 @@ function heightFor(item, kind, pxW, colW, ratio, minH) {
 
 const GROWS = new Set(['note', 'entry', 'long', 'quote', 'link']) // text: may grow to close a gap
 
+// How a wall is packed (each way is tried and the best wall kept):
+//   mode  how a column left behind (one alone, that no one-column tile still
+//         to come can fill) weighs against a gap under a tile: 'tie' only
+//         between places with no gap, 'row' against a gap of up to one row,
+//         'sum' the same as any gap
+//   high  a place a row or more higher beats the width a tile would rather take
+//   even  any column more than a row behind the deepest counts as left behind
+//   alone don't count on a one-column tile still to come filling a lone column
+const POLICIES = [
+  { mode: 'tie' },
+  { mode: 'row' },
+  { mode: 'sum' },
+  { mode: 'row', high: true },
+  { mode: 'sum', high: true },
+  { mode: 'row', even: true },
+  { mode: 'sum', even: true },
+  { mode: 'sum', even: true, high: true },
+  { mode: 'row', alone: true },
+  { mode: 'sum', alone: true },
+  { mode: 'sum', even: true, alone: true },
+]
+const HOLE_WEIGHT = 5 // a gap taller than a tile counts this many times over
+
 // items: [{ type, id, row | card }] in order. ratios: id -> width / height of
 // a photo (1 until known). minH: id -> the least height a tile needs (from the
 // wall's own measuring). -> { tiles: [{ item, kind, col, w, top, h, left, width,
-// edgeL, edgeR }], height }
-export function packWall(items = [], { cols = 4, width = 416, gap = GAP, ratios = {}, minH = {} } = {}) {
+// edgeL, edgeR }], height, colW, gap, empty }. The wall packed every way in
+// POLICIES with the least empty space inside it (wallEmpty); the first on a
+// tie, so the same things always make the same wall.
+export function packWall(items = [], opts = {}) {
+  let best = null
+  for (const policy of POLICIES) {
+    const wall = packOnce(items, opts, policy)
+    wall.empty = wallEmpty(wall, opts.cols || 4)
+    if (!best || wall.empty < best.empty - 0.5) best = wall
+  }
+  return best
+}
+
+// The empty space inside a wall, px tall (its columns are all one width): the
+// gaps under tiles (one taller than a tile counts HOLE_WEIGHT times), and how
+// far each column stops short of the wall's bottom edge beyond one row. Steps
+// of SLACK or less are spacing. The bottom edge may be uneven by up to a row;
+// a column left empty further down than that reads as a hole too.
+export function wallEmpty(wall, cols) {
+  const gap = wall.gap ?? GAP
+  const foot = Array(cols).fill(0)
+  let empty = 0
+  for (let c = 0; c < cols; c++) {
+    const spans = wall.tiles.filter(t => c >= t.col && c < t.col + t.w).map(t => [t.top, t.top + t.h]).sort((a, b) => a[0] - b[0])
+    let y = 0
+    for (const [a, b] of spans) { if (a - y > SLACK) empty += (a - y) * (a - y > (wall.colW ?? 0) ? HOLE_WEIGHT : 1); y = Math.max(y, b + gap) }
+    foot[c] = y
+  }
+  const bottom = Math.max(0, ...foot)
+  const row = (wall.colW ?? 0) + gap
+  for (let c = 0; c < cols; c++) empty += Math.max(0, bottom - foot[c] - row)
+  return Math.round(empty)
+}
+
+function packOnce(items, { cols = 4, width = 416, gap = GAP, ratios = {}, minH = {} } = {}, policy = POLICIES[0]) {
   const colW = (width - gap * (cols - 1)) / cols
   const pxW = w => w * colW + (w - 1) * gap
   const tops = Array(cols).fill(0)
@@ -205,14 +269,41 @@ export function packWall(items = [], { cols = 4, width = 416, gap = GAP, ratios 
   // can the gap over column c, up to y, be closed (growing down, or widening)?
   const closable = (c, y) => tops[c] >= y || canGrow(last[c], y) || neighbour(c, y) >= 0 || sideChain(c, y, false)
 
+  // the columns left behind if a tile goes at col..col+w-1 with its foot at
+  // foot, px: each column alone that sits lower than both columns beside it
+  // (only a one-column tile can fill it; the ones still to come fill the
+  // deepest), and (policy.even) any column more than a row above the deepest.
+  // After the last tile (more 0) a lone column is just the uneven bottom edge.
+  const stranded = (col, w, foot, ones, more) => {
+    const at = c => (c >= col && c < col + w ? foot : tops[c])
+    const lags = []
+    let low = 0, deepest = 0
+    for (let c = 0; c < cols; c++) deepest = Math.max(deepest, at(c))
+    for (let c = 0; c < cols; c++) {
+      const l = c > 0 ? at(c - 1) : Infinity
+      const r = c < cols - 1 ? at(c + 1) : Infinity
+      const lag = Math.min(l, r) - at(c)
+      if (lag > SLACK && lag !== Infinity) lags.push(lag)
+      low += Math.max(0, deepest - at(c) - (colW + gap))
+    }
+    lags.sort((a, b) => b - a)
+    return (more ? lags.slice(policy.alone ? 0 : ones).reduce((s, l) => s + l, 0) : 0) + (policy.even ? low : 0)
+  }
+
   // the best place for an item now: { cost, col, w, h, y, waste }
   // below: only places without a gap, higher up than this (for filling low
-  // columns early), lowest first
-  const bestFor = (item, below = null) => {
+  // columns early), lowest first. ones: how many tiles still to come may be
+  // one column wide.
+  const bestFor = (item, below = null, ones = 0, more = 0) => {
     const kind = wallKind(item)
     const ratio = kind === 'photo' ? (ratios[item.id] || 1) : 1
     let best = null
-    widthsFor(item, { ratio, cols, colW }).forEach((w, rank) => {
+    const widths = widthsFor(item, { ratio, cols, colW })
+    // a note or short entry may widen to 3 columns, only where that leaves
+    // less of a gap than its own widths would (a column it can't strand)
+    const wider = (kind === 'note' || kind === 'entry') && cols >= 4 && !widths.includes(3) ? 3 : null
+    ;[...widths, ...(wider ? [wider] : [])].forEach((w, rank) => {
+      const extra = w === wider
       const h = heightFor(item, kind, pxW(w), colW, ratio, minH[item.id])
       for (let col = 0; col + w <= cols; col++) {
         let y = 0
@@ -244,8 +335,22 @@ export function packWall(items = [], { cols = 4, width = 416, gap = GAP, ratios 
         // on a phone the edge columns run off the screen: a narrow photo with
         // the person's words on it sits inside, where its words show
         const edge = kind === 'photo' && cols <= 4 && w <= 2 && ownWords(item) && (col === 0 || col + w === cols) ? 1 : 0
-        const cost = below != null ? [edge, y, rank, col] : [waste > 0 ? 1 : 0, Math.round(waste), edge, trap, far, rank, y, col]
-        if (!best || less(cost, best.cost)) best = { cost, col, w, h, y, waste, stretch, kind }
+        // the gap under it, and the columns it leaves that nothing to come can fill
+        const st = stranded(col, w, y + h + gap, ones, more)
+        // high: a place a row or more higher beats the width a tile would rather take
+        const lift = policy.high ? Math.floor(y / (colW + gap)) : 0
+        const order = (a, b, c) => (policy.high ? [c, a, b] : [a, b, c])
+        let cost, bad
+        if (policy.mode === 'tie') { bad = Math.round(waste) + Math.round(st) / 1e6; cost = [waste > 0 ? 1 : 0, Math.round(waste), Math.round(st), edge, ...order(trap, far, lift), rank, y, col] }
+        else if (policy.mode === 'row') {
+          const big = waste > colW + gap + 0.5 ? 1 : 0
+          bad = big * 1e6 + Math.round((big ? 0 : waste) + st)
+          cost = [big, big ? Math.round(waste) : 0, Math.round((big ? 0 : waste) + st), edge, ...order(trap, far, lift), rank, y, col]
+        } else { bad = Math.round(waste + st); cost = [bad > 0 ? 1 : 0, bad, edge, ...order(trap, far, lift), rank, y, col] }
+        if (below != null) cost = [edge, y, rank, col]
+        // the wider width only where it leaves less of a gap than the tile's own
+        if (extra && (below != null || !best || bad >= best.bad)) continue
+        if (!best || less(cost, best.cost)) best = { cost, bad, col, w, h, y, waste, stretch, kind }
       }
     })
     return best
@@ -282,14 +387,18 @@ export function packWall(items = [], { cols = 4, width = 416, gap = GAP, ratios 
   // above it far, one of the few after it that fits without a gap goes first
   // (filling the low columns), and the wide one is tried again
   const queue = [...items]
+  const one = item => widthsFor(item, { ratio: wallKind(item) === 'photo' ? (ratios[item.id] || 1) : 1, cols, colW }).includes(1)
+  const ones = new Map(items.map(it => [it, one(it)]))
   while (queue.length) {
-    const first = bestFor(queue[0])
+    const left = queue.reduce((n, it) => n + (ones.get(it) ? 1 : 0), 0)
+    const others = it => left - (ones.get(it) ? 1 : 0)
+    const first = bestFor(queue[0], null, others(queue[0]), queue.length - 1)
     // a column left more than a third of a row behind: fill it first if a tile fits there
     const behind = first.y - Math.min(...tops) > colW / 3
     if (!first.waste && first.stretch <= STRETCH_WAIT && !behind) { put(queue.shift(), first); continue }
     let k = -1, early = null
     for (let n = 1; n < Math.min(queue.length, LOOK_AHEAD + 1); n++) {
-      early = bestFor(queue[n], first.y)
+      early = bestFor(queue[n], first.y, others(queue[n]), queue.length - 1)
       if (early) { k = n; break }
     }
     if (k < 0) { put(queue.shift(), first); continue }

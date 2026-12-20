@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import SignedImg from '../SignedImg'
+import SignedImg, { BLANK } from '../SignedImg'
+import { noteRatio } from '../../lib/imageRatio'
 import { cleanOverlay, overlayText } from '../../lib/overlay'
 import styles from './ImageWithOverlay.module.css'
 
@@ -114,7 +115,12 @@ export default function ImageWithOverlay({ src, overlay, alt = '', fit = 'contai
         alt={[alt, words].filter(Boolean).join(' · ')}
         className={styles.img}
         style={frame ? { left: frame.left, top: frame.top, width: frame.width, height: frame.height } : undefined}
-        onLoad={e => setNatural({ w: e.currentTarget.naturalWidth || 1, h: e.currentTarget.naturalHeight || 1 })}
+        onLoad={e => {
+          const img = e.currentTarget
+          setNatural({ w: img.naturalWidth || 1, h: img.naturalHeight || 1 })
+          // the picture's own proportions, for a wall still guessing them
+          if (img.getAttribute('src') !== BLANK) noteRatio(src, img.naturalWidth, img.naturalHeight)
+        }}
       />
       {frame && (
         <div className={styles.layer} style={{ left: frame.left, top: frame.top, width: frame.width, height: frame.height }}>
