@@ -6,6 +6,7 @@
 .plain { margin: 6px 0 0; font: 500 18px/1.35 var(--bloom-font); letter-spacing: -.015em; }
 .pair { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 .pair > * { flex: 1 1 140px; }
+.pair > button { margin-top: 0; } /* (beats the keep button's own top margin) */
 .second {
   min-height: 48px;
   padding: 0 16px;
