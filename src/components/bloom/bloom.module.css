@@ -14,6 +14,8 @@
 .headline_phone { font-size: 64px; }
 .headline_desk { font-size: 118px; } /* 150px in the mock-up; "today" and its dots must fit the 520px panel's 428px column */
 .ellipsis { letter-spacing: .02em; }
+/* the small label over a headline ("welcome to"): the label style, on its own line */
+.headline .kicker { display: block; margin-bottom: 6px; font-weight: 400; letter-spacing: var(--bloom-track-label); line-height: 1.3; }
 .dot2 { opacity: .55; }
 .dot3 { opacity: .22; }
 

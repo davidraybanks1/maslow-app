@@ -1085,7 +1085,7 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
           account={account}
           head={(
             <>
-              <Headline size="desk" className={bloomStyles.deskHeadline}>today</Headline>
+              <Headline size="desk" kicker="welcome to" className={bloomStyles.deskHeadline}>today</Headline>
               <Label faint as="div" className={bloomStyles.deskDate}>{nowLabel} · {timeLabel}</Label>
             </>
           )}
@@ -1121,7 +1121,7 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
               {account}
             </span>
           </div>
-          <Headline size="phone" className={bloomStyles.phoneHeadline}>today</Headline>
+          <Headline size="phone" kicker="welcome to" className={bloomStyles.phoneHeadline}>today</Headline>
           {progressBlock}
           {mood}
           {practiceArea}

@@ -63,13 +63,16 @@ export function Ellipsis() {
 /* ── Headline ──────────────────────────────────────────────────────────────
    The giant lowercase word a screen is named by, ending in the ellipsis.
    size: 'phone' (64px) | 'desk' (150px), or a number of px. */
-export function Headline({ children, as: Tag = 'h1', size = 'phone', className = '' }) {
+// kicker: a small label above the word, read as part of the heading
+// ("welcome to" + "today" is read "welcome to today")
+export function Headline({ children, as: Tag = 'h1', size = 'phone', kicker, className = '' }) {
   const px = typeof size === 'number' ? size : null
   return (
     <Tag
       className={`${styles.headline} ${px ? '' : styles[`headline_${size}`]} ${className}`}
       style={px ? { fontSize: px } : undefined}
     >
+      {kicker && <><Label faint className={styles.kicker}>{kicker}</Label>{' '}</>}
       {children}<Ellipsis />
     </Tag>
   )
