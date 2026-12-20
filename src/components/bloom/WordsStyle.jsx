@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { PALETTE } from '../../lib/wordsStyle'
-import { wallKind, shapesFor, shapeSize, TYPE, GAP } from '../../lib/scrollWall'
+import { wallKind, shapesFor, shapeSize, tileHeight, TYPE, GAP } from '../../lib/scrollWall'
 import { Tile } from './index.jsx'
 import styles from './WordsStyle.module.css'
 
@@ -57,7 +57,8 @@ export function WordsPreview({ text, quote = false, bg, marks }) {
   const cols = 4
   const colW = (width - GAP * (cols - 1)) / cols
   const shape = shapesFor(item, { cols, colW, gap: GAP })[0]
-  const [w, h] = shapeSize(shape, { cols, colW, gap: GAP })
+  const w = shapeSize(shape, { cols, colW, gap: GAP })[0]
+  const h = tileHeight(item, shape, { cols, colW, gap: GAP })
   const long = kind === 'long'
 
   // a long entry whose words all fit shows them whole, as on the wall

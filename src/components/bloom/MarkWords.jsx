@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { wordSpans, wordRange, wordsIn, validMarks, markAt, applyMark, clearMarks, onDark } from '../../lib/wordsStyle'
+import { wordSpans, wordRange, wordsIn, validMarks, markAt, applyMark, clearMarks, onDark, markBarPlace, barRoom } from '../../lib/wordsStyle'
 import { Label } from './index.jsx'
 import bloom from './bloom.module.css'
 import styles from './MarkWords.module.css'
@@ -23,7 +23,10 @@ const BG_CLS = { white: styles.bgWhite, pink: styles.bgPink, blue: styles.bgBlue
 export default function MarkWords({ text, marks: initial, bg = 'white', onDone }) {
   const [marks, setMarks] = useState(() => validMarks(text, initial))
   const [sel, setSel] = useState(null) // [first word, last word], either way round
-  const [bar, setBar] = useState(null) // { top, left }
+  const [dragging, setDragging] = useState(false)
+  // where the bar is: { key, side } once the side is chosen (the room opens
+  // there), then top and left (in the words' box) once it has opened
+  const [bar, setBar] = useState(null)
   const words = useMemo(() => wordSpans(text), [text])
   const drag = useRef(null)
   const wrapRef = useRef(null)
@@ -48,25 +51,37 @@ export default function MarkWords({ text, marks: initial, bg = 'white', onDone }
     return () => { try { opener?.focus?.({ preventScroll: true }) } catch { /* gone */ } }
   }, [])
 
-  // the bar floats over the first word chosen (under the last, if the
-  // screen has no room above)
+  // the bar: over the chosen words' first line if the screen has room there,
+  // else under their last line, inside the screen, never on any words (the
+  // words open a bar's height of room on that side). Placed once the
+  // choosing has stopped.
+  const selKey = sel ? `${lo}-${hi}` : null
   useLayoutEffect(() => {
     const wrap = wrapRef.current
-    if (!sel || !wrap) { setBar(null); return }
+    if (!sel || dragging || !wrap) { if (bar) setBar(null); return }
     const first = wrap.querySelector(`[data-w="${lo}"]`)
     const last = wrap.querySelector(`[data-w="${hi}"]`)
     if (!first || !last) return
+    const size = { w: barRef.current?.offsetWidth || 208, h: barRef.current?.offsetHeight || 48 }
+    const view = { w: window.innerWidth, h: window.innerHeight }
+    const place = markBarPlace({ first: first.getBoundingClientRect(), last: last.getBoundingClientRect(), bar: size, view })
+    if (!bar || bar.key !== selKey) { setBar({ key: selKey, side: place.side }); return } // open the room first
+    // the room is open: the bar goes in it
     const box = wrap.getBoundingClientRect()
     const a = first.getBoundingClientRect()
     const b = last.getBoundingClientRect()
-    const bw = barRef.current?.offsetWidth || 208
-    const bh = barRef.current?.offsetHeight || 48
-    // above the words (over the hint if need be), unless that is off the screen
-    let top = a.top - box.top - bh - 10
-    if (a.top - bh - 10 < 8) top = b.bottom - box.top + 10
-    const left = Math.max(0, Math.min(a.left - box.left, box.width - bw))
-    setBar(p => (p && p.top === top && p.left === left ? p : { top, left }))
-  }, [sel, lo, hi, marks])
+    const vTop = bar.side === 'above' ? a.top - 10 - size.h : b.bottom + 10
+    // the chosen words and the bar stay on screen: scroll them in if the
+    // room pushed them past an edge (above wins over below)
+    const scroller = wrap.closest('[role="dialog"]')
+    const hiY = Math.min(a.top, vTop) - 8
+    const loY = Math.max(b.bottom, vTop + size.h) + 8
+    const shift = hiY < 0 ? hiY : loY > view.h ? Math.min(loY - view.h, hiY) : 0
+    if (shift && scroller) scroller.scrollTop += shift
+    const top = Math.round(vTop - box.top)
+    const left = Math.round(place.left - box.left)
+    if (bar.top !== top || bar.left !== left) setBar(p => ({ ...p, top, left }))
+  })
 
   const indexAt = (x, y) => {
     const el = document.elementFromPoint?.(x, y)?.closest?.('[data-w]')
@@ -78,6 +93,7 @@ export default function MarkWords({ text, marks: initial, bg = 'white', onDone }
     if (!el) { setSel(null); return }
     const i = Number(el.dataset.w)
     drag.current = { anchor: i, moved: false }
+    setDragging(true)
     setSel([i, i])
     e.currentTarget.setPointerCapture?.(e.pointerId)
   }
@@ -92,6 +108,7 @@ export default function MarkWords({ text, marks: initial, bg = 'white', onDone }
   function onPointerUp() {
     const d = drag.current
     drag.current = null
+    setDragging(false)
     if (!d || d.moved) return
     // a tap on a marked word takes up its whole mark
     const m = markAt(marksRef.current, words[d.anchor].s)
@@ -111,7 +128,15 @@ export default function MarkWords({ text, marks: initial, bg = 'white', onDone }
   const nodes = []
   let pos = 0
   let w = 0
-  const word = i => <span key={`w${i}`} data-w={i} className={i >= lo && i <= hi ? styles.sel : undefined}>{text.slice(words[i].s, words[i].e)}</span>
+  // the room for the bar: over the first chosen word's line, or under the last's
+  const room = bar && bar.key === selKey ? bar.side : null
+  const roomStyle = i => {
+    const h = barRoom({ h: barRef.current?.offsetHeight || 48 })
+    if (room === 'above' && i === lo) return { display: 'inline-block', marginTop: h }
+    if (room === 'below' && i === hi) return { display: 'inline-block', marginBottom: h }
+    return undefined
+  }
+  const word = i => <span key={`w${i}`} data-w={i} className={i >= lo && i <= hi ? styles.sel : undefined} style={roomStyle(i)}>{text.slice(words[i].s, words[i].e)}</span>
   while (w < words.length) {
     const at = words[w]
     if (at.s > pos) nodes.push(text.slice(pos, at.s))
@@ -150,10 +175,10 @@ export default function MarkWords({ text, marks: initial, bg = 'white', onDone }
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
-            onPointerCancel={() => { drag.current = null }}
+            onPointerCancel={() => { drag.current = null; setDragging(false) }}
           >{nodes}</p>
-          {sel && (
-            <div ref={barRef} className={styles.bar} role="toolbar" aria-label="mark the words chosen" style={bar ? { top: bar.top, left: bar.left } : { visibility: 'hidden' }}>
+          {sel && !dragging && (
+            <div ref={barRef} className={styles.bar} role="toolbar" aria-label="mark the words chosen" data-side={bar?.side} style={bar?.top != null ? { top: bar.top, left: bar.left } : { visibility: 'hidden' }}>
               {['marker', 'underline', 'box'].map(k => (
                 <button key={k} type="button" className={styles.barBtn} aria-label={k} aria-pressed={current === k} onClick={() => mark(k)}>
                   <span className={MARK_CLS[k]}>ab</span>

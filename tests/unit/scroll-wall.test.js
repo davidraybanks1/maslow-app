@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest'
-import { packWall, widthsFor, shapesFor, planWall, fitsAt, wallKind, isLong, idHash, wallGaps, wallHoles, wallOverlaps, LONG_CHARS } from '../../src/lib/scrollWall'
+import { packWall, widthsFor, shapesFor, planWall, fitsAt, wallKind, isLong, idHash, wallGaps, wallHoles, wallOverlaps, LONG_CHARS, textNatural } from '../../src/lib/scrollWall'
+
+// a photo at its own proportions, or up to an eighth taller (a gap closed)
+const photoOk = (t, ratio) => { const own = t.width / ratio; return t.h >= own - 1 && t.h <= own * 1.12 + 1 }
 const TEXT = new Set(['note', 'entry', 'long', 'quote', 'link'])
 
 const J = (id, row) => ({ type: 'journal', id, row: { id, entry: '', ...row } })
@@ -39,8 +42,9 @@ describe('what goes on the wall', () => {
     expect(widthsFor(quote('q'), { cols: 4 })).toEqual([4])
     expect(widthsFor(quote('q'), { cols: 7 })).toEqual([7])
     expect(shapesFor(entry('l', 'y '.repeat(100)))).toEqual(['L'])
-    // a note takes the shapes its words fit at that shape's least size
-    expect(shapesFor(note('n', 'BANKS')).sort()).toEqual(['M', 'S', 'T', 'W'])
+    // a note takes the shapes its words fit, and fill: one word is never a
+    // tall block (a shape taller than a row only if its words need most of it)
+    expect(shapesFor(note('n', 'BANKS')).sort()).toEqual(['S', 'W'])
     expect(shapesFor(note('n', 'take up space.'))).toContain('S')
     const long = 'Look discomfort in the eyes long enough for it to melt away. Or lay hands on it and turn it into what you need. Discomfort alchemy.'
     expect(shapesFor(note('n', long))).toEqual(['M'])
@@ -54,12 +58,10 @@ describe('what goes on the wall', () => {
 })
 
 describe('packWall', () => {
-  it('keeps every photo at its own proportions', () => {
+  it('keeps every photo at its own proportions, or a little taller to close a gap', () => {
     const ratios = { a: 0.75, b: 1.78, c: 1, d: 0.5 }
     const wall = packWall([ADD, photo('a'), photo('b'), photo('c'), photo('d'), note('n')], { cols: 4, width: 416, ratios })
-    for (const t of wall.tiles.filter(t => t.kind === 'photo')) {
-      expect(Math.abs(t.width / t.h - ratios[t.item.id])).toBeLessThan(0.01)
-    }
+    for (const t of wall.tiles.filter(t => t.kind === 'photo')) expect(photoOk(t, ratios[t.item.id])).toBe(true)
   })
 
   it('puts the add square first, top left', () => {
@@ -80,12 +82,21 @@ describe('packWall', () => {
     expect(n.h).toBeLessThanOrEqual(210)
   })
 
-  it('grows a text tile, within its cap, to close a small gap beside a photo', () => {
-    const wall = packWall([photo('a'), entry('b', 'ok.'), quote('q')], { cols: 2, width: 204, ratios: { a: 0.75 } })
+  it('lets a photo, not a short entry, close a small gap beside it', () => {
+    // a photo a little shorter than the entry beside it: the photo grows
+    const wall = packWall([photo('a'), entry('b', 'ok.'), quote('q')], { cols: 2, width: 204, ratios: { a: 1.1 } })
+    const a = wall.tiles.find(t => t.item.id === 'a')
     const b = wall.tiles.find(t => t.item.id === 'b')
+    expect(a.top).toBe(b.top)
     expect(wallGaps(wall, 2)).toBe(0)
-    expect(b.h).toBeGreaterThan(b.need)
-    expect(b.h).toBeLessThanOrEqual(Math.round(b.need * 1.5))
+    expect(b.h).toBe(b.need) // the entry stays its own size
+    expect(a.h).toBeGreaterThan(a.need) // the photo takes the rest
+    expect(photoOk(a, 1.1)).toBe(true)
+    // a photo a little taller: the short entry doesn't stretch; a small gap stays
+    const tall = packWall([photo('a'), entry('b', 'ok.'), quote('q')], { cols: 2, width: 204, ratios: { a: 0.9 } })
+    const tb = tall.tiles.find(t => t.item.id === 'b')
+    expect(tb.h).toBe(tb.need)
+    expect(wallGaps(tall, 2)).toBeLessThan(24)
   })
 
   it('leaves the gap rather than stretch text past its cap', () => {
@@ -279,13 +290,18 @@ describe('a wall of mixed shapes', () => {
         }
         // never three alike in a row
         for (let i = 2; i < inOrder.length; i++) expect(same(inOrder[i], inOrder[i - 1]) && same(inOrder[i], inOrder[i - 2]), `${tag} at ${i}`).toBe(false)
-        // a note is never a slab: two rows at most; a long entry 3x2
+        // a note is never a slab: two rows at most; a long entry 3 wide, as
+        // tall as its words and "read more", two rows at most
         for (const t of wall.tiles) {
           if (t.kind === 'note') expect(t.h, `${tag} ${t.item.id}`).toBeLessThanOrEqual(210)
-          if (t.kind === 'long') expect([t.w, t.h]).toEqual([3, Math.round(2 * wall.colW + wall.gap)])
+          if (t.kind === 'long') {
+            expect(t.w).toBe(3)
+            expect(t.h).toBeLessThanOrEqual(Math.round(2 * wall.colW + wall.gap))
+            expect(t.h).toBeLessThanOrEqual(textNatural(t.item, 'L', { cols: 4, colW: wall.colW }) + 1)
+          }
           if (t.kind === 'quote') expect(t.w).toBe(4)
           if (t.kind === 'photo') {
-            expect(Math.abs(t.width / t.h - (ratios[t.item.id] || 1))).toBeLessThan(0.01)
+            expect(photoOk(t, ratios[t.item.id] || 1)).toBe(true)
             expect(t.w).toBeGreaterThanOrEqual(2) // his words on both
           }
         }
@@ -320,5 +336,58 @@ describe('a wall of mixed shapes', () => {
       for (const t of wall.tiles) if (t.kind === 'note') expect(t.h).toBeLessThanOrEqual(Math.round(2 * wall.colW + wall.gap + 6))
       expect(wall.tiles.find(t => t.kind === 'quote').w).toBe(cols)
     }
+  })
+})
+
+// Phase 13d: the wall in 13c-wall: one-column notes beside two-column ones, a
+// short green note beside a photo, one blue long entry. No text tile is a
+// slab of colour: at most a quarter taller than its words need (a one-row
+// tile, the least there is, aside); a long entry as tall as its words.
+describe('text tiles are never slabs (13d)', () => {
+  const W = (id, entry, more = {}) => J(id, { entry, ...more })
+  const LONG = 'i keep saying i need more time. what i think i need is one quiet hour with nothing in it. not a plan, not a list. yesterday i got twenty minutes by accident, on the walk home.'
+  const items = () => [
+    ADD,
+    W('w1', 'take up space.', { tile_bg: 'pink' }),
+    W('w2', 'one quiet hour is enough to start.', { tile_bg: 'gold' }),
+    W('w3', 'you don’t have to be certain to begin.', { kind: 'quote', tile_bg: 'sage' }),
+    W('w4', LONG, { tile_bg: 'blue' }),
+    W('w5', 'rest is part of the work.', { tile_bg: 'green' }),
+    W('w6', 'slower is not the same as behind.'),
+    photo('w7'),
+    W('w8', 'everything you want is on the other side of discomfort.', { kind: 'quote' }),
+    { type: 'note', id: 'note-n1', card: { id: 'n1', text: 'Take up space.', tile_bg: 'ink' } },
+    { type: 'note', id: 'note-n2', card: { id: 'n2', text: 'Slower is not the same as behind.' } },
+  ]
+  const check = (wall, cols, tag) => {
+    const opts = { cols, colW: wall.colW, gap: wall.gap }
+    for (const t of wall.tiles) {
+      if (t.kind === 'note' || t.kind === 'entry') {
+        const natural = textNatural(t.item, t.shape, opts)
+        expect(t.h, `${tag} ${t.item.id} ${t.shape}`).toBeLessThanOrEqual(Math.max(Math.round(wall.colW), Math.floor(1.25 * natural)) + 1)
+      }
+      if (t.kind === 'long') expect(t.h, `${tag} long`).toBeLessThanOrEqual(textNatural(t.item, 'L', opts) + 1)
+      if (t.kind === 'quote') expect(t.h, `${tag} ${t.item.id}`).toBeLessThanOrEqual(Math.round(2 * wall.colW + wall.gap))
+    }
+    expect(wallOverlaps(wall)).toBe(0)
+    // no hole taller than a row and a half
+    expect(wallHoles(wall, cols, 1.5 * (wall.colW + wall.gap)), tag).toBe(0)
+  }
+
+  for (const ratio of [1, 0.75, 1.33]) {
+    it(`on a phone (photo ${ratio})`, () => {
+      for (const width of [416, 419]) check(packWall(items(), { cols: 4, width, ratios: { w7: ratio } }), 4, `${width}/${ratio}`)
+    })
+  }
+  it('on a desktop', () => {
+    for (const cols of [6, 7, 8]) check(packWall(items(), { cols, width: cols * 118 - 8, ratios: { w7: 1 } }), cols, `desk ${cols}`)
+  })
+  it('the three short coloured ones are one row tall, the long one no taller than its words', () => {
+    const wall = packWall(items(), { cols: 4, width: 416, ratios: { w7: 1 } })
+    const by = id => wall.tiles.find(t => t.item.id === id)
+    for (const id of ['w1', 'w5', 'note-n1']) expect(by(id).h, id).toBeLessThanOrEqual(Math.round(wall.colW) + 1)
+    const long = by('w4')
+    expect(long.h).toBeLessThan(Math.round(2 * wall.colW + wall.gap))
+    expect(long.h).toBeGreaterThanOrEqual(Math.round(wall.colW))
   })
 })

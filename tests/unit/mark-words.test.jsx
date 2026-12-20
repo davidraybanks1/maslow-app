@@ -228,3 +228,38 @@ describe('edit saves the background and marks', () => {
     expect(updateNoteDeckCard).not.toHaveBeenCalled()
   })
 })
+
+describe('the mark bar never covers words (13d)', () => {
+  const bar = { w: 208, h: 48 }
+  const view = { w: 390, h: 844 }
+  const box = (top, left = 40) => ({ top, bottom: top + 35, left })
+
+  it('goes over the chosen words’ first line when the screen has room there', () => {
+    const p = W.markBarPlace({ first: box(400), last: box(470), bar, view })
+    expect(p.side).toBe('above')
+    expect(p.top + bar.h).toBeLessThanOrEqual(400) // clear of the first chosen line
+    expect(p.top).toBeGreaterThanOrEqual(8)
+  })
+  it('goes under their last line when there is no room above, inside the screen', () => {
+    const p = W.markBarPlace({ first: box(20), last: box(90), bar, view })
+    expect(p.side).toBe('below')
+    expect(p.top).toBeGreaterThanOrEqual(90 + 35) // clear of the last chosen line
+    expect(p.top + bar.h).toBeLessThanOrEqual(view.h - 8)
+  })
+  it('stays wholly inside the screen sideways', () => {
+    expect(W.markBarPlace({ first: box(400, 300), last: box(400, 300), bar, view }).left).toBe(view.w - 8 - bar.w)
+    expect(W.markBarPlace({ first: box(400, -20), last: box(400, -20), bar, view }).left).toBe(8)
+  })
+  it('opens a bar’s height of room on that side of the words, so no line sits under it', () => {
+    render(<MarkWords text={TEXT} marks={[]} onDone={() => {}} />)
+    const w = i => document.querySelector(`[data-w="${i}"]`)
+    fireEvent.pointerDown(w(6), { pointerId: 1, button: 0, pointerType: 'touch' })
+    expect(screen.queryByRole('toolbar')).toBeNull() // not while choosing
+    fireEvent.pointerUp(w(6), { pointerId: 1 })
+    const toolbar = screen.getByRole('toolbar')
+    // (jsdom has no layout: every box is at 0, so the screen has no room above)
+    expect(toolbar.dataset.side).toBe('below')
+    expect(w(6).style.marginBottom).toBe(`${W.barRoom({ h: 48 })}px`)
+    expect(w(6).style.display).toBe('inline-block')
+  })
+})

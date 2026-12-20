@@ -140,3 +140,21 @@ export function storedMarks(text, marks) {
   const v = validMarks(text, marks)
   return v.length ? v : null
 }
+
+// Where the mark bar goes, px in the viewport: over the chosen words' first
+// line when it fits on the screen there, else under their last line; always
+// wholly inside the screen. (The screen opens a bar's height of room on that
+// side of the words, so the bar never sits on any words.)
+//   first, last  the first and last chosen words' boxes ({ top, bottom, left })
+//   bar          { w, h }   view  { w, h }
+// -> { side: 'above' | 'below', top, left }
+export function markBarPlace({ first, last, bar, view, gap = 10, margin = 8 }) {
+  let side = first.top - gap - bar.h >= margin ? 'above' : 'below'
+  if (side === 'below' && last.bottom + gap + bar.h > view.h - margin && first.top - margin > view.h - last.bottom) side = 'above'
+  const want = side === 'above' ? first.top - gap - bar.h : last.bottom + gap
+  const top = Math.max(margin, Math.min(want, view.h - margin - bar.h))
+  const left = Math.max(margin, Math.min(first.left, view.w - margin - bar.w))
+  return { side, top, left }
+}
+// the room opened for the bar: its height and a gap each side
+export const barRoom = bar => bar.h + 20

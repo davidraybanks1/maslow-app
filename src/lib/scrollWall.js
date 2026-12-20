@@ -36,7 +36,9 @@ export const GAP = 8
 export const LONG_CHARS = 160
 const LOOK_AHEAD = 12 // how far ahead a tile may be taken early to close a gap
 const SLACK = 24 // px of extra space under a tile that reads as spacing, not a hole
-const TEXT_CAP = 1.5 // a text tile grows to at most this times the height its words need
+const TEXT_CAP = 1.25 // a text tile is at most this times the height its words need (or its shape's base, if more)
+const PHOTO_CAP = 1.12 // a photo may grow this much to close a gap (a little more of it cropped in the tile)
+const LINK_CAP = 1.25 // a link's tile, likewise
 const STRETCH_WAIT = 240 // px of growing (summed over columns) worth taking another tile first
 
 // A note's field off the wall: the background the person chose (tile_bg, any
@@ -130,6 +132,49 @@ export function shapeSize(key, { cols = 4, colW = 98, gap = GAP, ratio = 1 } = {
   return shapePx(key, { cols, colW, gap, ratio })
 }
 
+// The height a text tile's words need, px, in a shape: at the size the tile
+// sets them (the largest in its TYPE range that fits), with its padding. A
+// long entry: its words at the long tile's size, the "read more" strip under
+// them. Words that don't fit the shape at all fill it (they fade).
+const naturals = new WeakMap()
+export function textNatural(item, shape, { cols = 4, colW = 98, gap = GAP } = {}) {
+  const key = `${shape}|${cols}|${Math.round(colW * 10)}|${gap}`
+  let memo = naturals.get(item)
+  if (!memo) { memo = new Map(); naturals.set(item, memo) }
+  if (memo.has(key)) return memo.get(key)
+  const kind = wallKind(item)
+  const [w, h] = shapePx(shape, { cols, colW, gap })
+  const width = w * colW + (w - 1) * gap
+  let need = h
+  if (kind === 'long') {
+    const lines = lineCount(tileText(item.row), { width: width - 2 * LONG_PAD, size: LONG_SIZE, charEm: FACE.entry.em })
+    need = Math.ceil(LONG_PAD + lines * LONG_SIZE * LONG_LH + LONG_FOOT)
+  } else if (kind === 'note' || kind === 'entry' || kind === 'quote') {
+    const [text, type] = textOf(item, kind)
+    const range = TYPE[type]?.[shape]
+    if (range) {
+      for (let size = range[1]; size >= range[0]; size--) {
+        if (!fitsAt(text, width, h, size, FACE[type])) continue
+        need = Math.ceil(lineCount(text, { width: width - 2 * PAD - 6, size, charEm: FACE[type].em }) * size * FACE[type].lh + 2 * PAD)
+        break
+      }
+    }
+  }
+  memo.set(key, need)
+  return need
+}
+// a long entry on the wall: 14.5px words, 12px in, a 34px "read more" strip
+const LONG_SIZE = 14.5, LONG_LH = 1.28, LONG_PAD = 12, LONG_FOOT = 34
+
+// A tile's height in a shape, px: the shape's, but a long entry is as tall as
+// its words and the "read more" strip, at most the shape (then it fades), at
+// least one row.
+export function tileHeight(item, shape, { cols = 4, colW = 98, gap = GAP, ratio = 1 } = {}) {
+  const h = shapePx(shape, { cols, colW, gap, ratio })[1]
+  if (wallKind(item) !== 'long') return h
+  return Math.min(h, Math.max(Math.round(colW), textNatural(item, shape, { cols, colW, gap })))
+}
+
 // The text of a text tile, and which TYPE it is set in.
 function textOf(item, kind) {
   if (kind === 'note') return [item.card?.text || '', 'note']
@@ -160,8 +205,12 @@ export function shapesFor(item, { cols = 4, colW = 98, gap = GAP, ratio = 1 } = 
   if (kind === 'quote') return [fits('F') ? 'F' : 'F2']
   const ok = ['S', 'W', 'T', 'M'].filter(fits)
   if (!ok.length) return ['M']
-  const k = h % ok.length
-  return [...ok.slice(k), ...ok.slice(0, k)]
+  // never a slab: a shape taller than a row only if its words fill it (it is
+  // at most TEXT_CAP times what they need); else the least of those they fit
+  const snug = ok.filter(k => { const ht = shapePx(k, { cols, colW, gap })[1]; return ht <= colW + 0.5 || ht <= TEXT_CAP * textNatural(item, k, { cols, colW, gap }) })
+  const pool = snug.length ? snug : [ok.reduce((a, b) => (shapePx(b, { cols, colW, gap })[1] < shapePx(a, { cols, colW, gap })[1] ? b : a))]
+  const k = h % pool.length
+  return [...pool.slice(k), ...pool.slice(0, k)]
 }
 
 // The widths (columns) an item may take, the one it would rather take first.
@@ -215,7 +264,9 @@ export function planWall(items, { cols = 4, colW = 98, gap = GAP, ratios = {}, p
   return plan
 }
 
-const GROWS = new Set(['note', 'entry', 'long', 'quote', 'link']) // text: may grow to close a gap
+// may grow to close a gap (each to its own cap: see put); a photo a little
+const GROWS = new Set(['note', 'entry', 'long', 'quote', 'link', 'photo'])
+const TEXTISH = new Set(['note', 'entry', 'long', 'quote', 'link'])
 
 // How a wall is packed (each way is tried and the best wall kept):
 //   mode  how a column left behind (one alone, that no one-column tile still
@@ -393,7 +444,8 @@ function packOnce(items, { cols = 4, width = 416, gap = GAP, plan } = {}, policy
     let best = null
     // its chosen shape first; the others only where they leave less of a gap
     keys.forEach((shape, rank) => {
-      const [w, h] = shapePx(shape, { cols, colW, gap, ratio })
+      const w = shapePx(shape, { cols, colW, gap, ratio })[0]
+      const h = tileHeight(item, shape, { cols, colW, gap, ratio })
       for (let col = 0; col + w <= cols; col++) {
         let y = 0
         for (let c = col; c < col + w; c++) y = Math.max(y, tops[c])
@@ -414,7 +466,7 @@ function packOnce(items, { cols = 4, width = 416, gap = GAP, plan } = {}, policy
         if (kind !== 'add') {
           for (let c = 0; c < cols; c++) {
             if (c >= col && c < col + w) continue
-            if (tops[c] < foot && tops[c] > y - 1 && last[c] >= 0 && !GROWS.has(tiles[last[c]].kind)) trap = 1
+            if (tops[c] < foot && tops[c] > y - 1 && last[c] >= 0 && !TEXTISH.has(tiles[last[c]].kind)) trap = 1
           }
         }
         if (below != null && (waste || y >= below)) continue
@@ -452,10 +504,16 @@ function packOnce(items, { cols = 4, width = 416, gap = GAP, plan } = {}, policy
       const to = Math.min(best.y, reach(c))
       if (to > tops[c] + 0.5) grow(last[c], to)
     }
-    // text grows to close a gap beside a photo by half again at most, and never
-    // past two rows (a note is never a slab); a long entry and a band don't grow
-    const fixed = !GROWS.has(best.kind) || best.kind === 'long' || best.kind === 'quote'
-    const cap = fixed ? best.h : Math.max(best.h, Math.min(Math.round(best.h * TEXT_CAP), Math.floor(2 * colW + gap)))
+    // what may grow to close a gap, and how far: a note or short entry to a
+    // quarter more than its words need (never a slab of colour), a link a
+    // quarter, a photo a little; a long entry, a band and the add square not
+    let cap = best.h
+    if (best.kind === 'note' || best.kind === 'entry') {
+      // (words that don't fit at all may show more of themselves, to two rows)
+      cap = Math.max(best.h, Math.min(Math.floor(TEXT_CAP * textNatural(item, best.shape, { cols, colW, gap })), Math.floor(2 * colW + gap)))
+    }
+    else if (best.kind === 'link') cap = Math.round(best.h * LINK_CAP)
+    else if (best.kind === 'photo') cap = Math.round(best.h * PHOTO_CAP)
     const t = { item, kind: best.kind, shape: best.shape, col: best.col, w: best.w, top: best.y, h: best.h, need: best.h, cap }
     tiles.push(t)
     for (const c of columnsOf(t)) { tops[c] = t.top + t.h + gap; last[c] = tiles.length - 1 }
