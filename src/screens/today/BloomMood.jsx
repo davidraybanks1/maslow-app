@@ -12,8 +12,17 @@ export default function BloomMood({ slot, pick, onPick, selections, feelings, on
   const band = selections[target] || null
   const feeling = feelings[target] || null
   const earlier = precedingSlots(slot)
+  // only the current part of the day is ever marked; an earlier part with no
+  // answer stays a dash, and opening one does not change the mark
+  const unanswered = !selections[slot]
   return (
     <div className={styles.mood} data-tour="mood">
+      {unanswered && (
+        <>
+          <i className={styles.moodBar} aria-hidden="true" data-testid="mood-bar" />
+          <span className={styles.srOnly}>not answered yet for this part of the day</span>
+        </>
+      )}
       <Label faint as="div" className={styles.moodAsk} id="bloom-mood-ask">
         {target === slot ? 'how are you feeling right now?' : `how did ${target} feel?`}
       </Label>
