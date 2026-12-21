@@ -16,7 +16,7 @@ export function lensGlyph(lens) {
 // (/mandala/movement is the mandala's).
 export const BLOOM_TABS = [
   { key: 'today', label: 'today', to: '/today', match: ['/today'] },
-  { key: 'scroll', label: 'scroll', to: '/scroll', match: ['/scroll', '/log', '/drafts'] },
+  { key: 'threads', label: 'threads', to: '/threads', match: ['/threads', '/scroll', '/log', '/drafts'] },
   { key: 'mandala', label: 'mandala', to: '/mandala', match: ['/mandala', '/canvas', '/practices', '/rewrite'] },
   { key: 'data', label: 'data', to: '/data', match: ['/data'] },
 ]
@@ -27,7 +27,7 @@ export function bloomTabFor(pathname) {
 
 // The screens already rebuilt as The Bloom Scroll: they carry their own frame
 // on a desktop (the old desk strip steps aside) and the bloom ground behind.
-const BLOOM_SCREENS = ['/today', '/scroll', '/capture', '/mandala', '/rewrite', '/data']
+const BLOOM_SCREENS = ['/today', '/threads', '/scroll', '/capture', '/mandala', '/rewrite', '/data']
 export function isBloomPath(pathname) {
   return BLOOM_SCREENS.some(m => pathname === m || pathname.startsWith(`${m}/`))
 }

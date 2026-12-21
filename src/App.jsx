@@ -19,7 +19,7 @@ import Practices from './screens/Practices'
 import Today from './screens/Today'
 import CanvasScreen from './screens/CanvasScreen'
 import Log from './screens/Log'
-import Scroll from './screens/Scroll'
+import Threads from './screens/Threads'
 import SignIn from './screens/SignIn'
 import UpdatePassword from './screens/UpdatePassword'
 import AppHeader from './components/AppHeader'
@@ -328,7 +328,9 @@ function AppInner() {
           <Route path="/mandala" element={<Protected onboarded={state.onboarded} userId={state.userId}><MandalaHome state={state} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
           <Route path="/mandala/:needId" element={<Protected onboarded={state.onboarded} userId={state.userId}><MandalaFocus state={state} checkIn={checkIn} clearPracticeCheckins={clearPracticeCheckins} incrementCheckinCount={incrementCheckinCount} setCheckinDetail={setCheckinDetail} updatePractice={updatePractice} updateRemindersEnabled={updateRemindersEnabled} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
           <Route path="/rewrite" element={<Protected onboarded={state.onboarded} userId={state.userId}><Rewrite state={state} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
-          <Route path="/scroll" element={<Protected onboarded={state.onboarded} userId={state.userId}><Scroll state={state} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
+          <Route path="/threads" element={<Protected onboarded={state.onboarded} userId={state.userId}><Threads state={state} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
+          {/* the scroll is threads now: an old link still lands there */}
+          <Route path="/scroll" element={<Navigate to={{ pathname: '/threads', search: location.search }} replace />} />
           <Route path="/write" element={<Protected onboarded={state.onboarded} userId={state.userId}><Write state={state} logMood={logMood} /></Protected>} />
           <Route path="/drafts" element={isDesktop ? <DeskGo view="drafts" /> : <Navigate to="/log" replace />} />
           <Route path="/practices" element={isDesktop ? <DeskGo view="practices" /> : <Protected onboarded={state.onboarded} userId={state.userId}><Practices state={state} updateRemindersEnabled={updateRemindersEnabled} addPractice={addPractice} renamePractice={renamePractice} updatePractice={updatePractice} archivePractice={archivePractice} setPracticeReminder={setPracticeReminder} stampReminderOffered={stampReminderOffered} incrementOffersDeclined={incrementOffersDeclined} completeOnboarding={completeOnboarding} /></Protected>} />

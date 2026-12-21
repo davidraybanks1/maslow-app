@@ -1,5 +1,5 @@
 import { cloneElement, useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { needName } from '../lib/constants'
 import { LENSES } from '../lib/bloom'
 import { tileKind, tileText, tileMarks, withOnToday } from '../lib/todayBloom'
@@ -8,16 +8,35 @@ import { formatClock } from '../lib/formatTime'
 import { loadScroll, setJournalOnToday } from '../lib/store'
 import { useIsDesktop } from '../lib/useIsDesktop'
 import { BloomDesk, BloomMark, Headline, Label, Tile } from '../components/bloom/index.jsx'
+import { openingMode, rememberedMode, rememberMode, MODE_COLOUR } from '../lib/threads'
 import ScrollDetail from './scroll/ScrollDetail'
 import styles from './scroll/Scroll.module.css'
+import t from './threads/Threads.module.css'
 
-/* The Scroll (Bloom Scroll, phase 2): everything the person captured, a month
-   at a time, grouped by day, newest first; filtered by lens and by need. Only
-   theirs, and finite: each month ends with "that's all of {month}." Tapping a
-   tile opens it (words, lens, need, the today dot, delete); the dot on a tile
-   puts it on Today or takes it off at once. */
-export default function Scroll({ state, profileMenu, profileMenuRef }) {
+/* Threads (phase 15, was the scroll): everything the person captured, in two
+   modes named by a colour edge and one tab, with a link to the other: full
+   (it opens here) and inspo. Only theirs, and finite: each month ends with
+   "that's all of {month}." Tapping a tile opens it (words, lens, need, the
+   today dot, delete). */
+const SUB = 'the conversations you’ve been having with yourself.'
+
+export default function Threads({ state, profileMenu, profileMenuRef }) {
   const isDesktop = useIsDesktop()
+  const location = useLocation()
+  const navigate = useNavigate()
+  const [mode, setMode] = useState(() => openingMode(location.search, rememberedMode()))
+  // ?mode=inspo (Today's "more by need →") opens inspo, also when already here
+  useEffect(() => {
+    const asked = new URLSearchParams(location.search).get('mode')
+    if (asked === 'inspo' || asked === 'full') setMode(asked)
+  }, [location.search])
+  useEffect(() => { rememberMode(mode) }, [mode])
+  function switchMode() {
+    const next = mode === 'full' ? 'inspo' : 'full'
+    setMode(next)
+    // the address says the mode only when asked for; switching drops it
+    if (location.search) navigate('/threads', { replace: true })
+  }
   const [rows, setRows] = useState([])
   const [bloom, setBloom] = useState(true)
   const [loaded, setLoaded] = useState(false)
@@ -53,9 +72,11 @@ export default function Scroll({ state, profileMenu, profileMenuRef }) {
     }
   }, [])
 
-  const months = useMemo(() => monthsOf(rows), [rows])
+  // inspo (until it has its own needs, 15e): the things on today
+  const shown = useMemo(() => (mode === 'inspo' ? rows.filter(r => r.on_today) : rows), [mode, rows])
+  const months = useMemo(() => monthsOf(shown), [shown])
   const current = month && months.includes(month) ? month : months[0] || null
-  const days = scrollDays(rows, { month: current, lens, need })
+  const days = scrollDays(shown, { month: current, lens, need })
   const count = days.reduce((n, d) => n + d.rows.length, 0)
   const older = months[months.indexOf(current) + 1] || null
   const newer = months.indexOf(current) > 0 ? months[months.indexOf(current) - 1] : null
@@ -81,6 +102,17 @@ export default function Scroll({ state, profileMenu, profileMenuRef }) {
     <button type="button" className={styles.account} onClick={() => profileMenuRef?.current?.open()} aria-label="your account and settings">
       {profileInitial}
     </button>
+  )
+
+  const other = mode === 'full' ? 'inspo' : 'full'
+  const modeBar = (
+    <div className={`${t.modeBar} ${isDesktop ? t.modeBarDesk : ''}`}>
+      <div className={t.modeRule} style={{ background: MODE_COLOUR[mode] }} aria-hidden="true" />
+      <div className={t.modeRow}>
+        <span className={t.modeTab} style={{ background: MODE_COLOUR[mode] }} aria-live="polite">{mode}</span>
+        <button type="button" className={t.modeSwitch} onClick={switchMode}>switch to {other}</button>
+      </div>
+    </div>
   )
 
   const lensFilter = (
@@ -159,7 +191,7 @@ export default function Scroll({ state, profileMenu, profileMenuRef }) {
           </span>
         </div>
       )}
-      <Link to="/log" className={styles.oldLink}>threads, calendar and revisit are still on the old drafts page →</Link>
+      <Link to="/log" className={styles.oldLink}>the old drafts page, with the calendar</Link>
     </>
   )
 
@@ -168,9 +200,14 @@ export default function Scroll({ state, profileMenu, profileMenuRef }) {
       {cloneElement(profileMenu, { hideTrigger: true })}
       {isDesktop ? (
         <BloomDesk
-          current="scroll"
+          current="threads"
           account={account}
-          head={<Headline size="desk" className={styles.deskHeadline}>what<br />holds<br />me up</Headline>}
+          head={(
+            <>
+              <Headline size={104} className={styles.deskHeadline}>threads</Headline>
+              <p className={t.sub}>{SUB}</p>
+            </>
+          )}
           foot={(
             <>
               <Label faint as="div" className={styles.count}>{count} {count === 1 ? 'thing' : 'things'} · {name || 'nothing yet'} · only yours</Label>
@@ -179,6 +216,7 @@ export default function Scroll({ state, profileMenu, profileMenuRef }) {
             </>
           )}
         >
+          {modeBar}
           {list}
         </BloomDesk>
       ) : (
@@ -190,7 +228,9 @@ export default function Scroll({ state, profileMenu, profileMenuRef }) {
               {account}
             </span>
           </div>
-          <Headline size={56} className={styles.phoneHeadline}>what<br />holds me<br />up</Headline>
+          {modeBar}
+          <Headline size={56} className={styles.phoneHeadline}>threads</Headline>
+          <p className={t.sub}>{SUB}</p>
           {lensFilter}
           {list}
         </div>
