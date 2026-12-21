@@ -1,25 +1,37 @@
-import { cloneElement, useEffect, useMemo, useState } from 'react'
+import { cloneElement, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { needName } from '../lib/constants'
-import { LENSES } from '../lib/bloom'
-import { tileKind, tileText, tileMarks, withOnToday } from '../lib/todayBloom'
-import { monthsOf, monthName, scrollDays, needsIn, dayLabel } from '../lib/scroll'
-import { formatClock } from '../lib/formatTime'
-import { loadScroll, setJournalOnToday } from '../lib/store'
+import { allNeeds, needName } from '../lib/constants'
+import { withOnToday } from '../lib/todayBloom'
+import { monthsOf, monthName, scrollDays, dayLabel } from '../lib/scroll'
+import { loadScroll, loadCustomTags, setJournalOnToday } from '../lib/store'
 import { useIsDesktop } from '../lib/useIsDesktop'
-import { BloomDesk, BloomMark, Headline, Label, Tile } from '../components/bloom/index.jsx'
-import { openingMode, rememberedMode, rememberMode, MODE_COLOUR } from '../lib/threads'
-import ScrollDetail from './scroll/ScrollDetail'
+import {
+  openingMode, rememberedMode, rememberMode, MODE_COLOUR,
+  TYPES, TYPE_NAME, NO_PICKS, tagIndex, filterRows, togglePick, isPicked, pickCount, wouldEmpty, distinctDays,
+} from '../lib/threads'
+import { BloomDesk, BloomMark, Headline, Label } from '../components/bloom/index.jsx'
+import SignedImg from '../components/SignedImg'
+import ManageTags from '../components/ManageTags'
+import KeptForToday from './today/KeptForToday'
+import { TagTile, TileGrid } from './threads/TagTiles'
 import styles from './scroll/Scroll.module.css'
 import t from './threads/Threads.module.css'
+import todayStyles from './Today.module.css'
+
+const SUB = 'the conversations you’ve been having with yourself.'
+const PAGE = 40
+const things = n => `${n} ${n === 1 ? 'thing' : 'things'}`
 
 /* Threads (phase 15, was the scroll): everything the person captured, in two
-   modes named by a colour edge and one tab, with a link to the other: full
-   (it opens here) and inspo. Only theirs, and finite: each month ends with
-   "that's all of {month}." Tapping a tile opens it (words, lens, need, the
-   today dot, delete). */
-const SUB = 'the conversations you’ve been having with yourself.'
-
+   modes named by a colour edge and one tab, with a link to the other.
+   Full (it opens here): their moods, needs and own tags as tiles as wide as
+   their word, with all-time counts. Picking is AND across the three, OR
+   within one; a tile that would leave nothing fades. "show n things" folds
+   the picker into the picks, and the wall below shows what carries them,
+   newest first, 40 at a time. With nothing picked the wall is everything, a
+   month at a time, by day, ending "that's all of {month}." Only theirs, and
+   finite. Tapping a tile opens it in place (KeptOpen: its words, lens, need,
+   today, edit, delete). */
 export default function Threads({ state, profileMenu, profileMenuRef }) {
   const isDesktop = useIsDesktop()
   const location = useLocation()
@@ -33,27 +45,30 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
   useEffect(() => { rememberMode(mode) }, [mode])
   function switchMode() {
     const next = mode === 'full' ? 'inspo' : 'full'
-    setMode(next)
+    setMode(next); setOpenId(null)
     // the address says the mode only when asked for; switching drops it
     if (location.search) navigate('/threads', { replace: true })
   }
+
   const [rows, setRows] = useState([])
-  const [bloom, setBloom] = useState(true)
   const [loaded, setLoaded] = useState(false)
+  const [customTags, setCustomTags] = useState([])
+  const [tagsOpen, setTagsOpen] = useState(false)
   const [month, setMonth] = useState(null)
-  const [lens, setLens] = useState('all')
-  const [need, setNeed] = useState(null)
-  const [needsOpen, setNeedsOpen] = useState(false)
+  const [picks, setPicks] = useState(NO_PICKS)
+  const [folded, setFolded] = useState(false)
+  const [allOpen, setAllOpen] = useState({}) // type -> its every tag shown
+  const [limit, setLimit] = useState(PAGE)
   const [openId, setOpenId] = useState(null)
+  const [image, setImage] = useState(null)
   const [error, setError] = useState(null)
+  const top = useRef(null)
 
   useEffect(() => {
     if (!state.userId) return
     let live = true
-    loadScroll(state.userId).then(({ rows: r, bloom: b }) => {
-      if (!live) return
-      setRows(r); setBloom(b); setLoaded(true)
-    })
+    loadScroll(state.userId).then(({ rows: r }) => { if (live) { setRows(r); setLoaded(true) } })
+    loadCustomTags(state.userId).then(list => { if (live) setCustomTags(list.map(x => x.label)) })
     return () => { live = false }
   }, [state.userId])
 
@@ -72,18 +87,7 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
     }
   }, [])
 
-  // inspo (until it has its own needs, 15e): the things on today
-  const shown = useMemo(() => (mode === 'inspo' ? rows.filter(r => r.on_today) : rows), [mode, rows])
-  const months = useMemo(() => monthsOf(shown), [shown])
-  const current = month && months.includes(month) ? month : months[0] || null
-  const days = scrollDays(shown, { month: current, lens, need })
-  const count = days.reduce((n, d) => n + d.rows.length, 0)
-  const older = months[months.indexOf(current) + 1] || null
-  const newer = months.indexOf(current) > 0 ? months[months.indexOf(current) - 1] : null
-  const needIds = needsIn(rows)
-  const openRow = rows.find(r => r.id === openId) || null
-  const name = monthName(current)
-
+  // the "● today" chip on an opened card
   async function toggleToday(row) {
     const next = !row.on_today
     setError(null)
@@ -96,6 +100,29 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
     }
     window.dispatchEvent(new CustomEvent('maslow:entry-updated', { detail: { entry: { ...row, on_today: next } } }))
   }
+
+  const index = useMemo(() => tagIndex(rows, { needs: allNeeds(), customTags }), [rows, customTags])
+  const nameOf = (type, key) => (type === 'need' ? needName(key) : key)
+  const picked = pickCount(picks) > 0
+  const result = useMemo(() => filterRows(rows, picks), [rows, picks])
+
+  const months = useMemo(() => monthsOf(rows), [rows])
+  const current = month && months.includes(month) ? month : months[0] || null
+  const days = scrollDays(rows, { month: current })
+  const monthCount = days.reduce((n, d) => n + d.rows.length, 0)
+  const older = months[months.indexOf(current) + 1] || null
+  const newer = months.indexOf(current) > 0 ? months[months.indexOf(current) - 1] : null
+  const name = monthName(current)
+
+  function pick(type, key) {
+    setPicks(p => togglePick(p, type, key))
+    setLimit(PAGE); setOpenId(null)
+  }
+  function fold() {
+    setFolded(true); setOpenId(null)
+    requestAnimationFrame(() => top.current?.scrollIntoView?.({ block: 'start' }))
+  }
+  function clear() { setPicks(NO_PICKS); setFolded(false); setLimit(PAGE); setOpenId(null) }
 
   const profileInitial = ((state.profile?.name || state.email || '?').trim()[0] || '?').toUpperCase()
   const account = (
@@ -115,88 +142,166 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
     </div>
   )
 
-  const lensFilter = (
-    <div className={isDesktop ? styles.lensList : styles.lensLine} role="group" aria-label="lens">
-      <button type="button" className={`${styles.lensBtn} ${lens === 'all' ? styles.lensOn : ''}`} aria-pressed={lens === 'all'} onClick={() => setLens('all')}>
-        {isDesktop ? '○ △ □  all' : 'all'}
-      </button>
-      {LENSES.map(l => (
-        <button key={l.key} type="button" className={`${styles.lensBtn} ${lens === l.key ? styles.lensOn : ''}`} aria-pressed={lens === l.key} onClick={() => setLens(l.key)}>
-          {l.glyph} {l.key}
-        </button>
-      ))}
-      <button type="button" className={`${styles.lensBtn} ${need ? styles.lensOn : ''}`} aria-expanded={needsOpen} onClick={() => setNeedsOpen(o => !o)}>
-        {need ? `need: ${needName(need)}` : 'by need'} {needsOpen ? '▴' : '▾'}
-      </button>
-      {needsOpen && (
-        <div className={styles.needChips} role="group" aria-label="need">
-          <button type="button" className={`${styles.needChip} ${!need ? styles.needChipOn : ''}`} aria-pressed={!need} onClick={() => { setNeed(null); setNeedsOpen(false) }}>every need</button>
-          {needIds.map(id => (
-            <button key={id} type="button" className={`${styles.needChip} ${need === id ? styles.needChipOn : ''}`} aria-pressed={need === id} onClick={() => { setNeed(id); setNeedsOpen(false) }}>{needName(id)}</button>
-          ))}
-          {needIds.length === 0 && <Label faint>nothing is tagged with a need yet.</Label>}
-        </div>
-      )}
+  // a wall of things: Today's own, with nothing on the faces; a tap opens
+  // one in place (one at a time, across every wall on the page)
+  const wall = (list, key) => (
+    <KeptForToday
+      key={key}
+      rows={list}
+      onlyToday={false}
+      bare
+      scroll
+      desk={isDesktop}
+      userId={state.userId}
+      canvas={state.canvas}
+      onToggle={toggleToday}
+      onImage={setImage}
+      openId={openId}
+      onOpenId={setOpenId}
+    />
+  )
+
+  // ── full: the picker ──
+  const section = type => {
+    const list = index[type]
+    const used = list.filter(x => x.count > 0 || isPicked(picks, type, x.key))
+    const shown = allOpen[type] ? list : used
+    const hidden = list.length - used.length
+    return (
+      <div key={type} className={t.section}>
+        <Label faint as="h2" className={t.sectionHead}>{TYPE_NAME[type]}</Label>
+        <TileGrid label={TYPE_NAME[type]}>
+          {shown.map(x => {
+            const nm = x.name || nameOf(type, x.key)
+            const on = isPicked(picks, type, x.key)
+            const off = wouldEmpty(rows, picks, type, x.key)
+            return (
+              <TagTile
+                key={x.key}
+                name={nm}
+                top={x.count}
+                on={on}
+                off={off}
+                onClick={() => pick(type, x.key)}
+                label={`${nm}, ${things(x.count)}${off ? ', nothing with your other picks' : ''}`}
+              />
+            )
+          })}
+          {hidden > 0 && (
+            <TagTile
+              dashed
+              name={allOpen[type] ? 'fewer' : `all ${list.length}`}
+              top=""
+              span={2}
+              onClick={() => setAllOpen(a => ({ ...a, [type]: !a[type] }))}
+              label={allOpen[type] ? `only the ${TYPE_NAME[type]} you’ve used` : `all ${list.length} ${TYPE_NAME[type]}`}
+            />
+          )}
+          {type === 'tag' && <TagTile dashed name="+ new" top="" span={1} onClick={() => setTagsOpen(true)} label="add a tag of your own" />}
+        </TileGrid>
+      </div>
+    )
+  }
+
+  const pickedTiles = (
+    <div className={t.section}>
+      <TileGrid label="your picks">
+        {TYPES.flatMap(type => picks[type].map(key => {
+          const nm = nameOf(type, key)
+          const n = index[type].find(x => x.key === key)?.count || 0
+          return <TagTile key={`${type}-${key}`} name={nm} top={`${type} · ${n}`} on onClick={() => pick(type, key)} label={`${nm}, ${type}, ${things(n)}: take it away`} />
+        }))}
+        <TagTile dashed name="add" small top="+ tag" span={1} onClick={() => setFolded(false)} label="add a tag" />
+      </TileGrid>
+      <div className={t.resultLine}>
+        <Label faint>{things(result.length)}</Label>
+        <span>
+          <button type="button" className={t.link} onClick={() => setFolded(false)}>change</button>
+          <Label faint aria-hidden="true"> · </Label>
+          <button type="button" className={t.link} onClick={clear}>clear</button>
+        </span>
+      </div>
     </div>
   )
 
-  const list = (
+  const early = loaded && distinctDays(rows) < 7 && (
+    <div className={t.card}>
+      <p className={t.cardHead}>threads begin to form after about a week.</p>
+      <p className={t.cardText}>as you keep things and tag them with a mood, a need or a word of your own, they gather here by tag. only what you chose.</p>
+    </div>
+  )
+
+  const full = (
     <>
-      {error && <p className={styles.error} role="alert">{error}</p>}
-      {!loaded ? (
-        <p className={styles.quiet}>loading…</p>
-      ) : rows.length === 0 ? (
-        <p className={styles.quiet}>nothing here yet. what you write, and what you keep, lands here.</p>
-      ) : days.length === 0 ? (
-        <p className={styles.quiet}>nothing in {name} {lens !== 'all' ? `seen as ${lens}` : ''}{need ? ` for ${needName(need)}` : ''}.</p>
-      ) : days.map(d => (
-        <section key={d.dateKey} className={styles.day} aria-label={dayLabel(d.dateKey)}>
-          <div className={styles.dayHead}>
-            <Label faint>{dayLabel(d.dateKey)}</Label>
-            <Label faint>{d.rows.length} {d.rows.length === 1 ? 'thing' : 'things'}</Label>
-          </div>
-          <div className={styles.grid}>
-            {d.rows.map(r => {
-              const kind = tileKind(r)
-              return (
-                <Tile
-                  key={r.id}
-                  kind={kind}
-                  bg={r.tile_bg || undefined}
-                  marks={tileMarks(r)}
-                  text={tileText(r)}
-                  imageUrl={r.image_url || undefined}
-                  overlay={r.overlay || undefined}
-                  peaks={r.audio_peaks || undefined}
-                  ms={r.audio_ms || undefined}
-                  lens={r.lens || undefined}
-                  meta={[r.need_id ? needName(r.need_id) : null, r.created_at ? formatClock(r.created_at).toLowerCase() : null].filter(Boolean).join(' · ')}
-                  onToday={bloom ? !!r.on_today : undefined}
-                  todayLabel={r.on_today ? 'take this off today' : 'keep this for today'}
-                  onToggleToday={() => toggleToday(r)}
-                  onOpen={() => setOpenId(r.id)}
-                />
-              )
-            })}
-          </div>
-        </section>
-      ))}
-      {loaded && current && (
-        <div className={styles.end}>
-          <p className={styles.endLine}>that’s all of {name}.</p>
-          <span className={styles.endNav}>
-            <Label faint>{count} {count === 1 ? 'thing' : 'things'} · only yours</Label>
-            {newer && <button type="button" className={styles.monthBtn} onClick={() => { setMonth(newer); window.scrollTo?.(0, 0) }}>← {monthName(newer)}</button>}
-            {older && <button type="button" className={styles.monthBtn} onClick={() => setMonth(older)}>{monthName(older)} →</button>}
-          </span>
+      {early}
+      {picked && folded ? pickedTiles : TYPES.map(section)}
+      {picked && !folded && (
+        <div className={t.showBar}>
+          <button type="button" className={t.showBtn} onClick={fold}>
+            <span>show {things(result.length)}</span><span aria-hidden="true">→</span>
+          </button>
         </div>
       )}
+      <div ref={top} className={t.wallTop}>
+        {error && <p className={styles.error} role="alert">{error}</p>}
+        {!loaded ? (
+          <p className={styles.quiet}>loading…</p>
+        ) : rows.length === 0 ? (
+          <p className={styles.quiet}>nothing here yet. what you write, and what you keep, lands here.</p>
+        ) : picked ? (
+          <>
+            <div className={t.wallHead}><Label faint>newest first</Label></div>
+            {wall(result.slice(0, limit), 'picked')}
+            {result.length > limit && (
+              <button type="button" className={t.more} onClick={() => setLimit(n => n + PAGE)}>show more</button>
+            )}
+            {result.length <= limit && <p className={`${styles.endLine} ${t.end}`}>{`that’s all ${result.length}.`}</p>}
+          </>
+        ) : (
+          <>
+            {days.map(d => (
+              <section key={d.dateKey} className={styles.day} aria-label={dayLabel(d.dateKey)}>
+                <div className={styles.dayHead}>
+                  <Label faint>{dayLabel(d.dateKey)}</Label>
+                  <Label faint>{things(d.rows.length)}</Label>
+                </div>
+                {wall(d.rows, d.dateKey)}
+              </section>
+            ))}
+            {current && (
+              <div className={styles.end}>
+                <p className={styles.endLine}>that’s all of {name}.</p>
+                <span className={styles.endNav}>
+                  <Label faint>{things(monthCount)} · only yours</Label>
+                  {newer && <button type="button" className={styles.monthBtn} onClick={() => { setMonth(newer); setOpenId(null) }}>← {monthName(newer)}</button>}
+                  {older && <button type="button" className={styles.monthBtn} onClick={() => { setMonth(older); setOpenId(null) }}>{monthName(older)} →</button>}
+                </span>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </>
+  )
+
+  // inspo (its needs come with 15e): the things on today
+  const todayRows = rows.filter(r => r.on_today)
+  const inspo = (
+    <div className={t.wallTop}>
+      <div className={t.wallHead}><Label faint>on today · {things(todayRows.length)}</Label></div>
+      {wall(todayRows, 'inspo')}
+    </div>
+  )
+
+  const body = (
+    <>
+      {mode === 'full' ? full : inspo}
       <Link to="/log" className={styles.oldLink}>the old drafts page, with the calendar</Link>
     </>
   )
 
   return (
-    <div className={styles.scroll}>
+    <div className={`${styles.scroll} ${t.threads}`}>
       {cloneElement(profileMenu, { hideTrigger: true })}
       {isDesktop ? (
         <BloomDesk
@@ -209,42 +314,35 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
             </>
           )}
           foot={(
-            <>
-              <Label faint as="div" className={styles.count}>{count} {count === 1 ? 'thing' : 'things'} · {name || 'nothing yet'} · only yours</Label>
-              {lensFilter}
-              <button type="button" className={styles.writeLink} onClick={() => window.dispatchEvent(new CustomEvent('maslow:open-capture', { detail: { kind: 'words', onToday: false, needId: null } }))}>write something →</button>
-            </>
+            <button type="button" className={styles.writeLink} onClick={() => window.dispatchEvent(new CustomEvent('maslow:open-capture', { detail: { kind: 'words', onToday: false, needId: null } }))}>write something →</button>
           )}
         >
           {modeBar}
-          {list}
+          {body}
         </BloomDesk>
       ) : (
         <div className={styles.phone}>
           <div className={styles.phoneTop}>
             <BloomMark />
-            <span className={styles.phoneTopRight}>
-              <Label faint>{name}</Label>
-              {account}
-            </span>
+            <span className={styles.phoneTopRight}>{account}</span>
           </div>
           {modeBar}
           <Headline size={56} className={styles.phoneHeadline}>threads</Headline>
           <p className={t.sub}>{SUB}</p>
-          {lensFilter}
-          {list}
+          {body}
         </div>
       )}
-      {openRow && (
-        <ScrollDetail
-          key={openRow.id}
-          row={openRow}
-          state={state}
-          bloom={bloom}
-          onSaved={next => { setRows(p => p.map(x => (x.id === next.id ? next : x))); setOpenId(null) }}
-          onDeleted={id => { setRows(p => p.filter(x => x.id !== id)); setOpenId(null) }}
-          onClose={() => setOpenId(null)}
+      {tagsOpen && (
+        <ManageTags
+          userId={state.userId}
+          onClose={list => { setTagsOpen(false); if (Array.isArray(list)) setCustomTags(list.map(x => x.label)) }}
         />
+      )}
+      {image && (
+        <div className={todayStyles.lightboxOverlay} onClick={() => setImage(null)}>
+          <button type="button" className={todayStyles.lightboxClose} onClick={() => setImage(null)} aria-label="close">×</button>
+          <SignedImg src={image} alt="" className={todayStyles.lightboxImage} onClick={e => e.stopPropagation()} />
+        </div>
       )}
     </div>
   )

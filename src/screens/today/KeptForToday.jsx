@@ -26,9 +26,15 @@ import addStyles from './AddSheet.module.css'
 // the right edge only. Otherwise the plain two-column grid.
 // onAdd: the grid starts with the add square (always first, even with nothing
 // kept); onAdd(box) gets the square's box, so a phone can lift it above the dim.
-export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, onImage, onOpen, error, desk = false, onlyToday = true, title = 'kept for today', hint, empty, scroll = false, userId, canvas, onNoteSaved, onAdd, addOpen = false }) {
+// bare: the wall alone (threads): no heading, lenses, hint or end line.
+// openId / onOpenId: which card is open, when the screen keeps it (so one
+// card is open across several walls); otherwise the wall keeps its own.
+// openProps: more for the opened card (KeptOpen), as threads' inspo actions.
+export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, onImage, onOpen, error, desk = false, onlyToday = true, title = 'kept for today', hint, empty, scroll = false, userId, canvas, onNoteSaved, onAdd, addOpen = false, bare = false, openId: shownId, onOpenId, openProps }) {
   const [lens, setLens] = useState('all')
-  const [openId, setOpenId] = useState(null) // the card opened in place on the wall
+  const [ownOpenId, setOwnOpenId] = useState(null) // the card opened in place on the wall
+  const openId = onOpenId ? shownId : ownOpenId
+  const setOpenId = onOpenId || setOwnOpenId
   const [openField, setOpenField] = useState(null) // an opened note's field, as on its tile
   const [cut, setCut] = useState({}) // id -> its words don't all fit its tile
   const deskCols = useDeskCols(scroll && desk)
@@ -167,7 +173,8 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
     if (Object.keys(fits).length) setWhole(w => ({ ...w, ...fits }))
   })
   return (
-    <section ref={deskCols.ref} className={styles.kept} aria-labelledby="bloom-kept">
+    <section ref={deskCols.ref} className={bare ? '' : styles.kept} {...(bare ? {} : { 'aria-labelledby': 'bloom-kept' })}>
+      {!bare && <>
       <div className={styles.keptHead}>
         <Label id="bloom-kept" as="h2" className={styles.keptTitle}>{title} · {total} {total === 1 ? 'thing' : 'things'}</Label>
         <div className={styles.lenses} role="group" aria-label="lens">
@@ -190,6 +197,7 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
           ? 'tap a card to open it. take it off today there. tag anything from the scroll to bring it here.'
           : 'tap a card to open it. take it off today there.')}
       </p>
+      </>}
       {error && <p className={styles.keptError} role="alert">{error}</p>}
       {scroll && wall.length > 0 ? (
         <>
@@ -198,17 +206,17 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
             <div className={`${styles.openWrap} ${desk ? styles.openWrapDesk : ''}`}>
               {opened.type === 'note'
                 ? <NoteOpen key={opened.id} card={opened.card} field={openField || noteField(opened.card)} id={openDom(opened)} userId={userId} onSaved={onNoteSaved} onFold={() => fold(opened.id)} />
-                : <KeptOpen key={opened.id} row={opened.row} id={openDom(opened)} userId={userId} canvas={canvas} onToggle={onToggle} onImage={onImage} onFold={() => fold(opened.id)} />}
+                : <KeptOpen key={opened.id} row={opened.row} id={openDom(opened)} userId={userId} canvas={canvas} onToggle={onToggle} onImage={onImage} onFold={() => fold(opened.id)} {...openProps} />}
             </div>
           )}
           {grid(after, 'after')}
-          {items.length === 0 && (
+          {items.length === 0 && !bare && (
             <p className={styles.quiet}>
               {lens === 'all' ? (empty || 'nothing kept for today yet.') : `nothing ${title} seen as ${lens}.`}
             </p>
           )}
         </>
-      ) : items.length > 0 ? (
+      ) : bare ? null : items.length > 0 ? (
         <div className={styles.grid}>
           {items.map(it => tile(it))}
         </div>
@@ -217,7 +225,7 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
           {lens === 'all' ? (empty || 'nothing kept for today yet.') : `nothing ${title} seen as ${lens}.`}
         </p>
       )}
-      {items.length > 0 && <Label faint as="p" className={styles.keptEnd}>{`that’s all ${items.length}.`}</Label>}
+      {items.length > 0 && !bare && <Label faint as="p" className={styles.keptEnd}>{`that’s all ${items.length}.`}</Label>}
     </section>
   )
 }

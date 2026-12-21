@@ -28,3 +28,91 @@
   cursor: pointer;
 }
 .modeSwitch:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset: 2px; }
+
+/* ── full: the picker ── */
+.section { margin-top: 12px; }
+.sectionHead { display: block; margin: 12px 0 7px; font-weight: 400; }
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; grid-auto-flow: dense; }
+.tile {
+  height: 64px;
+  min-width: 0;
+  padding: 9px 11px;
+  display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start;
+  border: 2px solid var(--bloom-ink);
+  border-radius: 0;
+  background: #FFFFFF;
+  color: var(--bloom-ink);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+button.tile:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset: 2px; }
+.tileTop { white-space: nowrap; font: 400 var(--bloom-label)/1 var(--bloom-mono); letter-spacing: var(--bloom-track-label); text-transform: uppercase; opacity: .7; min-height: 12px; }
+.tileName { font: 800 19px/1 var(--bloom-font); letter-spacing: -.05em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.tileNameSmall { font-size: 15px; }
+.tileOn { background: var(--bloom-ink); color: #FFFFFF; }
+.tileOff { opacity: .3; cursor: default; }
+.tileDashed { background: transparent; border-style: dashed; border-color: rgba(12, 12, 16, .5); }
+.tileToday { background: #1E3B2E; border-color: #1E3B2E; color: #FFFFFF; }
+.tileToday .tileTop { opacity: .8; }
+
+.resultLine { display: flex; justify-content: space-between; align-items: baseline; margin-top: 10px; }
+.link {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  font: 400 var(--bloom-label)/1.3 var(--bloom-mono);
+  letter-spacing: var(--bloom-track-label);
+  text-transform: uppercase;
+  text-decoration: underline;
+  color: var(--bloom-ink);
+  cursor: pointer;
+}
+.link:focus-visible, .more:focus-visible, .showBtn:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset: 2px; }
+
+/* while picking: a floating ink bar above the tab bar */
+.showBar { position: fixed; left: 22px; right: 22px; bottom: calc(84px + var(--safe-bottom, 0px)); z-index: 46; }
+.showBtn {
+  width: 100%;
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 15px 16px;
+  border: 0;
+  border-radius: 0;
+  background: var(--bloom-ink);
+  color: #FFFFFF;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, .25);
+  font: 500 13px/1 var(--bloom-mono);
+  letter-spacing: var(--bloom-track-label);
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+/* ── the wall ── */
+.wallTop { margin-top: 22px; scroll-margin-top: 16px; }
+.wallHead { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 0 0 10px; }
+.more {
+  display: block;
+  margin: 18px 0 0;
+  padding: 13px 16px;
+  border: 0;
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--bloom-ink);
+  font: 500 13px/1 var(--bloom-mono);
+  letter-spacing: var(--bloom-track-label);
+  text-transform: uppercase;
+  color: var(--bloom-ink);
+  cursor: pointer;
+}
+
+/* the early state: a short card, and no tags made up */
+.card { margin-top: 18px; padding: 14px 16px; background: #FFFFFF; border: 2px solid var(--bloom-ink); }
+.cardHead { margin: 0; font: 800 21px/1.05 var(--bloom-font); letter-spacing: -.05em; }
+.cardText { margin: 8px 0 0; font: 500 15px/1.4 var(--bloom-font); letter-spacing: -.01em; }
+
+@media (min-width: 900px) {
+  /* tiles keep their phone widths: the word-width spans are for ~88px columns */
+  .section, .card { max-width: 400px; }
+  .showBar { position: sticky; left: auto; right: auto; bottom: 20px; max-width: 400px; margin-top: 16px; }
+}
+
+.end { margin: 26px 0 0; }
