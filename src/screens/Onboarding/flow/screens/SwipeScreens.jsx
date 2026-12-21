@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import styles from '../Swipe.module.css'
 import { BloomMark, Headline, Label } from '../../../../components/bloom/index.jsx'
 import { ZONE_SHORT, NEED_BY_ID } from '../data'
-import { RING_CELL, MIDDLE_CELL } from '../../../../lib/mandala'
+import { gridCells } from '../../../../lib/mandala'
 import { needsToAsk, answerForNeed, DEFAULT_MODE } from '../swipe'
 import { hapticTick } from '../../../../lib/native'
 import TextCard from '../TextCard'
@@ -312,16 +312,21 @@ export function SwipeDeck({ deck, cards, onCards, onDone, onSkip }) {
 // ── 4. Your first mandala ─────────────────────────────────────────────────
 //   group  groupPicks(cards)
 export function SwipeResult({ group, total, onLooksRight, onChange }) {
-  const cells = Array.from({ length: 9 }, () => null)
-  group.ring.forEach((r, i) => { cells[RING_CELL[i]] = r })
+  // the nine places by mode, as the app draws them (passion in the centre)
+  const cells = gridCells(group.ring).map(c => (c.kind === 'need' ? c.group : null))
   const unpicked = group.ring.filter(r => !group.picked.includes(r.id)).map(r => r.id)
   const from = group.seen < total ? `from ${group.seen} of ${total} cards` : `from ${total} cards`
   const said = group.yes
     ? `${from}, you said yes to ${group.yes}, across ${group.needs} ${group.needs === 1 ? 'need' : 'needs'}.`
     : `${from}, you didn’t say yes to any yet.`
-  const always = unpicked.length
-    ? ` ${listWords(unpicked)} ${unpicked.length === 1 ? 'is' : 'are'} always on the mandala, so ${unpicked.length === 1 ? 'it starts' : 'they start'} in “${ZONE_SHORT.survival}”.`
-    : ''
+  // where the always-kept needs nobody said yes to start: survive, until its
+  // three places are full, then the nearest mode with room
+  const unpickedModes = [...new Set(group.ring.filter(r => unpicked.includes(r.id)).map(r => r.mode))]
+  const startsIn = mode => listWords(group.ring.filter(r => unpicked.includes(r.id) && r.mode === mode).map(r => r.id))
+  const always = !unpicked.length ? ''
+    : unpickedModes.length === 1
+      ? ` ${listWords(unpicked)} ${unpicked.length === 1 ? 'is' : 'are'} always on the mandala, so ${unpicked.length === 1 ? 'it starts' : 'they start'} in “${ZONE_SHORT[unpickedModes[0]]}”.`
+      : ` ${listWords(unpicked)} are always on the mandala: ${unpickedModes.map(m => `${startsIn(m)} in “${ZONE_SHORT[m]}”`).join('; ')}.`
 
   return (
     <div className={styles.root}>
@@ -329,14 +334,6 @@ export function SwipeResult({ group, total, onLooksRight, onChange }) {
       <Headline size={60} as="h2" className={styles.resultHead}>your first<br />mandala</Headline>
       <div className={styles.grid} role="list" aria-label="your first mandala">
         {cells.map((c, i) => {
-          if (i === MIDDLE_CELL) {
-            return (
-              <div key={i} role="listitem" className={`${styles.cell} ${styles.middle}`}>
-                <Label>me</Label>
-                <b className={styles.middleText}>to be written</b>
-              </div>
-            )
-          }
           if (!c) return <div key={i} className={`${styles.cell} ${styles.empty}`} aria-hidden="true" />
           return (
             <div key={i} role="listitem" className={styles.cell} aria-label={`${NEED_BY_ID[c.id].name}, ${ZONE_SHORT[c.mode]}`}>

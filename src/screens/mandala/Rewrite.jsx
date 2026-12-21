@@ -1,9 +1,9 @@
 import { cloneElement, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { needName } from '../../lib/constants'
-import { loadScroll, loadMandala, saveMandala, saveRewrite } from '../../lib/store'
+import { loadScroll, loadMandala, saveRewrite } from '../../lib/store'
 import { needsWithPractices, tileKind, tileText } from '../../lib/todayBloom'
-import { readMandala, ringAndBench, togglePin, rewritePayload, withNewMiddle, MAX_PINS } from '../../lib/mandala'
+import { readMandala, ringAndBench, togglePin, rewritePayload, rewriteTopic, MAX_PINS } from '../../lib/mandala'
 import { lensGlyph, shortDate } from '../../lib/bloom'
 import { useIsDesktop } from '../../lib/useIsDesktop'
 import SignedImg from '../../components/SignedImg'
@@ -12,8 +12,10 @@ import { BloomDesk, BloomMark, Headline, Label } from '../../components/bloom/in
 import styles from './Rewrite.module.css'
 
 const DRAFT_KEY = 'bloom_rewrite_draft'
+// A draft kept on the device; one for the old "my middle" topic is not
+// picked up again (that topic is gone), so it starts with nothing chosen.
 const readDraft = () => {
-  try { const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); if (d && typeof d === 'object') return d } catch { /* none */ }
+  try { const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); if (d && typeof d === 'object' && rewriteTopic(d.topic)) return d } catch { /* none */ }
   return null
 }
 
@@ -22,18 +24,18 @@ function sentencesOf(text) {
   return String(text || '').split(/(?<=[.!?])\s+|\n+/).map(s => s.trim()).filter(s => s.length > 3).slice(0, 8)
 }
 
-/* Rewrite (Bloom Scroll, phase 4): pick what to rewrite (a need, or my
-   middle), pin up to five things captured about it, write what they are
-   telling you, then say it in one line. Saves a rewrites row; for the middle
-   it also becomes users.mandala.middle and the old one goes onto the history.
-   Nothing is suggested or generated: the only words offered back are the
-   person's own sentences. The draft is kept on the device. */
+/* Rewrite (Bloom Scroll, phase 4): pick a need to rewrite, pin up to five
+   things captured about it, write what they are telling you, then say it in
+   one line. Saves a rewrites row. Nothing is suggested or generated: the only
+   words offered back are the person's own sentences. The draft is kept on the
+   device. A link with ?topic=middle (the old middle line) opens with nothing
+   chosen. */
 export default function Rewrite({ state, profileMenu, profileMenuRef }) {
   const navigate = useNavigate()
   const isDesktop = useIsDesktop()
   const [params] = useSearchParams()
   const saved = readDraft()
-  const fromLink = params.get('topic')
+  const fromLink = rewriteTopic(params.get('topic'))
   const fresh = fromLink && saved?.topic !== fromLink
   const [topic, setTopic] = useState(fresh ? fromLink : saved?.topic || fromLink || null)
   const [pins, setPins] = useState(fresh ? [] : saved?.pins || [])
@@ -46,7 +48,6 @@ export default function Rewrite({ state, profileMenu, profileMenuRef }) {
   const [error, setError] = useState(null)
   const [full, setFull] = useState(false)
   const [done, setDone] = useState(null) // the saved line
-  const [savedRewrite, setSavedRewrite] = useState(false) // a retry only redoes the middle
 
   useEffect(() => {
     if (!state.userId) return
@@ -65,8 +66,8 @@ export default function Rewrite({ state, profileMenu, profileMenuRef }) {
 
   const groups = needsWithPractices(state)
   const { ring, bench } = ringAndBench(groups, mandala.bench)
-  const topicName = topic === 'middle' ? 'my middle' : topic ? needName(topic) : ''
-  const items = useMemo(() => (topic === 'middle' ? rows : rows.filter(r => r.need_id === topic)), [rows, topic])
+  const topicName = topic ? needName(topic) : ''
+  const items = useMemo(() => rows.filter(r => r.need_id === topic), [rows, topic])
   const pinned = pins.map(id => rows.find(r => r.id === id)).filter(Boolean)
 
   function pick(t) {
@@ -82,25 +83,14 @@ export default function Rewrite({ state, profileMenu, profileMenuRef }) {
     const p = rewritePayload({ topic, pins, body, oneLine })
     if (p.error) { setError(p.error); return }
     setBusy(true); setError(null)
-    if (!savedRewrite) {
-      const { error: e } = await saveRewrite(state.userId, p.row)
-      if (e) { setBusy(false); setError('couldn’t save that. try again.'); return }
-      setSavedRewrite(true)
-    }
-    if (topic === 'middle') {
-      const fresh = await loadMandala(state.userId)
-      const next = withNewMiddle(fresh.mandala, p.row.one_line, new Date().toISOString())
-      const { error: e } = await saveMandala(state.userId, next)
-      if (e) { setBusy(false); setError('your words are saved, but the middle didn’t change. try again.'); return }
-      setMandala(readMandala(next))
-      window.dispatchEvent(new CustomEvent('maslow:mandala-changed', { detail: { mandala: next } }))
-    }
+    const { error: e } = await saveRewrite(state.userId, p.row)
     setBusy(false)
+    if (e) { setError('couldn’t save that. try again.'); return }
     setDone(p.row.one_line)
   }
 
   function startOver() {
-    setPins([]); setBody(''); setOneLine(''); setStep(1); setDone(null); setSavedRewrite(false)
+    setPins([]); setBody(''); setOneLine(''); setStep(1); setDone(null)
   }
 
   const profileInitial = ((state.profile?.name || state.email || '?').trim()[0] || '?').toUpperCase()
@@ -111,7 +101,6 @@ export default function Rewrite({ state, profileMenu, profileMenuRef }) {
     <section className={styles.block} aria-labelledby="rw-what">
       <Label faint as="h2" id="rw-what" className={styles.blockHead}>1 · what to rewrite</Label>
       <div className={styles.topics} role="group" aria-labelledby="rw-what">
-        <button type="button" className={`${styles.topic} ${styles.topicMiddle} ${topic === 'middle' ? styles.topicOn : ''}`} aria-pressed={topic === 'middle'} onClick={() => pick('middle')}>my middle</button>
         {[...ring, ...bench].map(g => (
           <button key={g.need.id} type="button" className={`${styles.topic} ${topic === g.need.id ? styles.topicOn : ''}`} aria-pressed={topic === g.need.id} onClick={() => pick(g.need.id)}>{g.need.name}</button>
         ))}
@@ -123,13 +112,13 @@ export default function Rewrite({ state, profileMenu, profileMenuRef }) {
     <section className={styles.block} aria-labelledby="rw-items">
       <div className={styles.blockHeadRow}>
         <Label faint as="h2" id="rw-items" className={styles.blockHead}>
-          2 · {topic === 'middle' ? 'everything you’ve gathered' : `everything under ${topicName}`} · {items.length}
+          2 · everything under {topicName} · {items.length}
         </Label>
         <Label faint>{pins.length} of {MAX_PINS} pinned</Label>
       </div>
       {full && <p className={styles.note} role="status">that’s five. unpin one to pin another.</p>}
       {items.length === 0 ? (
-        <p className={styles.quiet}>{topic === 'middle' ? 'nothing captured yet.' : `nothing tagged ${topicName} yet.`} you can still write without pinning anything.</p>
+        <p className={styles.quiet}>nothing tagged {topicName} yet. you can still write without pinning anything.</p>
       ) : (
         <div className={styles.grid}>
           {items.map(r => {
@@ -184,27 +173,27 @@ export default function Rewrite({ state, profileMenu, profileMenuRef }) {
         </>
       )}
       <label className={styles.field}>
-        <Label faint as="span">{topic === 'middle' ? 'my middle, in one line' : `${topicName}, in one line`}</Label>
+        <Label faint as="span">{topicName}, in one line</Label>
         <input className={styles.oneLine} value={oneLine} maxLength={300} onChange={e => setOneLine(e.target.value)} />
       </label>
-      <Label faint as="p" className={styles.note}>the words are yours. you can change {topic === 'middle' ? 'your middle' : 'it'} whenever you want. it isn’t a goal or a promise.</Label>
+      <Label faint as="p" className={styles.note}>the words are yours. you can change it whenever you want. it isn’t a goal or a promise.</Label>
     </section>
   )
 
   const doneView = done && (
     <section className={styles.block} role="status">
-      <Label faint as="div" className={styles.blockHead}>{topic === 'middle' ? 'your middle' : `${topicName}, in one line`}</Label>
-      <p className={topic === 'middle' ? styles.doneMiddle : styles.doneLine}>{done}</p>
+      <Label faint as="div" className={styles.blockHead}>{topicName}, in one line</Label>
+      <p className={styles.doneLine}>{done}</p>
       <div className={styles.doneActions}>
         <Link to="/mandala" className={styles.primary}>see my mandala →</Link>
-        {topic !== 'middle' && <Link to={`/mandala/${topic}`} className={styles.secondary}>back to {topicName}</Link>}
+        <Link to={`/mandala/${topic}`} className={styles.secondary}>back to {topicName}</Link>
         <button type="button" className={styles.secondary} onClick={startOver}>rewrite something else</button>
       </div>
     </section>
   )
 
   const content = done ? doneView : step === 1 ? <>{topics}{itemsList}</> : step === 2 ? writeStep : lineStep
-  const nextLabel = step === 1 ? (pins.length ? `write about these ${pins.length} →` : 'write →') : step === 2 ? 'say it in one line →' : (topic === 'middle' ? 'put it in my middle →' : 'save →')
+  const nextLabel = step === 1 ? (pins.length ? `write about these ${pins.length} →` : 'write →') : step === 2 ? 'say it in one line →' : 'save →'
   const canNext = step === 1 ? !!topic : step === 2 ? true : !!oneLine.trim()
   const controls = !done && (
     <div className={styles.controls}>

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { readMandala, ringAndBench, gridCells, GRID_MODES, needWeek, togglePin, rewritePayload, withNewMiddle, MAX_PINS } from '../../src/lib/mandala'
+import { readMandala, ringAndBench, gridCells, GRID_MODES, needWeek, togglePin, rewritePayload, rewriteTopic, withBench, MAX_PINS } from '../../src/lib/mandala'
 
 const g = (id, mode = 'nourishment') => ({ need: { id, name: id }, mode, practices: [] })
 // a full canvas, in canvas order (mode by mode)
@@ -103,8 +103,12 @@ describe('saving a rewrite', () => {
       row: { need_id: 'movement', pinned_item_ids: ['a', 'b'], body: 'words', one_line: 'a kindness, not a discipline.' },
     })
   })
-  it('the middle: need_id null', () => {
-    expect(rewritePayload({ topic: 'middle', pins: [], oneLine: 'steady, and still me.' }).row).toMatchObject({ need_id: null, pinned_item_ids: [], body: null })
+  it('the old "middle" topic is gone: no topic chosen', () => {
+    expect(rewriteTopic('middle')).toBe(null)
+    expect(rewriteTopic('')).toBe(null)
+    expect(rewriteTopic(null)).toBe(null)
+    expect(rewriteTopic('rest')).toBe('rest')
+    expect(rewritePayload({ topic: 'middle', oneLine: 'steady, and still me.' }).error).toBe('pick what to rewrite')
   })
   it('refuses with no line, no topic, or more than five pins', () => {
     expect(rewritePayload({ topic: 'middle', oneLine: '  ' }).error).toBeTruthy()
@@ -113,24 +117,16 @@ describe('saving a rewrite', () => {
   })
 })
 
-describe('the middle and its history', () => {
-  it('a first middle starts the history empty', () => {
-    expect(withNewMiddle({}, 'steady, and still me.', '2026-10-02T09:00:00Z')).toEqual({ middle: 'steady, and still me.', middle_at: '2026-10-02T09:00:00Z', history: [], bench: [] })
+describe('users.mandala: the old fields are kept, never read', () => {
+  const stored = { middle: 'steady, and still me.', middle_at: '2026-10-02T09:00:00Z', history: [{ text: 'a', at: 'b' }], bench: ['rest', 2] }
+  it('reads the bench, cleaned, and keeps every other field as stored', () => {
+    expect(readMandala(null)).toEqual({ bench: [] })
+    expect(readMandala(stored)).toEqual({ ...stored, bench: ['rest'] })
   })
-  it('a new middle pushes the old one onto the history, newest first', () => {
-    const m1 = withNewMiddle({}, 'steady, and still me.', '2026-10-02T09:00:00Z')
-    const m2 = withNewMiddle(m1, 'a kindness, not a discipline.', '2026-11-03T09:00:00Z')
-    expect(m2.middle).toBe('a kindness, not a discipline.')
-    expect(m2.history).toEqual([{ text: 'steady, and still me.', at: '2026-10-02T09:00:00Z' }])
-    const m3 = withNewMiddle(m2, 'one thing at a time.', '2026-12-01T09:00:00Z')
-    expect(m3.history.map(h => h.text)).toEqual(['a kindness, not a discipline.', 'steady, and still me.'])
-  })
-  it('the same line again changes nothing', () => {
-    const m1 = withNewMiddle({}, 'x', 'a')
-    expect(withNewMiddle(m1, 'x', 'b')).toEqual(m1)
-  })
-  it('reads whatever is stored safely', () => {
-    expect(readMandala(null)).toEqual({ middle: '', middle_at: null, history: [], bench: [] })
-    expect(readMandala({ history: [{ text: 'a', at: 'b' }, 5], bench: ['rest', 2] })).toMatchObject({ history: [{ text: 'a', at: 'b' }], bench: ['rest'] })
+  it('a bench change merges into the stored object', () => {
+    expect(withBench(stored, ['play', 'play', 'touch'])).toEqual({
+      middle: 'steady, and still me.', middle_at: '2026-10-02T09:00:00Z', history: [{ text: 'a', at: 'b' }], bench: ['play', 'touch'],
+    })
+    expect(withBench(null, ['play'])).toEqual({ bench: ['play'] })
   })
 })

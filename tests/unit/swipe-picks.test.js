@@ -7,6 +7,7 @@ import { FLOW_NEEDS, ZONES, settleRanks, recommendationFrom } from '../../src/sc
 import { SWIPE_DECK, DECK_VERSION, deckPlaceholders, isTextCard, cardText, interleave } from '../../src/screens/Onboarding/flow/swipeDeck'
 import TextCard, { lengthOf } from '../../src/screens/Onboarding/flow/TextCard'
 import { createElement } from 'react'
+import { gridCells } from '../../src/lib/mandala'
 import { renderToStaticMarkup } from 'react-dom/server'
 
 const PHOTOS = SWIPE_DECK.filter(c => !isTextCard(c))
@@ -43,30 +44,28 @@ describe('yes-swipes to needs', () => {
   })
 })
 
-describe('the cap at eight and the bench', () => {
-  it('always seats the four always-kept needs, then the most-picked of the rest, eight in all', () => {
+describe('the cap at nine and the bench', () => {
+  it('always seats the four always-kept needs, then the most-picked of the rest, nine in all (the mandala\'s places)', () => {
     const cards = ['community', 'beauty', 'intimacy', 'play', 'money', 'dwelling', 'thrill'].map(n => yes(n))
     cards.push(yes('thrill'), yes('dwelling'))
     const ring = ringNeeds(cards)
-    expect(ring).toHaveLength(8)
+    expect(ring).toHaveLength(9)
     expect(ring.slice(0, 4)).toEqual(MANDATORY)
-    expect(ring.slice(4)).toEqual(['dwelling', 'thrill', 'community', 'beauty'])
+    expect(ring.slice(4)).toEqual(['dwelling', 'thrill', 'community', 'beauty', 'intimacy'])
   })
 
-  it('never puts more than eight needs in modes, however many are picked', () => {
+  it('never puts more than nine needs in modes, however many are picked', () => {
     const cards = SWIPE_DECK.map(c => yes(c.need, 'appreciation', c.id))
     const placed = placedFromPicks(cards)
     const inModes = ['exploration', 'appreciation', 'nourishment', 'survival'].reduce((n, k) => n + placed[k].length, 0)
-    expect(inModes).toBe(8)
-    expect(placed.unassigned).toHaveLength(FLOW_NEEDS.length - 8)
+    expect(inModes).toBe(9)
+    expect(placed.unassigned).toHaveLength(FLOW_NEEDS.length - 9)
   })
 
-  it('sends needs with no yes, and picks past the eighth, to the bench', () => {
+  it('sends needs with no yes, and picks past the ninth, to the bench', () => {
     const g = groupPicks([yes('play', 'exploration'), no('money'), no('thrill')])
-    // the four always-kept needs all land in survive, which has three places:
-    // the preview shows the fourth on the bench, as the app will
-    expect(g.ring.map(r => r.id).sort()).toEqual(['movement', 'nutrition', 'play', 'rest'])
-    expect(g.bench).toEqual(['community', 'beauty', 'intimacy', 'reflection', 'money', 'dwelling', 'thrill'])
+    expect(g.ring.map(r => r.id).sort()).toEqual(['movement', 'nutrition', 'play', 'reflection', 'rest'])
+    expect(g.bench).toEqual(['community', 'beauty', 'intimacy', 'money', 'dwelling', 'thrill'])
   })
 
   it('places every one of the eleven needs exactly once', () => {
@@ -105,9 +104,34 @@ describe('mode defaults and the sorter rules', () => {
 
   it('an always-kept need nobody said yes to sits in survive, never on the bench', () => {
     expect(UNPICKED_MANDATORY_MODE).toBe('survival')
+    expect(ZONES.find(z => z.key === 'survival').cap).toBe(3)
     const p = placedFromPicks([])
-    for (const id of MANDATORY) expect(where(p, id)).toBe('survival')
+    // survive has three places, like the mandala: the fourth spills to the
+    // nearest mode with room (function), and none is left on the bench
+    expect(p.survival).toHaveLength(3)
+    expect(MANDATORY.filter(id => where(p, id) === 'survival')).toHaveLength(3)
+    expect(MANDATORY.filter(id => where(p, id) === 'nourishment')).toEqual(['reflection'])
     expect(p.unassigned).toHaveLength(FLOW_NEEDS.length - 4)
+    expect(groupPicks([]).bench.filter(id => MANDATORY.includes(id))).toEqual([])
+  })
+
+  it('the sorter\'s places match the mandala\'s: 1, 2, 3, 3', () => {
+    expect(ZONES.filter(z => z.key !== 'unassigned').map(z => z.cap)).toEqual([1, 2, 3, 3])
+  })
+
+  it('nine needs fill all nine places, whatever was said', () => {
+    const sets = [
+      ['community', 'beauty', 'intimacy', 'play', 'money'].map(n => yes(n)),
+      ['community', 'beauty', 'intimacy', 'play', 'money'].map(n => yes(n, 'appreciation')),
+      [yes('thrill', 'exploration'), yes('beauty', 'appreciation'), yes('play', 'appreciation'), yes('money', 'survival'), yes('dwelling', 'survival'), yes('rest', 'survival')],
+      SWIPE_DECK.map(c => yes(c.need, 'exploration', c.id)),
+    ]
+    for (const cards of sets) {
+      const g = groupPicks(cards)
+      expect(g.ring).toHaveLength(9)
+      expect(gridCells(g.ring).filter(c => c.kind === 'empty')).toEqual([])
+      expect(g.bench.filter(id => MANDATORY.includes(id))).toEqual([])
+    }
   })
 
   it('rest never goes above function', () => {
@@ -278,11 +302,11 @@ describe('text cards', () => {
     expect(needsToAsk([{ id: 'note-9', need: 'dwelling', said: 'yes', mode: null }])).toEqual(['dwelling'])
   })
 
-  it('still respect the cap of eight with the whole deck said yes to', () => {
+  it('still respect the cap of nine with the whole deck said yes to', () => {
     const cards = SWIPE_DECK.map(c => ({ id: c.id, need: c.need, said: 'yes', mode: 'appreciation' }))
     const placed = placedFromPicks(cards)
     const inModes = ['exploration', 'appreciation', 'nourishment', 'survival'].reduce((n, k) => n + placed[k].length, 0)
-    expect(inModes).toBe(8)
+    expect(inModes).toBe(9)
     expect(settleRanks(placed).zone).toBe(null)
     expect(groupPicks(cards).seen).toBe(36)
   })
@@ -323,5 +347,15 @@ describe('text cards keep the spaces beside a marked phrase', () => {
   it('keeps one space, not two, when both sides already carry one', () => {
     const card = { id: 't', kind: 'text', field: 'white', parts: ['tired is ', { t: ' not the ', mark: 'underline' }, ' same.'] }
     expect(plain(renderToStaticMarkup(createElement(TextCard, { card }))).replace(/note to self/i, '').trim()).toBe('tired is not the same.')
+  })
+})
+
+describe('your first mandala (the result screen)', () => {
+  it('draws the nine places by mode, no "me" cell, and says where the always-kept needs start', async () => {
+    const { SwipeResult } = await import('../../src/screens/Onboarding/flow/screens/SwipeScreens')
+    const html = renderToStaticMarkup(createElement(SwipeResult, { group: groupPicks([]), total: 36, onLooksRight: () => {}, onChange: () => {} }))
+    expect(html).not.toMatch(/to be written|>me</)
+    expect((html.match(/role="listitem"/g) || []).length).toBe(4)
+    expect(html).toContain('reflection, movement, nutrition and rest are always on the mandala: reflection in “function”; movement, nutrition and rest in “survive”.')
   })
 })

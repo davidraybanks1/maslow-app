@@ -1,12 +1,10 @@
-import { cloneElement, useEffect, useMemo, useState } from 'react'
+import { cloneElement, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { needName, MODE_ORDER } from '../../lib/constants'
 import { BAND_LABEL } from '../../lib/frequency'
 import { buildLadder } from '../../lib/ladder'
 import { buildInsights, NOTE } from '../../lib/insights'
 import { buildRange, needGrid, dayFeelings, movers, leanNote, checkedDays } from '../../lib/dataBloom'
-import { loadMandala } from '../../lib/store'
-import { readMandala } from '../../lib/mandala'
 import { useIsDesktop } from '../../lib/useIsDesktop'
 import { ZONE_SHORT } from '../Onboarding/flow/data'
 import { BloomDesk, BloomMark, Headline, Label } from '../../components/bloom/index.jsx'
@@ -27,20 +25,12 @@ export default function DataBloom({ state, profileMenu, profileMenuRef }) {
   const [offset, setOffset] = useState(0)
   const [obsIdx, setObsIdx] = useState(0)
   const [numbersOpen, setNumbersOpen] = useState(false)
-  const [middle, setMiddle] = useState('')
   const setPeriod = p => { setPeriodRaw(p); setOffset(0) }
 
   const canvas = state?.canvas ?? {}
   const checkins = state?.checkins ?? {}
   const moods = state?.moods ?? []
   const practicesDB = state?.practicesDB ?? []
-
-  useEffect(() => {
-    if (!state?.userId) return
-    let live = true
-    loadMandala(state.userId).then(r => { if (live) setMiddle(readMandala(r.mandala).middle) })
-    return () => { live = false }
-  }, [state?.userId])
 
   const range = useMemo(() => buildRange(period, offset), [period, offset])
   const grid = useMemo(() => needGrid({ canvas, checkins, keys: range.keys, todayKey: range.todayKey }), [canvas, checkins, range])
@@ -225,12 +215,6 @@ export default function DataBloom({ state, profileMenu, profileMenuRef }) {
           head={<Headline size={fitHeadline('working', 428, 118)} className={styles.deskHeadline}>what’s<br />working</Headline>}
           foot={(
             <>
-              {middle && (
-                <div className={styles.middle}>
-                  <Label faint as="div">my middle</Label>
-                  <p>{middle}</p>
-                </div>
-              )}
               {windowControls}
               <Label faint as="p" className={styles.sideNote}>numbers describe a pattern. they don’t grade you.</Label>
             </>

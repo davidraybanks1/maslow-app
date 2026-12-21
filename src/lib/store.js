@@ -1218,7 +1218,7 @@ export function missingColumn(error, names) {
 // ── Bloom Scroll: the mandala and rewrites ─────────────────────────────────
 // users.mandala and the rewrites table come with migration
 // 20261218000002_bloom_mandala_rewrites.sql. Until it has been run these
-// report { ready: false } and the screens say the middle can't be saved yet.
+// report { ready: false } and Today keeps its plain practice list.
 export async function loadMandala(userId) {
   if (!userId) return { mandala: {}, ready: false }
   const { data, error } = await supabase.from('users').select('mandala').eq('id', userId).maybeSingle()
@@ -1226,7 +1226,13 @@ export async function loadMandala(userId) {
   return { mandala: data?.mandala || {}, ready: true }
 }
 
-export async function saveMandala(userId, mandala) {
+// Merges into what is stored: fields the app no longer reads (an older
+// account's middle, middle_at and history) are kept, never overwritten.
+export async function saveMandala(userId, patch) {
+  const { data, error: readError } = await supabase.from('users').select('mandala').eq('id', userId).maybeSingle()
+  if (readError) { logSupabaseError('saveMandala', readError); return { error: readError } }
+  const current = data?.mandala && typeof data.mandala === 'object' && !Array.isArray(data.mandala) ? data.mandala : {}
+  const mandala = { ...current, ...patch }
   const { error } = await supabase.from('users').update({ mandala }).eq('id', userId)
   if (error) logSupabaseError('saveMandala', error)
   return { error }

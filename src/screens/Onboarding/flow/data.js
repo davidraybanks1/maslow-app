@@ -30,7 +30,7 @@ export const ZONES = [
   { key: 'exploration',  label: 'It’s my passion.',                   cap: 1, liveCapped: true },
   { key: 'appreciation', label: 'It brings me joy.',                       cap: 2 },
   { key: 'nourishment',  label: 'I need it to function.',                  cap: 3 },
-  { key: 'survival',     label: 'It’s just something I need to survive.', cap: 4 },
+  { key: 'survival',     label: 'It’s just something I need to survive.', cap: 3 },
   { key: 'unassigned',   label: 'It doesn’t matter to me right now.', cap: Infinity },
 ]
 

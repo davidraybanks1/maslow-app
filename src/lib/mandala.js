@@ -7,7 +7,6 @@
 // that don't have a place sit on the bench.
 
 export const MAX_PINS = 5
-const HISTORY_MAX = 60
 
 // The nine places of the 3x3, row-major, each kept for one mode. Passion
 // (exploration) is the centre:
@@ -24,20 +23,18 @@ export const GRID_MODES = [
 export const GRID_SIZE = GRID_MODES.length
 const placesFor = mode => GRID_MODES.filter(m => m === mode).length
 
-// The old eight-around-a-middle layout, still read by onboarding's sorter
-// preview until it moves to the nine places.
-export const RING_SIZE = 8
-export const RING_CELL = [1, 2, 5, 8, 7, 6, 3, 0]
-export const MIDDLE_CELL = 4
-
+// users.mandala as the app reads it: the bench, cleaned. Every other field is
+// kept as stored and never read (older accounts hold middle, middle_at and
+// history there), so whatever is saved back from this leaves them intact.
 export function readMandala(raw) {
   const m = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}
-  return {
-    middle: typeof m.middle === 'string' ? m.middle : '',
-    middle_at: typeof m.middle_at === 'string' ? m.middle_at : null,
-    history: Array.isArray(m.history) ? m.history.filter(h => h && typeof h.text === 'string') : [],
-    bench: Array.isArray(m.bench) ? m.bench.filter(x => typeof x === 'string') : [],
-  }
+  return { ...m, bench: Array.isArray(m.bench) ? m.bench.filter(x => typeof x === 'string') : [] }
+}
+
+// What to save after a bench change: merged into the stored object, so the
+// fields the app no longer reads are preserved, never overwritten.
+export function withBench(raw, bench = []) {
+  return { ...readMandala(raw), bench: [...new Set(bench.filter(x => typeof x === 'string'))] }
 }
 
 // groups: needsWithPractices(state), in canvas order.
@@ -99,34 +96,30 @@ export function togglePin(pins = [], id) {
   return { pins: [...pins, id], full: false }
 }
 
+// A rewrite's topic: a need id. The old 'middle' topic is gone, so it (or
+// nothing) means no topic chosen.
+export function rewriteTopic(t) {
+  return typeof t === 'string' && t && t !== 'middle' ? t : null
+}
+
 // What a rewrite saves.
-//   topic   a need id, or 'middle'
+//   topic   a need id
 //   pins    the pinned journal ids (0-5)
 //   body    what the pinned things are telling them, in their words
 //   oneLine the same, in one line (required)
-// -> { row } for the rewrites table (need_id null for the middle), or { error }.
+// -> { row } for the rewrites table, or { error }.
 export function rewritePayload({ topic, pins = [], body = '', oneLine = '' }) {
   const line = String(oneLine || '').replace(/\s+/g, ' ').trim().slice(0, 300)
-  if (!topic) return { error: 'pick what to rewrite' }
+  if (!rewriteTopic(topic)) return { error: 'pick what to rewrite' }
   if (!line) return { error: 'say it in one line' }
   if (pins.length > MAX_PINS) return { error: `pin no more than ${MAX_PINS}` }
   const unique = [...new Set(pins)]
   return {
     row: {
-      need_id: topic === 'middle' ? null : topic,
+      need_id: topic,
       pinned_item_ids: unique,
       body: String(body || '').trim().slice(0, 20000) || null,
       one_line: line,
     },
   }
-}
-
-// The mandala after a new middle: the old one (if any) goes to the top of the
-// history with the date it was set.
-export function withNewMiddle(mandala, line, at) {
-  const m = readMandala(mandala)
-  const text = String(line || '').trim()
-  if (!text || text === m.middle) return { ...m, middle: text || m.middle, middle_at: text ? (m.middle_at || at) : m.middle_at }
-  const history = m.middle ? [{ text: m.middle, at: m.middle_at || at }, ...m.history] : m.history
-  return { ...m, middle: text, middle_at: at, history: history.slice(0, HISTORY_MAX) }
 }
