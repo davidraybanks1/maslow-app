@@ -132,3 +132,22 @@ export function picksLabel(picks = NO_PICKS, name = (_t, k) => k) {
 export function distinctDays(rows = []) {
   return new Set(rows.map(r => r.date_key || String(r.created_at || '').slice(0, 10)).filter(Boolean)).size
 }
+
+// ── Inspo (15d) ─────────────────────────────────────────────────────────────
+// A thing is inspo on today (on_today) or inspo with a need (inspo_need),
+// never both: setting one clears the other. Older builds see on_today alone.
+export function inspoOf(row) {
+  if (row?.on_today) return { where: 'today', needId: null }
+  if (row?.inspo_need) return { where: 'need', needId: row.inspo_need }
+  return { where: null, needId: null }
+}
+export const isInspo = row => !!(row?.on_today || row?.inspo_need)
+
+// The row's two columns for an inspo choice ({ where: 'today' | 'need' | null, needId }).
+export function inspoFields({ where = null, needId = null } = {}) {
+  return { on_today: where === 'today', inspo_need: where === 'need' && needId ? needId : null }
+}
+export function withInspo(rows = [], id, choice) {
+  const f = inspoFields(choice)
+  return rows.map(r => (r.id === id ? { ...r, ...f } : r))
+}

@@ -14,7 +14,7 @@ describe('ADD_TYPES and addPreset', () => {
   it('no screenshot, write or quote way in', () => {
     expect(ADD_TYPES.some(t => ['screenshot', 'entry', 'quote', 'photo'].includes(t.type))).toBe(false)
   })
-  it('opens its capture with for today on; an image says where it comes from', () => {
+  it('opens its capture with inspo on today; an image says where it comes from', () => {
     expect(addPreset({ type: 'words' })).toEqual({ kind: 'words', onToday: true, needId: null })
     expect(addPreset({ type: 'link' })).toEqual({ kind: 'link', onToday: true, needId: null })
     expect(addPreset({ type: 'image', source: 'camera' })).toEqual({ kind: 'photo', onToday: true, needId: null, source: 'camera' })
@@ -42,7 +42,7 @@ describe('AddSheet', () => {
     expect(words.querySelector('[aria-hidden="true"]').className).toMatch(/glyphWords/)
     expect(group.textContent).not.toMatch(/✎/)
     expect(screen.queryByText(/screenshot$/, { selector: 'button' })).toBeNull()
-    expect(screen.queryByRole('button', { name: /for today/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'inspo' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'add to my scroll' })).toBeNull()
   })
 

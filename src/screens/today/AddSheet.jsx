@@ -5,7 +5,7 @@ import styles from './AddSheet.module.css'
 
 /* "add to your scroll": four big tiles (image, words, link, sound), and one
    tap goes straight into that capture. Nothing is tagged or saved here: the
-   tags ("for today", a lens, a need) come after, on the capture itself.
+   tags (inspo, a lens, a need) come after, on the capture itself.
    Image asks one thing first, in a small second sheet: take a photo, or
    choose one from the photos (where screenshots are too).
 

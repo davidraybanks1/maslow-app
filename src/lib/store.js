@@ -1090,6 +1090,13 @@ const STYLE_NAMES = ['tile_bg', 'marks']
 // A sound's clip (migration 20261220000002), likewise: asked for first.
 const SOUND_COLS = 'audio_path, audio_ms, audio_peaks'
 const SOUND_NAMES = ['audio_path', 'audio_ms', 'audio_peaks']
+// Inspo with a need (migration 20261221000001), likewise.
+const INSPO_COLS = 'inspo_need'
+const INSPO_NAMES = ['inspo_need']
+const SIZE_GROUP = { cols: 'image_w, image_h', names: ['image_w', 'image_h'] }
+const STYLE_GROUP = { cols: STYLE_COLS, names: STYLE_NAMES }
+const SOUND_GROUP = { cols: SOUND_COLS, names: SOUND_NAMES }
+const INSPO_GROUP = { cols: INSPO_COLS, names: INSPO_NAMES }
 
 export async function loadKeptForToday(userId) {
   if (!userId) return []
@@ -1100,18 +1107,25 @@ export async function loadKeptForToday(userId) {
     .eq('on_today', true)
     .order('created_at', { ascending: false })
     .limit(200)
-  let { data, error } = await kept(`${KEPT_COLS}, image_w, image_h, ${STYLE_COLS}, ${SOUND_COLS}`)
-  if (error && missingColumn(error, SOUND_NAMES)) ({ data, error } = await kept(`${KEPT_COLS}, image_w, image_h, ${STYLE_COLS}`))
-  if (error && missingColumn(error, STYLE_NAMES)) ({ data, error } = await kept(`${KEPT_COLS}, image_w, image_h`))
-  if (error && missingColumn(error, ['image_w', 'image_h'])) {
-    // before migration 20261219000001: the same rows, without the sizes
-    const again = await supabase.from('journal').select(KEPT_COLS).eq('user_id', userId).eq('on_today', true)
-      .order('created_at', { ascending: false }).limit(200)
-    if (again.error) { console.warn('[loadKeptForToday] not available yet', again.error.message); return [] }
-    return again.data || []
-  }
+  // the newer columns are asked for first; any not there yet are dropped
+  // (before migration 20261219000001 that is the sizes too)
+  const { data, error } = await selectOptional(kept, KEPT_COLS, [SIZE_GROUP, STYLE_GROUP, SOUND_GROUP, INSPO_GROUP])
   if (error) { console.warn('[loadKeptForToday] not available yet', error.message); return [] }
   return data || []
+}
+
+// Ask for base plus the optional column groups; when the request fails
+// because a group's columns aren't there yet (its migration not run), ask
+// again without that group, until it works or fails for another reason.
+async function selectOptional(run, base, groups) {
+  let live = [...groups]
+  for (;;) {
+    const res = await run([base, ...live.map(g => g.cols)].join(', '))
+    if (!res.error) return res
+    const i = live.findIndex(g => missingColumn(res.error, g.names))
+    if (i < 0) return res
+    live = live.filter((_, k) => k !== i)
+  }
 }
 
 // ── Bloom Scroll: the scroll ────────────────────────────────────────────────
@@ -1126,9 +1140,7 @@ export async function loadScroll(userId) {
     .select(cols)
     .eq('user_id', userId)
     .order('created_at', { ascending: false })
-  let full = await scroll(`${SCROLL_BASE}, kind, lens, on_today, link_url, link_title, overlay, ${STYLE_COLS}, ${SOUND_COLS}`)
-  if (full.error && missingColumn(full.error, SOUND_NAMES)) full = await scroll(`${SCROLL_BASE}, kind, lens, on_today, link_url, link_title, overlay, ${STYLE_COLS}`)
-  if (full.error && missingColumn(full.error, STYLE_NAMES)) full = await scroll(`${SCROLL_BASE}, kind, lens, on_today, link_url, link_title, overlay`)
+  const full = await selectOptional(scroll, `${SCROLL_BASE}, kind, lens, on_today, link_url, link_title, overlay`, [STYLE_GROUP, SOUND_GROUP, INSPO_GROUP])
   if (!full.error) return { rows: full.data || [], bloom: true }
   const base = await supabase
     .from('journal')
@@ -1143,8 +1155,11 @@ export async function loadScroll(userId) {
 // line), lens, need and "today" dot, in one write. undefined leaves a field
 // alone; null clears it.
 // tileBg and marks: the words' own style, written only when given.
-export async function updateScrollItem(id, { text, linkTitle, lens, needId, onToday, overlay, tileBg, marks }) {
+// inspoNeed: inspo with a need (null: none); before its migration a write
+// that only clears it leaves it out, and one that sets it fails.
+export async function updateScrollItem(id, { text, linkTitle, lens, needId, onToday, inspoNeed, overlay, tileBg, marks }) {
   const updates = {}
+  if (inspoNeed !== undefined) updates.inspo_need = inspoNeed
   if (tileBg !== undefined)    updates.tile_bg    = tileBg
   if (marks !== undefined)     updates.marks      = marks
   if (overlay !== undefined)   updates.overlay    = overlay // text and marks only; image_url is never written
@@ -1154,7 +1169,11 @@ export async function updateScrollItem(id, { text, linkTitle, lens, needId, onTo
   if (needId !== undefined)    updates.need_id    = needId
   if (onToday !== undefined)   updates.on_today   = !!onToday
   if (!Object.keys(updates).length) return { error: null }
-  const { error } = await supabase.from('journal').update(updates).eq('id', id)
+  let { error } = await supabase.from('journal').update(updates).eq('id', id)
+  if (error && updates.inspo_need === null && missingColumn(error, INSPO_NAMES)) {
+    const { inspo_need: _n, ...rest } = updates
+    ;({ error } = Object.keys(rest).length ? await supabase.from('journal').update(rest).eq('id', id) : { error: null })
+  }
   if (error) logSupabaseError('updateScrollItem', error)
   return { error }
 }
@@ -1166,22 +1185,25 @@ export async function updateScrollItem(id, { text, linkTitle, lens, needId, onTo
 // 20261218000001 has been run. Returns the saved row.
 // A photo's image_w / image_h come with migration 20261219000001; until it has
 // been run the insert is tried again without them, so nothing is lost.
+// Inspo with a need (inspo_need, migration 20261221000001) likewise: the thing
+// is kept without it.
 export async function addCapture(userId, dateKey, slot, row) {
   const insert = r => supabase
     .from('journal')
     .insert({ user_id: userId, date_key: dateKey, slot: slot || null, ...r })
     .select('*')
     .single()
-  let { data, error } = await insert(row)
-  // the words' style before its migration: the words are kept, plain
-  if (error && STYLE_NAMES.some(n => n in row) && missingColumn(error, STYLE_NAMES)) {
-    const plain = { ...row }
-    for (const n of STYLE_NAMES) delete plain[n]
-    ;({ data, error } = await insert(plain))
-  }
-  if (error && ('image_w' in row || 'image_h' in row) && missingColumn(error, ['image_w', 'image_h'])) {
-    const { image_w: _w, image_h: _h, ...rest } = row
-    ;({ data, error } = await insert(rest))
+  let r = { ...row }
+  let { data, error } = await insert(r)
+  // a newer column not there yet: kept without it (the words plain, the
+  // photo unsized, the inspo need dropped), each group at most once
+  const groups = [STYLE_NAMES, INSPO_NAMES, ['image_w', 'image_h']]
+  for (let tries = 0; error && tries < groups.length; tries++) {
+    const g = groups.find(names => names.some(n => n in r) && missingColumn(error, names))
+    if (!g) break
+    r = { ...r }
+    for (const n of g) delete r[n]
+    ;({ data, error } = await insert(r))
   }
   if (error) logSupabaseError('addCapture', error)
   return { data, error }
@@ -1241,6 +1263,24 @@ export async function loadRewriteFor(userId, itemId) {
     .limit(1)
   if (error) { console.warn('[loadRewriteFor] not available yet', error.message); return null }
   return data?.[0] || null
+}
+
+// Inspo (phase 15d): on today (on_today), with a need (inspo_need), or not
+// inspo at all. The two are exclusive, so both are written. where: 'today' |
+// 'need' | null. Before migration 20261221000001: on today and off still
+// save (on_today alone); with a need fails, and says so.
+export async function setJournalInspo(id, { where = null, needId = null } = {}) {
+  const updates = {
+    on_today: where === 'today',
+    inspo_need: where === 'need' && needId ? needId : null,
+  }
+  if (where === 'need' && !needId) return { error: { message: 'inspo with a need needs a need' } }
+  let { error } = await supabase.from('journal').update(updates).eq('id', id)
+  if (error && where !== 'need' && missingColumn(error, INSPO_NAMES)) {
+    ;({ error } = await supabase.from('journal').update({ on_today: updates.on_today }).eq('id', id))
+  }
+  if (error) logSupabaseError('setJournalInspo', error)
+  return { error }
 }
 
 // Put a journal row on today (the red dot) or take it off.

@@ -1,12 +1,11 @@
 import { cloneElement, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { allNeeds, needName } from '../lib/constants'
-import { withOnToday } from '../lib/todayBloom'
 import { monthsOf, monthName, scrollDays, dayLabel } from '../lib/scroll'
-import { loadScroll, loadCustomTags, setJournalOnToday } from '../lib/store'
+import { loadScroll, loadCustomTags, setJournalInspo } from '../lib/store'
 import { useIsDesktop } from '../lib/useIsDesktop'
 import {
-  openingMode, rememberedMode, rememberMode, MODE_COLOUR,
+  withInspo, inspoFields, openingMode, rememberedMode, rememberMode, MODE_COLOUR,
   TYPES, TYPE_NAME, NO_PICKS, tagIndex, filterRows, togglePick, isPicked, pickCount, wouldEmpty, distinctDays,
 } from '../lib/threads'
 import { BloomDesk, BloomMark, Headline, Label } from '../components/bloom/index.jsx'
@@ -87,18 +86,19 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
     }
   }, [])
 
-  // the "● today" chip on an opened card
+  // the "on today" chip on an opened card: off inspo, or on today (which
+  // clears any need it was inspo for)
   async function toggleToday(row) {
     const next = !row.on_today
     setError(null)
-    setRows(p => withOnToday(p, row.id, next))
-    const { error: e } = await setJournalOnToday(row.id, next)
+    setRows(p => withInspo(p, row.id, { where: next ? 'today' : null }))
+    const { error: e } = await setJournalInspo(row.id, { where: next ? 'today' : null })
     if (e) {
-      setRows(p => withOnToday(p, row.id, row.on_today))
+      setRows(p => p.map(x => (x.id === row.id ? row : x)))
       setError('couldn’t change that. try again.')
       return
     }
-    window.dispatchEvent(new CustomEvent('maslow:entry-updated', { detail: { entry: { ...row, on_today: next } } }))
+    window.dispatchEvent(new CustomEvent('maslow:entry-updated', { detail: { entry: { ...row, ...inspoFields({ where: next ? 'today' : null }) } } }))
   }
 
   const index = useMemo(() => tagIndex(rows, { needs: allNeeds(), customTags }), [rows, customTags])

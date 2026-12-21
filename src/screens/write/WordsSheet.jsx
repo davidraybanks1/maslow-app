@@ -3,7 +3,7 @@ import { allNeeds } from '../../lib/constants'
 import { currentSlot } from '../../lib/slots'
 import { normalizeBand } from '../../lib/frequency'
 import { todayKey, addCapture } from '../../lib/store'
-import { capturePayload, canSave } from '../../lib/capture'
+import { capturePayload, canSave, inspoMissing } from '../../lib/capture'
 import { lastBg, rememberBg, marksForTrimmed } from '../../lib/wordsStyle'
 import { BgRow, WordsPreview } from '../../components/bloom/WordsStyle'
 import MarkWords from '../../components/bloom/MarkWords'
@@ -59,7 +59,11 @@ export default function WordsSheet({ state, preset = null, onClose, desk = false
   const [draft, setDraft] = useState(readDraft)
   const [bg, setBg] = useState(() => (readDraft().quote ? 'ink' : lastBg() || 'white'))
   const [bgChosen, setBgChosen] = useState(false) // picked here: a quote no longer turns it ink
-  const [tags, setTags] = useState({ onToday: preset ? !!preset.onToday : true, lens: null, needId: preset?.needId || null })
+  const [tags, setTags] = useState(() => {
+    const onToday = preset ? !!preset.onToday : true
+    const inspoNeed = preset?.inspoNeed || null
+    return { onToday: onToday && !inspoNeed, inspoWhere: inspoNeed ? 'need' : onToday ? 'today' : null, inspoNeed, lens: null, needId: preset?.needId || null }
+  })
   const [marks, setMarks] = useState([]) // on the words as typed
   const [marking, setMarking] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -89,7 +93,7 @@ export default function WordsSheet({ state, preset = null, onClose, desk = false
   const moodFeeling = slotMood?.feeling || null
 
   const capture = { kind, text: draft.text, source: draft.source, tileBg: bg, marks, ...tags }
-  const ready = canSave(capture)
+  const ready = canSave(capture) && !inspoMissing(tags)
 
   async function keep() {
     if (saving || !ready || !state.userId) return
@@ -152,7 +156,7 @@ export default function WordsSheet({ state, preset = null, onClose, desk = false
         </div>
         <button type="button" className={styles.markBtn} onClick={() => setMarking(true)} disabled={!draft.text.trim()}>mark words</button>
 
-        <CaptureTags onToday={tags.onToday} lens={tags.lens} needId={tags.needId} needs={needs} set={p => setTags(t => ({ ...t, ...p }))} />
+        <CaptureTags onToday={tags.onToday} inspoWhere={tags.inspoWhere} inspoNeed={tags.inspoNeed} lens={tags.lens} needId={tags.needId} needs={needs} set={p => setTags(t => ({ ...t, ...p }))} />
 
         {error && <p className={styles.error} role="alert">{error}</p>}
         <button type="button" className={styles.keep} onClick={keep} disabled={!ready || saving}>{saving ? 'keeping…' : 'keep it'}</button>

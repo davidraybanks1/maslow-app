@@ -234,3 +234,4 @@
 
 /* a sound's editor: the sound itself can't change */
 .soundNote { margin: 0; text-transform: none; }
+.inspoNeeds { margin-top: 6px; padding-top: 6px; border-top: var(--bloom-rule-row); }

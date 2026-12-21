@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 
 const addCapture = vi.fn(() => Promise.resolve({ data: { id: 'new' }, error: null }))
@@ -18,9 +18,9 @@ afterEach(() => { cleanup(); localStorage.clear(); addCapture.mockClear() })
 const mount = preset => render(<MemoryRouter><BloomWrite state={STATE} variant="sheet" preset={preset} onClose={() => {}} /></MemoryRouter>)
 
 describe('tags after the capture', () => {
-  it('from the add square: for today on, + lens and + need, then "keep it"', async () => {
+  it('from the add square: inspo (on today) on, + lens and + need, then "keep it"', async () => {
     mount({ kind: 'link', onToday: true, needId: null })
-    expect(screen.getByRole('button', { name: /for today/ }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByRole('button', { name: 'inspo' }).getAttribute('aria-pressed')).toBe('true')
     expect(screen.getByRole('button', { name: 'add a lens' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'add a need' }))
     fireEvent.click(screen.getByRole('button', { name: 'rest' }))
@@ -54,5 +54,32 @@ describe('tags after the capture', () => {
       mount({ kind: 'photo', onToday: true, needId: null, source: 'library' })
     } finally { HTMLInputElement.prototype.click = orig }
     expect(clicks).toEqual(['environment', null])
+  })
+
+  it('inspo asks where it shows; with a need waits for one of the mandala’s needs', async () => {
+    mount({ kind: 'link', onToday: true, needId: null })
+    fireEvent.change(screen.getByPlaceholderText('example.com/something'), { target: { value: 'example.test/a' } })
+    expect(screen.getByText('where should it show?')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'on today' }).getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(screen.getByRole('button', { name: 'with a need' }))
+    expect(screen.getByRole('button', { name: 'keep it' }).disabled).toBe(true)
+    expect(screen.getByText('choose a need for it.')).toBeTruthy()
+    fireEvent.click(within(screen.getByRole('group', { name: 'which need' })).getByRole('button', { name: 'rest' }))
+    fireEvent.click(screen.getByRole('button', { name: 'keep it' }))
+    await waitFor(() => expect(addCapture).toHaveBeenCalled())
+    const row = addCapture.mock.calls[0][3]
+    expect(row).toMatchObject({ inspo_need: 'rest' })
+    expect(row).not.toHaveProperty('on_today')
+  })
+
+  it('inspo off: neither column', async () => {
+    mount({ kind: 'link', onToday: true, needId: null })
+    fireEvent.change(screen.getByPlaceholderText('example.com/something'), { target: { value: 'example.test/a' } })
+    fireEvent.click(screen.getByRole('button', { name: 'inspo' }))
+    expect(screen.queryByText('where should it show?')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'keep it' }))
+    await waitFor(() => expect(addCapture).toHaveBeenCalled())
+    expect(addCapture.mock.calls[0][3]).not.toHaveProperty('on_today')
+    expect(addCapture.mock.calls[0][3]).not.toHaveProperty('inspo_need')
   })
 })

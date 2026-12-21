@@ -1,4 +1,3 @@
 /* the tags after a capture: one row of chips, all optional */
 .tags { padding-top: 12px; border-top: var(--bloom-rule-open); }
 .chips { display: flex; flex-wrap: wrap; gap: 7px 5px; margin-top: 10px; }
-.dot { color: var(--bloom-signal); }

@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { allNeeds } from '../../lib/constants'
 import { currentSlot } from '../../lib/slots'
 import { todayKey, addCapture, uploadSound } from '../../lib/store'
-import { soundPayload, SOUND_LINE_MAX } from '../../lib/capture'
+import { soundPayload, SOUND_LINE_MAX, inspoMissing } from '../../lib/capture'
 import {
   MAX_SEC, audioContext, clampWindow, decodeAudio, formatTime, makeClip, peaks as peaksOf,
   rangeLabel, recorderType, refuseFile,
@@ -364,7 +364,10 @@ function Trim({ file, onCancel, onUse }) {
 function Keep({ state, preset, clip, onRedo, onClose }) {
   const [line, setLine] = useState('')
   const [bg, setBg] = useState('ink')
-  const [tags, setTags] = useState({ onToday: preset ? !!preset.onToday : true, lens: null, needId: preset?.needId || null })
+  const [tags, setTags] = useState(() => {
+    const onToday = preset ? !!preset.onToday : true
+    return { onToday, inspoWhere: onToday ? 'today' : null, inspoNeed: null, lens: null, needId: preset?.needId || null }
+  })
   const [saving, setSaving] = useState(false)
   const [failed, setFailed] = useState(false)
   const [sure, setSure] = useState(false) // cancel asks once: the clip would go
@@ -423,9 +426,9 @@ function Keep({ state, preset, clip, onRedo, onClose }) {
         <Label faint as="div">background</Label>
         <BgRow value={bg} onChange={setBg} label="background" />
       </div>
-      <CaptureTags onToday={tags.onToday} lens={tags.lens} needId={tags.needId} needs={needs} set={p => setTags(t => ({ ...t, ...p }))} />
+      <CaptureTags onToday={tags.onToday} inspoWhere={tags.inspoWhere} inspoNeed={tags.inspoNeed} lens={tags.lens} needId={tags.needId} needs={needs} set={p => setTags(t => ({ ...t, ...p }))} />
       {failed && <p className={ws.error} role="alert">couldn’t keep that. your sound is still here.</p>}
-      <button type="button" className={ws.keep} onClick={keep} disabled={saving}>{saving ? 'keeping…' : failed ? 'try again' : 'keep it'}</button>
+      <button type="button" className={ws.keep} onClick={keep} disabled={saving || inspoMissing(tags)}>{saving ? 'keeping…' : failed ? 'try again' : 'keep it'}</button>
     </Shell>
   )
 }

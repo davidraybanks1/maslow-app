@@ -30,7 +30,9 @@ import addStyles from './AddSheet.module.css'
 // openId / onOpenId: which card is open, when the screen keeps it (so one
 // card is open across several walls); otherwise the wall keeps its own.
 // openProps: more for the opened card (KeptOpen), as threads' inspo actions.
-export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, onImage, onOpen, error, desk = false, onlyToday = true, title = 'kept for today', hint, empty, scroll = false, userId, canvas, onNoteSaved, onAdd, addOpen = false, bare = false, openId: shownId, onOpenId, openProps }) {
+// more: a link at the right of the heading (Today's "more by need →"); the
+// lenses then sit on the hint's line.
+export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, onImage, onOpen, error, desk = false, onlyToday = true, title = 'inspo', hint, empty, scroll = false, userId, canvas, onNoteSaved, onAdd, addOpen = false, bare = false, openId: shownId, onOpenId, openProps, more }) {
   const [lens, setLens] = useState('all')
   const [ownOpenId, setOwnOpenId] = useState(null) // the card opened in place on the wall
   const openId = onOpenId ? shownId : ownOpenId
@@ -60,7 +62,7 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
       // on the wall the dot is gone: the opened card's chip is the control
       onToday={scroll ? undefined : !!it.row.on_today}
       onToggleToday={scroll ? undefined : () => onToggle(it.row)}
-      todayLabel={it.row.on_today ? 'take this off today' : 'keep this for today'}
+      todayLabel={it.row.on_today ? 'take off inspo' : 'put on today'}
       onOpen={onOpen ? () => onOpen(it.row) : it.row.image_url && tileKind(it.row) === 'photo' ? () => onImage?.(it.row.image_url) : undefined}
       {...grid}
     />
@@ -172,31 +174,42 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
     }
     if (Object.keys(fits).length) setWhole(w => ({ ...w, ...fits }))
   })
+  const lensGroup = (
+    <div className={styles.lenses} role="group" aria-label="lens">
+        <button type="button" className={`${styles.lensBtn} ${lens === 'all' ? styles.lensOn : ''}`} aria-pressed={lens === 'all'} aria-label="show all" onClick={() => setLens('all')}>all</button>
+        {LENSES.map(l => (
+          <button
+            key={l.key}
+            type="button"
+            className={`${styles.lensBtn} ${lens === l.key ? styles.lensOn : ''}`}
+            aria-pressed={lens === l.key}
+            aria-label={`show ${l.key}`}
+            title={l.key}
+            onClick={() => setLens(l.key)}
+          >{l.glyph}</button>
+        ))}
+      </div>
+  )
+  const hintLine = (
+    <p className={styles.keptHint}>
+      {hint || (desk
+        ? 'tap a card to open it. take it off inspo there. mark anything in threads as inspo to bring it here.'
+        : 'tap a card to open it. take it off inspo there.')}
+    </p>
+  )
   return (
     <section ref={deskCols.ref} className={bare ? '' : styles.kept} {...(bare ? {} : { 'aria-labelledby': 'bloom-kept' })}>
       {!bare && <>
       <div className={styles.keptHead}>
         <Label id="bloom-kept" as="h2" className={styles.keptTitle}>{title} · {total} {total === 1 ? 'thing' : 'things'}</Label>
-        <div className={styles.lenses} role="group" aria-label="lens">
-          <button type="button" className={`${styles.lensBtn} ${lens === 'all' ? styles.lensOn : ''}`} aria-pressed={lens === 'all'} aria-label="show all" onClick={() => setLens('all')}>all</button>
-          {LENSES.map(l => (
-            <button
-              key={l.key}
-              type="button"
-              className={`${styles.lensBtn} ${lens === l.key ? styles.lensOn : ''}`}
-              aria-pressed={lens === l.key}
-              aria-label={`show ${l.key}`}
-              title={l.key}
-              onClick={() => setLens(l.key)}
-            >{l.glyph}</button>
-          ))}
-        </div>
+        {more || lensGroup}
       </div>
-      <p className={styles.keptHint}>
-        {hint || (desk
-          ? 'tap a card to open it. take it off today there. tag anything from the scroll to bring it here.'
-          : 'tap a card to open it. take it off today there.')}
-      </p>
+      {more ? (
+        <div className={styles.keptSub}>
+          {hintLine}
+          {lensGroup}
+        </div>
+      ) : hintLine}
       </>}
       {error && <p className={styles.keptError} role="alert">{error}</p>}
       {scroll && wall.length > 0 ? (
@@ -212,7 +225,7 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
           {grid(after, 'after')}
           {items.length === 0 && !bare && (
             <p className={styles.quiet}>
-              {lens === 'all' ? (empty || 'nothing kept for today yet.') : `nothing ${title} seen as ${lens}.`}
+              {lens === 'all' ? (empty || 'nothing on today yet.') : `nothing ${title} seen as ${lens}.`}
             </p>
           )}
         </>
@@ -222,7 +235,7 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
         </div>
       ) : (
         <p className={styles.quiet}>
-          {lens === 'all' ? (empty || 'nothing kept for today yet.') : `nothing ${title} seen as ${lens}.`}
+          {lens === 'all' ? (empty || 'nothing on today yet.') : `nothing ${title} seen as ${lens}.`}
         </p>
       )}
       {items.length > 0 && !bare && <Label faint as="p" className={styles.keptEnd}>{`that’s all ${items.length}.`}</Label>}

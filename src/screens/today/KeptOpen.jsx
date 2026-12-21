@@ -27,8 +27,8 @@ const WHAT = { photo: 'the photo', link: 'the link', quote: 'the quote', entry: 
    view), the link's address ("open link →") and the person's line, a
    quote and its source, or the whole entry, or a sound (SoundOpen: it plays
    from the tap that opened it); the person's own "in my words" line (a
-   sound's own line, or a rewrite's that pinned it); its lens and its "● today" chip (the way to
-   take it off today); "edit" and "fold ↑". Not a page and not a dialog: the
+   sound's own line, or a rewrite's that pinned it); its lens and its "on today" chip (the way to
+   take it off inspo); "edit" and "fold ↑". Not a page and not a dialog: the
    wall moves down to make room, and fold puts it back.
    "edit" turns it into the scroll's own editor (ScrollEditForm), in place:
    its words, lens, need, the today tag, and delete. Escape cancels the edit,
@@ -140,12 +140,14 @@ export default function KeptOpen({ row, id, userId, canvas, onToggle, onImage, o
               <p className={styles.mineLine}>{kind === 'sound' ? text || line : line}</p>
             </div>
           )}
-          <div className={styles.openChips} role="group" aria-label="lens and today">
+          <div className={styles.openChips} role="group" aria-label="lens and inspo">
             {LENSES.map(l => (
               <Chip key={l.key} small on={lens === l.key} onClick={() => pick(l.key)}>{l.glyph} {l.key}</Chip>
             ))}
-            <Chip small on={!!row.on_today} onClick={() => onToggle(row)} aria-label={row.on_today ? 'take this off today' : 'keep this for today'}>
-              <span className={styles.openDot} aria-hidden="true">●</span> today
+            {/* inspo on today: on, it takes it off inspo; off (or inspo with a
+                need), it puts it on today */}
+            <Chip small on={!!row.on_today} onClick={() => onToggle(row)} aria-label={row.on_today ? 'take off inspo' : 'put on today'}>
+              on today
             </Chip>
           </div>
           {error && <p className={styles.keptError} role="alert">{error}</p>}

@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { allNeeds } from '../../lib/constants'
+import { allNeeds, needName } from '../../lib/constants'
+import { inspoOf } from '../../lib/threads'
 import { LENSES } from '../../lib/bloom'
 import { tileKind } from '../../lib/todayBloom'
 import { scrollChanges, applyChanges } from '../../lib/scroll'
@@ -32,7 +33,11 @@ export function useScrollEdit(row, { bloom, onSaved, onDeleted, onClose }) {
   const [linkTitle, setLinkTitle] = useState(row.link_title || '')
   const [lens, setLens] = useState(row.lens || '')
   const [needId, setNeedId] = useState(row.need_id || '')
-  const [onToday, setOnToday] = useState(!!row.on_today)
+  // inspo: off, on today, or with a need (one must be chosen)
+  const [inspoWhere, setInspoWhere] = useState(() => inspoOf(row).where)
+  const [inspoNeed, setInspoNeed] = useState(() => inspoOf(row).needId)
+  const onToday = inspoWhere === 'today'
+  const setOnToday = v => { setInspoWhere(v ? 'today' : null); setInspoNeed(null) }
   const [overlay, setOverlay] = useState(row.overlay || null)
   const [showOriginal, setShowOriginal] = useState(false)
   const [editing, setEditing] = useState(null) // 'text' | 'highlight' | null: the photo's own editor
@@ -48,14 +53,15 @@ export function useScrollEdit(row, { bloom, onSaved, onDeleted, onClose }) {
 
   // a photo or a link can stand without words; anything else needs them
   const blank = !text.trim() && kind !== 'photo' && kind !== 'link' && !sound && !row.quoted_text
+  const inspoMissing = bloom && inspoWhere === 'need' && !inspoNeed
 
   async function save() {
-    if (busy || blank) return
+    if (busy || blank || inspoMissing) return
     const changes = scrollChanges(row, {
       text, lens,
       needId,
       ...(kind === 'link' || kind === 'quote' ? { linkTitle } : {}),
-      ...(bloom ? { onToday, overlay } : {}),
+      ...(bloom ? { onToday, inspoNeed: inspoWhere === 'need' ? inspoNeed : null, overlay } : {}),
       ...(bloom && words ? { tileBg: storedBg(kind, bgKey), marks } : {}),
       ...(bloom && sound ? { tileBg: storedBg(kind, bgKey) } : {}),
     })
@@ -64,7 +70,7 @@ export function useScrollEdit(row, { bloom, onSaved, onDeleted, onClose }) {
     setBusy(true); setError(null)
     const { error: e } = await updateScrollItem(row.id, changes)
     setBusy(false)
-    if (e) { setError('couldn’t save that. try again.'); return }
+    if (e) { setError(changes.inspoNeed ? 'couldn’t save inspo with a need yet. try again later.' : 'couldn’t save that. try again.'); return }
     const next = applyChanges(row, changes)
     window.dispatchEvent(new CustomEvent('maslow:entry-updated', { detail: { entry: next } }))
     onSaved(next)
@@ -83,6 +89,7 @@ export function useScrollEdit(row, { bloom, onSaved, onDeleted, onClose }) {
   return {
     row, kind, bloom, onClose,
     text, setText, linkTitle, setLinkTitle, lens, setLens, needId, setNeedId, onToday, setOnToday,
+    inspoWhere, setInspoWhere, inspoNeed, setInspoNeed, inspoMissing,
     overlay, setOverlay, showOriginal, setShowOriginal, editing, setEditing,
     words, sound, bgKey, setBgKey, marks, setMarks, marking, setMarking,
     busy, error, confirmDelete, blank, save, remove,
@@ -167,12 +174,7 @@ export function ScrollEditForm({ edit, canvas, idPrefix = 'detail' }) {
         </div>
       </div>
 
-      {bloom && (
-        <button type="button" className={styles.todayToggle} aria-pressed={edit.onToday} onClick={() => edit.setOnToday(v => !v)}>
-          <span className={`${styles.todayDot} ${edit.onToday ? '' : styles.todayDotOff}`} aria-hidden="true" />
-          {edit.onToday ? 'kept for today' : 'keep for today'}
-        </button>
-      )}
+      {bloom && <InspoField edit={edit} canvas={canvas} idPrefix={idPrefix} />}
 
       {edit.error && <p className={styles.error} role="alert">{edit.error}</p>}
       {edit.editing && (
@@ -192,10 +194,34 @@ export function ScrollEditForm({ edit, canvas, idPrefix = 'detail' }) {
         </button>
         <span className={styles.sheetActions}>
           <button type="button" className={styles.secondary} onClick={edit.onClose}>cancel</button>
-          <button type="button" className={styles.primary} onClick={edit.save} disabled={edit.busy || edit.blank}>{edit.busy ? 'saving…' : 'save'}</button>
+          <button type="button" className={styles.primary} onClick={edit.save} disabled={edit.busy || edit.blank || edit.inspoMissing}>{edit.busy ? 'saving…' : 'save'}</button>
         </span>
       </div>
     </>
+  )
+}
+
+// Inspo (15d), beside mood and need: off, on today, or with one of the
+// mandala's needs ("with rest"), whose chips show when it is chosen.
+function InspoField({ edit, canvas, idPrefix }) {
+  const needs = allNeeds().filter(n => canvas?.[n.id] || n.id === edit.inspoNeed)
+  const where = edit.inspoWhere
+  return (
+    <div className={styles.field}>
+      <Label faint as="span" id={`${idPrefix}-inspo`}>inspo</Label>
+      <div role="group" aria-labelledby={`${idPrefix}-inspo`}>
+        <Chip small on={!where} onClick={() => { edit.setInspoWhere(null); edit.setInspoNeed(null) }}>off</Chip>
+        <Chip small on={where === 'today'} onClick={() => { edit.setInspoWhere('today'); edit.setInspoNeed(null) }}>on today</Chip>
+        <Chip small on={where === 'need'} onClick={() => edit.setInspoWhere('need')}>{where === 'need' && edit.inspoNeed ? `with ${needName(edit.inspoNeed)}` : 'with a need'}</Chip>
+      </div>
+      {where === 'need' && (
+        <div role="group" aria-label="inspo with which need" className={styles.inspoNeeds}>
+          {needs.map(n => <Chip key={n.id} small on={edit.inspoNeed === n.id} onClick={() => edit.setInspoNeed(n.id)}>{n.name}</Chip>)}
+          {!needs.length && <Label faint>no needs on your mandala yet.</Label>}
+        </div>
+      )}
+      {edit.inspoMissing && <Label faint as="p">choose a need for it, or turn inspo off.</Label>}
+    </div>
   )
 }
 

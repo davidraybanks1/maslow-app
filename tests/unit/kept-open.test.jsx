@@ -93,7 +93,7 @@ describe('kept for today: the add square', () => {
   it('stays when nothing is kept, with the one line under it', () => {
     render(<KeptForToday rows={[]} deck={[]} onToggle={() => {}} scroll userId="u-1" onAdd={() => {}} />)
     expect(screen.getByRole('button', { name: 'add to your scroll' })).toBeTruthy()
-    expect(screen.getByText('nothing kept for today yet.')).toBeTruthy()
+    expect(screen.getByText('nothing on today yet.')).toBeTruthy()
     expect(screen.queryByText(/that’s all/)).toBeNull()
   })
 })
@@ -108,7 +108,7 @@ describe('kept for today: nothing on a card but its content', () => {
     expect(faces).toContain('my own line')
     expect(faces).toContain('take up space.')
     // no today dot on any face: the opened card's chip is the control
-    expect(container.querySelectorAll('[aria-label="take this off today"]').length).toBe(0)
+    expect(container.querySelectorAll('[aria-label="take off inspo"]').length).toBe(0)
     expect(container.querySelectorAll('[class*="dotBtn"]').length).toBe(0)
     // every card is a button that opens in place
     for (const cell of container.querySelectorAll('[data-wall-id]')) {
@@ -201,11 +201,11 @@ describe('any card opens in place: everything saved on it', () => {
     expect(a.getAttribute('rel')).toContain('noopener')
   })
 
-  it('takes a card off today from its "today" chip', () => {
+  it('takes a card off inspo from its "on today" chip', () => {
     const onToggle = vi.fn()
     render(<KeptForToday rows={ROWS} deck={[]} onToggle={onToggle} scroll userId="u-1" />)
     fireEvent.click(document.querySelector('[aria-controls="kept-open-a"]'))
-    fireEvent.click(screen.getByRole('button', { name: 'take this off today' }))
+    fireEvent.click(screen.getByRole('button', { name: 'take off inspo' }))
     expect(onToggle).toHaveBeenCalledWith(ROWS[0])
   })
 })
@@ -252,12 +252,15 @@ describe('edit, on the opened card', () => {
     expect(updateScrollItem).not.toHaveBeenCalled()
   })
 
-  it('has lens, need and today, and delete asks twice', async () => {
+  it('has lens, need and inspo, and delete asks twice', async () => {
     deleteJournalEntry.mockClear()
     const region = open()
     expect(within(region).getByRole('group', { name: 'seen as' })).toBeTruthy()
     expect(within(region).getByRole('group', { name: 'need' })).toBeTruthy()
-    expect(within(region).getByRole('button', { name: /kept for today/ })).toBeTruthy()
+    const inspo = within(region).getByRole('group', { name: 'inspo' })
+    expect(within(inspo).getByRole('button', { name: 'on today' }).getAttribute('aria-pressed')).toBe('true')
+    expect(within(inspo).getByRole('button', { name: 'off' })).toBeTruthy()
+    expect(within(inspo).getByRole('button', { name: 'with a need' })).toBeTruthy()
     const del = within(region).getByRole('button', { name: 'delete' })
     fireEvent.click(del)
     expect(deleteJournalEntry).not.toHaveBeenCalled()
@@ -277,5 +280,22 @@ describe('edit, on the opened card', () => {
     await waitFor(() => expect(updateNoteDeckCard).toHaveBeenCalledWith('n', expect.objectContaining({ text: 'take up more space.', previousText: 'take up space.', userId: 'u-1' })))
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({ id: 'n', text: 'take up more space.' })))
     await waitFor(() => expect(within(region).queryByRole('textbox')).toBeNull())
+  })
+})
+
+describe('edit: inspo with a need (15d)', () => {
+  it('off, on today, or with one of the mandala’s needs, which must be chosen', async () => {
+    updateScrollItem.mockClear()
+    render(<KeptForToday rows={ROWS} deck={[]} onToggle={() => {}} scroll userId="u-1" canvas={{ rest: 'nourishment', play: 'appreciation' }} />)
+    fireEvent.click(document.querySelector('[aria-controls="kept-open-a"]'))
+    const region = screen.getByRole('region', { name: 'the whole entry' })
+    fireEvent.click(within(region).getByRole('button', { name: 'edit' }))
+    const inspo = within(region).getByRole('group', { name: 'inspo' })
+    fireEvent.click(within(inspo).getByRole('button', { name: 'with a need' }))
+    expect(within(region).getByRole('button', { name: 'save' }).disabled).toBe(true)
+    fireEvent.click(within(within(region).getByRole('group', { name: 'inspo with which need' })).getByRole('button', { name: 'play' }))
+    expect(within(inspo).getByRole('button', { name: 'with play' })).toBeTruthy()
+    fireEvent.click(within(region).getByRole('button', { name: 'save' }))
+    await waitFor(() => expect(updateScrollItem).toHaveBeenCalledWith('a', { onToday: false, inspoNeed: 'play' }))
   })
 })

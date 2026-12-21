@@ -9,8 +9,8 @@
 //               anything from it.                      kind 'link', link_url, link_title, image_url
 //   quote       the words, and an optional source line kind 'quote', entry, link_title (the source)
 //
-// Tags at save time: lens (calm | confident | curious), need, and "today"
-// (on_today). The new columns are only written when used, so a plain free
+// Tags at save time: lens (calm | confident | curious), need, and inspo:
+// on today (on_today) or with a need (inspo_need). The new columns are only written when used, so a plain free
 // write still saves before migration 20261218000001 has been run.
 // Words (an entry or a quote) may carry their background (tileBg, a palette
 // key: tile_bg, migration 20261220000001), written only when it isn't the
@@ -86,8 +86,19 @@ export function capturePayload(draft, { moodBand = null, moodFeeling = null } = 
   }
   if (draft.needId) row.need_id = draft.needId
   if (LENS_KEYS.includes(draft.lens)) row.lens = draft.lens
-  if (draft.onToday) row.on_today = true
+  inspoTo(row, draft)
   return row
+}
+
+// Inspo (phase 15d): on today (on_today), or with a need (inspo_need, one of
+// the person's mandala needs). Never both; "with a need" needs its need
+// chosen before the thing can be kept (inspoMissing).
+function inspoTo(row, { onToday, inspoWhere, inspoNeed } = {}) {
+  if (onToday && inspoWhere !== 'need') row.on_today = true
+  else if (inspoWhere === 'need' && inspoNeed) row.inspo_need = inspoNeed
+}
+export function inspoMissing(tags = {}) {
+  return tags.inspoWhere === 'need' && !tags.inspoNeed
 }
 
 // A sound (phase 14): its stored clip (path, length, waveform) and the
@@ -95,7 +106,7 @@ export function capturePayload(draft, { moodBand = null, moodFeeling = null } = 
 // Its background defaults to ink and is written only when it isn't.
 // -> the journal row, or null without a clip.
 export const SOUND_LINE_MAX = 120
-export function soundPayload({ audioPath, ms, peaks, line = '', tileBg, lens, needId, onToday } = {}) {
+export function soundPayload({ audioPath, ms, peaks, line = '', tileBg, lens, needId, onToday, inspoWhere, inspoNeed } = {}) {
   if (!audioPath || !(ms > 0)) return null
   const row = {
     kind: 'sound',
@@ -108,7 +119,7 @@ export function soundPayload({ audioPath, ms, peaks, line = '', tileBg, lens, ne
   if (bg) row.tile_bg = bg
   if (needId) row.need_id = needId
   if (LENS_KEYS.includes(lens)) row.lens = lens
-  if (onToday) row.on_today = true
+  inspoTo(row, { onToday, inspoWhere, inspoNeed })
   return row
 }
 
@@ -117,7 +128,7 @@ const pixels = n => Number.isInteger(n) && n > 0 && n < 100000
 
 // A draft with nothing in it.
 export function emptyDraft() {
-  return { kind: 'entry', text: '', lens: null, needId: null, onToday: false, imageUrl: null, imageW: null, imageH: null, linkUrl: '', linkTitle: '', source: '', overlay: null }
+  return { kind: 'entry', text: '', lens: null, needId: null, onToday: false, inspoWhere: null, inspoNeed: null, imageUrl: null, imageW: null, imageH: null, linkUrl: '', linkTitle: '', source: '', overlay: null }
 }
 
 // Read back a saved draft, keeping only what a draft may hold.
@@ -130,6 +141,8 @@ export function restoreDraft(raw) {
     lens: LENS_KEYS.includes(raw.lens) ? raw.lens : null,
     needId: typeof raw.needId === 'string' ? raw.needId : null,
     onToday: !!raw.onToday,
+    inspoWhere: raw.inspoWhere === 'today' || raw.inspoWhere === 'need' ? raw.inspoWhere : null,
+    inspoNeed: typeof raw.inspoNeed === 'string' ? raw.inspoNeed : null,
     imageUrl: typeof raw.imageUrl === 'string' ? raw.imageUrl : null,
     imageW: typeof raw.imageUrl === 'string' && pixels(raw.imageW) ? raw.imageW : null,
     imageH: typeof raw.imageUrl === 'string' && pixels(raw.imageH) ? raw.imageH : null,

@@ -54,7 +54,7 @@ describe('one way to write (13d)', () => {
     fireEvent.click(screen.getByRole('button', { name: '+ words' }))
     ev.stop()
     expect(onClose).toHaveBeenCalledTimes(1)
-    expect(ev.seen).toEqual([{ kind: 'words', onToday: true, needId: 'rest' }])
+    expect(ev.seen).toEqual([{ kind: 'words', onToday: true, needId: 'rest', inspoNeed: null }])
   })
 
   it('the desktop page is for a photo or a link too, and has no link to /write', () => {
