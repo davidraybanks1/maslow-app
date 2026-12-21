@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { LENSES, lensGlyph, shortDate } from '../../lib/bloom'
 import { formatClock } from '../../lib/formatTime'
+import { needName } from '../../lib/constants'
 import { tileKind, tileMarks } from '../../lib/todayBloom'
 import { loadRewriteFor, updateScrollItem, updateNoteDeckCard } from '../../lib/store'
 import { overlayText } from '../../lib/overlay'
@@ -38,7 +39,10 @@ const WHAT = { photo: 'the photo', link: 'the link', quote: 'the quote', entry: 
      onToggle  (row) => void, the today chip
      onImage   (url) => void, the full-screen photo
      onFold    () => void */
-export default function KeptOpen({ row, id, userId, canvas, onToggle, onImage, onFold }) {
+// onInspo: threads' inspo mode. The chips are then "put on today", "edit"
+// and "take off inspo" (onInspo(row, { where })), and the head says what it
+// is inspo for.
+export default function KeptOpen({ row, id, userId, canvas, onToggle, onImage, onFold, onInspo }) {
   const kind = tileKind(row)
   const [line, setLine] = useState(null)
   const [lens, setLens] = useState(row.lens || null)
@@ -81,6 +85,7 @@ export default function KeptOpen({ row, id, userId, canvas, onToggle, onImage, o
     shortDate(row.date_key || row.created_at),
     row.created_at ? formatClock(row.created_at) : '',
     lens ? `${lensGlyph(lens)} ${lens}` : '',
+    onInspo ? (row.on_today ? 'inspo on today' : row.inspo_need ? `inspo for ${needName(row.inspo_need)}` : '') : '',
   ].filter(Boolean).join(' · ')
   const text = (row.entry || '').trim()
   // words on the background the person chose, as on their tile
@@ -91,7 +96,7 @@ export default function KeptOpen({ row, id, userId, canvas, onToggle, onImage, o
       <div className={styles.openHead}>
         <Label faint as="span">{when}</Label>
         <span className={styles.openHeadActions}>
-          {!editing && <button ref={editRef} type="button" className={styles.fold} onClick={() => setEditing(true)}>edit</button>}
+          {!editing && !onInspo && <button ref={editRef} type="button" className={styles.fold} onClick={() => setEditing(true)}>edit</button>}
           <button ref={foldRef} type="button" className={styles.fold} aria-expanded="true" aria-controls={id} onClick={onFold}>fold ↑</button>
         </span>
       </div>
@@ -140,6 +145,13 @@ export default function KeptOpen({ row, id, userId, canvas, onToggle, onImage, o
               <p className={styles.mineLine}>{kind === 'sound' ? text || line : line}</p>
             </div>
           )}
+          {onInspo ? (
+            <div className={styles.openChips} role="group" aria-label="inspo">
+              <Chip small on={!!row.on_today} onClick={() => { if (!row.on_today) onInspo(row, { where: 'today' }) }}>put on today</Chip>
+              <Chip small onClick={() => setEditing(true)}>edit</Chip>
+              <Chip small onClick={() => onInspo(row, { where: null })}>take off inspo</Chip>
+            </div>
+          ) : (
           <div className={styles.openChips} role="group" aria-label="lens and inspo">
             {LENSES.map(l => (
               <Chip key={l.key} small on={lens === l.key} onClick={() => pick(l.key)}>{l.glyph} {l.key}</Chip>
@@ -150,6 +162,7 @@ export default function KeptOpen({ row, id, userId, canvas, onToggle, onImage, o
               on today
             </Chip>
           </div>
+          )}
           {error && <p className={styles.keptError} role="alert">{error}</p>}
         </>
       )}

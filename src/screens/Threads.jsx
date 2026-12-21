@@ -5,7 +5,7 @@ import { monthsOf, monthName, scrollDays, dayLabel } from '../lib/scroll'
 import { loadScroll, loadCustomTags, setJournalInspo } from '../lib/store'
 import { useIsDesktop } from '../lib/useIsDesktop'
 import {
-  withInspo, inspoFields, openingMode, rememberedMode, rememberMode, MODE_COLOUR,
+  withInspo, inspoFields, isInspo, openingMode, rememberedMode, rememberMode, MODE_COLOUR,
   TYPES, TYPE_NAME, NO_PICKS, picksLabel, tagIndex, filterRows, togglePick, isPicked, pickCount, wouldEmpty, distinctDays,
 } from '../lib/threads'
 import { BloomDesk, BloomMark, Headline, Label } from '../components/bloom/index.jsx'
@@ -62,6 +62,7 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
   const [openId, setOpenId] = useState(null)
   const [image, setImage] = useState(null)
   const [reading, setReading] = useState(null) // { ids, label }: read it back
+  const [inspoPick, setInspoPick] = useState(null) // inspo: 'today' | a need id | null
   const [error, setError] = useState(null)
   const top = useRef(null)
 
@@ -303,13 +304,95 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
     </>
   )
 
-  // inspo (its needs come with 15e): the things on today
-  const todayRows = rows.filter(r => r.on_today)
-  const inspo = (
-    <div className={t.wallTop}>
-      <div className={t.wallHead}><Label faint>on today · {things(todayRows.length)}</Label></div>
-      {wall(todayRows, 'inspo')}
-    </div>
+  // ── inspo: what the person marked inspo, by the needs on their mandala ──
+  // (as the old drafts page did: the canvas's needs that are set)
+  async function setInspo(row, choice) {
+    setError(null)
+    if (!choice.where) setOpenId(null) // taken off inspo: it leaves this wall
+    setRows(p => withInspo(p, row.id, choice))
+    const { error: e } = await setJournalInspo(row.id, choice)
+    if (e) {
+      setRows(p => p.map(x => (x.id === row.id ? row : x)))
+      setError('couldn’t change that. try again.')
+      return
+    }
+    window.dispatchEvent(new CustomEvent('maslow:entry-updated', { detail: { entry: { ...row, ...inspoFields(choice) } } }))
+  }
+  const mandala = allNeeds().filter(n => state.canvas?.[n.id])
+  const inspoRows = filterRows(rows.filter(isInspo))
+  const onTodayRows = inspoRows.filter(r => r.on_today)
+  const forNeed = id => inspoRows.filter(r => !r.on_today && r.inspo_need === id)
+  const pickedRows = inspoPick === 'today' ? onTodayRows : inspoPick ? forNeed(inspoPick) : inspoRows
+  const inspoWall = (list, key) => (
+    <KeptForToday
+      key={key}
+      rows={list}
+      onlyToday={false}
+      bare
+      scroll
+      desk={isDesktop}
+      userId={state.userId}
+      canvas={state.canvas}
+      onToggle={toggleToday}
+      onImage={setImage}
+      openId={openId}
+      onOpenId={setOpenId}
+      openProps={{ onInspo: setInspo }}
+    />
+  )
+  // the needs with something first, most first; then those with nothing yet
+  const needTiles = (empty = false) => mandala
+    .map((n, i) => ({ n, i, c: empty ? 0 : forNeed(n.id).length }))
+    .sort((a, b) => b.c - a.c || a.i - b.i)
+    .map(({ n, c }) => {
+    return c > 0
+      ? <TagTile key={n.id} name={n.name} top={c} onClick={() => { setInspoPick(n.id); setOpenId(null) }} label={`${n.name}, ${things(c)}`} />
+      : <TagTile key={n.id} name={n.name} top="nothing yet" dashed label={`${n.name}, nothing yet`} />
+    })
+  const inspo = !loaded ? (
+    <p className={styles.quiet}>loading…</p>
+  ) : inspoRows.length === 0 ? (
+    <>
+      <div className={t.card}>
+        <p className={t.cardHead}>nothing marked inspo yet.</p>
+        <p className={t.cardText}>mark anything in your scroll as inspo, for today or for a need, and it gathers here. only things you chose.</p>
+      </div>
+      <div className={t.section}>
+        <Label faint as="h2" className={t.sectionHead}>your mandala</Label>
+        <TileGrid label="your mandala">{needTiles(true)}</TileGrid>
+      </div>
+    </>
+  ) : (
+    <>
+      {inspoPick ? (
+        <div className={t.section}>
+          <TileGrid label="your pick">
+            {inspoPick === 'today'
+              ? <TagTile name="on today" top={`inspo · ${onTodayRows.length}`} on onClick={() => { setInspoPick(null); setOpenId(null) }} label={`on today, ${things(onTodayRows.length)}: show every need`} />
+              : <TagTile name={needName(inspoPick)} top={`need · ${pickedRows.length}`} on onClick={() => { setInspoPick(null); setOpenId(null) }} label={`${needName(inspoPick)}, ${things(pickedRows.length)}: show every need`} />}
+            <TagTile dashed name="another need" small top="change" span={2} onClick={() => { setInspoPick(null); setOpenId(null) }} label="another need" />
+          </TileGrid>
+        </div>
+      ) : (
+        <div className={t.section}>
+          <div className={t.sectionRow}>
+            <Label faint as="h2" className={t.sectionHead}>your mandala</Label>
+            <Label faint>{things(inspoRows.length)} marked inspo</Label>
+          </div>
+          <TileGrid label="your mandala">
+            <TagTile name="on today" top={onTodayRows.length} today span={2} onClick={() => { setInspoPick('today'); setOpenId(null) }} label={`on today, ${things(onTodayRows.length)}`} />
+            {needTiles()}
+          </TileGrid>
+        </div>
+      )}
+      <div className={t.wallTop}>
+        {error && <p className={styles.error} role="alert">{error}</p>}
+        <div className={t.wallHead}>
+          <Label faint>{inspoPick ? (inspoPick === 'today' ? 'on today' : `inspo for ${needName(inspoPick)}`) : 'all inspo'} · {things(pickedRows.length)}</Label>
+        </div>
+        {pickedRows.length ? inspoWall(pickedRows, `inspo-${inspoPick || 'all'}`) : <p className={styles.quiet}>nothing here now.</p>}
+      </div>
+    </>
   )
 
   const read = reading && (

@@ -299,3 +299,21 @@ describe('edit: inspo with a need (15d)', () => {
     await waitFor(() => expect(updateScrollItem).toHaveBeenCalledWith('a', { onToday: false, inspoNeed: 'play' }))
   })
 })
+
+describe('threads inspo mode: an opened thing (15e)', () => {
+  it('says what it is inspo for, and has put on today, edit and take off inspo', () => {
+    const onInspo = vi.fn()
+    const rows = [{ id: 'n', entry: 'start before you feel ready.', on_today: false, inspo_need: 'movement', created_at: '2026-12-14T09:00:00Z', date_key: '2026-12-14' }]
+    render(<KeptForToday rows={rows} deck={[]} onlyToday={false} bare scroll userId="u-1" onToggle={() => {}} openProps={{ onInspo }} />)
+    fireEvent.click(document.querySelector('[aria-controls="kept-open-n"]'))
+    const region = screen.getByRole('region', { name: 'the whole entry' })
+    expect(region.textContent).toMatch(/inspo for movement/)
+    const group = within(region).getByRole('group', { name: 'inspo' })
+    fireEvent.click(within(group).getByRole('button', { name: 'put on today' }))
+    expect(onInspo).toHaveBeenLastCalledWith(rows[0], { where: 'today' })
+    fireEvent.click(within(group).getByRole('button', { name: 'take off inspo' }))
+    expect(onInspo).toHaveBeenLastCalledWith(rows[0], { where: null })
+    fireEvent.click(within(group).getByRole('button', { name: 'edit' }))
+    expect(within(region).getByRole('textbox')).toBeTruthy()
+  })
+})
