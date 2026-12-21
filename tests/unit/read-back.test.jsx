@@ -1,0 +1,83 @@
+import { describe, it, expect, vi, afterEach } from 'vitest'
+import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react'
+
+const updateJournalEntryTags = vi.fn(() => Promise.resolve({ error: null }))
+const setJournalInspo = vi.fn(() => Promise.resolve({ error: null }))
+const updateScrollItem = vi.fn(() => Promise.resolve({ error: null }))
+vi.mock('../../src/lib/store', () => ({
+  updateJournalEntryTags: (...a) => updateJournalEntryTags(...a),
+  setJournalInspo: (...a) => setJournalInspo(...a),
+  updateScrollItem: (...a) => updateScrollItem(...a),
+  deleteJournalEntry: vi.fn(() => Promise.resolve({ error: null })),
+  signedSoundUrl: vi.fn(() => Promise.resolve(null)),
+  cachedSoundUrl: vi.fn(() => null),
+}))
+
+const { default: ReadBack } = await import('../../src/screens/threads/ReadBack')
+
+afterEach(() => { cleanup(); vi.clearAllMocks() })
+
+const ROWS = [
+  { id: 'a', entry: 'i walked without my phone.', mood_feeling: 'restless', need_id: 'rest', created_at: '2026-12-02T18:12:00Z', date_key: '2026-12-02' },
+  { id: 'b', entry: 'slower is not behind.', mood_feeling: 'restless', need_id: 'rest', custom: 'ocean', created_at: '2026-12-01T08:00:00Z', date_key: '2026-12-01' },
+]
+const STATE = { userId: 'u', canvas: { rest: 'nourishment', play: 'appreciation' } }
+const mount = (onStop = () => {}) => render(<ReadBack ids={['a', 'b']} rows={ROWS} label="restless and rest" state={STATE} tags={['ocean', 'mornings']} onStop={onStop} />)
+
+describe('read it back (15c)', () => {
+  it('one at a time: where it is, a dash each, the thing with its date and tags', () => {
+    const { container } = mount()
+    expect(screen.getByText('1 of 2 · restless and rest')).toBeTruthy()
+    expect(container.querySelectorAll('[class*="dash"]').length).toBeGreaterThanOrEqual(2)
+    expect(screen.getByText('i walked without my phone.')).toBeTruthy()
+    expect(screen.getByText('restless · rest')).toBeTruthy()
+    for (const name of ['rewrite', 'retag', 'inspo']) expect(screen.getByRole('button', { name })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'next →' }))
+    expect(screen.getByText('2 of 2 · restless and rest')).toBeTruthy()
+    expect(screen.getByText('restless · rest · ocean')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'back' }))
+    expect(screen.getByText('1 of 2 · restless and rest')).toBeTruthy()
+  })
+
+  it('retag saves mood, need and your tag, and the end counts it; nothing is scored', async () => {
+    const onStop = vi.fn()
+    mount(onStop)
+    fireEvent.click(screen.getByRole('button', { name: 'retag' }))
+    const dialog = screen.getByRole('dialog', { name: 'retag' })
+    fireEvent.click(within(within(dialog).getByRole('group', { name: 'mood' })).getByRole('button', { name: 'calm' }))
+    fireEvent.click(within(within(dialog).getByRole('group', { name: 'your tags' })).getByRole('button', { name: 'mornings' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'save' }))
+    await waitFor(() => expect(updateJournalEntryTags).toHaveBeenCalledWith('a', { moodFeeling: 'calm', moodBand: 'good', customLabel: 'mornings' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    fireEvent.click(screen.getByRole('button', { name: 'next →' }))
+    fireEvent.click(screen.getByRole('button', { name: 'done →' }))
+    expect(screen.getByText('that’s all 2 of restless and rest.')).toBeTruthy()
+    expect(screen.getByText('you rewrote 0 and retagged 1.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'back to threads' }))
+    expect(onStop).toHaveBeenCalled()
+  })
+
+  it('inspo: with a need waits for one, then writes both columns', async () => {
+    mount()
+    fireEvent.click(screen.getByRole('button', { name: 'inspo' }))
+    const dialog = screen.getByRole('dialog', { name: 'inspo' })
+    fireEvent.click(within(within(dialog).getByRole('group', { name: 'inspo' })).getByRole('button', { name: 'inspo' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'with a need' }))
+    expect(within(dialog).getByRole('button', { name: 'save' }).disabled).toBe(true)
+    fireEvent.click(within(within(dialog).getByRole('group', { name: 'which need' })).getByRole('button', { name: 'play' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'save' }))
+    await waitFor(() => expect(setJournalInspo).toHaveBeenCalledWith('a', { where: 'need', needId: 'play' }))
+  })
+
+  it('rewrite opens the edit form in the card and counts a save', async () => {
+    mount()
+    fireEvent.click(screen.getByRole('button', { name: 'rewrite' }))
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'i walked. that was all.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'save' }))
+    await waitFor(() => expect(updateScrollItem).toHaveBeenCalledWith('a', expect.objectContaining({ text: 'i walked. that was all.' })))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'next →' })).toBeTruthy())
+    fireEvent.click(screen.getByRole('button', { name: 'next →' }))
+    fireEvent.click(screen.getByRole('button', { name: 'done →' }))
+    expect(screen.getByText('you rewrote 1 and retagged 0.')).toBeTruthy()
+  })
+})

@@ -6,13 +6,14 @@ import { loadScroll, loadCustomTags, setJournalInspo } from '../lib/store'
 import { useIsDesktop } from '../lib/useIsDesktop'
 import {
   withInspo, inspoFields, openingMode, rememberedMode, rememberMode, MODE_COLOUR,
-  TYPES, TYPE_NAME, NO_PICKS, tagIndex, filterRows, togglePick, isPicked, pickCount, wouldEmpty, distinctDays,
+  TYPES, TYPE_NAME, NO_PICKS, picksLabel, tagIndex, filterRows, togglePick, isPicked, pickCount, wouldEmpty, distinctDays,
 } from '../lib/threads'
 import { BloomDesk, BloomMark, Headline, Label } from '../components/bloom/index.jsx'
 import SignedImg from '../components/SignedImg'
 import ManageTags from '../components/ManageTags'
 import KeptForToday from './today/KeptForToday'
 import { TagTile, TileGrid } from './threads/TagTiles'
+import ReadBack from './threads/ReadBack'
 import styles from './scroll/Scroll.module.css'
 import t from './threads/Threads.module.css'
 import todayStyles from './Today.module.css'
@@ -60,6 +61,7 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
   const [limit, setLimit] = useState(PAGE)
   const [openId, setOpenId] = useState(null)
   const [image, setImage] = useState(null)
+  const [reading, setReading] = useState(null) // { ids, label }: read it back
   const [error, setError] = useState(null)
   const top = useRef(null)
 
@@ -122,6 +124,14 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
     setFolded(true); setOpenId(null)
     requestAnimationFrame(() => top.current?.scrollIntoView?.({ block: 'start' }))
   }
+  // read it back: the result as it is now, one at a time
+  function readBack(list, label) {
+    setOpenId(null)
+    setReading({ ids: list.map(r => r.id), label })
+    window.scrollTo?.(0, 0)
+  }
+  function stopReading() { setReading(null) }
+
   function clear() { setPicks(NO_PICKS); setFolded(false); setLimit(PAGE); setOpenId(null) }
 
   const profileInitial = ((state.profile?.name || state.email || '?').trim()[0] || '?').toUpperCase()
@@ -250,7 +260,10 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
           <p className={styles.quiet}>nothing here yet. what you write, and what you keep, lands here.</p>
         ) : picked ? (
           <>
-            <div className={t.wallHead}><Label faint>newest first</Label></div>
+            <div className={t.wallHead}>
+              <button type="button" className={t.solid} onClick={() => readBack(result, picksLabel(picks, nameOf))}>read it back · {result.length}</button>
+              <Label faint>newest first</Label>
+            </div>
             {wall(result.slice(0, limit), 'picked')}
             {result.length > limit && (
               <button type="button" className={t.more} onClick={() => setLimit(n => n + PAGE)}>show more</button>
@@ -259,6 +272,12 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
           </>
         ) : (
           <>
+            {monthCount > 0 && (
+              <div className={t.wallHead}>
+                <button type="button" className={t.solid} onClick={() => readBack(days.flatMap(d => d.rows), name)}>read it back · {monthCount}</button>
+                <Label faint>{name}, newest first</Label>
+              </div>
+            )}
             {days.map(d => (
               <section key={d.dateKey} className={styles.day} aria-label={dayLabel(d.dateKey)}>
                 <div className={styles.dayHead}>
@@ -293,7 +312,11 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
     </div>
   )
 
-  const body = (
+  const read = reading && (
+    <ReadBack ids={reading.ids} rows={rows} label={reading.label} state={state} tags={customTags} onStop={stopReading} />
+  )
+
+  const body = read || (
     <>
       {mode === 'full' ? full : inspo}
       <Link to="/log" className={styles.oldLink}>the old drafts page, with the calendar</Link>
@@ -317,7 +340,7 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
             <button type="button" className={styles.writeLink} onClick={() => window.dispatchEvent(new CustomEvent('maslow:open-capture', { detail: { kind: 'words', onToday: false, needId: null } }))}>write something →</button>
           )}
         >
-          {modeBar}
+          {!reading && modeBar}
           {body}
         </BloomDesk>
       ) : (
@@ -326,9 +349,13 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
             <BloomMark />
             <span className={styles.phoneTopRight}>{account}</span>
           </div>
-          {modeBar}
-          <Headline size={56} className={styles.phoneHeadline}>threads</Headline>
-          <p className={t.sub}>{SUB}</p>
+          {!reading && (
+            <>
+              {modeBar}
+              <Headline size={56} className={styles.phoneHeadline}>threads</Headline>
+              <p className={t.sub}>{SUB}</p>
+            </>
+          )}
           {body}
         </div>
       )}

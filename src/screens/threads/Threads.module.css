@@ -110,6 +110,7 @@ button.tile:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset:
 .cardText { margin: 8px 0 0; font: 500 15px/1.4 var(--bloom-font); letter-spacing: -.01em; }
 
 @media (min-width: 900px) {
+  .read { max-width: 640px; }
   /* tiles keep their phone widths: the word-width spans are for ~88px columns */
   .section, .card { max-width: 400px; }
   .showBar { position: sticky; left: auto; right: auto; bottom: 20px; max-width: 400px; margin-top: 16px; }
@@ -136,3 +137,47 @@ button.tile:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset:
 .whereTile:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset: 2px; }
 .whereNeeds { display: flex; flex-wrap: wrap; gap: 7px 5px; margin-bottom: 4px; }
 .whereHint { margin: 6px 0 2px; }
+
+/* ── read it back ── */
+.read { padding-top: 14px; }
+.readTop { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.dashes { display: flex; gap: 4px; padding-top: 10px; }
+.dash { display: block; flex: 1; min-width: 2px; height: 4px; background: rgba(12, 12, 16, .18); }
+.dashOn { background: var(--bloom-ink); }
+.readCard { margin-top: 12px; padding: 14px; background: #FFFFFF; border: 2px solid var(--bloom-ink); box-shadow: 6px 6px 0 var(--bloom-ink); }
+.readHead { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.readHead > :first-child { white-space: nowrap; }
+.readHead > :last-child { text-align: right; }
+.readField { margin-top: 10px; min-height: 170px; padding: 14px 16px; border: 1px solid var(--bloom-hair-strong); }
+.readWords { margin: 0; font: 800 32px/.98 var(--bloom-font); letter-spacing: -.05em; overflow-wrap: anywhere; white-space: pre-wrap; }
+.readCard > .readWords { margin-top: 10px; }
+.readUrl { display: block; margin-top: 10px; font: 400 13px/1.4 var(--bloom-mono); color: var(--bloom-ink); word-break: break-all; }
+.readSource { margin-top: 10px; }
+.readLine { margin: 10px 0 0; font: 800 22px/1 var(--bloom-font); letter-spacing: -.05em; }
+.readImg { position: relative; margin-top: 10px; height: 46vh; max-height: 420px; background: var(--bloom-ink); }
+.readEdit { margin-top: 8px; }
+.readActions { display: flex; flex-wrap: wrap; gap: 7px 5px; padding-top: 16px; }
+.readNav { display: flex; justify-content: space-between; align-items: center; padding-top: 12px; }
+.readEnd { margin-top: 26px; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.readEndLine { margin: 0; font: 800 34px/.95 var(--bloom-font); letter-spacing: -.06em; }
+.solid {
+  padding: 13px 16px;
+  border: 0;
+  border-radius: 0;
+  background: var(--bloom-ink);
+  color: #FFFFFF;
+  font: 500 13px/1 var(--bloom-mono);
+  letter-spacing: var(--bloom-track-label);
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.solid:disabled, .link:disabled { opacity: .35; cursor: default; }
+.solid:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset: 2px; }
+
+/* ── retag and inspo sheets ── */
+.sheetTitle { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+.sheetWord { margin: 0; font: 800 34px/.95 var(--bloom-font); letter-spacing: -.06em; }
+.retagGroup { padding: 10px 0; border-top: var(--bloom-rule-row); }
+.chipRow { display: flex; flex-wrap: wrap; gap: 7px 5px; margin-top: 6px; }
+.sheetFoot { display: flex; justify-content: flex-end; padding-top: 14px; border-top: var(--bloom-rule-row); margin-top: 10px; }
