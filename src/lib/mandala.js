@@ -1,21 +1,33 @@
-// The mandala (Bloom Scroll, phase 4): the person's needs around their own
-// middle line. Pure, so it can be tested; the screens and the store call it.
+// The mandala: the person's nine needs, each in a place kept for its mode.
+// Pure, so it can be tested; the screens and the store call it.
 //
-// users.mandala = { middle, middle_at, history: [{ text, at }], bench: [need ids] }
-// The ring order itself is the canvas order (needsWithPractices): the first
-// eight needs not set on the bench, clockwise from the top. The rest sit on
-// the bench. Nothing here suggests words: the middle is only ever theirs.
+// users.mandala = { bench: [need ids], ... } (older accounts also hold
+// middle, middle_at and history there; see readMandala).
+// The order within a mode is the canvas order (needsWithPractices). Needs
+// that don't have a place sit on the bench.
 
-export const RING_SIZE = 8
 export const MAX_PINS = 5
 const HISTORY_MAX = 60
 
-// Grid cells (row-major, 3x3) for ring positions 1-8, clockwise from the top
-// middle; the centre (index 4) is the middle.
-//   8 1 2
-//   7 . 3
-//   6 5 4
-export const RING_CELL = [1, 2, 5, 8, 7, 6, 3, 0] // ring index 0..7 -> grid cell
+// The nine places of the 3x3, row-major, each kept for one mode. Passion
+// (exploration) is the centre:
+//   joy       joy       function
+//   function  passion   function
+//   survive   survive   survive
+// So the places per mode are MODE_NEED_CAP (1, 2, 3, 3), and the checks a day
+// per need are MODE_MAX_BUBBLES (3, 2, 1, 1): 13 in all.
+export const GRID_MODES = [
+  'appreciation', 'appreciation', 'nourishment',
+  'nourishment', 'exploration', 'nourishment',
+  'survival', 'survival', 'survival',
+]
+export const GRID_SIZE = GRID_MODES.length
+const placesFor = mode => GRID_MODES.filter(m => m === mode).length
+
+// The old eight-around-a-middle layout, still read by onboarding's sorter
+// preview until it moves to the nine places.
+export const RING_SIZE = 8
+export const RING_CELL = [1, 2, 5, 8, 7, 6, 3, 0]
 export const MIDDLE_CELL = 4
 
 export function readMandala(raw) {
@@ -28,23 +40,36 @@ export function readMandala(raw) {
   }
 }
 
-// groups: needsWithPractices(state). { ring: [group x<=8], bench: [group] }
+// groups: needsWithPractices(state), in canvas order.
+// { ring: [group x<=9], bench: [group] }
+// A need takes the next free place of its own mode. One past its mode's places
+// (a fourth survive need from before there were three) waits on the bench, as
+// do the needs the person set there themselves.
 export function ringAndBench(groups = [], bench = []) {
   const benched = new Set(bench)
+  const used = {}
   const ring = []
   const rest = []
   for (const g of groups) {
-    if (!benched.has(g.need.id) && ring.length < RING_SIZE) ring.push(g)
-    else rest.push(g)
+    const room = placesFor(g.mode) - (used[g.mode] || 0)
+    if (!benched.has(g.need.id) && room > 0) {
+      used[g.mode] = (used[g.mode] || 0) + 1
+      ring.push(g)
+    } else rest.push(g)
   }
   return { ring, bench: rest }
 }
 
-// The nine cells of the 3x3: { kind: 'need', group, position } | { kind: 'middle' } | { kind: 'empty' }
-export function gridCells(ring) {
-  const cells = Array.from({ length: 9 }, () => ({ kind: 'empty' }))
-  cells[MIDDLE_CELL] = { kind: 'middle' }
-  ring.forEach((g, i) => { cells[RING_CELL[i]] = { kind: 'need', group: g, position: i + 1 } })
+// The nine cells of the 3x3: { kind: 'need', group, position, mode } | { kind: 'empty', mode }
+// Each need fills the next free cell of its mode, in the order given; a mode
+// with fewer needs than places leaves the rest empty. position: 1-9, the cell's
+// place in reading order.
+export function gridCells(ring = []) {
+  const cells = GRID_MODES.map(mode => ({ kind: 'empty', mode }))
+  for (const g of ring) {
+    const i = cells.findIndex((c, j) => c.kind === 'empty' && GRID_MODES[j] === g.mode)
+    if (i !== -1) cells[i] = { kind: 'need', group: g, position: i + 1, mode: g.mode }
+  }
   return cells
 }
 

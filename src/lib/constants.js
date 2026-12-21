@@ -55,7 +55,7 @@ export function needName(id) {
 }
 
 export const MODE_MAX_BUBBLES = { exploration: 3, appreciation: 2, nourishment: 1, survival: 1 }
-export const MODE_NEED_CAP    = { exploration: 1, appreciation: 2, nourishment: 3, survival: 4 }
+export const MODE_NEED_CAP    = { exploration: 1, appreciation: 2, nourishment: 3, survival: 3 }
 export const MODE_DESCS = {
   exploration:  'the one need that gives you energy',
   appreciation: 'the needs that bring joy',

@@ -1,7 +1,7 @@
 import { marksForTrimmed } from './wordsStyle'
 // Today (Bloom Scroll): the pure parts, kept apart from the screen so they can
 // be tested. Nothing here reads or writes the database.
-import { allNeeds, MODE_ORDER } from './constants'
+import { allNeeds, MODE_ORDER, MODE_MAX_BUBBLES } from './constants'
 
 // The needs on the person's canvas in canvas order (mode by mode), each with
 // its live practices. Practices come from practicesDB, or from the older
@@ -22,18 +22,24 @@ export function needsWithPractices(state) {
   return out
 }
 
-// How many of today's practices are checked, across every need, and the
-// percent: each practice counts once, however many times it was done.
-//   groups  needsWithPractices(...)
+// The checks a day one need asks for: its mode's number (MODE_MAX_BUBBLES).
+export function needTarget(group) {
+  return MODE_MAX_BUBBLES[group?.mode] || 0
+}
+
+// Today's percent across the needs given (the nine placed needs; the bench is
+// not counted): each need counts up to its own number, so checks beyond it
+// never push past 100%.
+//   groups  the placed needs (ringAndBench(...).ring)
 //   isDone  (need, practice) => boolean
+// -> { done, total, pct }: done and total in required checks.
 export function practicePercent(groups, isDone) {
   let done = 0
   let total = 0
   for (const g of groups) {
-    for (const p of g.practices) {
-      total += 1
-      if (isDone(g.need, p)) done += 1
-    }
+    const p = needProgress(g, isDone)
+    done += p.done
+    total += p.total
   }
   return { done, total, pct: total ? Math.round((done / total) * 100) : 0 }
 }
@@ -110,15 +116,22 @@ export function withOnToday(rows = [], id, on) {
   return rows.map(r => (r.id === id ? { ...r, on_today: !!on } : r))
 }
 
-// One need's practices checked today, for its cell on Today's mandala: how
-// many are done, out of how many, and whether that is all of them. A need with
-// no practices is never "complete" (0/0 is not done).
+// One need today, for its cell on the mandala: a need is met when its mode's
+// number of practices is checked, however many practices it has.
 //   group   one of needsWithPractices(...)
 //   isDone  (need, practice) => boolean
-export function needProgress(group, isDone) {
-  const total = group?.practices?.length || 0
-  const done = total ? group.practices.filter(p => isDone(group.need, p)).length : 0
-  return { done, total, complete: isNeedComplete({ done, total }) }
+//   target  the checks it asks for (default: its mode's, needTarget)
+// -> { done, total, extra, complete }
+//   done   checked today, up to the target
+//   total  the target
+//   extra  checked beyond the target (they count in the data, not here)
+// A need with no practices is never complete.
+export function needProgress(group, isDone, target = needTarget(group)) {
+  const practices = group?.practices || []
+  const checked = practices.length ? practices.filter(p => isDone(group.need, p)).length : 0
+  const total = Math.max(0, target || 0)
+  const done = Math.min(checked, total)
+  return { done, total, extra: checked - done, complete: practices.length > 0 && isNeedComplete({ done, total }) }
 }
 
 export function isNeedComplete({ done, total } = {}) {

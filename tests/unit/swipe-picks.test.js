@@ -63,8 +63,10 @@ describe('the cap at eight and the bench', () => {
 
   it('sends needs with no yes, and picks past the eighth, to the bench', () => {
     const g = groupPicks([yes('play', 'exploration'), no('money'), no('thrill')])
-    expect(g.ring.map(r => r.id).sort()).toEqual(['movement', 'nutrition', 'play', 'reflection', 'rest'])
-    expect(g.bench).toEqual(['community', 'beauty', 'intimacy', 'money', 'dwelling', 'thrill'])
+    // the four always-kept needs all land in survive, which has three places:
+    // the preview shows the fourth on the bench, as the app will
+    expect(g.ring.map(r => r.id).sort()).toEqual(['movement', 'nutrition', 'play', 'rest'])
+    expect(g.bench).toEqual(['community', 'beauty', 'intimacy', 'reflection', 'money', 'dwelling', 'thrill'])
   })
 
   it('places every one of the eleven needs exactly once', () => {

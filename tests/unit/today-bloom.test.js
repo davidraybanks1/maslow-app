@@ -22,14 +22,13 @@ describe('needsWithPractices', () => {
 
 describe('practicePercent', () => {
   const groups = needsWithPractices(state)
-  it('counts each practice once across every need', () => {
-    const done = new Set(['a', 'd'])
-    expect(practicePercent(groups, (n, p) => done.has(p.id))).toEqual({ done: 2, total: 4, pct: 50 })
+  it('counts each need up to its mode\'s number (beauty 3, reflection 2, movement 1)', () => {
+    expect(practicePercent(groups, () => false)).toEqual({ done: 0, total: 6, pct: 0 })
+    const done = new Set(['a', 'b', 'd'])
+    // movement: 2 checked, 1 counts; beauty: 1 of 3
+    expect(practicePercent(groups, (n, p) => done.has(p.id))).toEqual({ done: 2, total: 6, pct: 33 })
   })
-  it('rounds, and is 0 with nothing to do', () => {
-    expect(practicePercent(groups, (n, p) => p.id === 'a').pct).toBe(25)
-    expect(practicePercent([{ need: {}, practices: [{}, {}, {}] }], (n, p, i) => false).pct).toBe(0)
-    expect(practicePercent([{ need: {}, practices: [{ id: 1 }, { id: 2 }, { id: 3 }] }], (n, p) => p.id === 1).pct).toBe(33)
+  it('is 0 with nothing to do', () => {
     expect(practicePercent([], () => true)).toEqual({ done: 0, total: 0, pct: 0 })
   })
 })
