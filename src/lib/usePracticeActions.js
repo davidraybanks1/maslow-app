@@ -102,7 +102,9 @@ export function usePracticeActions({
     const done = entries.length > 0
     const prog = progress[key] || {}
     const detail = entry?.detail || null
-    const st = { key, kind, cfg, entry, count, done, just: just === key, prog, detail }
+    // when it was first checked today (for which checks count toward the need)
+    const firstAt = entries.reduce((min, e) => (e.completed_at && (!min || e.completed_at < min) ? e.completed_at : min), null)
+    const st = { key, kind, cfg, entry, count, done, firstAt, just: just === key, prog, detail }
 
     if (kind === 'check' && cfg.target > 1) {
       st.tally = done ? cfg.target : (prog.tally || 0)

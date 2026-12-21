@@ -1,20 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
 import { gridCells } from '../../lib/mandala'
+import { extraPractices, countWord } from '../../lib/todayBloom'
 import { ZONE_SHORT } from '../Onboarding/flow/data'
 import { Label } from '../../components/bloom/index.jsx'
 import { PracticeList } from './BloomNeeds'
 import styles from './TodayMandala.module.css'
 
-/* Today's practice area as the person's mandala (design boards 19 and 20):
-   the ring in the real mandala's order around their middle, a cell per need
-   with its practices checked today, and the bench below. Tapping a need opens
-   its check-off view (NeedView): the same practice rows, panels and undo line
-   as everywhere else (PracticeList and usePracticeActions). */
+/* Today's practice area as the person's mandala (design boards 19, 20, 45):
+   nine places by mode, passion in the centre, a cell per need counting to its
+   mode's number, and the bench below. Tapping a need opens its check-off view
+   (NeedView): the same practice rows, panels and undo line as everywhere else
+   (PracticeList and usePracticeActions). */
 
 const modeWord = mode => ZONE_SHORT[mode] || mode || ''
 
-// One segment per practice, filled when checked today. No practices: an empty
-// outline, so the cell still reads as a need with nothing in it yet.
+// One segment per required check (the mode's 1, 2 or 3), filled as they are
+// checked; never one per practice, so a long list is not a long day.
 function CellBar({ done, total }) {
   if (!total) return <span className={`${styles.bar} ${styles.barEmpty}`} aria-hidden="true" />
   return (
@@ -24,51 +25,45 @@ function CellBar({ done, total }) {
   )
 }
 
-// A need as a cell: mode word, name, its bar and count. All checked: inverted.
-function NeedCell({ group, progress, onOpen, size = 'm', current = false }) {
-  const { done, total, complete } = progress
+// "3/3 +1": the count, and any checks beyond the need's number.
+export function countText({ done, total, extra = 0 }) {
+  return `${done}/${total}${extra > 0 ? ` +${extra}` : ''}`
+}
+
+// A need as a cell: mode word, name, its bar and count. Met: inverted.
+export function NeedCell({ group, progress, onOpen, size = 'm', current = false, centre = false }) {
+  const { done, total, extra = 0, complete } = progress
   return (
     <button
       type="button"
-      className={`${styles.cell} ${styles.needCell} ${size === 's' ? styles.cellS : ''} ${complete ? styles.done : ''} ${current ? styles.current : ''}`}
+      className={`${styles.cell} ${styles.needCell} ${size === 's' ? styles.cellS : ''} ${complete ? styles.done : ''} ${centre ? styles.centre : ''} ${current ? styles.current : ''}`}
       onClick={() => onOpen(group.need.id)}
       aria-current={current || undefined}
-      aria-label={`${group.need.name}, ${modeWord(group.mode)}, ${done} of ${total} practices checked today${complete ? ', all done' : ''}`}
+      aria-label={`${group.need.name}, ${modeWord(group.mode)}, ${done} of ${total} needed today${complete ? ', met' : ''}${extra > 0 ? `, ${extra} more` : ''}`}
     >
       <Label faint={!complete} className={styles.mode}>{modeWord(group.mode)}</Label>
       <span className={styles.name}>{group.need.name}</span>
       <span className={styles.foot}>
         <CellBar done={done} total={total} />
-        <span className={styles.count}>{done}/{total}</span>
+        <span className={styles.count}>{countText(progress)}</span>
       </span>
     </button>
   )
 }
 
 //   ring, bench   ringAndBench(...) groups
-//   middle        the person's middle line ('' when not written); null while loading
 //   progressOf    group => needProgress(...)
-export default function TodayMandala({ ring, bench, middle, progressOf, onOpenNeed, onMiddle, desk = false }) {
+export default function TodayMandala({ ring, bench, progressOf, onOpenNeed, desk = false }) {
   const [benchOpen, setBenchOpen] = useState(false)
   const cells = gridCells(ring)
   return (
     <div className={`${styles.wrap} ${desk ? styles.desk : ''}`} data-tour="modes">
-      <div className={styles.grid} role="list" aria-label="your mandala, clockwise from the top">
+      <div className={styles.grid} role="list" aria-label="your mandala">
         {cells.map((c, i) => {
-          if (c.kind === 'middle') {
-            return (
-              <div key={i} role="listitem" className={styles.middleItem}>
-                <button type="button" className={`${styles.cell} ${styles.middle}`} onClick={onMiddle} aria-label={`your middle: ${middle || 'to be written'}. open your mandala`}>
-                  <Label className={styles.mode}>me</Label>
-                  <span className={middle ? styles.middleText : styles.middleEmpty}>{middle == null ? '' : middle || 'to be written'}</span>
-                </button>
-              </div>
-            )
-          }
           if (c.kind === 'empty') return <div key={i} className={`${styles.cell} ${styles.empty}`} aria-hidden="true" />
           return (
             <div key={i} role="listitem" className={styles.item}>
-              <NeedCell group={c.group} progress={progressOf(c.group)} onOpen={onOpenNeed} />
+              <NeedCell group={c.group} progress={progressOf(c.group)} onOpen={onOpenNeed} centre={c.mode === 'exploration'} />
             </div>
           )
         })}
@@ -99,13 +94,12 @@ export default function TodayMandala({ ring, bench, middle, progressOf, onOpenNe
   )
 }
 
-// The small 3x3 for jumping to another need: the ring, the middle in red.
+// The small 3x3 for jumping to another need.
 function MiniMap({ ring, currentId, progressOf, onPick }) {
   const cells = gridCells(ring)
   return (
     <div className={styles.mini} role="list" aria-label="jump to another need">
       {cells.map((c, i) => {
-        if (c.kind === 'middle') return <i key={i} className={styles.miniMiddle} aria-hidden="true" />
         if (c.kind === 'empty') return <i key={i} className={styles.miniEmpty} aria-hidden="true" />
         const g = c.group
         const p = progressOf(g)
@@ -117,7 +111,7 @@ function MiniMap({ ring, currentId, progressOf, onPick }) {
             role="listitem"
             className={`${styles.miniCell} ${p.complete ? styles.miniDone : ''} ${here ? styles.miniHere : ''}`}
             aria-current={here || undefined}
-            aria-label={`${g.need.name}, ${p.done} of ${p.total}`}
+            aria-label={`${g.need.name}, ${p.done} of ${p.total} needed today`}
             onClick={() => onPick(g.need.id)}
           />
         )
@@ -142,6 +136,11 @@ export function NeedView({ group, order, ring, practices, progressOf, lastDoneMa
   const p = progressOf(group)
   const name = group.need.name
   const headRef = useRef(null)
+  // checks past the need's number, by when each was first checked
+  const extras = extraPractices(group, (need, pr) => {
+    const st = practices.statusOf(need, pr)
+    return { done: !!st.done, at: st.firstAt || null }
+  }, p.total)
 
   // Focus the need's name whenever it changes, so a screen reader hears it.
   useEffect(() => { headRef.current?.focus({ preventScroll: !sheet }) }, [group.need.id, sheet])
@@ -161,12 +160,15 @@ export function NeedView({ group, order, ring, practices, progressOf, lastDoneMa
         <h2 ref={headRef} tabIndex={-1} className={styles.viewName}>{name}</h2>
         <div className={styles.viewCount}>
           <CellBar done={p.done} total={p.total} />
-          <Label>{p.done}/{p.total}{p.complete ? ' · all done' : ''}</Label>
         </div>
+        <p className={styles.viewNeeded}>{p.done} of {p.total} needed today</p>
       </div>
       <div className={styles.viewList}>
-        <PracticeList group={group} practices={practices} lastDoneMap={lastDoneMap} onEditPractice={onEditPractice} label={`${name} practices`} />
+        <PracticeList group={group} practices={practices} lastDoneMap={lastDoneMap} onEditPractice={onEditPractice} label={`${name} practices`} extras={extras} />
       </div>
+      {p.complete && (
+        <p className={styles.viewMet}>{countWord(p.total)} {p.total === 1 ? 'check meets' : 'checks meet'} {name} for the day. more checks are fine; they show in your data, they just do not change the count.</p>
+      )}
       {onAddIdea && <button type="button" className={styles.idea} onClick={onAddIdea}>+ an idea for {name}</button>}
       <div className={styles.viewMap}>
         <Label faint as="div">jump to</Label>

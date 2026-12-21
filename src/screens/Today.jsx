@@ -28,10 +28,11 @@ import { ShapesPanel } from '../components/shapes/ShapesFlow'
 import { shapeLabel } from '../lib/shapeFacts'
 import EntryText from '../components/EntryText'
 import shapeStyles from '../components/shapes/Shapes.module.css'
-import { BloomDesk, BloomMark, Headline, Label, Segments } from '../components/bloom/index.jsx'
+import { BloomDesk, BloomMark, Headline, Label } from '../components/bloom/index.jsx'
 import BloomNeeds from './today/BloomNeeds'
 import PracticeLayer from './today/PracticeLayer'
 import BloomMood from './today/BloomMood'
+import DayProgress from './today/DayProgress'
 import KeptForToday from './today/KeptForToday'
 import { needsWithPractices, practicePercent, needProgress } from '../lib/todayBloom'
 import { withInspo, inspoFields } from '../lib/threads'
@@ -685,8 +686,8 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
   // Phones: the one need whose practices are open (only one at a time)
   const [openNeedId, setOpenNeedId] = useState(null)
 
-  // Today's practice area is the person's mandala (users.mandala: their middle
-  // and bench). null while loading; not ready = the column isn't there yet, and
+  // Today's practice area is the person's mandala (users.mandala: the bench).
+  // null while loading; not ready = the column isn't there yet, and
   // the practice list stays as it was.
   const [mandala, setMandala] = useState(null)
   const [mandalaReady, setMandalaReady] = useState(true)
@@ -968,7 +969,9 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
 
   // ── Bloom Scroll layout (design/bloom-scroll, phase 1) ────────────────────
   const groups = needsWithPractices(state)
-  const percent = practicePercent(groups, (need, p) => practices.statusOf(need, p).done)
+  // the nine places: the percent counts the placed needs, each up to its number
+  const { ring, bench } = ringAndBench(groups, mandala?.bench || [])
+  const percent = practicePercent(ring, (need, p) => practices.statusOf(need, p).done)
   const nowLabel = new Date().toLocaleDateString('en-US', isDesktop ? { weekday: 'long', month: 'short', day: 'numeric' } : { weekday: 'short', month: 'short', day: 'numeric' })
     .toLowerCase().replace(/,/g, ' ·').replace(/ (\d+)$/, ' $1')
   const timeLabel = formatEntryTime(new Date()).toLowerCase()
@@ -977,13 +980,7 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
       {profileInitial}
     </button>
   )
-  const progressBlock = (
-    <div className={bloomStyles.progress}>
-      <Label faint as="div">practices checked today</Label>
-      <div className={bloomStyles.pct}>{percent.pct}%</div>
-      <Segments done={percent.done} total={percent.total} label={`${percent.done} of ${percent.total} practices checked today`} />
-    </div>
-  )
+  const progressBlock = <DayProgress percent={percent} />
   const mood = (
     <BloomMood
       slot={slot}
@@ -1007,7 +1004,6 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
     />
   )
   // ── the mandala as the practice area (boards 19 and 20) ──
-  const { ring, bench } = ringAndBench(groups, mandala?.bench || [])
   const hasMandala = mandalaReady && ring.length > 0
   const progressOf = g => needProgress(g, (need, p) => practices.statusOf(need, p).done)
   const needParam = new URLSearchParams(location.search).get('need')
@@ -1046,10 +1042,8 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
     <TodayMandala
       ring={ring}
       bench={bench}
-      middle={mandala ? mandala.middle : null}
       progressOf={progressOf}
       onOpenNeed={openNeed}
-      onMiddle={() => navigate('/mandala')}
       desk={isDesktop}
     />
   ) : (

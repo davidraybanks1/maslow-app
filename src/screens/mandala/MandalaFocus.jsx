@@ -93,7 +93,7 @@ export default function MandalaFocus({ state, checkIn, clearPracticeCheckins, in
     <div className={today.progress}>
       <Label faint as="div">practices checked today</Label>
       <div className={`${today.pct} ${styles.focusPct}`}>{percent.pct}%</div>
-      <Segments done={percent.done} total={percent.total} label={`${percent.done} of ${percent.total} ${name} practices checked today`} />
+      <Segments done={percent.done} total={percent.total} label={`${percent.done} of ${percent.total} needed today for ${name}`} />
     </div>
   )
   const weekStrip = (

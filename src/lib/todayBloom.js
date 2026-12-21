@@ -134,6 +134,24 @@ export function needProgress(group, isDone, target = needTarget(group)) {
   return { done, total, extra: checked - done, complete: practices.length > 0 && isNeedComplete({ done, total }) }
 }
 
+// The practices checked beyond a need's number: the ones checked after the
+// first `target`, by the time each was first checked today (no time sorts
+// last; a tie keeps the list order). Returns their indexes in group.practices.
+//   checkedAt  (need, practice) => { done, at }  (at: ISO time or null)
+export function extraPractices(group, checkedAt, target = needTarget(group)) {
+  const checked = (group?.practices || [])
+    .map((p, i) => ({ i, ...checkedAt(group.need, p) }))
+    .filter(x => x.done)
+    .sort((a, b) => (a.at && b.at ? (a.at < b.at ? -1 : a.at > b.at ? 1 : a.i - b.i) : a.at ? -1 : b.at ? 1 : a.i - b.i))
+  return new Set(checked.slice(Math.max(0, target)).map(x => x.i))
+}
+
+// "one check meets rest for the day…": the number as a word.
+export const COUNT_WORD = ['no', 'one', 'two', 'three', 'four', 'five']
+export function countWord(n) {
+  return COUNT_WORD[n] || String(n)
+}
+
 export function isNeedComplete({ done, total } = {}) {
   return total > 0 && done >= total
 }

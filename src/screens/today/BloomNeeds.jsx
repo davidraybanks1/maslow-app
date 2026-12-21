@@ -96,13 +96,16 @@ export default function BloomNeeds({ groups, practices, lastDoneMap, openNeedId,
    action at the end (start / done / +1 / log / open), and an open practice's
    panel directly under its own row. Used on Today (under an open need) and on
    a need's focus screen. */
-export function PracticeList({ id, group: g, practices, lastDoneMap, onEditPractice, label }) {
+// extras: indexes (in g.practices) of checks past the need's number; each
+// gets a small "extra" tag. Nothing is locked: every row stays tappable.
+export function PracticeList({ id, group: g, practices, lastDoneMap, onEditPractice, label, extras }) {
   const statusOf = (need, p) => practices.statusOf(need, p)
   return (
     <div id={id} className={styles.practiceList} role="group" aria-label={label || `${g.need.name} practices`}>
       {g.practices.length === 0 && <p className={styles.quiet}>no practices here yet.</p>}
-      {g.practices.map(p => {
+      {g.practices.map((p, pi) => {
         const key = practiceKey(g.need, p)
+        const extra = !!extras?.has(pi)
         const st = statusOf(g.need, p)
         const split = isSplit(p)
         const panelOpen = split && !!practices.expanded[key]
@@ -139,12 +142,12 @@ export function PracticeList({ id, group: g, practices, lastDoneMap, onEditPract
                   onClick={() => practices.toggleExpanded(key)}
                 >
                   <span className={styles.practiceLabel}>{p.label}</span>
-                  <Label faint className={styles.practiceMeta}>{metaFor(p, st, lastDoneMap.get(key) ?? null)}</Label>
+                  <Label faint className={styles.practiceMeta}>{metaFor(p, st, lastDoneMap.get(key) ?? null)}{extra ? ' · extra' : ''}</Label>
                 </button>
               ) : (
                 <div className={styles.practiceText}>
                   <span className={styles.practiceLabel}>{p.label}</span>
-                  <Label faint className={styles.practiceMeta}>{metaFor(p, st, lastDoneMap.get(key) ?? null)}</Label>
+                  <Label faint className={styles.practiceMeta}>{metaFor(p, st, lastDoneMap.get(key) ?? null)}{extra ? ' · extra' : ''}</Label>
                 </div>
               )}
               <span className={styles.practiceAction}>{action}</span>
