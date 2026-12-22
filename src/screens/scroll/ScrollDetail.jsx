@@ -9,7 +9,7 @@ import styles from './Scroll.module.css'
 const KIND_WORD = { photo: 'photo', link: 'link', quote: 'quote', entry: 'entry' }
 
 /* One captured thing, opened from the scroll as a sheet: the picture, then
-   the editor (ScrollEditForm: its words, lens, need, "today" tag, delete). */
+   the editor (ScrollEditForm: its words, need, "today" tag, delete). */
 export default function ScrollDetail({ row, state, bloom, onSaved, onDeleted, onClose }) {
   const edit = useScrollEdit(row, { bloom, onSaved, onDeleted, onClose })
   const { kind } = edit

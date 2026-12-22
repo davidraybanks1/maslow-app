@@ -24,8 +24,7 @@ const modePhrase = mode => (ZONE_BY_KEY[mode]?.label || '').replace(/[.。]$/, '
 
 /* A need's focus: Today narrowed to one need. Its percent and segments, this
    week's seven days, its practices (the same rows and panels as Today), and
-   everything the person tagged with it, with the lens filter and the today
-   dot. "rewrite {need}…" opens the rewrite with this need chosen. */
+   everything the person tagged with it, with the today dot. "rewrite {need}…" opens the rewrite with this need chosen. */
 export default function MandalaFocus({ state, checkIn, clearPracticeCheckins, incrementCheckinCount, setCheckinDetail, updatePractice, updateRemindersEnabled, profileMenu, profileMenuRef }) {
   const { needId } = useParams()
   const navigate = useNavigate()

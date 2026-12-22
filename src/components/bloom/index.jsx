@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import ImageWithOverlay from './ImageWithOverlay'
-import { BLOOM_TABS, bloomTabFor, lensGlyph } from '../../lib/bloom'
+import { BLOOM_TABS, bloomTabFor } from '../../lib/bloom'
 import styles from './bloom.module.css'
 import { markedWords } from './markedWords'
 import { markSegments } from '../../lib/wordsStyle'
@@ -140,16 +140,6 @@ export function Tick({ on }) {
   return <i className={`${styles.tick} ${on ? styles.tickOn : ''}`} aria-hidden="true" />
 }
 
-/* ── LensGlyph ─────────────────────────────────────────────────────────────
-   ○ calm, △ confident, □ curious. */
-export function LensGlyph({ lens, label = false }) {
-  const g = lensGlyph(lens)
-  if (!g) return null
-  return label
-    ? <span className={styles.lens}>{g} {lens}</span>
-    : <span className={styles.lens} role="img" aria-label={lens}>{g}</span>
-}
-
 /* ── Ruled ─────────────────────────────────────────────────────────────────
    A row under a hairline (or, strong, under the 1.5px ink rule that opens a
    section). Renders a button when it has an onClick. */
@@ -168,19 +158,19 @@ export function Ruled({ children, strong = false, onClick, className = '', ...re
      peaks, ms  a sound's waveform (0..100 each) and length: the face is its
               length (small, top left), the waveform, and its line if it has
               one (text, heavy, bottom left); never a play button
-     meta     the mono line at the foot ("oct 2"), after the lens or kind
+     meta     the mono line at the foot ("oct 2"), after the kind
    On the scroll grid (Today's kept for today):
      fit      'small' (one cell: smaller type) | 'row' (one row, wider: two
               lines) | 'long' (a long entry: its
               first lines, a fade and "+ read more"; whole: it all fits, so
               neither)
-     narrow   one column wide: the foot is the lens glyph and the date
+     narrow   one column wide: the foot is the date alone
      edgeL, edgeR  the tile runs off that side of the screen: its words and
               marks sit further in
      dark     a quote set white on ink
      expanded, controls  a tile that opens in place: aria-expanded and the
               id of what it opens
-     bare     only the content on the face: no date, lens, kind or "read
+     bare     only the content on the face: no date, kind or "read
               more" label and no shade on a photo; a photo keeps the words and
               marks the person put on it, a link its own line. label names the
               tile for a screen reader instead.
@@ -198,13 +188,13 @@ export function Ruled({ children, strong = false, onClick, className = '', ...re
      className, style  the grid's own placement */
 export { default as ImageWithOverlay } from './ImageWithOverlay'
 
-export function Tile({ kind = 'entry', bg, marks, text, peaks, ms, imageUrl, overlay, lens, meta, onToday, onToggleToday, onOpen, todayLabel, fit, narrow = false, edgeL = false, edgeR = false, dark = false, expanded, controls, bare = false, label, field, parts, whole = false, fitType, onCut, cut = false, className = '', style }) {
+export function Tile({ kind = 'entry', bg, marks, text, peaks, ms, imageUrl, overlay, meta, onToday, onToggleToday, onOpen, todayLabel, fit, narrow = false, edgeL = false, edgeR = false, dark = false, expanded, controls, bare = false, label, field, parts, whole = false, fitType, onCut, cut = false, className = '', style }) {
   const textRef = useRef(null)
   useFitText(textRef, fitType, onCut, [text, parts, marks?.length ? JSON.stringify(marks) : null])
-  const word = lens || (kind === 'quote' ? 'quote' : kind === 'note' ? 'note to self' : kind === 'link' ? 'link' : kind === 'sound' ? 'sound' : '')
+  const word = kind === 'quote' ? 'quote' : kind === 'note' ? 'note to self' : kind === 'link' ? 'link' : kind === 'sound' ? 'sound' : ''
   const foot = narrow && meta
-    ? [lensGlyph(lens), meta].filter(Boolean).join(' ') // one column: the glyph and the date
-    : [lensGlyph(lens) ? `${lensGlyph(lens)} ${word}` : word, meta].filter(Boolean).join(' · ')
+    ? meta // one column: the date alone
+    : [word, meta].filter(Boolean).join(' · ')
   const onImage = kind === 'photo' && imageUrl
   const long = fit === 'long'
   const type = bare && kind === 'note' // a note as type on its own field
@@ -236,7 +226,7 @@ export function Tile({ kind = 'entry', bg, marks, text, peaks, ms, imageUrl, ove
         : (kind === 'entry' || kind === 'note') && text && <p ref={long ? undefined : textRef} className={styles.tileText}>{markedText(text, marks)}</p>}
       {kind === 'quote' && text && <p ref={textRef} className={`${styles.tileText} ${styles.tileQuote}`}>“{markedText(text, marks)}”</p>}
       {cut && !long && <span className={styles.tileFade} aria-hidden="true" />}
-      {/* a link is named by the person's own line, after its lens glyph */}
+      {/* a link is named by the person's own line */}
       {long ? (whole ? null : (
         <>
           <span className={styles.tileFade} aria-hidden="true" />
@@ -245,7 +235,7 @@ export function Tile({ kind = 'entry', bg, marks, text, peaks, ms, imageUrl, ove
       )) : bare ? (
         kind === 'link' && text ? <span className={styles.tileLine}>{text}</span> : null
       ) : (
-        <span className={styles.tileFoot}>{kind === 'link' && text ? [lensGlyph(lens), text].filter(Boolean).join(' ') : foot}</span>
+        <span className={styles.tileFoot}>{kind === 'link' && text ? text : foot}</span>
       )}
     </>
   )

@@ -47,7 +47,7 @@ const KIND_ADDS = [
 const KIND_WORD = { photo: 'photo', link: 'link' }
 
 /* A photo (or screenshot) or a link, from "add to your scroll", then tagged
-   if the person wants (CaptureTags: inspo, a lens, a need) and kept as
+   if the person wants (CaptureTags: inspo, a need) and kept as
    one journal row (lib/capture.js). Words have their own screen (WordsSheet):
    "+ words" here closes this and opens it. Everything
    saved lands on the scroll; tagged "today", it is kept on Today too.
@@ -241,7 +241,7 @@ export default function BloomWrite({ state, variant = 'sheet', onClose, profileA
     </>
   )
 
-  const tags = <CaptureTags onToday={draft.onToday} inspoWhere={draft.inspoWhere} inspoNeed={draft.inspoNeed} lens={draft.lens} needId={draft.needId} needs={needs} set={set} />
+  const tags = <CaptureTags onToday={draft.onToday} inspoWhere={draft.inspoWhere} inspoNeed={draft.inspoNeed} needId={draft.needId} needs={needs} set={set} />
 
   const saveButton = (
     <button type="button" className={styles.save} onClick={save} disabled={!ready || saving || uploading}>

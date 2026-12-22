@@ -5,8 +5,7 @@ import { useSyncExternalStore } from 'react'
    Today itself (Today unmounts on every tab change).
    A new seed: on a cold start (this module loading: an app launch or a page
    reload), and on coming back after AWAY_MS or more away. Nothing else makes
-   one: not tabs, lenses, scrolling, opening a card, edit mode, saving or
-   deleting.
+   one: not tabs, scrolling, opening a card, edit mode, saving or deleting.
    Away and back:
      phone  Capacitor's own document "pause" (the app went to the background)
             and "resume" (it is coming back to the foreground)

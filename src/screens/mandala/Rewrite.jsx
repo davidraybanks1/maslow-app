@@ -4,7 +4,7 @@ import { needName } from '../../lib/constants'
 import { loadScroll, saveRewrite } from '../../lib/store'
 import { needsWithPractices, tileKind, tileText } from '../../lib/todayBloom'
 import { placeNeeds, togglePin, rewritePayload, rewriteTopic, MAX_PINS } from '../../lib/mandala'
-import { lensGlyph, shortDate } from '../../lib/bloom'
+import { shortDate } from '../../lib/bloom'
 import { useIsDesktop } from '../../lib/useIsDesktop'
 import SignedImg from '../../components/SignedImg'
 import { fitHeadline } from './MandalaFocus'
@@ -131,7 +131,6 @@ export default function Rewrite({ state, profileMenu, profileMenuRef }) {
                   <Label>{n ? `${n} · pinned` : '+ pin'}</Label>
                 </span>
                 {kind !== 'photo' && <span className={styles.itemText}>{tileText(r)}</span>}
-                {r.lens && <Label className={styles.itemFoot}>{lensGlyph(r.lens)} {r.lens}</Label>}
               </button>
             )
           })}

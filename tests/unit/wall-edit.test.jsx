@@ -16,7 +16,7 @@ const { packWall } = await import('../../src/lib/scrollWall')
 afterEach(cleanup)
 
 const ROWS = [
-  { id: 'a', entry: 'slower is not the same as behind.', lens: 'calm', on_today: true, created_at: '2026-12-19T07:40:00Z', date_key: '2026-12-19' },
+  { id: 'a', entry: 'slower is not the same as behind.', on_today: true, created_at: '2026-12-19T07:40:00Z', date_key: '2026-12-19' },
   { id: 'b', kind: 'photo', image_url: 'x.jpg', entry: '', on_today: true, created_at: '2026-12-18T07:40:00Z' },
   { id: 'c', kind: 'link', link_url: 'https://example.test/a', link_title: 'a page worth keeping', entry: '', on_today: true, created_at: '2026-12-17T07:40:00Z' },
 ]
@@ -73,7 +73,7 @@ describe('the edit square', () => {
     expect(screen.queryByRole('button', { name: /^(edit|done)$/ })).toBeNull()
     fireEvent.click(tile('a'))
     expect(screen.getByRole('button', { name: 'edit' })).toBeTruthy()
-    expect(screen.getByRole('group', { name: 'lens and inspo' })).toBeTruthy()
+    expect(screen.getByRole('group', { name: 'inspo' })).toBeTruthy()
   })
 })
 
@@ -83,11 +83,12 @@ describe('edit off: an opened card is read-only', () => {
     expect(within(region).queryByRole('group')).toBeNull()
   }
 
-  it('words: what is saved (date, time, lens, the words, the person’s line), no edit options', async () => {
+  it('words: what is saved (date, time, the words, the person’s line), no edit options', async () => {
     render(<Wall />)
     fireEvent.click(tile('a'))
     const region = screen.getByRole('region', { name: 'the whole entry' })
-    expect(region.firstElementChild.textContent).toMatch(/^dec 19 · \d{1,2}:\d\d[AP]M · ○ calm/i)
+    expect(region.firstElementChild.textContent).toMatch(/^dec 19 · \d{1,2}:\d\d[AP]M/i)
+    expect(region.firstElementChild.textContent).not.toMatch(/[○△□]|calm/)
     expect(region.textContent).toContain('slower is not the same as behind.')
     expect(await within(region).findByText('one quiet hour is enough to start.')).toBeTruthy()
     noOptions(region)
@@ -150,13 +151,13 @@ describe('edit off: an opened card is read-only', () => {
 })
 
 describe('edit on: an opened card has all its edit options', () => {
-  it('lens, the inspo chip and "edit"; a tap on the card does not fold it', () => {
+  it('the inspo chip and "edit"; a tap on the card does not fold it', () => {
     render(<Wall />)
     fireEvent.click(editBtn())
     fireEvent.click(tile('a'))
     const region = screen.getByRole('region', { name: 'the whole entry' })
     expect(within(region).getByRole('button', { name: 'edit' })).toBeTruthy()
-    const chips = within(region).getByRole('group', { name: 'lens and inspo' })
+    const chips = within(region).getByRole('group', { name: 'inspo' })
     expect(within(chips).getByRole('button', { name: 'take off inspo' })).toBeTruthy()
     fireEvent.click(screen.getByText('slower is not the same as behind.'))
     expect(screen.getByRole('region', { name: 'the whole entry' })).toBeTruthy()
@@ -173,10 +174,10 @@ describe('edit on: an opened card has all its edit options', () => {
   it('turning edit mode on or off keeps an open card open, showing or hiding its options', () => {
     render(<Wall />)
     fireEvent.click(tile('a'))
-    expect(screen.queryByRole('group', { name: 'lens and inspo' })).toBeNull()
+    expect(screen.queryByRole('group', { name: 'inspo' })).toBeNull()
     fireEvent.click(editBtn())
     expect(screen.getByRole('region', { name: 'the whole entry' })).toBeTruthy()
-    expect(screen.getByRole('group', { name: 'lens and inspo' })).toBeTruthy()
+    expect(screen.getByRole('group', { name: 'inspo' })).toBeTruthy()
     // off again while the editor is open: back to the card as saved
     fireEvent.click(within(screen.getByRole('region', { name: 'the whole entry' })).getByRole('button', { name: 'edit' }))
     fireEvent.click(editBtn())

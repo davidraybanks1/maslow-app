@@ -47,11 +47,11 @@ describe('shuffleWall: a pure, seeded order', () => {
   it('does not depend on the order the cards arrive in', () => {
     expect(ids(shuffleWall([...cards(12)].reverse(), 11))).toEqual(ids(shuffleWall(cards(12), 11)))
   })
-  it('a filter, a deletion or a saved edit leaves the rest in the same order', () => {
+  it('cards taken away or a saved edit leave the rest in the same order', () => {
     const all = ids(shuffleWall(cards(12), 21))
     const some = cards(12).filter((_, i) => i % 3)
     expect(ids(shuffleWall(some, 21))).toEqual(all.filter(id => ids(some).includes(id)))
-    const edited = cards(12).map(c => (c.id === 'c5' ? J('c5', { entry: 'changed', lens: 'calm' }) : c))
+    const edited = cards(12).map(c => (c.id === 'c5' ? J('c5', { entry: 'changed', need_id: 'rest' }) : c))
     expect(ids(shuffleWall(edited, 21))).toEqual(all)
   })
   it('cards just added come first, newest first; then the shuffle', () => {
@@ -104,7 +104,7 @@ describe('the seed: in memory, new on a cold start or after ten minutes away', (
 })
 
 describe('Today’s wall in the fresh order', () => {
-  const ROWS = Array.from({ length: 10 }, (_, i) => ({ id: `r${i}`, entry: `thing ${i}`, lens: i % 2 ? 'calm' : 'sharp', on_today: true, created_at: `2026-12-${10 + i}T08:00:00Z` }))
+  const ROWS = Array.from({ length: 10 }, (_, i) => ({ id: `r${i}`, entry: `thing ${i}`, on_today: true, created_at: `2026-12-${10 + i}T08:00:00Z` }))
   const DECK = [{ id: 'n1', text: 'take up space.' }]
   const order = { seed: 1234, first: [] }
   const cardsShown = () => [...document.querySelectorAll('[data-wall-id]')].map(el => el.dataset.wallId)
@@ -130,11 +130,8 @@ describe('Today’s wall in the fresh order', () => {
     // it is placed in the first row, right after the two squares
     expect(tops.find(t => t[0] === 'r3')[1]).toBe(0)
   })
-  it('the order holds through a lens change, edit mode, and opening and folding a card', () => {
+  it('the order holds through edit mode, and opening and folding a card', () => {
     render(<Wall />)
-    fireEvent.click(screen.getByRole('button', { name: 'show calm' }))
-    expect(cardsShown()).toEqual(expected.filter(id => ROWS.find(r => r.id === id)?.lens === 'calm'))
-    fireEvent.click(screen.getByRole('button', { name: 'show all' }))
     expect(cardsShown()).toEqual(expected)
     fireEvent.click(screen.getByRole('button', { name: 'edit' }))
     expect(cardsShown()).toEqual(expected)

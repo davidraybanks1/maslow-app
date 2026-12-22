@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { allNeeds, needName } from '../../lib/constants'
 import { inspoOf } from '../../lib/threads'
-import { LENSES } from '../../lib/bloom'
 import { tileKind } from '../../lib/todayBloom'
 import { scrollChanges, applyChanges } from '../../lib/scroll'
 import { updateScrollItem, deleteJournalEntry } from '../../lib/store'
@@ -16,7 +15,7 @@ import MarkWords from '../../components/bloom/MarkWords'
 import styles from './Scroll.module.css'
 
 /* Editing one captured thing: its words (a link's own line, a quote's
-   source), the words and marks on a photo, its lens, its need, the "today"
+   source), the words and marks on a photo, its need, the "today"
    tag, and delete (asked twice). Words (an entry or a quote) also take a
    background and the person's marks ("mark words", its own screen). The one editor: the scroll's sheet
    (ScrollDetail) and a card opened in place on Today both use it. A sound
@@ -31,7 +30,6 @@ export function useScrollEdit(row, { bloom, onSaved, onDeleted, onClose }) {
   const kind = tileKind(row)
   const [text, setText] = useState(row.entry || '')
   const [linkTitle, setLinkTitle] = useState(row.link_title || '')
-  const [lens, setLens] = useState(row.lens || '')
   const [needId, setNeedId] = useState(row.need_id || '')
   // inspo: off, on today, or with a need (one must be chosen)
   const [inspoWhere, setInspoWhere] = useState(() => inspoOf(row).where)
@@ -58,14 +56,14 @@ export function useScrollEdit(row, { bloom, onSaved, onDeleted, onClose }) {
   async function save() {
     if (busy || blank || inspoMissing) return
     const changes = scrollChanges(row, {
-      text, lens,
+      text,
       needId,
       ...(kind === 'link' || kind === 'quote' ? { linkTitle } : {}),
       ...(bloom ? { onToday, inspoNeed: inspoWhere === 'need' ? inspoNeed : null, overlay } : {}),
       ...(bloom && words ? { tileBg: storedBg(kind, bgKey), marks } : {}),
       ...(bloom && sound ? { tileBg: storedBg(kind, bgKey) } : {}),
     })
-    if (!bloom) { delete changes.lens; delete changes.linkTitle; delete changes.tileBg; delete changes.marks }
+    if (!bloom) { delete changes.linkTitle; delete changes.tileBg; delete changes.marks }
     if (!Object.keys(changes).length) { onClose(); return }
     setBusy(true); setError(null)
     const { error: e } = await updateScrollItem(row.id, changes)
@@ -88,7 +86,7 @@ export function useScrollEdit(row, { bloom, onSaved, onDeleted, onClose }) {
 
   return {
     row, kind, bloom, onClose,
-    text, setText, linkTitle, setLinkTitle, lens, setLens, needId, setNeedId, onToday, setOnToday,
+    text, setText, linkTitle, setLinkTitle, needId, setNeedId, onToday, setOnToday,
     inspoWhere, setInspoWhere, inspoNeed, setInspoNeed, inspoMissing,
     overlay, setOverlay, showOriginal, setShowOriginal, editing, setEditing,
     words, sound, bgKey, setBgKey, marks, setMarks, marking, setMarking,
@@ -154,16 +152,6 @@ export function ScrollEditForm({ edit, canvas, idPrefix = 'detail' }) {
           <Label faint as="span">source · optional</Label>
           <input className={styles.input} value={edit.linkTitle} maxLength={300} onChange={e => edit.setLinkTitle(e.target.value)} />
         </label>
-      )}
-
-      {bloom && (
-        <div className={styles.field}>
-          <Label faint as="span" id={`${idPrefix}-lens`}>seen as</Label>
-          <div role="group" aria-labelledby={`${idPrefix}-lens`}>
-            <Chip small on={!edit.lens} onClick={() => edit.setLens('')}>no lens</Chip>
-            {LENSES.map(l => <Chip key={l.key} small on={edit.lens === l.key} onClick={() => edit.setLens(l.key)}>{l.glyph} {l.key}</Chip>)}
-          </div>
-        </div>
       )}
 
       <div className={styles.field}>

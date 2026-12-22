@@ -26,32 +26,6 @@
 }
 
 /* ── filters ── */
-.lensLine { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 16px; }
-.lensList { display: flex; flex-direction: column; }
-.lensBtn {
-  padding: 4px 0;
-  border: 0;
-  background: none;
-  font: 400 var(--bloom-label)/1.3 var(--bloom-mono);
-  letter-spacing: var(--bloom-track-label);
-  text-transform: uppercase;
-  color: var(--bloom-ink);
-  opacity: .6;
-  text-align: left;
-  white-space: pre;
-  cursor: pointer;
-}
-.lensOn { opacity: 1; box-shadow: inset 3px 0 0 var(--bloom-signal); padding-left: 8px; }
-.lensList .lensBtn {
-  padding: 9px 0;
-  border-top: var(--bloom-rule-row);
-  font: 500 15px/1 var(--bloom-font);
-  letter-spacing: 0;
-  text-transform: none;
-  opacity: 1;
-}
-.lensList .lensBtn:last-of-type { border-bottom: var(--bloom-rule-row); }
-.lensList .lensOn { font-weight: 600; padding-left: 10px; }
 .needChips { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; padding: 8px 0 4px; }
 .needChip {
   padding: 7px 9px;
@@ -116,7 +90,7 @@
 .quiet { margin: 18px 0; font: 500 15px/1.35 var(--bloom-font); opacity: .6; }
 .error { margin: 12px 0 0; font: 400 var(--bloom-label)/1.4 var(--bloom-mono); }
 
-.lensBtn:focus-visible, .needChip:focus-visible, .monthBtn:focus-visible, .account:focus-visible, .oldLink:focus-visible,
+.needChip:focus-visible, .monthBtn:focus-visible, .account:focus-visible, .oldLink:focus-visible,
 .close:focus-visible, .primary:focus-visible, .secondary:focus-visible, .deleteBtn:focus-visible, .todayToggle:focus-visible {
   outline: 2px solid var(--bloom-ink);
   outline-offset: 2px;

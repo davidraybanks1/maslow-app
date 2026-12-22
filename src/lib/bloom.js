@@ -1,17 +1,5 @@
 // The Bloom Scroll: small shared facts the bloom screens agree on.
 
-// The three lenses a captured thing can be seen through, with their glyphs.
-export const LENSES = [
-  { key: 'calm', glyph: '○' },
-  { key: 'confident', glyph: '△' },
-  { key: 'curious', glyph: '□' },
-]
-export const LENS_GLYPH = Object.fromEntries(LENSES.map(l => [l.key, l.glyph]))
-
-export function lensGlyph(lens) {
-  return LENS_GLYPH[lens] || ''
-}
-
 // Where the four places live. A tab owns its paths and anything under them
 // (/mandala/movement is the mandala's).
 export const BLOOM_TABS = [

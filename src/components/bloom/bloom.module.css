@@ -52,8 +52,6 @@
 .tickS { width: 14px; margin-right: 3px; }
 .tickOn { background: var(--bloom-ink); }
 
-.lens { font-family: var(--bloom-font); }
-
 /* ── rows ── */
 .ruled { display: block; width: 100%; border-top: var(--bloom-rule-row); }
 .ruledStrong { border-top: var(--bloom-rule-open); }
@@ -150,7 +148,7 @@ button.tileOpen { cursor: pointer; }
   letter-spacing: var(--bloom-track-label);
   text-transform: uppercase;
   opacity: .7;
-  /* on the 12px floor a lens and a date can need two lines in a phone tile */
+  /* on the 12px floor a kind and a date can need two lines in a phone tile */
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;

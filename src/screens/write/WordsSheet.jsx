@@ -62,7 +62,7 @@ export default function WordsSheet({ state, preset = null, onClose, desk = false
   const [tags, setTags] = useState(() => {
     const onToday = preset ? !!preset.onToday : true
     const inspoNeed = preset?.inspoNeed || null
-    return { onToday: onToday && !inspoNeed, inspoWhere: inspoNeed ? 'need' : onToday ? 'today' : null, inspoNeed, lens: null, needId: preset?.needId || null }
+    return { onToday: onToday && !inspoNeed, inspoWhere: inspoNeed ? 'need' : onToday ? 'today' : null, inspoNeed, needId: preset?.needId || null }
   })
   const [marks, setMarks] = useState([]) // on the words as typed
   const [marking, setMarking] = useState(false)
@@ -156,7 +156,7 @@ export default function WordsSheet({ state, preset = null, onClose, desk = false
         </div>
         <button type="button" className={styles.markBtn} onClick={() => setMarking(true)} disabled={!draft.text.trim()}>mark words</button>
 
-        <CaptureTags onToday={tags.onToday} inspoWhere={tags.inspoWhere} inspoNeed={tags.inspoNeed} lens={tags.lens} needId={tags.needId} needs={needs} set={p => setTags(t => ({ ...t, ...p }))} />
+        <CaptureTags onToday={tags.onToday} inspoWhere={tags.inspoWhere} inspoNeed={tags.inspoNeed} needId={tags.needId} needs={needs} set={p => setTags(t => ({ ...t, ...p }))} />
 
         {error && <p className={styles.error} role="alert">{error}</p>}
         <button type="button" className={styles.keep} onClick={keep} disabled={!ready || saving}>{saving ? 'keeping…' : 'keep it'}</button>

@@ -35,20 +35,17 @@ describe('practicePercent', () => {
 
 describe('kept for today', () => {
   const rows = [
-    { id: 'j1', on_today: true, lens: 'calm', created_at: '2026-12-01T09:00:00Z', entry: 'one' },
-    { id: 'j2', on_today: false, lens: 'calm', created_at: '2026-12-03T09:00:00Z', entry: 'two' },
-    { id: 'j3', on_today: true, lens: 'curious', created_at: '2026-12-02T09:00:00Z', entry: 'three' },
+    { id: 'j1', on_today: true, created_at: '2026-12-01T09:00:00Z', entry: 'one' },
+    { id: 'j2', on_today: false, created_at: '2026-12-03T09:00:00Z', entry: 'two' },
+    { id: 'j3', on_today: true, created_at: '2026-12-02T09:00:00Z', entry: 'three' },
   ]
   const deck = [{ id: 'n1', text: 'Take up space.' }, { id: 'n2', text: '  ' }]
   it('lists the tagged rows newest first, then notes to self', () => {
     expect(keptForToday(rows, deck).map(x => x.id)).toEqual(['j3', 'j1', 'note-n1'])
   })
-  it('a lens filter keeps only that lens, and drops notes', () => {
-    expect(keptForToday(rows, deck, 'calm').map(x => x.id)).toEqual(['j1'])
-  })
   it('a need\'s feed lists everything given, kept for today or not', () => {
-    expect(keptForToday(rows, [], 'all', { onlyToday: false }).map(x => x.id)).toEqual(['j2', 'j3', 'j1'])
-    expect(keptForToday(rows, [], 'calm', { onlyToday: false }).map(x => x.id)).toEqual(['j2', 'j1'])
+    expect(keptForToday(rows, [], { onlyToday: false }).map(x => x.id)).toEqual(['j2', 'j3', 'j1'])
+    expect(keptForToday(rows, deck, { onlyToday: false }).map(x => x.id)).toEqual(['j2', 'j3', 'j1', 'note-n1'])
   })
   it('tapping the dot takes a row off today, and back on', () => {
     const off = withOnToday(rows, 'j3', false)

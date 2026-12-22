@@ -73,17 +73,15 @@ export function tileMarks(row) {
 
 // "Kept for today": the journal rows the person tagged today (newest first),
 // then their notes to self as plain text tiles, so nothing that used to be on
-// Today disappears. lens filters the journal rows ('all' or a lens key);
-// notes have no lens, so they show only under 'all'.
+// Today disappears.
 // onlyToday false: every row given (a need's focus lists everything tagged
 // with that need, kept for today or not).
-export function keptForToday(rows = [], deck = [], lens = 'all', { onlyToday = true } = {}) {
+export function keptForToday(rows = [], deck = [], { onlyToday = true } = {}) {
   const kept = rows
     .filter(r => !onlyToday || r.on_today)
-    .filter(r => lens === 'all' || r.lens === lens)
     .sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')))
     .map(r => ({ type: 'journal', id: r.id, row: r }))
-  const notes = lens === 'all' ? deck.filter(c => (c.text || '').trim()).map(c => ({ type: 'note', id: `note-${c.id}`, card: c })) : []
+  const notes = deck.filter(c => (c.text || '').trim()).map(c => ({ type: 'note', id: `note-${c.id}`, card: c }))
   return [...kept, ...notes]
 }
 

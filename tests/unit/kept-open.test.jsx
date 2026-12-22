@@ -18,7 +18,7 @@ afterEach(cleanup)
 
 const LONG = 'i keep saying i need more time. what i think i need is one quiet hour with nothing in it. not a plan, not a list. yesterday i got twenty minutes by accident, on the walk home.'
 const ROWS = [
-  { id: 'a', entry: LONG, lens: 'calm', on_today: true, created_at: '2026-12-19T07:40:00Z', date_key: '2026-12-19' },
+  { id: 'a', entry: LONG, on_today: true, created_at: '2026-12-19T07:40:00Z', date_key: '2026-12-19' },
   { id: 'b', kind: 'photo', image_url: 'x.jpg', entry: '', on_today: true, created_at: '2026-12-18T07:40:00Z' },
   { id: 'c', kind: 'link', link_url: 'https://example.test/a', link_title: 'my own line', entry: '', on_today: true, created_at: '2026-12-17T07:40:00Z' },
 ]
@@ -37,7 +37,7 @@ describe('kept for today: a long entry opens in place', () => {
     expect(tap.textContent).toContain(LONG)
   })
 
-  it('opens with its whole text, the rewrite line and the lens chips, then folds', async () => {
+  it('opens with its whole text, the rewrite line and the today chip, then folds', async () => {
     mount()
     const tile = document.querySelector('[aria-controls="kept-open-a"]')
     expect(tile.getAttribute('aria-expanded')).toBe('false')
@@ -45,9 +45,10 @@ describe('kept for today: a long entry opens in place', () => {
     const region = await screen.findByRole('region', { name: 'the whole entry' })
     expect(region.textContent).toContain(LONG)
     expect(await screen.findByText('one quiet hour is enough to start.')).toBeTruthy()
-    expect(within(region).getByRole('button', { name: /calm/ }).getAttribute('aria-pressed')).toBe('true')
-    // the date, time and lens at the top: the only place they show
-    expect(region.firstElementChild.textContent).toMatch(/^dec 19 · \d{1,2}:\d\d[AP]M · ○ calm/i)
+    expect(within(region).getByRole('button', { name: 'take off inspo' }).getAttribute('aria-pressed')).toBe('true')
+    // the date and time at the top: the only place they show
+    expect(region.firstElementChild.textContent).toMatch(/^dec 19 · \d{1,2}:\d\d[AP]M/i)
+    expect(region.textContent).not.toMatch(/[○△□]|calm|confident|curious|lens|seen as/i)
     const fold = screen.getByRole('button', { name: 'fold ↑' })
     expect(fold.getAttribute('aria-expanded')).toBe('true')
     fireEvent.click(fold)
@@ -61,14 +62,6 @@ describe('kept for today: a long entry opens in place', () => {
     fireEvent.click(screen.getByRole('button', { name: /my own line/ }))
     expect(screen.queryByRole('region', { name: 'the whole entry' })).toBeNull()
     expect(screen.getByRole('region', { name: 'the link' })).toBeTruthy()
-  })
-
-  it('saves a lens picked in the open entry', async () => {
-    mount()
-    fireEvent.click(document.querySelector('[aria-controls="kept-open-a"]'))
-    const region = await screen.findByRole('region', { name: 'the whole entry' })
-    fireEvent.click(within(region).getByRole('button', { name: /curious/ }))
-    await waitFor(() => expect(updateScrollItem).toHaveBeenCalledWith('a', { lens: 'curious' }))
   })
 
   it('shows a link only as its pointer and the person’s own line', () => {
@@ -99,14 +92,17 @@ describe('kept for today: the add square', () => {
 })
 
 describe('kept for today: no help text on Today', () => {
-  it('no hint under the heading, phone or desktop; the count, "more by need" and lenses stay', () => {
+  it('no hint under the heading, phone or desktop; the count and "more by need" stay, and nothing else', () => {
     for (const desk of [false, true]) {
       render(<KeptForToday rows={ROWS} deck={[]} onToggle={() => {}} scroll desk={desk} userId="u-1" onAdd={() => {}} more={<a href="/threads?mode=inspo">more by need →</a>} />)
       expect(screen.queryByText(/tap a card/)).toBeNull()
       expect(screen.queryByText(/mark anything in threads/)).toBeNull()
       expect(screen.getByText('inspo · 3 things')).toBeTruthy()
       expect(screen.getByRole('link', { name: 'more by need →' })).toBeTruthy()
-      expect(screen.getByRole('group', { name: 'lens' })).toBeTruthy()
+      // the heading holds the count and the link; no empty line follows it
+      const head = screen.getByText('inspo · 3 things').parentElement
+      expect([...head.children].map(c => c.textContent)).toEqual(['inspo · 3 things', 'more by need →'])
+      expect(head.nextElementSibling.textContent.trim()).not.toBe('')
       cleanup()
     }
   })
@@ -121,12 +117,12 @@ describe('kept for today: no help text on Today', () => {
 })
 
 describe('kept for today: nothing on a card but its content', () => {
-  it('prints no date, lens or kind on the tiles', () => {
-    const rows = [...ROWS, { id: 'd', kind: 'photo', image_url: 'y.jpg', entry: '', lens: 'curious', on_today: true, created_at: '2026-12-16T07:40:00Z',
+  it('prints no date or kind on the tiles', () => {
+    const rows = [...ROWS, { id: 'd', kind: 'photo', image_url: 'y.jpg', entry: '', on_today: true, created_at: '2026-12-16T07:40:00Z',
       overlay: { texts: [{ text: 'did it.', style: 'headline', size: 'm', color: 'white', x: 0.1, y: 0.7 }], marks: [] } }]
     const { container } = render(<KeptForToday rows={rows} deck={[{ id: 'n1', text: 'take up space.' }]} onToggle={() => {}} scroll userId="u-1" />)
     const faces = [...container.querySelectorAll('[data-wall]')].map(g => g.textContent).join(' ')
-    expect(faces).not.toMatch(/dec \d|calm|curious|note to self|\bentry\b|\bphoto\b|\blink\b/i)
+    expect(faces).not.toMatch(/dec \d|note to self|\bentry\b|\bphoto\b|\blink\b/i)
     expect(faces).toContain('my own line')
     expect(faces).toContain('take up space.')
     // no today dot on any face: the opened card's chip is the control
@@ -274,10 +270,11 @@ describe('edit, on the opened card', () => {
     expect(updateScrollItem).not.toHaveBeenCalled()
   })
 
-  it('has lens, need and inspo, and delete asks twice', async () => {
+  it('has need and inspo (no "seen as"), and delete asks twice', async () => {
     deleteJournalEntry.mockClear()
     const region = open()
-    expect(within(region).getByRole('group', { name: 'seen as' })).toBeTruthy()
+    expect(within(region).queryByRole('group', { name: 'seen as' })).toBeNull()
+    expect(within(region).queryByText(/seen as|no lens/)).toBeNull()
     expect(within(region).getByRole('group', { name: 'need' })).toBeTruthy()
     const inspo = within(region).getByRole('group', { name: 'inspo' })
     expect(within(inspo).getByRole('button', { name: 'on today' }).getAttribute('aria-pressed')).toBe('true')

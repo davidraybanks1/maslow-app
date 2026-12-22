@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { LENSES, lensGlyph, shortDate } from '../../lib/bloom'
+import { shortDate } from '../../lib/bloom'
 import { formatClock } from '../../lib/formatTime'
 import { needName } from '../../lib/constants'
 import { tileKind, tileMarks } from '../../lib/todayBloom'
-import { loadRewriteFor, updateScrollItem, updateNoteDeckCard } from '../../lib/store'
+import { loadRewriteFor, updateNoteDeckCard } from '../../lib/store'
 import { overlayText } from '../../lib/overlay'
 import { knownRatio } from '../../lib/imageRatio'
 import { isBg, onDark } from '../../lib/wordsStyle'
@@ -23,16 +23,15 @@ const fieldClass = key => `${OPEN_FIELD[key] || ''} ${onDark(key) ? styles.openD
 const WHAT = { photo: 'the photo', link: 'the link', quote: 'the quote', entry: 'the whole entry', sound: 'the sound' }
 
 /* A card opened in place on Today's wall, across the full width: everything
-   saved on it. Its date, time and lens at the top (the only place they
-   show); the photo with its own words ("view photo" for the old full-screen
+   saved on it. Its date and time at the top (the only place they show); the photo with its own words ("view photo" for the old full-screen
    view), the link's address ("open link →") and the person's line, a
    quote and its source, or the whole entry, or a sound (SoundOpen: it plays
    from the tap that opened it); the person's own "in my words" line (a
-   sound's own line, or a rewrite's that pinned it); its lens and its "on today" chip (the way to
+   sound's own line, or a rewrite's that pinned it); its "on today" chip (the way to
    take it off inspo); "edit" and "fold ↑". Not a page and not a dialog: the
    wall moves down to make room, and fold puts it back.
    "edit" turns it into the scroll's own editor (ScrollEditForm), in place:
-   its words, lens, need, the today tag, and delete. Escape cancels the edit,
+   its words, need, the today tag, and delete. Escape cancels the edit,
    then folds.
      id        the element id the tile's aria-controls names
      canvas    the person's needs, for the need chips
@@ -44,12 +43,10 @@ const WHAT = { photo: 'the photo', link: 'the link', quote: 'the quote', entry: 
 // is inspo for.
 // editable (default true): false is Today's wall with edit mode off. The card
 // is read-only: what is saved on it and nothing that changes it (no "edit",
-// lens or inspo chips), and a tap on it anywhere but a control folds it.
+// inspo chips), and a tap on it anywhere but a control folds it.
 export default function KeptOpen({ row, id, userId, canvas, onToggle, onImage, onFold, onInspo, editable = true }) {
   const kind = tileKind(row)
   const [line, setLine] = useState(null)
-  const [lens, setLens] = useState(row.lens || null)
-  const [error, setError] = useState(null)
   const [editing, setEditing] = useState(false)
   const foldRef = useRef(null)
   const editRef = useRef(null)
@@ -58,7 +55,6 @@ export default function KeptOpen({ row, id, userId, canvas, onToggle, onImage, o
   useEffect(() => { foldRef.current?.focus({ preventScroll: true }) }, [])
   // edit mode turned off while the editor is open: back to the card as saved
   useEffect(() => { if (!editable) setEditing(false) }, [editable])
-  useEffect(() => { setLens(row.lens || null) }, [row.lens])
   useEffect(() => {
     let live = true
     loadRewriteFor(userId, row.id).then(r => { if (live) setLine(r?.one_line || null) })
@@ -70,26 +66,15 @@ export default function KeptOpen({ row, id, userId, canvas, onToggle, onImage, o
     was.current = editing
   }, [editing, editable])
 
-  // the lens is the person's own: tap one to set it, tap it again to clear it
-  async function pick(key) {
-    const prev = lens
-    const next = lens === key ? null : key
-    setLens(next); setError(null)
-    const { error: e } = await updateScrollItem(row.id, { lens: next })
-    if (e) { setLens(prev); setError('couldn’t save that. try again.'); return }
-    window.dispatchEvent(new CustomEvent('maslow:entry-updated', { detail: { entry: { ...row, lens: next } } }))
-  }
-
   function onKeyDown(e) {
     if (e.key !== 'Escape' || editing) return // the editor cancels itself first
     e.stopPropagation(); onFold()
   }
 
-  // the date, time and lens: shown here only, never on the tile
+  // the date and time: shown here only, never on the tile
   const when = [
     shortDate(row.date_key || row.created_at),
     row.created_at ? formatClock(row.created_at) : '',
-    lens ? `${lensGlyph(lens)} ${lens}` : '',
     onInspo ? (row.on_today ? 'inspo on today' : row.inspo_need ? `inspo for ${needName(row.inspo_need)}` : '') : '',
   ].filter(Boolean).join(' · ')
   const text = (row.entry || '').trim()
@@ -157,10 +142,7 @@ export default function KeptOpen({ row, id, userId, canvas, onToggle, onImage, o
               <Chip small onClick={() => onInspo(row, { where: null })}>take off inspo</Chip>
             </div>
           ) : (
-          <div className={styles.openChips} role="group" aria-label="lens and inspo">
-            {LENSES.map(l => (
-              <Chip key={l.key} small on={lens === l.key} onClick={() => pick(l.key)}>{l.glyph} {l.key}</Chip>
-            ))}
+          <div className={styles.openChips} role="group" aria-label="inspo">
             {/* inspo on today: on, it takes it off inspo; off (or inspo with a
                 need), it puts it on today */}
             <Chip small on={!!row.on_today} onClick={() => onToggle(row)} aria-label={row.on_today ? 'take off inspo' : 'put on today'}>
@@ -168,7 +150,6 @@ export default function KeptOpen({ row, id, userId, canvas, onToggle, onImage, o
             </Chip>
           </div>
           )}
-          {error && <p className={styles.keptError} role="alert">{error}</p>}
         </>
       )}
     </div>
@@ -223,7 +204,7 @@ function KeptEdit({ row, canvas, onDone }) {
 
 /* A note to self opened in place: the whole note in large type on its own
    field, with its marks, and "fold ↑". "edit" turns its words into a field,
-   with its background and "mark words". A note has no date or lens.
+   with its background and "mark words". A note has no date.
      field   'white' | 'pink' | 'blue', as on its tile
      onSaved (card) => void, the note as saved
      editable  false: read-only, no "edit"; a tap folds it (as KeptOpen) */

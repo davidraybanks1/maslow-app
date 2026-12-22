@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { LENSES, shortDate } from '../../lib/bloom'
+import { shortDate } from '../../lib/bloom'
 import { keptForToday, tileKind, tileText, tileMarks } from '../../lib/todayBloom'
 import { packWall, noteField, TYPE, shuffleWall } from '../../lib/scrollWall'
 import { useImageRatios } from '../../lib/imageRatio'
@@ -26,12 +26,11 @@ import addStyles from './AddSheet.module.css'
 // the right edge only. Otherwise the plain two-column grid.
 // onAdd: the grid starts with the add square (always first, even with nothing
 // kept); onAdd(box) gets the square's box, so a phone can lift it above the dim.
-// bare: the wall alone (threads): no heading, lenses, hint or end line.
+// bare: the wall alone (threads): no heading, hint or end line.
 // openId / onOpenId: which card is open, when the screen keeps it (so one
 // card is open across several walls); otherwise the wall keeps its own.
 // openProps: more for the opened card (KeptOpen), as threads' inspo actions.
-// more: a link at the right of the heading (Today's "more by need →"); the
-// lenses then sit on the hint's line.
+// more: a link at the right of the heading (Today's "more by need →").
 // editMode / onEditMode: Today's edit square, beside add. Off, an opened card
 // is read-only (it shows what is saved, and a tap folds it); on, it opens with
 // all its edit options and every card says so. Without onEditMode (threads)
@@ -41,7 +40,6 @@ import addStyles from './AddSheet.module.css'
 // need's focus) the cards keep keptForToday's order.
 export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, onImage, onOpen, error, desk = false, onlyToday = true, title = 'inspo', hint, empty, scroll = false, userId, canvas, onNoteSaved, onAdd, addOpen = false, bare = false, openId: shownId, onOpenId, openProps, more, editMode = false, onEditMode, order }) {
   const editable = onEditMode ? editMode : true
-  const [lens, setLens] = useState('all')
   const [ownOpenId, setOwnOpenId] = useState(null) // the card opened in place on the wall
   const openId = onOpenId ? shownId : ownOpenId
   const setOpenId = onOpenId || setOwnOpenId
@@ -49,9 +47,9 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
   const [cut, setCut] = useState({}) // id -> its words don't all fit its tile
   const deskCols = useDeskCols(scroll && desk)
   const cols = desk ? deskCols.cols : 4
-  // (a lens filters first; the order of what remains is unchanged, since each
-  // card's place depends only on the seed and its own id)
-  const listed = keptForToday(rows, deck, lens, { onlyToday })
+  // (a card's place depends only on the seed and its own id, so taking one
+  // away leaves the others' order as it was)
+  const listed = keptForToday(rows, deck, { onlyToday })
   const items = order ? shuffleWall(listed, order.seed, order.first) : listed
   const tagged = rows.filter(r => !onlyToday || r.on_today).length
   const total = tagged + deck.filter(c => (c.text || '').trim()).length
@@ -68,7 +66,6 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
       overlay={it.row.overlay || undefined}
       peaks={it.row.audio_peaks || undefined}
       ms={it.row.audio_ms || undefined}
-      lens={it.row.lens || undefined}
       meta={shortDate(it.row.date_key || it.row.created_at)}
       // on the wall the dot is gone: the opened card's chip is the control
       onToday={scroll ? undefined : !!it.row.on_today}
@@ -201,37 +198,15 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
     }
     if (Object.keys(fits).length) setWhole(w => ({ ...w, ...fits }))
   })
-  const lensGroup = (
-    <div className={styles.lenses} role="group" aria-label="lens">
-        <button type="button" className={`${styles.lensBtn} ${lens === 'all' ? styles.lensOn : ''}`} aria-pressed={lens === 'all'} aria-label="show all" onClick={() => setLens('all')}>all</button>
-        {LENSES.map(l => (
-          <button
-            key={l.key}
-            type="button"
-            className={`${styles.lensBtn} ${lens === l.key ? styles.lensOn : ''}`}
-            aria-pressed={lens === l.key}
-            aria-label={`show ${l.key}`}
-            title={l.key}
-            onClick={() => setLens(l.key)}
-          >{l.glyph}</button>
-        ))}
-      </div>
-  )
   // a hint only when the screen gives one (a need's focus); Today has none
-  const hintLine = hint ? <p className={styles.keptHint}>{hint}</p> : null
   return (
     <section ref={deskCols.ref} className={bare ? '' : styles.kept} {...(bare ? {} : { 'aria-labelledby': 'bloom-kept' })}>
       {!bare && <>
       <div className={styles.keptHead}>
         <Label id="bloom-kept" as="h2" className={styles.keptTitle}>{title} · {total} {total === 1 ? 'thing' : 'things'}</Label>
-        {more || lensGroup}
+        {more}
       </div>
-      {more ? (
-        <div className={`${styles.keptSub} ${hintLine ? '' : styles.keptSubEnd}`}>
-          {hintLine}
-          {lensGroup}
-        </div>
-      ) : hintLine}
+      {hint && <p className={styles.keptHint}>{hint}</p>}
       </>}
       {error && <p className={styles.keptError} role="alert">{error}</p>}
       {scroll && wall.length > 0 ? (
@@ -246,9 +221,7 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
           )}
           {grid(after, 'after')}
           {items.length === 0 && !bare && (
-            <p className={styles.quiet}>
-              {lens === 'all' ? (empty || 'nothing on today yet.') : `nothing ${title} seen as ${lens}.`}
-            </p>
+            <p className={styles.quiet}>{empty || 'nothing on today yet.'}</p>
           )}
         </>
       ) : bare ? null : items.length > 0 ? (
@@ -256,9 +229,7 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
           {items.map(it => tile(it))}
         </div>
       ) : (
-        <p className={styles.quiet}>
-          {lens === 'all' ? (empty || 'nothing on today yet.') : `nothing ${title} seen as ${lens}.`}
-        </p>
+        <p className={styles.quiet}>{empty || 'nothing on today yet.'}</p>
       )}
       {items.length > 0 && !bare && <Label faint as="p" className={styles.keptEnd}>{`that’s all ${items.length}.`}</Label>}
     </section>

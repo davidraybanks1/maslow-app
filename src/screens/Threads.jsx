@@ -30,7 +30,7 @@ const things = n => `${n} ${n === 1 ? 'thing' : 'things'}`
    the picker into the picks, and the wall below shows what carries them,
    newest first, 40 at a time. With nothing picked the wall is everything, a
    month at a time, by day, ending "that's all of {month}." Only theirs, and
-   finite. Tapping a tile opens it in place (KeptOpen: its words, lens, need,
+   finite. Tapping a tile opens it in place (KeptOpen: its words, need,
    today, edit, delete). */
 export default function Threads({ state, profileMenu, profileMenuRef }) {
   const isDesktop = useIsDesktop()

@@ -18,10 +18,9 @@ afterEach(() => { cleanup(); localStorage.clear(); addCapture.mockClear() })
 const mount = preset => render(<MemoryRouter><BloomWrite state={STATE} variant="sheet" preset={preset} onClose={() => {}} /></MemoryRouter>)
 
 describe('tags after the capture', () => {
-  it('from the add square: inspo (on today) on, + lens and + need, then "keep it"', async () => {
+  it('from the add square: inspo (on today) on and + need, then "keep it"', async () => {
     mount({ kind: 'link', onToday: true, needId: null })
     expect(screen.getByRole('button', { name: 'inspo' }).getAttribute('aria-pressed')).toBe('true')
-    expect(screen.getByRole('button', { name: 'add a lens' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'add a need' }))
     fireEvent.click(screen.getByRole('button', { name: 'rest' }))
     expect(screen.getByRole('button', { name: 'need: rest, change it' })).toBeTruthy()
@@ -29,13 +28,6 @@ describe('tags after the capture', () => {
     fireEvent.click(screen.getByRole('button', { name: 'keep it' }))
     await waitFor(() => expect(addCapture).toHaveBeenCalled())
     expect(addCapture.mock.calls[0][3]).toMatchObject({ kind: 'link', on_today: true, need_id: 'rest' })
-  })
-
-  it('a lens is optional and can be picked after', () => {
-    mount({ kind: 'link', onToday: true, needId: null })
-    fireEvent.click(screen.getByRole('button', { name: 'add a lens' }))
-    fireEvent.click(screen.getByRole('button', { name: /calm/ }))
-    expect(screen.getByRole('button', { name: 'lens: calm, change it' })).toBeTruthy()
   })
 
   it('offers no screenshot of its own: a photo is chosen from the photos', () => {
