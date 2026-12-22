@@ -30,6 +30,7 @@ import EntryText from '../components/EntryText'
 import shapeStyles from '../components/shapes/Shapes.module.css'
 import { BloomDesk, BloomMark, Headline, Label } from '../components/bloom/index.jsx'
 import Toast from '../components/bloom/Toast'
+import DayLines from './today/DayLines'
 import BloomNeeds from './today/BloomNeeds'
 import PracticeLayer from './today/PracticeLayer'
 import BloomMood from './today/BloomMood'
@@ -1123,6 +1124,7 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
               )}
             </div>
             <div className={bloomStyles.keptRow}>{kept}</div>
+            <DayLines userId={state.userId} dateKey={today} />
           </div>
         </BloomDesk>
       ) : (
@@ -1140,6 +1142,7 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
           {practiceArea}
           {needView}
           {kept}
+          <DayLines userId={state.userId} dateKey={today} />
         </div>
       )}
 
