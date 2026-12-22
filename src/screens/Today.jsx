@@ -36,7 +36,7 @@ import DayProgress from './today/DayProgress'
 import KeptForToday from './today/KeptForToday'
 import { needsWithPractices, practicePercent, needProgress } from '../lib/todayBloom'
 import { withInspo, inspoFields } from '../lib/threads'
-import { readMandala, ringAndBench } from '../lib/mandala'
+import { placeNeeds } from '../lib/mandala'
 import TodayMandala, { NeedView } from './today/TodayMandala'
 import AddSheet from './today/AddSheet'
 import bloomStyles from './today/TodayBloom.module.css'
@@ -686,18 +686,15 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
   // Phones: the one need whose practices are open (only one at a time)
   const [openNeedId, setOpenNeedId] = useState(null)
 
-  // Today's practice area is the person's mandala (users.mandala: the bench).
-  // null while loading; not ready = the column isn't there yet, and
-  // the practice list stays as it was.
-  const [mandala, setMandala] = useState(null)
+  // Today's practice area is the person's mandala: the nine places. Not
+  // ready = the users.mandala column isn't there yet, and the practice list
+  // stays as it was. Nothing stored there is read.
   const [mandalaReady, setMandalaReady] = useState(true)
   useEffect(() => {
     if (!state.userId) return undefined
     let live = true
-    loadMandala(state.userId).then(r => { if (live) { setMandala(readMandala(r.mandala)); setMandalaReady(r.ready) } })
-    const onChanged = e => { if (e.detail?.mandala) setMandala(readMandala(e.detail.mandala)) }
-    window.addEventListener('maslow:mandala-changed', onChanged)
-    return () => { live = false; window.removeEventListener('maslow:mandala-changed', onChanged) }
+    loadMandala(state.userId).then(r => { if (live) setMandalaReady(r.ready) })
+    return () => { live = false }
   }, [state.userId])
   // A need opened from the mandala lives in the URL (/today?need=movement), so
   // the back button closes it. Set each render; the reminder handler below uses it.
@@ -970,7 +967,7 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
   // ── Bloom Scroll layout (design/bloom-scroll, phase 1) ────────────────────
   const groups = needsWithPractices(state)
   // the nine places: the percent counts the placed needs, each up to its number
-  const { ring, bench } = ringAndBench(groups, mandala?.bench || [])
+  const ring = placeNeeds(groups)
   const percent = practicePercent(ring, (need, p) => practices.statusOf(need, p).done)
   const nowLabel = new Date().toLocaleDateString('en-US', isDesktop ? { weekday: 'long', month: 'short', day: 'numeric' } : { weekday: 'short', month: 'short', day: 'numeric' })
     .toLowerCase().replace(/,/g, ' ·').replace(/ (\d+)$/, ' $1')
@@ -1007,8 +1004,7 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
   const hasMandala = mandalaReady && ring.length > 0
   const progressOf = g => needProgress(g, (need, p) => practices.statusOf(need, p).done)
   const needParam = new URLSearchParams(location.search).get('need')
-  const order = [...ring, ...bench]
-  const openGroup = hasMandala && needParam ? order.find(g => g.need.id === needParam) || null : null
+  const openGroup = hasMandala && needParam ? ring.find(g => g.need.id === needParam) || null : null
   function openNeed(id) {
     if (!id) return
     const to = `/today?need=${encodeURIComponent(id)}`
@@ -1025,7 +1021,6 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
   const needView = openGroup && (
     <NeedView
       group={openGroup}
-      order={order}
       ring={ring}
       practices={practices}
       progressOf={progressOf}
@@ -1041,7 +1036,6 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
   const practiceArea = hasMandala ? (
     <TodayMandala
       ring={ring}
-      bench={bench}
       progressOf={progressOf}
       onOpenNeed={openNeed}
       desk={isDesktop}

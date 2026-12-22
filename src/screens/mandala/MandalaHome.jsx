@@ -1,8 +1,7 @@
-import { cloneElement, useEffect, useState } from 'react'
+import { cloneElement } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { loadMandala } from '../../lib/store'
 import { needsWithPractices, needTarget } from '../../lib/todayBloom'
-import { readMandala, ringAndBench, gridCells } from '../../lib/mandala'
+import { placeNeeds, gridCells } from '../../lib/mandala'
 import { MODE_ORDER } from '../../lib/constants'
 import { ZONE_SHORT } from '../Onboarding/flow/data'
 import { useIsDesktop } from '../../lib/useIsDesktop'
@@ -14,23 +13,13 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
 /* The mandala (Bloom Scroll; design board 45): the person's nine needs, each
    in a place kept for its mode, passion in the centre. A cell says what the
    need asks for (its number a day) and how many practices it has, not today's
-   progress; the rest wait on the bench below. A need opens its focus screen. */
+   progress. The nine places are the whole mandala; there is no bench. A need
+   opens its focus screen. */
 export default function MandalaHome({ state, profileMenu, profileMenuRef }) {
   const navigate = useNavigate()
   const isDesktop = useIsDesktop()
-  const [mandala, setMandala] = useState(() => readMandala(null))
 
-  useEffect(() => {
-    if (!state.userId) return
-    let live = true
-    loadMandala(state.userId).then(r => { if (live) setMandala(readMandala(r.mandala)) })
-    const onChanged = e => { if (e.detail?.mandala) setMandala(readMandala(e.detail.mandala)) }
-    window.addEventListener('maslow:mandala-changed', onChanged)
-    return () => { live = false; window.removeEventListener('maslow:mandala-changed', onChanged) }
-  }, [state.userId])
-
-  const groups = needsWithPractices(state)
-  const { ring, bench } = ringAndBench(groups, mandala.bench)
+  const ring = placeNeeds(needsWithPractices(state))
   const cells = gridCells(ring)
 
   const profileInitial = ((state.profile?.name || state.email || '?').trim()[0] || '?').toUpperCase()
@@ -67,15 +56,6 @@ export default function MandalaHome({ state, profileMenu, profileMenuRef }) {
     </div>
   )
 
-  const benchLine = bench.length > 0 && (
-    <div className={styles.bench}>
-      <Label faint as="div">on the bench · not right now</Label>
-      <div className={styles.benchNames}>
-        {bench.map(g => <button key={g.need.id} type="button" className={styles.benchNeed} onClick={() => navigate(`/mandala/${g.need.id}`)}>{g.need.name}</button>)}
-      </div>
-    </div>
-  )
-
   const changeNeeds = <Link to="/canvas" className={styles.small}>change your needs →</Link>
 
   return (
@@ -95,7 +75,6 @@ export default function MandalaHome({ state, profileMenu, profileMenuRef }) {
                   <div key={mode} className={styles.modeRow}><span>{ZONE_SHORT[mode]}</span><span className={styles.modeNames}>{names.join(', ')}</span></div>
                 ) : null
               })}
-              {benchLine}
               {changeNeeds}
             </>
           )}
@@ -117,7 +96,6 @@ export default function MandalaHome({ state, profileMenu, profileMenuRef }) {
           <Headline size={56} className={styles.phoneHeadline}>what i need</Headline>
           {grid}
           <Label faint as="p" className={styles.hint}>tap a need to step inside it.</Label>
-          {benchLine}
           {changeNeeds}
         </div>
       )}

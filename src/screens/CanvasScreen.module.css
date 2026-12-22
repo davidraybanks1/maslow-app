@@ -68,6 +68,8 @@
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--mc); flex-shrink: 0; }
 .modeName { font-family: var(--loam-font-display); font-size: 16px; color: var(--loam-ink); letter-spacing: -0.01em; }
 .count { font-family: var(--loam-font-mono); font-size: var(--loam-label); letter-spacing: 0.1em; color: var(--loam-muted); margin-left: auto; }
+/* a mode holding more needs than its places: the small label, under the header */
+.overCap { font-family: var(--loam-font-mono); font-size: var(--loam-label); letter-spacing: 0.1em; line-height: 1.4; color: var(--loam-muted); margin: 0 0 8px; }
 
 .rows { display: flex; flex-direction: column; }
 .row {

@@ -1227,7 +1227,7 @@ export async function loadMandala(userId) {
 }
 
 // Merges into what is stored: fields the app no longer reads (an older
-// account's middle, middle_at and history) are kept, never overwritten.
+// account's bench, middle, middle_at and history) are kept, never overwritten.
 export async function saveMandala(userId, patch) {
   const { data, error: readError } = await supabase.from('users').select('mandala').eq('id', userId).maybeSingle()
   if (readError) { logSupabaseError('saveMandala', readError); return { error: readError } }

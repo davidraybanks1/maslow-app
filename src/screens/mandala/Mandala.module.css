@@ -50,9 +50,6 @@
 .needName { font: 600 17px/1 var(--bloom-font); letter-spacing: -.04em; overflow-wrap: anywhere; }
 .empty { background: var(--bloom-wash); }
 
-.bench { margin-top: 18px; padding-top: 10px; border-top: var(--bloom-rule-row); }
-.benchNames { display: flex; flex-wrap: wrap; gap: 4px 14px; padding-top: 6px; }
-.benchNeed { padding: 4px 0; border: 0; background: none; font: 500 15px/1.2 var(--bloom-font); color: var(--bloom-ink); cursor: pointer; }
 .hint { margin: 10px 0 0; text-transform: none; }
 .red {
   display: block;
@@ -77,7 +74,7 @@
   opacity: .6;
   text-decoration: none;
 }
-.needCell:focus-visible, .benchNeed:focus-visible, .red:focus-visible, .small:focus-visible, .account:focus-visible {
+.needCell:focus-visible, .red:focus-visible, .small:focus-visible, .account:focus-visible {
   outline: 2px solid var(--bloom-ink);
   outline-offset: 2px;
 }

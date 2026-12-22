@@ -27,10 +27,10 @@ export function needTarget(group) {
   return MODE_MAX_BUBBLES[group?.mode] || 0
 }
 
-// Today's percent across the needs given (the nine placed needs; the bench is
-// not counted): each need counts up to its own number, so checks beyond it
-// never push past 100%.
-//   groups  the placed needs (ringAndBench(...).ring)
+// Today's percent across the needs given (the nine placed needs; a need with
+// no place is not counted): each need counts up to its own number, so checks
+// beyond it never push past 100%.
+//   groups  the placed needs (placeNeeds(...))
 //   isDone  (need, practice) => boolean
 // -> { done, total, pct }: done and total in required checks.
 export function practicePercent(groups, isDone) {
@@ -156,8 +156,8 @@ export function isNeedComplete({ done, total } = {}) {
   return total > 0 && done >= total
 }
 
-// The need before or after this one, in the order given (the ring, then the
-// bench), wrapping round at the ends. dir: 1 next, -1 previous.
+// The need before or after this one, in the order given (the placed needs),
+// wrapping round at the ends. dir: 1 next, -1 previous.
 export function stepNeed(ids = [], id, dir = 1) {
   if (!ids.length) return null
   const i = ids.indexOf(id)

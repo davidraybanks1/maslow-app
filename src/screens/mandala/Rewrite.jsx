@@ -1,9 +1,9 @@
 import { cloneElement, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { needName } from '../../lib/constants'
-import { loadScroll, loadMandala, saveRewrite } from '../../lib/store'
+import { loadScroll, saveRewrite } from '../../lib/store'
 import { needsWithPractices, tileKind, tileText } from '../../lib/todayBloom'
-import { readMandala, ringAndBench, togglePin, rewritePayload, rewriteTopic, MAX_PINS } from '../../lib/mandala'
+import { placeNeeds, togglePin, rewritePayload, rewriteTopic, MAX_PINS } from '../../lib/mandala'
 import { lensGlyph, shortDate } from '../../lib/bloom'
 import { useIsDesktop } from '../../lib/useIsDesktop'
 import SignedImg from '../../components/SignedImg'
@@ -43,7 +43,6 @@ export default function Rewrite({ state, profileMenu, profileMenuRef }) {
   const [oneLine, setOneLine] = useState(fresh ? '' : saved?.oneLine || '')
   const [step, setStep] = useState(fresh ? 1 : saved?.step || 1)
   const [rows, setRows] = useState([])
-  const [mandala, setMandala] = useState(() => readMandala(null))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [full, setFull] = useState(false)
@@ -53,7 +52,6 @@ export default function Rewrite({ state, profileMenu, profileMenuRef }) {
     if (!state.userId) return
     let live = true
     loadScroll(state.userId).then(r => { if (live) setRows(r.rows) })
-    loadMandala(state.userId).then(r => { if (live) setMandala(readMandala(r.mandala)) })
     return () => { live = false }
   }, [state.userId])
 
@@ -64,8 +62,8 @@ export default function Rewrite({ state, profileMenu, profileMenuRef }) {
     } catch { /* storage unavailable */ }
   }, [topic, pins, body, oneLine, step, done])
 
-  const groups = needsWithPractices(state)
-  const { ring, bench } = ringAndBench(groups, mandala.bench)
+  // the topics: the placed needs only
+  const ring = placeNeeds(needsWithPractices(state))
   const topicName = topic ? needName(topic) : ''
   const items = useMemo(() => rows.filter(r => r.need_id === topic), [rows, topic])
   const pinned = pins.map(id => rows.find(r => r.id === id)).filter(Boolean)
@@ -101,7 +99,7 @@ export default function Rewrite({ state, profileMenu, profileMenuRef }) {
     <section className={styles.block} aria-labelledby="rw-what">
       <Label faint as="h2" id="rw-what" className={styles.blockHead}>1 · what to rewrite</Label>
       <div className={styles.topics} role="group" aria-labelledby="rw-what">
-        {[...ring, ...bench].map(g => (
+        {ring.map(g => (
           <button key={g.need.id} type="button" className={`${styles.topic} ${topic === g.need.id ? styles.topicOn : ''}`} aria-pressed={topic === g.need.id} onClick={() => pick(g.need.id)}>{g.need.name}</button>
         ))}
       </div>

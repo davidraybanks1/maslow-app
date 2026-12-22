@@ -3,7 +3,7 @@ import { render, screen, cleanup, within, fireEvent } from '@testing-library/rea
 import TodayMandala, { NeedCell, NeedView, countText } from '../../src/screens/today/TodayMandala'
 import DayProgress from '../../src/screens/today/DayProgress'
 import { needProgress, practicePercent, extraPractices } from '../../src/lib/todayBloom'
-import { ringAndBench } from '../../src/lib/mandala'
+import { placeNeeds } from '../../src/lib/mandala'
 
 afterEach(cleanup)
 
@@ -50,8 +50,7 @@ describe('a need cell', () => {
 
 describe('the mandala on Today', () => {
   it('nine cells by mode, no "me" cell, no middle', () => {
-    const { ring, bench } = ringAndBench(nine)
-    render(<TodayMandala ring={ring} bench={bench} progressOf={progressFrom({})} onOpenNeed={() => {}} />)
+    render(<TodayMandala ring={placeNeeds(nine)} progressOf={progressFrom({})} onOpenNeed={() => {}} />)
     const items = within(screen.getByRole('list', { name: 'your mandala' })).getAllByRole('listitem')
     expect(items.map(li => li.querySelector('button').getAttribute('aria-label').split(',')[0])).toEqual([
       'play', 'community', 'money', 'dwelling', 'beauty', 'reflection', 'nutrition', 'rest', 'movement',
@@ -61,23 +60,26 @@ describe('the mandala on Today', () => {
     expect(screen.queryByText(/middle/)).toBeNull()
   })
   it('the passion cell, not yet met, is drawn like every other cell', () => {
-    const { ring, bench } = ringAndBench(nine)
-    render(<TodayMandala ring={ring} bench={bench} progressOf={progressFrom({})} onOpenNeed={() => {}} />)
+    render(<TodayMandala ring={placeNeeds(nine)} progressOf={progressFrom({})} onOpenNeed={() => {}} />)
     const items = within(screen.getByRole('list', { name: 'your mandala' })).getAllByRole('listitem')
     const classes = items.map(li => li.querySelector('button').className)
     expect(classes[4]).toBe(classes[0])
     expect(classes[4]).not.toMatch(/centre/)
   })
-  it('a fourth survive need is on the bench, not in the grid', () => {
-    const { ring, bench } = ringAndBench([...nine, G('money2', 'survival', ['x'])])
-    render(<TodayMandala ring={ring} bench={bench} progressOf={progressFrom({})} onOpenNeed={() => {}} />)
+  it('a fourth survive need is not on Today at all: no cell, no bench, no "show"', () => {
+    const ring = placeNeeds([...nine, G('money2', 'survival', ['x'])])
+    render(<TodayMandala ring={ring} progressOf={progressFrom({})} onOpenNeed={() => {}} />)
     expect(within(screen.getByRole('list', { name: 'your mandala' })).getAllByRole('listitem')).toHaveLength(9)
-    expect(screen.getByText('money2')).toBeTruthy()
+    expect(screen.queryByText('money2')).toBeNull()
+    expect(screen.queryByText(/bench/)).toBeNull()
+    expect(screen.queryByRole('button', { name: /show/ })).toBeNull()
+    // and not in the percent: still 13 checks
+    expect(practicePercent(ring, () => false).total).toBe(13)
   })
 })
 
 describe('the percent', () => {
-  const ring = ringAndBench(nine).ring
+  const ring = placeNeeds(nine)
   it('a fresh day: 0% and 13 segments', () => {
     render(<DayProgress percent={practicePercent(ring, doneFrom({}))} />)
     expect(screen.getByText('0%')).toBeTruthy()
@@ -125,7 +127,7 @@ describe('a need opened from its cell', () => {
     tap: vi.fn(),
   })
   const view = (group, done) => render(
-    <NeedView group={group} order={nine} ring={nine} practices={fakePractices(done)} progressOf={progressFrom(done)} lastDoneMap={new Map()} onStep={() => {}} onBack={() => {}} onEditPractice={() => {}} onOpenFocus={() => {}} />,
+    <NeedView group={group} ring={nine} practices={fakePractices(done)} progressOf={progressFrom(done)} lastDoneMap={new Map()} onStep={() => {}} onBack={() => {}} onEditPractice={() => {}} onOpenFocus={() => {}} />,
   )
   it('beauty, 2 of 3: three segments, every practice still there', () => {
     view(nine[0], { 'beauty-look': 'a', 'beauty-jacket': 'b' })

@@ -154,6 +154,11 @@ export default function CanvasScreen({ state, updateCanvas, addCustomNeed, renam
                   <span className={styles.modeName}>{mode}</span>
                   <span className={styles.count}>{placed.length}/{cap}</span>
                 </div>
+                {/* more than the mode's places (from before the cap changed):
+                    Today shows the first ones, in this list's order */}
+                {placed.length > cap && (
+                  <p className={styles.overCap}>only the first {cap} show on today. move one out to choose which.</p>
+                )}
                 <div className={styles.rows}>
                   {placed.map(n => chip(n, 'row'))}
                   {placed.length < cap && (

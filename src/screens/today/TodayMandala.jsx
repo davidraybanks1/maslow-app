@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { gridCells } from '../../lib/mandala'
 import { extraPractices, countWord } from '../../lib/todayBloom'
 import { ZONE_SHORT } from '../Onboarding/flow/data'
@@ -8,7 +8,7 @@ import styles from './TodayMandala.module.css'
 
 /* Today's practice area as the person's mandala (design boards 19, 20, 45):
    nine places by mode, passion in the centre, a cell per need counting to its
-   mode's number, and the bench below. Tapping a need opens its check-off view
+   mode's number. The nine places are the whole mandala. Tapping a need opens its check-off view
    (NeedView): the same practice rows, panels and undo line as everywhere else
    (PracticeList and usePracticeActions). */
 
@@ -51,10 +51,9 @@ export function NeedCell({ group, progress, onOpen, size = 'm', current = false 
   )
 }
 
-//   ring, bench   ringAndBench(...) groups
+//   ring          placeNeeds(...): the placed needs, at most nine
 //   progressOf    group => needProgress(...)
-export default function TodayMandala({ ring, bench, progressOf, onOpenNeed, desk = false }) {
-  const [benchOpen, setBenchOpen] = useState(false)
+export default function TodayMandala({ ring, progressOf, onOpenNeed, desk = false }) {
   const cells = gridCells(ring)
   return (
     <div className={`${styles.wrap} ${desk ? styles.desk : ''}`} data-tour="modes">
@@ -68,28 +67,6 @@ export default function TodayMandala({ ring, bench, progressOf, onOpenNeed, desk
           )
         })}
       </div>
-      {bench.length > 0 && (
-        <div className={styles.bench}>
-          <div className={styles.benchRow}>
-            <span className={styles.benchText}>
-              <Label faint>on the bench</Label>
-              {!benchOpen && <span className={styles.benchNames}>{bench.map(g => g.need.name).join(', ')}</span>}
-            </span>
-            <button type="button" className={styles.textBtn} aria-expanded={benchOpen} onClick={() => setBenchOpen(o => !o)}>
-              {benchOpen ? 'hide ↑' : 'show →'}
-            </button>
-          </div>
-          {benchOpen && (
-            <div className={styles.benchGrid} role="list" aria-label="on the bench">
-              {bench.map(g => (
-                <div key={g.need.id} role="listitem" className={styles.item}>
-                  <NeedCell group={g} progress={progressOf(g)} onOpen={onOpenNeed} />
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
     </div>
   )
 }
@@ -122,13 +99,13 @@ function MiniMap({ ring, currentId, progressOf, onPick }) {
 
 /* One need's check-off, in place: the desktop column, or the phone's sheet.
      group         the need ({ need, mode, practices })
-     order         every need in order (ring, then bench), for ‹ and ›
-     ring          the ring, for the small map
+     ring          the placed needs, in order: for ‹ and ›, and the small map
      practices     usePracticeActions(...)
      onStep(id)    show another need
      onBack        back to the whole mandala (desktop) / close (phone)
      onAddIdea     open the add-practice sheet for this need (absent when full) */
-export function NeedView({ group, order, ring, practices, progressOf, lastDoneMap, onStep, onBack, onEditPractice, onAddIdea, onOpenFocus, sheet = false }) {
+export function NeedView({ group, ring, practices, progressOf, lastDoneMap, onStep, onBack, onEditPractice, onAddIdea, onOpenFocus, sheet = false }) {
+  const order = ring
   const ids = order.map(g => g.need.id)
   const at = ids.indexOf(group.need.id)
   const next = order[(at + 1) % order.length]

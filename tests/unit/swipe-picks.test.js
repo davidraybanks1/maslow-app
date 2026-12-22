@@ -44,7 +44,7 @@ describe('yes-swipes to needs', () => {
   })
 })
 
-describe('the cap at nine and the bench', () => {
+describe('the cap at nine', () => {
   it('always seats the four always-kept needs, then the most-picked of the rest, nine in all (the mandala\'s places)', () => {
     const cards = ['community', 'beauty', 'intimacy', 'play', 'money', 'dwelling', 'thrill'].map(n => yes(n))
     cards.push(yes('thrill'), yes('dwelling'))
@@ -62,10 +62,10 @@ describe('the cap at nine and the bench', () => {
     expect(placed.unassigned).toHaveLength(FLOW_NEEDS.length - 9)
   })
 
-  it('sends needs with no yes, and picks past the ninth, to the bench', () => {
+  it('seats only the nine; needs with no yes get no place, and there is no bench', () => {
     const g = groupPicks([yes('play', 'exploration'), no('money'), no('thrill')])
     expect(g.ring.map(r => r.id).sort()).toEqual(['movement', 'nutrition', 'play', 'reflection', 'rest'])
-    expect(g.bench).toEqual(['community', 'beauty', 'intimacy', 'money', 'dwelling', 'thrill'])
+    expect(g).not.toHaveProperty('bench')
   })
 
   it('places every one of the eleven needs exactly once', () => {
@@ -102,17 +102,17 @@ describe('mode defaults and the sorter rules', () => {
     expect(where(placedFromPicks([yes('play')]), 'play')).toBe('nourishment')
   })
 
-  it('an always-kept need nobody said yes to sits in survive, never on the bench', () => {
+  it('an always-kept need nobody said yes to sits in survive, and is always seated', () => {
     expect(UNPICKED_MANDATORY_MODE).toBe('survival')
     expect(ZONES.find(z => z.key === 'survival').cap).toBe(3)
     const p = placedFromPicks([])
     // survive has three places, like the mandala: the fourth spills to the
-    // nearest mode with room (function), and none is left on the bench
+    // nearest mode with room (function), and all four are on the mandala
     expect(p.survival).toHaveLength(3)
     expect(MANDATORY.filter(id => where(p, id) === 'survival')).toHaveLength(3)
     expect(MANDATORY.filter(id => where(p, id) === 'nourishment')).toEqual(['reflection'])
     expect(p.unassigned).toHaveLength(FLOW_NEEDS.length - 4)
-    expect(groupPicks([]).bench.filter(id => MANDATORY.includes(id))).toEqual([])
+    expect(groupPicks([]).ring.map(r => r.id).sort()).toEqual([...MANDATORY].sort())
   })
 
   it('the sorter\'s places match the mandala\'s: 1, 2, 3, 3', () => {
@@ -130,7 +130,7 @@ describe('mode defaults and the sorter rules', () => {
       const g = groupPicks(cards)
       expect(g.ring).toHaveLength(9)
       expect(gridCells(g.ring).filter(c => c.kind === 'empty')).toEqual([])
-      expect(g.bench.filter(id => MANDATORY.includes(id))).toEqual([])
+      for (const id of MANDATORY) expect(g.ring.map(r => r.id)).toContain(id)
     }
   })
 
@@ -357,5 +357,17 @@ describe('your first mandala (the result screen)', () => {
     expect(html).not.toMatch(/to be written|>me</)
     expect((html.match(/role="listitem"/g) || []).length).toBe(4)
     expect(html).toContain('reflection, movement, nutrition and rest are always on the mandala: reflection in “function”; movement, nutrition and rest in “survive”.')
+  })
+  it('has no bench line, and promises nothing about the needs with no place', async () => {
+    const { SwipeResult } = await import('../../src/screens/Onboarding/flow/screens/SwipeScreens')
+    const cards = ['community', 'beauty', 'intimacy', 'play', 'money', 'dwelling', 'thrill'].map(n => yes(n))
+    const html = renderToStaticMarkup(createElement(SwipeResult, { group: groupPicks(cards), total: 36, onLooksRight: () => {}, onChange: () => {} }))
+    expect(html).not.toMatch(/bench|not right now|later/)
+    const summary = html.match(/<p[^>]*>(.*?)<\/p>/)[1]
+    expect(summary.startsWith('from 7 of 36 cards, you said yes to 7, across 7 needs. ')).toBe(true)
+    expect(summary.endsWith(' you can move anything, any time.')).toBe(true)
+    // two of the seven picks got no place; the screen does not name them
+    const seated = groupPicks(cards).ring.map(r => r.id)
+    for (const id of cards.map(c => c.need).filter(id => !seated.includes(id))) expect(html).not.toContain(`>${id}<`)
   })
 })

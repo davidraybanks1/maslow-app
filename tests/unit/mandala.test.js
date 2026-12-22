@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { readMandala, ringAndBench, gridCells, GRID_MODES, needWeek, togglePin, rewritePayload, rewriteTopic, withBench, MAX_PINS } from '../../src/lib/mandala'
+import { readMandala, placeNeeds, gridCells, GRID_MODES, needWeek, togglePin, rewritePayload, rewriteTopic, MAX_PINS } from '../../src/lib/mandala'
 
 const g = (id, mode = 'nourishment') => ({ need: { id, name: id }, mode, practices: [] })
 // a full canvas, in canvas order (mode by mode)
@@ -12,10 +12,10 @@ const nine = [
 const ids = list => list.map(x => x.need.id)
 const layout = cells => cells.map(c => (c.kind === 'need' ? c.group.need.id : `(${c.mode})`))
 
-describe('ring and bench: nine places by mode', () => {
+describe('the nine places by mode, and no bench', () => {
   it('places all nine: joy, joy, function / function, passion, function / survive x3', () => {
-    const { ring, bench } = ringAndBench(nine)
-    expect(bench).toEqual([])
+    const ring = placeNeeds(nine)
+    expect(ring).toHaveLength(9)
     expect(layout(gridCells(ring))).toEqual([
       'play', 'community', 'money',
       'dwelling', 'beauty', 'reflection',
@@ -24,33 +24,31 @@ describe('ring and bench: nine places by mode', () => {
   })
   it('passion is the centre cell', () => {
     expect(GRID_MODES[4]).toBe('exploration')
-    expect(gridCells(ringAndBench(nine).ring)[4].group.need.id).toBe('beauty')
+    expect(gridCells(placeNeeds(nine))[4].group.need.id).toBe('beauty')
   })
   it('there is no middle cell', () => {
-    expect(gridCells(ringAndBench(nine).ring).some(c => c.kind === 'middle')).toBe(false)
+    expect(gridCells(placeNeeds(nine)).some(c => c.kind === 'middle')).toBe(false)
   })
 
   const survive = n => ['nutrition', 'rest', 'movement', 'money'].slice(0, n).map(id => g(id, 'survival'))
   it('one survive need takes the first survive place; two empty survive cells', () => {
-    const cells = gridCells(ringAndBench(survive(1)).ring)
+    const cells = gridCells(placeNeeds(survive(1)))
     expect(layout(cells).slice(6)).toEqual(['nutrition', '(survival)', '(survival)'])
   })
   it('two survive needs: one empty survive cell', () => {
-    expect(layout(gridCells(ringAndBench(survive(2)).ring)).slice(6)).toEqual(['nutrition', 'rest', '(survival)'])
+    expect(layout(gridCells(placeNeeds(survive(2)))).slice(6)).toEqual(['nutrition', 'rest', '(survival)'])
   })
   it('three survive needs fill the bottom row', () => {
-    const { ring, bench } = ringAndBench(survive(3))
-    expect(layout(gridCells(ring)).slice(6)).toEqual(['nutrition', 'rest', 'movement'])
-    expect(bench).toEqual([])
+    expect(layout(gridCells(placeNeeds(survive(3)))).slice(6)).toEqual(['nutrition', 'rest', 'movement'])
   })
-  it('a fourth survive need goes to the bench, not the grid', () => {
-    const { ring, bench } = ringAndBench(survive(4))
+  it('a fourth survive need is not placed anywhere', () => {
+    const ring = placeNeeds(survive(4))
     expect(ids(ring)).toEqual(['nutrition', 'rest', 'movement'])
-    expect(ids(bench)).toEqual(['money'])
     expect(gridCells(ring).filter(c => c.kind === 'need')).toHaveLength(3)
+    expect(gridCells(ring).some(c => c.kind === 'need' && c.group.need.id === 'money')).toBe(false)
   })
   it('a mode with fewer needs than places leaves those cells empty, kept for that mode', () => {
-    const cells = gridCells(ringAndBench([g('beauty', 'exploration'), g('play', 'appreciation')]).ring)
+    const cells = gridCells(placeNeeds([g('beauty', 'exploration'), g('play', 'appreciation')]))
     expect(layout(cells)).toEqual([
       'play', '(appreciation)', '(nourishment)',
       '(nourishment)', 'beauty', '(nourishment)',
@@ -58,21 +56,19 @@ describe('ring and bench: nine places by mode', () => {
     ])
     expect(cells.filter(c => c.kind === 'empty')).toHaveLength(7)
   })
-  it('a need the person set on the bench stays there, and the next of its mode takes the place', () => {
-    const withSpare = [...nine.slice(0, 6), g('information', 'nourishment'), ...nine.slice(6)]
-    const { ring, bench } = ringAndBench(withSpare, ['dwelling'])
-    expect(ids(bench)).toEqual(['dwelling'])
-    expect(layout(gridCells(ring)).slice(0, 6)).toEqual(['play', 'community', 'money', 'reflection', 'beauty', 'information'])
+  it('a second passion need is not placed', () => {
+    expect(ids(placeNeeds([g('beauty', 'exploration'), g('thrill', 'exploration')]))).toEqual(['beauty'])
   })
-  it('a benched need stays on the bench even when its mode has room', () => {
-    const { ring, bench } = ringAndBench(nine, ['beauty'])
-    expect(ids(bench)).toEqual(['beauty'])
-    expect(gridCells(ring)[4]).toEqual({ kind: 'empty', mode: 'exploration' })
+  it('returns only the placed needs: no bench', () => {
+    const ring = placeNeeds([...nine, g('information', 'survival')])
+    expect(Array.isArray(ring)).toBe(true)
+    expect(ring).toHaveLength(9)
+    expect(ids(ring)).not.toContain('information')
   })
-  it('a second passion need waits on the bench', () => {
-    const { ring, bench } = ringAndBench([g('beauty', 'exploration'), g('thrill', 'exploration')])
-    expect(ids(ring)).toEqual(['beauty'])
-    expect(ids(bench)).toEqual(['thrill'])
+  it('an old stored bench is ignored: a need once set there takes its place', () => {
+    // placeNeeds takes no bench; a second argument changes nothing
+    expect(ids(placeNeeds(nine, ['beauty', 'dwelling']))).toEqual(ids(nine))
+    expect(gridCells(placeNeeds(nine))[4].group.need.id).toBe('beauty')
   })
 })
 
@@ -119,14 +115,10 @@ describe('saving a rewrite', () => {
 
 describe('users.mandala: the old fields are kept, never read', () => {
   const stored = { middle: 'steady, and still me.', middle_at: '2026-10-02T09:00:00Z', history: [{ text: 'a', at: 'b' }], bench: ['rest', 2] }
-  it('reads the bench, cleaned, and keeps every other field as stored', () => {
-    expect(readMandala(null)).toEqual({ bench: [] })
-    expect(readMandala(stored)).toEqual({ ...stored, bench: ['rest'] })
-  })
-  it('a bench change merges into the stored object', () => {
-    expect(withBench(stored, ['play', 'play', 'touch'])).toEqual({
-      middle: 'steady, and still me.', middle_at: '2026-10-02T09:00:00Z', history: [{ text: 'a', at: 'b' }], bench: ['play', 'touch'],
-    })
-    expect(withBench(null, ['play'])).toEqual({ bench: ['play'] })
+  it('keeps every field exactly as stored, the bench included', () => {
+    expect(readMandala(null)).toEqual({})
+    expect(readMandala([])).toEqual({})
+    expect(readMandala(stored)).toEqual(stored)
+    expect(readMandala(stored)).not.toBe(stored)
   })
 })

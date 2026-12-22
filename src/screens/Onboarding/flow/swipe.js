@@ -7,7 +7,7 @@
 // "change something" opens the sorter already filled in.
 
 import { FLOW_NEEDS, NEED_BY_ID, ZONE_BY_KEY, MODE_KEYS, emptyPlaced, isZoneDisabled, recommendationFrom } from './data'
-import { GRID_SIZE, ringAndBench } from '../../../lib/mandala'
+import { GRID_SIZE, placeNeeds } from '../../../lib/mandala'
 import { needsWithPractices } from '../../../lib/todayBloom'
 
 // A yes with no mode answered ("not sure? tap next") lands in "function"; a
@@ -48,7 +48,8 @@ export function rankedNeeds(cards = []) {
 
 // Which needs take a mode (the ring): the always-kept needs (the sorter never
 // lets them sit in "doesn't matter"), then the most-picked of the rest until
-// there are nine, the mandala's places. Everything else goes on the bench.
+// there are nine, the mandala's places. The rest get no place; they stay in
+// the need library.
 export function ringNeeds(cards = []) {
   const room = Math.max(GRID_SIZE - MANDATORY.length, 0)
   const optional = rankedNeeds(cards).filter(id => !NEED_BY_ID[id].mandatory).slice(0, room)
@@ -103,19 +104,16 @@ export function placedFromPicks(cards = []) {
 // itself will draw it (the canvas order), so what they see is what they get.
 //   placed  the sorter's shape, for "looks right" / "change something"
 //   ring    [{ id, mode }] up to nine, in canvas order (gridCells lays them out)
-//   bench   need ids not in the ring
 //   picked  need ids with at least one yes, most picked first
 //   seen, yes, needs  counts for the summary line
 export function groupPicks(cards = []) {
   const placed = placedFromPicks(cards)
   const rec = recommendationFrom(placed)
   const canvas = { ...rec.universal, ...rec.personal }
-  const { ring } = ringAndBench(needsWithPractices({ canvas }))
-  const ringIds = ring.map(g => g.need.id)
+  const ring = placeNeeds(needsWithPractices({ canvas }))
   return {
     placed,
     ring: ring.map(g => ({ id: g.need.id, mode: g.mode })),
-    bench: FLOW_NEEDS.map(n => n.id).filter(id => !ringIds.includes(id)),
     seen: cards.length,
     yes: cards.filter(c => c && c.said === 'yes').length,
     picked: rankedNeeds(cards),

@@ -344,10 +344,6 @@ export function SwipeResult({ group, total, onLooksRight, onChange }) {
         })}
       </div>
       <p className={styles.summary}>{said}{always} you can move anything, any time.</p>
-      <div className={styles.benchRow}>
-        <span className={styles.benchHead}>on the bench · not right now</span>
-        <span className={styles.benchNames}>{group.bench.length ? group.bench.map(id => NEED_BY_ID[id].name).join(', ') : 'nothing'}</span>
-      </div>
       <div className={styles.foot}>
         <button type="button" className={styles.primary} onClick={onLooksRight}>looks right →</button>
         <button type="button" className={styles.quiet} onClick={onChange}>change something</button>

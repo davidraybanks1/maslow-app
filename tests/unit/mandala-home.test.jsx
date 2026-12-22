@@ -35,10 +35,17 @@ describe('the mandala tab', () => {
     expect(screen.getByRole('listitem', { name: /^play, joy, 2 a day, 6 practices$/ })).toBeTruthy()
     expect(screen.getByRole('listitem', { name: /^movement, survive, 1 a day, 1 practice$/ })).toBeTruthy()
   })
-  it('a fourth survive need is on the bench', () => {
+  it('a fourth survive need is not placed anywhere, and there is no bench', () => {
     show()
-    expect(screen.getByText('on the bench · not right now')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'information' })).toBeTruthy()
+    expect(screen.queryByText(/bench/)).toBeNull()
+    expect(screen.queryByText('information')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'information' })).toBeNull()
+    expect(screen.queryByRole('listitem', { name: /^information,/ })).toBeNull()
+  })
+  it('an old stored bench is ignored: the need set there still has its place', () => {
+    loadMandala.mockImplementation(() => Promise.resolve({ mandala: { bench: ['beauty'] }, ready: true }))
+    show()
+    expect(screen.getByRole('listitem', { name: /^beauty, passion,/ })).toBeTruthy()
   })
   it('no "me" cell, no middle, no history, even when the old fields are stored', async () => {
     show()

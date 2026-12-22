@@ -1,10 +1,12 @@
 // The mandala: the person's nine needs, each in a place kept for its mode.
 // Pure, so it can be tested; the screens and the store call it.
 //
-// users.mandala = { bench: [need ids], ... } (older accounts also hold
-// middle, middle_at and history there; see readMandala).
-// The order within a mode is the canvas order (needsWithPractices). Needs
-// that don't have a place sit on the bench.
+// The nine places are the whole mandala; there is no bench. The order within
+// a mode is the canvas order (needsWithPractices). A need past its mode's
+// places is simply not placed (it stays on the canvas, untouched).
+//
+// users.mandala: older accounts hold bench, middle, middle_at and history
+// there. Nothing reads them for display; see readMandala.
 
 export const MAX_PINS = 5
 
@@ -23,38 +25,27 @@ export const GRID_MODES = [
 export const GRID_SIZE = GRID_MODES.length
 const placesFor = mode => GRID_MODES.filter(m => m === mode).length
 
-// users.mandala as the app reads it: the bench, cleaned. Every other field is
-// kept as stored and never read (older accounts hold middle, middle_at and
-// history there), so whatever is saved back from this leaves them intact.
+// users.mandala as stored: an object, every field kept exactly as it is
+// (bench, middle, middle_at, history). None is read for display; store.js
+// saveMandala merges into this, so a save never overwrites them.
 export function readMandala(raw) {
-  const m = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}
-  return { ...m, bench: Array.isArray(m.bench) ? m.bench.filter(x => typeof x === 'string') : [] }
+  return raw && typeof raw === 'object' && !Array.isArray(raw) ? { ...raw } : {}
 }
 
-// What to save after a bench change: merged into the stored object, so the
-// fields the app no longer reads are preserved, never overwritten.
-export function withBench(raw, bench = []) {
-  return { ...readMandala(raw), bench: [...new Set(bench.filter(x => typeof x === 'string'))] }
-}
-
-// groups: needsWithPractices(state), in canvas order.
-// { ring: [group x<=9], bench: [group] }
-// A need takes the next free place of its own mode. One past its mode's places
-// (a fourth survive need from before there were three) waits on the bench, as
-// do the needs the person set there themselves.
-export function ringAndBench(groups = [], bench = []) {
-  const benched = new Set(bench)
+// groups: needsWithPractices(state), in canvas order -> the placed needs
+// (at most nine). A need takes the next free place of its own mode; one past
+// its mode's places (a fourth survive need from before there were three) is
+// not placed. A bench stored on users.mandala is not looked at.
+export function placeNeeds(groups = []) {
   const used = {}
   const ring = []
-  const rest = []
   for (const g of groups) {
-    const room = placesFor(g.mode) - (used[g.mode] || 0)
-    if (!benched.has(g.need.id) && room > 0) {
+    if ((used[g.mode] || 0) < placesFor(g.mode)) {
       used[g.mode] = (used[g.mode] || 0) + 1
       ring.push(g)
-    } else rest.push(g)
+    }
   }
-  return { ring, bench: rest }
+  return ring
 }
 
 // The nine cells of the 3x3: { kind: 'need', group, position, mode } | { kind: 'empty', mode }
