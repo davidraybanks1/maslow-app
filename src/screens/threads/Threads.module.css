@@ -118,26 +118,6 @@ button.tile:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset:
 
 .end { margin: 26px 0 0; }
 
-/* ── inspo: where should it show? ── */
-.where { margin-top: 8px; padding: 12px 12px 8px; background: #FFFFFF; border: 1.5px solid var(--bloom-ink); }
-.whereTwo { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 10px 0; }
-.whereTile {
-  height: 50px;
-  padding: 0 11px;
-  border: 2px solid var(--bloom-ink);
-  border-radius: 0;
-  background: #FFFFFF;
-  color: var(--bloom-ink);
-  font: 800 16px/1 var(--bloom-font);
-  letter-spacing: -.05em;
-  text-align: left;
-  cursor: pointer;
-}
-.whereOn { background: var(--bloom-ink); color: #FFFFFF; }
-.whereTile:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset: 2px; }
-.whereNeeds { display: flex; flex-wrap: wrap; gap: 7px 5px; margin-bottom: 4px; }
-.whereHint { margin: 6px 0 2px; }
-
 /* ── read it back ── */
 .read { padding-top: 14px; }
 .readTop { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
@@ -175,7 +155,7 @@ button.tile:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset:
 .solid:disabled, .link:disabled { opacity: .35; cursor: default; }
 .solid:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset: 2px; }
 
-/* ── retag and inspo sheets ── */
+/* ── the retag sheet ── */
 .sheetTitle { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
 .sheetWord { margin: 0; font: 800 34px/.95 var(--bloom-font); letter-spacing: -.06em; }
 .retagGroup { padding: 10px 0; border-top: var(--bloom-rule-row); }

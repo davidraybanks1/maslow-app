@@ -2,7 +2,7 @@ import { useState, useEffect, useLayoutEffect, useRef, cloneElement } from 'reac
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { allNeeds, needName, MODES, MODE_ORDER, MODE_MAX_BUBBLES, MODE_WEIGHTS, JOURNAL_TRUNCATE } from '../lib/constants'
 import { currentSlot, precedingSlots, slotAt, SLOTS, SLOT_NOUN, SLOT_GREETING } from '../lib/slots'
-import { todayKey, loadJournalEntries, deleteJournalEntry, loadNoteDeck, loadCustomTags, addJournalEntry, uploadNoteImage, loadRevisitQueue, loadKeptForToday, setJournalInspo, loadMandala } from '../lib/store'
+import { todayKey, loadJournalEntries, deleteJournalEntry, loadNoteDeck, loadCustomTags, addJournalEntry, uploadNoteImage, loadRevisitQueue, loadKeptForToday, setJournalOnToday, loadMandala } from '../lib/store'
 import { createDataStats } from '../lib/dataStats'
 import { formatClock as formatEntryTime } from '../lib/formatTime'
 import { hapticTick, isNative, pendingNotifSlot, pendingNotifPractice } from '../lib/native'
@@ -35,8 +35,7 @@ import BloomMood from './today/BloomMood'
 import DayProgress from './today/DayProgress'
 import KeptForToday from './today/KeptForToday'
 import { useWallSeed } from '../lib/wallSeed'
-import { needsWithPractices, practicePercent, needProgress } from '../lib/todayBloom'
-import { withInspo, inspoFields } from '../lib/threads'
+import { needsWithPractices, practicePercent, needProgress, withOnToday } from '../lib/todayBloom'
 import { placeNeeds } from '../lib/mandala'
 import TodayMandala, { NeedView } from './today/TodayMandala'
 import AddSheet from './today/AddSheet'
@@ -321,19 +320,19 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
       window.removeEventListener('maslow:entry-deleted', onDeleted)
     }
   }, [])
-  // the "on today" chip: take it off inspo (or put it back on today, which
-  // clears any need it was inspo for) at once; undo if the save fails
+  // the "on today" chip: take it off today (or put it back) at once; only
+  // on_today changes, never its need; undo if the save fails
   async function toggleKept(row) {
     const next = !row.on_today
     setKeptError(null)
-    setKeptRows(prev => withInspo(prev, row.id, { where: next ? 'today' : null }))
-    const { error } = await setJournalInspo(row.id, { where: next ? 'today' : null })
+    setKeptRows(prev => withOnToday(prev, row.id, next))
+    const { error } = await setJournalOnToday(row.id, next)
     if (error) {
       setKeptRows(prev => prev.map(x => (x.id === row.id ? row : x)))
-      setKeptError(next ? 'couldn’t put that back on today. try again.' : 'couldn’t take that off inspo. try again.')
+      setKeptError(next ? 'couldn’t put that back on today. try again.' : 'couldn’t take that off today. try again.')
       return
     }
-    window.dispatchEvent(new CustomEvent('maslow:entry-updated', { detail: { entry: { ...row, ...inspoFields({ where: next ? 'today' : null }) } } }))
+    window.dispatchEvent(new CustomEvent('maslow:entry-updated', { detail: { entry: { ...row, on_today: next } } }))
   }
   // which part of the day the check-in chips answer (null: now)
   const [moodPick, setMoodPick] = useState(null)
@@ -686,10 +685,10 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
 
   // Phones: the one need whose practices are open (only one at a time)
   const [openNeedId, setOpenNeedId] = useState(null)
-  // the inspo wall's edit mode: per visit, off each time Today mounts (an app
+  // the wall's edit mode: per visit, off each time Today mounts (an app
   // open, a tab change, a reload); never stored
   const [wallEdit, setWallEdit] = useState(false)
-  // the inspo wall's fresh order: a seed held in memory (lib/wallSeed), new on
+  // the wall's fresh order: a seed held in memory (lib/wallSeed), new on
   // a cold start or a return after ten minutes away
   const wallOrder = useWallSeed()
 

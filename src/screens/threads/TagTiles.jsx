@@ -6,7 +6,7 @@ import styles from './Threads.module.css'
      on      picked: solid ink
      off     picking it as well would leave nothing: faded, not tappable
      dashed  "all 12", "+ new", "nothing yet": a dashed border
-     today   inspo's "on today": the deep green
+     today   blooms' "on today" filter: the deep green
    Without onClick it is not a button (a need with nothing yet). */
 export function TagTile({ name, top, on = false, off = false, dashed = false, today = false, span, onClick, label, small = false }) {
   const cls = [styles.tile, on ? styles.tileOn : '', off ? styles.tileOff : '', dashed ? styles.tileDashed : '', today ? styles.tileToday : ''].join(' ')

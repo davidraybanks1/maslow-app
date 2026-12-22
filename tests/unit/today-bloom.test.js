@@ -35,13 +35,19 @@ describe('practicePercent', () => {
 
 describe('kept for today', () => {
   const rows = [
-    { id: 'j1', on_today: true, created_at: '2026-12-01T09:00:00Z', entry: 'one' },
-    { id: 'j2', on_today: false, created_at: '2026-12-03T09:00:00Z', entry: 'two' },
-    { id: 'j3', on_today: true, created_at: '2026-12-02T09:00:00Z', entry: 'three' },
+    { id: 'j1', kind: 'entry', on_today: true, created_at: '2026-12-01T09:00:00Z', entry: 'one' },
+    { id: 'j2', kind: 'photo', on_today: false, created_at: '2026-12-03T09:00:00Z', entry: 'two' },
+    { id: 'j3', kind: 'quote', on_today: true, created_at: '2026-12-02T09:00:00Z', entry: 'three' },
   ]
   const deck = [{ id: 'n1', text: 'Take up space.' }, { id: 'n2', text: '  ' }]
-  it('lists the tagged rows newest first, then notes to self', () => {
+  it('lists the blooms on today newest first, of any date, then notes to self', () => {
     expect(keptForToday(rows, deck).map(x => x.id)).toEqual(['j3', 'j1', 'note-n1'])
+  })
+  it('a plain written line on today is not a bloom, and is not on the wall', () => {
+    const line = { id: 'p1', kind: null, on_today: true, created_at: '2026-12-04T09:00:00Z', entry: 'a line' }
+    expect(keptForToday([...rows, line], []).map(x => x.id)).toEqual(['j3', 'j1'])
+    // a need's focus lists everything it is given, lines too
+    expect(keptForToday([line], [], { onlyToday: false }).map(x => x.id)).toEqual(['p1'])
   })
   it('a need\'s feed lists everything given, kept for today or not', () => {
     expect(keptForToday(rows, [], { onlyToday: false }).map(x => x.id)).toEqual(['j2', 'j3', 'j1'])

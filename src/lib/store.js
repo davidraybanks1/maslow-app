@@ -1092,7 +1092,6 @@ const SOUND_COLS = 'audio_path, audio_ms, audio_peaks'
 const SOUND_NAMES = ['audio_path', 'audio_ms', 'audio_peaks']
 // (inspo_need, migration 20261221000001, is retired in phase 22: the column
 // stays, and is never asked for or written.)
-const INSPO_NAMES = ['inspo_need']
 const SIZE_GROUP = { cols: 'image_w, image_h', names: ['image_w', 'image_h'] }
 const STYLE_GROUP = { cols: STYLE_COLS, names: STYLE_NAMES }
 const SOUND_GROUP = { cols: SOUND_COLS, names: SOUND_NAMES }
@@ -1261,25 +1260,8 @@ export async function loadRewriteFor(userId, itemId) {
   return data?.[0] || null
 }
 
-// Inspo (phase 15d): on today (on_today), with a need (inspo_need), or not
-// inspo at all. The two are exclusive, so both are written. where: 'today' |
-// 'need' | null. Before migration 20261221000001: on today and off still
-// save (on_today alone); with a need fails, and says so.
-export async function setJournalInspo(id, { where = null, needId = null } = {}) {
-  const updates = {
-    on_today: where === 'today',
-    inspo_need: where === 'need' && needId ? needId : null,
-  }
-  if (where === 'need' && !needId) return { error: { message: 'inspo with a need needs a need' } }
-  let { error } = await supabase.from('journal').update(updates).eq('id', id)
-  if (error && where !== 'need' && missingColumn(error, INSPO_NAMES)) {
-    ;({ error } = await supabase.from('journal').update({ on_today: updates.on_today }).eq('id', id))
-  }
-  if (error) logSupabaseError('setJournalInspo', error)
-  return { error }
-}
-
-// Put a journal row on today (the red dot) or take it off.
+// Put a journal row on today or take it off. Only on_today changes: its need
+// (need_id) is a separate tag and stays as it is.
 export async function setJournalOnToday(id, on) {
   const { error } = await supabase.from('journal').update({ on_today: !!on }).eq('id', id)
   if (error) logSupabaseError('setJournalOnToday', error)

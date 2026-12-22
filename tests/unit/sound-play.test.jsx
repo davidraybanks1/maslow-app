@@ -35,7 +35,7 @@ const el = () => made[made.length - 1]
 const PK = Array.from({ length: 48 }, (_, i) => (i * 13) % 100)
 const SOUND = { id: 's1', kind: 'sound', entry: '', audio_path: 'u/s1.wav', audio_ms: 23000, audio_peaks: PK, on_today: true, created_at: '2026-12-20T09:00:00Z', date_key: '2026-12-20' }
 const SOUND2 = { ...SOUND, id: 's2', audio_path: 'u/s2.wav', entry: 'the rain on the roof', audio_ms: 9000 }
-const WORDS = { id: 'w1', entry: 'take up space.', on_today: true, created_at: '2026-12-20T08:00:00Z' }
+const WORDS = { id: 'w1', kind: 'entry', entry: 'take up space.', on_today: true, created_at: '2026-12-20T08:00:00Z' }
 
 beforeEach(() => { made.length = 0; ready = {}; player.setAudioFactory(() => new FakeAudio()) })
 afterEach(() => { cleanup(); updateScrollItem.mockClear(); deleteJournalEntry.mockClear(); signedSoundUrl.mockClear() })

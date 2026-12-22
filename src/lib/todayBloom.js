@@ -1,4 +1,5 @@
 import { marksForTrimmed } from './wordsStyle'
+import { isBloom } from './threads'
 // Today (Bloom Scroll): the pure parts, kept apart from the screen so they can
 // be tested. Nothing here reads or writes the database.
 import { allNeeds, MODE_ORDER, MODE_MAX_BUBBLES } from './constants'
@@ -71,14 +72,15 @@ export function tileMarks(row) {
   return m.length ? m : undefined
 }
 
-// "Kept for today": the journal rows the person tagged today (newest first),
-// then their notes to self as plain text tiles, so nothing that used to be on
-// Today disappears.
-// onlyToday false: every row given (a need's focus lists everything tagged
-// with that need, kept for today or not).
+// "Kept for today": the blooms the person put on today, of any date (newest
+// first), then their notes to self as plain text tiles, so nothing that used
+// to be on Today disappears. A plain written line on today is not a bloom and
+// is not on this wall (isBloom, threads.js).
+// onlyToday false: every row given, as given (a need's focus lists
+// everything tagged with that need; threads lists what it chose).
 export function keptForToday(rows = [], deck = [], { onlyToday = true } = {}) {
   const kept = rows
-    .filter(r => !onlyToday || r.on_today)
+    .filter(r => !onlyToday || (r.on_today && isBloom(r)))
     .sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')))
     .map(r => ({ type: 'journal', id: r.id, row: r }))
   const notes = deck.filter(c => (c.text || '').trim()).map(c => ({ type: 'note', id: `note-${c.id}`, card: c }))

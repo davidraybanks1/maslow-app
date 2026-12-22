@@ -4,12 +4,16 @@ import { FEELINGS } from './frequency'
 
 // ── The mode ────────────────────────────────────────────────────────────────
 // Two modes, named by a colour edge and one tab: full (everything, by mood,
-// need and the person's own tags) and inspo (what they marked inspo, by the
-// needs on their mandala). It opens on full; the last mode is remembered on
-// this device; ?mode=inspo (Today's "more by need →") opens inspo.
+// need and the person's own tags) and inspo, shown as "blooms" (every bloom,
+// by the needs on their mandala, and those on today). It opens on full; the
+// last mode is remembered on this device; ?mode=inspo (Today's "more by need
+// →") opens blooms.
 export const MODES = ['full', 'inspo']
 export const MODE_KEY = 'bloom.threads.mode'
 export const MODE_COLOUR = { full: '#B4D0EA', inspo: '#F2AE1A' }
+// What the person reads (phase 22). The stored and addressed values stay
+// 'full' and 'inspo', so a remembered mode and ?mode=inspo keep working.
+export const MODE_LABEL = { full: 'everything', inspo: 'blooms' }
 
 // The mode to open on: the address first, then the one remembered, else full.
 export function openingMode(search = '', remembered = null) {
@@ -144,23 +148,4 @@ export const BLOOM_KINDS = ['entry', 'photo', 'screenshot', 'link', 'quote', 'so
 export const isBloom = row => BLOOM_KINDS.includes(row?.kind)
 export function withNeed(rows = [], id, needId) {
   return rows.map(r => (r.id === id ? { ...r, need_id: needId || null } : r))
-}
-
-// ── Inspo (15d) ─────────────────────────────────────────────────────────────
-// A thing is inspo on today (on_today) or inspo with a need (inspo_need),
-// never both: setting one clears the other. Older builds see on_today alone.
-export function inspoOf(row) {
-  if (row?.on_today) return { where: 'today', needId: null }
-  if (row?.inspo_need) return { where: 'need', needId: row.inspo_need }
-  return { where: null, needId: null }
-}
-export const isInspo = row => !!(row?.on_today || row?.inspo_need)
-
-// The row's two columns for an inspo choice ({ where: 'today' | 'need' | null, needId }).
-export function inspoFields({ where = null, needId = null } = {}) {
-  return { on_today: where === 'today', inspo_need: where === 'need' && needId ? needId : null }
-}
-export function withInspo(rows = [], id, choice) {
-  const f = inspoFields(choice)
-  return rows.map(r => (r.id === id ? { ...r, ...f } : r))
 }

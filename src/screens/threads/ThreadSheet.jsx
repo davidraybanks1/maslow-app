@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import scroll from '../scroll/Scroll.module.css'
 import styles from './Threads.module.css'
 
-/* A sheet over threads (retag, inspo): the scroll's own sheet, with its
+/* A sheet over threads (retag): the scroll's own sheet, with its
    title and "close"; Escape or a tap outside closes it. */
 export default function ThreadSheet({ title, onClose, children }) {
   const box = useRef(null)

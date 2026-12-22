@@ -1,9 +1,8 @@
 import { cloneElement, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { todayKey, loadScroll, setJournalInspo } from '../../lib/store'
+import { todayKey, loadScroll, setJournalOnToday } from '../../lib/store'
 import { createDataStats } from '../../lib/dataStats'
-import { needsWithPractices, practicePercent } from '../../lib/todayBloom'
-import { withInspo, inspoFields } from '../../lib/threads'
+import { needsWithPractices, practicePercent, withOnToday } from '../../lib/todayBloom'
 import { needWeek } from '../../lib/mandala'
 import { usePracticeActions } from '../../lib/usePracticeActions'
 import { useIsDesktop } from '../../lib/useIsDesktop'
@@ -81,10 +80,10 @@ export default function MandalaFocus({ state, checkIn, clearPracticeCheckins, in
   async function toggle(row) {
     const next = !row.on_today
     setError(null)
-    setRows(p => withInspo(p, row.id, { where: next ? 'today' : null }))
-    const { error: e } = await setJournalInspo(row.id, { where: next ? 'today' : null })
+    setRows(p => withOnToday(p, row.id, next)) // only on today: its need stays
+    const { error: e } = await setJournalOnToday(row.id, next)
     if (e) { setRows(p => p.map(x => (x.id === row.id ? row : x))); setError('couldn’t change that. try again.'); return }
-    window.dispatchEvent(new CustomEvent('maslow:entry-updated', { detail: { entry: { ...row, ...inspoFields({ where: next ? 'today' : null }) } } }))
+    window.dispatchEvent(new CustomEvent('maslow:entry-updated', { detail: { entry: { ...row, on_today: next } } }))
   }
 
   const back = <Link to="/mandala" className={styles.backLine}>‹ your mandala · {modePhrase(group.mode)}</Link>
@@ -121,7 +120,7 @@ export default function MandalaFocus({ state, checkIn, clearPracticeCheckins, in
       rows={tagged}
       onlyToday={false}
       title={`kept for ${name}`}
-      hint={`everything you’ve tagged ${name}. a filled dot means it’s inspo on today.`}
+      hint={`everything you’ve tagged ${name}. a filled dot means it’s on today too.`}
       empty={`nothing tagged ${name} yet. tag things when you write, or from the scroll.`}
       onToggle={toggle}
       onOpen={row => setOpenId(row.id)}

@@ -2,11 +2,11 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react'
 
 const updateJournalEntryTags = vi.fn(() => Promise.resolve({ error: null }))
-const setJournalInspo = vi.fn(() => Promise.resolve({ error: null }))
+const setJournalOnToday = vi.fn(() => Promise.resolve({ error: null }))
 const updateScrollItem = vi.fn(() => Promise.resolve({ error: null }))
 vi.mock('../../src/lib/store', () => ({
   updateJournalEntryTags: (...a) => updateJournalEntryTags(...a),
-  setJournalInspo: (...a) => setJournalInspo(...a),
+  setJournalOnToday: (...a) => setJournalOnToday(...a),
   updateScrollItem: (...a) => updateScrollItem(...a),
   deleteJournalEntry: vi.fn(() => Promise.resolve({ error: null })),
   signedSoundUrl: vi.fn(() => Promise.resolve(null)),
@@ -18,7 +18,7 @@ const { default: ReadBack } = await import('../../src/screens/threads/ReadBack')
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
 const ROWS = [
-  { id: 'a', entry: 'i walked without my phone.', mood_feeling: 'restless', need_id: 'rest', created_at: '2026-12-02T18:12:00Z', date_key: '2026-12-02' },
+  { id: 'a', kind: 'entry', entry: 'i walked without my phone.', mood_feeling: 'restless', need_id: 'rest', created_at: '2026-12-02T18:12:00Z', date_key: '2026-12-02' },
   { id: 'b', entry: 'slower is not behind.', mood_feeling: 'restless', need_id: 'rest', custom: 'ocean', created_at: '2026-12-01T08:00:00Z', date_key: '2026-12-01' },
 ]
 const STATE = { userId: 'u', canvas: { rest: 'nourishment', play: 'appreciation' } }
@@ -31,7 +31,8 @@ describe('read it back (15c)', () => {
     expect(container.querySelectorAll('[class*="dash"]').length).toBeGreaterThanOrEqual(2)
     expect(screen.getByText('i walked without my phone.')).toBeTruthy()
     expect(screen.getByText('restless · rest')).toBeTruthy()
-    for (const name of ['rewrite', 'retag', 'inspo']) expect(screen.getByRole('button', { name })).toBeTruthy()
+    for (const name of ['rewrite', 'retag', 'on today']) expect(screen.getByRole('button', { name })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'inspo' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'next →' }))
     expect(screen.getByText('2 of 2 · restless and rest')).toBeTruthy()
     expect(screen.getByText('restless · rest · ocean')).toBeTruthy()
@@ -57,16 +58,17 @@ describe('read it back (15c)', () => {
     expect(onStop).toHaveBeenCalled()
   })
 
-  it('inspo: with a need waits for one, then writes both columns', async () => {
+  it('on today, for a bloom: a toggle that writes only on_today; a plain line has none', async () => {
+    const heard = vi.fn()
+    window.addEventListener('maslow:entry-updated', heard)
     mount()
-    fireEvent.click(screen.getByRole('button', { name: 'inspo' }))
-    const dialog = screen.getByRole('dialog', { name: 'inspo' })
-    fireEvent.click(within(within(dialog).getByRole('group', { name: 'inspo' })).getByRole('button', { name: 'inspo' }))
-    fireEvent.click(within(dialog).getByRole('button', { name: 'with a need' }))
-    expect(within(dialog).getByRole('button', { name: 'save' }).disabled).toBe(true)
-    fireEvent.click(within(within(dialog).getByRole('group', { name: 'which need' })).getByRole('button', { name: 'play' }))
-    fireEvent.click(within(dialog).getByRole('button', { name: 'save' }))
-    await waitFor(() => expect(setJournalInspo).toHaveBeenCalledWith('a', { where: 'need', needId: 'play' }))
+    fireEvent.click(screen.getByRole('button', { name: 'on today' }))
+    await waitFor(() => expect(setJournalOnToday).toHaveBeenCalledWith('a', true))
+    await waitFor(() => expect(heard).toHaveBeenCalled())
+    expect(heard.mock.calls[0][0].detail.entry).toMatchObject({ id: 'a', on_today: true, need_id: 'rest' })
+    window.removeEventListener('maslow:entry-updated', heard)
+    fireEvent.click(screen.getByRole('button', { name: 'next →' }))
+    expect(screen.queryByRole('button', { name: 'on today' })).toBeNull()
   })
 
   it('rewrite opens the edit form in the card and counts a save', async () => {

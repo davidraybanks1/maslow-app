@@ -249,7 +249,7 @@ export function Tile({ kind = 'entry', bg, marks, text, peaks, ms, imageUrl, ove
           type="button"
           className={styles.dotBtn}
           aria-pressed={!!onToday}
-          aria-label={todayLabel || (onToday ? 'take off inspo' : 'put on today')}
+          aria-label={todayLabel || (onToday ? 'take off today' : 'put on today')}
           onClick={onToggleToday}
         >
           <span className={`${styles.dot} ${onToday ? '' : styles.dotOff}`} />

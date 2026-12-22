@@ -29,7 +29,6 @@ import addStyles from './AddSheet.module.css'
 // bare: the wall alone (threads): no heading, hint or end line.
 // openId / onOpenId: which card is open, when the screen keeps it (so one
 // card is open across several walls); otherwise the wall keeps its own.
-// openProps: more for the opened card (KeptOpen), as threads' inspo actions.
 // more: a link at the right of the heading (Today's "more by need →").
 // editMode / onEditMode: Today's edit square, beside add. Off, an opened card
 // is read-only (it shows what is saved, and a tap folds it); on, it opens with
@@ -38,7 +37,7 @@ import addStyles from './AddSheet.module.css'
 // order: Today's fresh order, { seed, first } (useWallSeed): the cards in
 // shuffleWall's order, the ones just added first. Without it (threads, a
 // need's focus) the cards keep keptForToday's order.
-export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, onImage, onOpen, error, desk = false, onlyToday = true, title = 'inspo', hint, empty, scroll = false, userId, canvas, onNoteSaved, onAdd, addOpen = false, bare = false, openId: shownId, onOpenId, openProps, more, editMode = false, onEditMode, order }) {
+export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, onImage, onOpen, error, desk = false, onlyToday = true, title = 'on today', hint, empty, scroll = false, userId, canvas, onNoteSaved, onAdd, addOpen = false, bare = false, openId: shownId, onOpenId, more, editMode = false, onEditMode, order }) {
   const editable = onEditMode ? editMode : true
   const [ownOpenId, setOwnOpenId] = useState(null) // the card opened in place on the wall
   const openId = onOpenId ? shownId : ownOpenId
@@ -51,8 +50,7 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
   // away leaves the others' order as it was)
   const listed = keptForToday(rows, deck, { onlyToday })
   const items = order ? shuffleWall(listed, order.seed, order.first) : listed
-  const tagged = rows.filter(r => !onlyToday || r.on_today).length
-  const total = tagged + deck.filter(c => (c.text || '').trim()).length
+  const total = listed.length // the blooms shown, and the notes
   const tile = (it, grid = {}) => it.type === 'note' ? (
     <Tile key={it.id} kind="note" text={it.card.text} field={noteField(it.card)} parts={it.card.parts} marks={it.card.marks || undefined} onOpen={onOpenNote} {...grid} />
   ) : (
@@ -70,7 +68,7 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
       // on the wall the dot is gone: the opened card's chip is the control
       onToday={scroll ? undefined : !!it.row.on_today}
       onToggleToday={scroll ? undefined : () => onToggle(it.row)}
-      todayLabel={it.row.on_today ? 'take off inspo' : 'put on today'}
+      todayLabel={it.row.on_today ? 'take off today' : 'put on today'}
       onOpen={onOpen ? () => onOpen(it.row) : it.row.image_url && tileKind(it.row) === 'photo' ? () => onImage?.(it.row.image_url) : undefined}
       {...grid}
     />
@@ -216,7 +214,7 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
             <div className={`${styles.openWrap} ${desk ? styles.openWrapDesk : ''}`}>
               {opened.type === 'note'
                 ? <NoteOpen key={opened.id} card={opened.card} field={openField || noteField(opened.card)} id={openDom(opened)} userId={userId} onSaved={onNoteSaved} onFold={() => fold(opened.id)} editable={editable} />
-                : <KeptOpen key={opened.id} row={opened.row} id={openDom(opened)} userId={userId} canvas={canvas} onToggle={onToggle} onImage={onImage} onFold={() => fold(opened.id)} editable={editable} {...openProps} />}
+                : <KeptOpen key={opened.id} row={opened.row} id={openDom(opened)} userId={userId} canvas={canvas} onToggle={onToggle} onImage={onImage} onFold={() => fold(opened.id)} editable={editable} />}
             </div>
           )}
           {grid(after, 'after')}

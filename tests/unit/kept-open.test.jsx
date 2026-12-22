@@ -97,11 +97,11 @@ describe('kept for today: no help text on Today', () => {
       render(<KeptForToday rows={ROWS} deck={[]} onToggle={() => {}} scroll desk={desk} userId="u-1" onAdd={() => {}} more={<a href="/threads?mode=inspo">more by need →</a>} />)
       expect(screen.queryByText(/tap a card/)).toBeNull()
       expect(screen.queryByText(/mark anything in threads/)).toBeNull()
-      expect(screen.getByText('inspo · 3 things')).toBeTruthy()
+      expect(screen.getByText('on today · 3 things')).toBeTruthy()
       expect(screen.getByRole('link', { name: 'more by need →' })).toBeTruthy()
       // the heading holds the count and the link; no empty line follows it
-      const head = screen.getByText('inspo · 3 things').parentElement
-      expect([...head.children].map(c => c.textContent)).toEqual(['inspo · 3 things', 'more by need →'])
+      const head = screen.getByText('on today · 3 things').parentElement
+      expect([...head.children].map(c => c.textContent)).toEqual(['on today · 3 things', 'more by need →'])
       expect(head.nextElementSibling.textContent.trim()).not.toBe('')
       cleanup()
     }

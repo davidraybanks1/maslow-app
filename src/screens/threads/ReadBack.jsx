@@ -3,7 +3,8 @@ import { needName } from '../../lib/constants'
 import { shortDate } from '../../lib/bloom'
 import { formatClock } from '../../lib/formatTime'
 import { tileKind, tileMarks } from '../../lib/todayBloom'
-import { tagOf } from '../../lib/threads'
+import { tagOf, isBloom } from '../../lib/threads'
+import { setJournalOnToday } from '../../lib/store'
 import { PALETTE, shownBg, onDark } from '../../lib/wordsStyle'
 import { overlayText } from '../../lib/overlay'
 import * as player from '../../lib/soundPlayer'
@@ -12,7 +13,6 @@ import { Chip, Label, markedText } from '../../components/bloom/index.jsx'
 import { useScrollEdit, ScrollEditForm, PictureActions } from '../scroll/ScrollEditForm'
 import SoundOpen from '../today/SoundOpen'
 import RetagSheet from './RetagSheet'
-import InspoSheet from './InspoSheet'
 import styles from './Threads.module.css'
 
 const HEX = Object.fromEntries(PALETTE.map(p => [p.key, p.hex]))
@@ -20,7 +20,7 @@ const HEX = Object.fromEntries(PALETTE.map(p => [p.key, p.hex]))
 /* Read it back (15c): the current result, one thing at a time. "← stop", "3
    of 9 · restless and rest", a dash for each thing, the thing large on a
    white card with its date and tags, then rewrite (the edit form), retag
-   (mood, need, your tags) and inspo (on today, with a need, off); back and
+   (mood, need, your tags) and, for a bloom, "on today" (a toggle); back and
    next. After the last one: "that's all 9 of restless and rest", a plain
    count of what was rewritten and retagged here (nothing scored), and "back
    to threads".
@@ -33,7 +33,8 @@ const HEX = Object.fromEntries(PALETTE.map(p => [p.key, p.hex]))
 export default function ReadBack({ ids, rows, label, state, tags = [], onStop }) {
   const [at, setAt] = useState(0)
   const [editing, setEditing] = useState(false)
-  const [sheet, setSheet] = useState(null) // 'retag' | 'inspo' | null
+  const [sheet, setSheet] = useState(null) // 'retag' | null
+  const [todayError, setTodayError] = useState(null)
   const [rewrote, setRewrote] = useState(() => new Set())
   const [retagged, setRetagged] = useState(() => new Set())
   const top = useRef(null)
@@ -45,7 +46,16 @@ export default function ReadBack({ ids, rows, label, state, tags = [], onStop })
   useEffect(() => { top.current?.focus({ preventScroll: true }); window.scrollTo?.(0, 0) }, [at])
   useEffect(() => () => player.stop(), [])
 
-  function go(i) { player.stop(); setEditing(false); setSheet(null); setAt(Math.max(0, Math.min(n, i))) }
+  function go(i) { player.stop(); setEditing(false); setSheet(null); setTodayError(null); setAt(Math.max(0, Math.min(n, i))) }
+  // a bloom on or off today, at once; its need stays. The row here is live:
+  // the saved change comes back through maslow:entry-updated.
+  async function toggleToday(r) {
+    setTodayError(null)
+    const next = !r.on_today
+    const { error } = await setJournalOnToday(r.id, next)
+    if (error) { setTodayError('couldn’t change that. try again.'); return }
+    window.dispatchEvent(new CustomEvent('maslow:entry-updated', { detail: { entry: { ...r, on_today: next } } }))
+  }
   function onKeyDown(e) {
     if (editing || sheet) return
     if (e.key === 'Escape') { e.preventDefault(); onStop() }
@@ -94,7 +104,7 @@ export default function ReadBack({ ids, rows, label, state, tags = [], onStop })
           <div className={styles.readActions} role="group" aria-label="this thing">
             <Chip small onClick={() => setEditing(true)}>rewrite</Chip>
             <Chip small onClick={() => setSheet('retag')} aria-haspopup="dialog">retag</Chip>
-            <Chip small onClick={() => setSheet('inspo')} aria-haspopup="dialog">inspo</Chip>
+            {isBloom(row) && <Chip small on={!!row.on_today} onClick={() => toggleToday(row)}>on today</Chip>}
           </div>
           <div className={styles.readNav}>
             <button type="button" className={styles.link} onClick={() => go(at - 1)} disabled={at === 0}>back</button>
@@ -106,7 +116,7 @@ export default function ReadBack({ ids, rows, label, state, tags = [], onStop })
       {sheet === 'retag' && (
         <RetagSheet row={row} canvas={state.canvas} tags={tags} onClose={changed => { if (changed) setRetagged(s => new Set(s).add(row.id)); setSheet(null) }} />
       )}
-      {sheet === 'inspo' && <InspoSheet row={row} canvas={state.canvas} onClose={() => setSheet(null)} />}
+      {todayError && <Label as="p" role="alert">{todayError}</Label>}
     </div>
   )
 }

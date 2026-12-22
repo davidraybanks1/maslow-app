@@ -2,10 +2,11 @@ import { cloneElement, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { allNeeds, needName } from '../lib/constants'
 import { monthsOf, monthName, scrollDays, dayLabel } from '../lib/scroll'
-import { loadScroll, loadCustomTags, setJournalInspo } from '../lib/store'
+import { loadScroll, loadCustomTags, setJournalOnToday } from '../lib/store'
+import { withOnToday } from '../lib/todayBloom'
 import { useIsDesktop } from '../lib/useIsDesktop'
 import {
-  withInspo, inspoFields, isInspo, openingMode, rememberedMode, rememberMode, MODE_COLOUR,
+  isBloom, openingMode, rememberedMode, rememberMode, MODE_COLOUR, MODE_LABEL,
   TYPES, TYPE_NAME, NO_PICKS, picksLabel, tagIndex, filterRows, togglePick, isPicked, pickCount, wouldEmpty, distinctDays,
 } from '../lib/threads'
 import { BloomDesk, BloomMark, Headline, Label } from '../components/bloom/index.jsx'
@@ -21,9 +22,12 @@ import todayStyles from './Today.module.css'
 const SUB = 'the conversations you’ve been having with yourself.'
 const PAGE = 40
 const things = n => `${n} ${n === 1 ? 'thing' : 'things'}`
+const blooms = n => `${n} ${n === 1 ? 'bloom' : 'blooms'}`
 
 /* Threads (phase 15, was the scroll): everything the person captured, in two
-   modes named by a colour edge and one tab, with a link to the other.
+   modes named by a colour edge and one tab, with a link to the other: shown
+   as "everything" (value 'full') and "blooms" (value 'inspo', kept so a
+   remembered mode and ?mode=inspo still work).
    Full (it opens here): their moods, needs and own tags as tiles as wide as
    their word, with all-time counts. Picking is AND across the three, OR
    within one; a tile that would leave nothing fades. "show n things" folds
@@ -37,7 +41,7 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
   const location = useLocation()
   const navigate = useNavigate()
   const [mode, setMode] = useState(() => openingMode(location.search, rememberedMode()))
-  // ?mode=inspo (Today's "more by need →") opens inspo, also when already here
+  // ?mode=inspo (Today's "more by need →") opens blooms, also when already here
   useEffect(() => {
     const asked = new URLSearchParams(location.search).get('mode')
     if (asked === 'inspo' || asked === 'full') setMode(asked)
@@ -62,7 +66,7 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
   const [openId, setOpenId] = useState(null)
   const [image, setImage] = useState(null)
   const [reading, setReading] = useState(null) // { ids, label }: read it back
-  const [inspoPick, setInspoPick] = useState(null) // inspo: 'today' | a need id | null
+  const [inspoPick, setInspoPick] = useState(null) // blooms: 'today' | a need id | null
   const [error, setError] = useState(null)
   const top = useRef(null)
 
@@ -89,19 +93,18 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
     }
   }, [])
 
-  // the "on today" chip on an opened card: off inspo, or on today (which
-  // clears any need it was inspo for)
+  // the "on today" chip on an opened card: on or off today; its need stays
   async function toggleToday(row) {
     const next = !row.on_today
     setError(null)
-    setRows(p => withInspo(p, row.id, { where: next ? 'today' : null }))
-    const { error: e } = await setJournalInspo(row.id, { where: next ? 'today' : null })
+    setRows(p => withOnToday(p, row.id, next))
+    const { error: e } = await setJournalOnToday(row.id, next)
     if (e) {
       setRows(p => p.map(x => (x.id === row.id ? row : x)))
       setError('couldn’t change that. try again.')
       return
     }
-    window.dispatchEvent(new CustomEvent('maslow:entry-updated', { detail: { entry: { ...row, ...inspoFields({ where: next ? 'today' : null }) } } }))
+    window.dispatchEvent(new CustomEvent('maslow:entry-updated', { detail: { entry: { ...row, on_today: next } } }))
   }
 
   const index = useMemo(() => tagIndex(rows, { needs: allNeeds(), customTags }), [rows, customTags])
@@ -147,8 +150,8 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
     <div className={`${t.modeBar} ${isDesktop ? t.modeBarDesk : ''}`}>
       <div className={t.modeRule} style={{ background: MODE_COLOUR[mode] }} aria-hidden="true" />
       <div className={t.modeRow}>
-        <span className={t.modeTab} style={{ background: MODE_COLOUR[mode] }} aria-live="polite">{mode}</span>
-        <button type="button" className={t.modeSwitch} onClick={switchMode}>switch to {other}</button>
+        <span className={t.modeTab} style={{ background: MODE_COLOUR[mode] }} aria-live="polite">{MODE_LABEL[mode]}</span>
+        <button type="button" className={t.modeSwitch} onClick={switchMode}>switch to {MODE_LABEL[other]}</button>
       </div>
     </div>
   )
@@ -304,58 +307,33 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
     </>
   )
 
-  // ── inspo: what the person marked inspo, by the needs on their mandala ──
-  // (as the old drafts page did: the canvas's needs that are set)
-  async function setInspo(row, choice) {
-    setError(null)
-    if (!choice.where) setOpenId(null) // taken off inspo: it leaves this wall
-    setRows(p => withInspo(p, row.id, choice))
-    const { error: e } = await setJournalInspo(row.id, choice)
-    if (e) {
-      setRows(p => p.map(x => (x.id === row.id ? row : x)))
-      setError('couldn’t change that. try again.')
-      return
-    }
-    window.dispatchEvent(new CustomEvent('maslow:entry-updated', { detail: { entry: { ...row, ...inspoFields(choice) } } }))
-  }
+  // ── blooms: everything the capture flow made, by the needs on their
+  // mandala (as the old drafts page did: the canvas's needs that are set).
+  // A bloom with a need is under that need whether or not it is also on
+  // today; "on today" lists those on today. The tiles look the same
+  // wherever they appear: no today mark on them.
+  // (the mode's stored value is still 'inspo', and inspoPick its pick)
   const mandala = allNeeds().filter(n => state.canvas?.[n.id])
-  const inspoRows = filterRows(rows.filter(isInspo))
-  const onTodayRows = inspoRows.filter(r => r.on_today)
-  const forNeed = id => inspoRows.filter(r => !r.on_today && r.inspo_need === id)
-  const pickedRows = inspoPick === 'today' ? onTodayRows : inspoPick ? forNeed(inspoPick) : inspoRows
-  const inspoWall = (list, key) => (
-    <KeptForToday
-      key={key}
-      rows={list}
-      onlyToday={false}
-      bare
-      scroll
-      desk={isDesktop}
-      userId={state.userId}
-      canvas={state.canvas}
-      onToggle={toggleToday}
-      onImage={setImage}
-      openId={openId}
-      onOpenId={setOpenId}
-      openProps={{ onInspo: setInspo }}
-    />
-  )
+  const bloomRows = filterRows(rows.filter(isBloom))
+  const onTodayRows = bloomRows.filter(r => r.on_today)
+  const forNeed = id => bloomRows.filter(r => r.need_id === id)
+  const pickedRows = inspoPick === 'today' ? onTodayRows : inspoPick ? forNeed(inspoPick) : bloomRows
   // the needs with something first, most first; then those with nothing yet
   const needTiles = (empty = false) => mandala
     .map((n, i) => ({ n, i, c: empty ? 0 : forNeed(n.id).length }))
     .sort((a, b) => b.c - a.c || a.i - b.i)
     .map(({ n, c }) => {
     return c > 0
-      ? <TagTile key={n.id} name={n.name} top={c} onClick={() => { setInspoPick(n.id); setOpenId(null) }} label={`${n.name}, ${things(c)}`} />
+      ? <TagTile key={n.id} name={n.name} top={c} onClick={() => { setInspoPick(n.id); setOpenId(null) }} label={`${n.name}, ${blooms(c)}`} />
       : <TagTile key={n.id} name={n.name} top="nothing yet" dashed label={`${n.name}, nothing yet`} />
     })
-  const inspo = !loaded ? (
+  const bloomsView = !loaded ? (
     <p className={styles.quiet}>loading…</p>
-  ) : inspoRows.length === 0 ? (
+  ) : bloomRows.length === 0 ? (
     <>
       <div className={t.card}>
-        <p className={t.cardHead}>nothing marked inspo yet.</p>
-        <p className={t.cardText}>mark anything in your scroll as inspo, for today or for a need, and it gathers here. only things you chose.</p>
+        <p className={t.cardHead}>no blooms yet.</p>
+        <p className={t.cardText}>a photo, words, a quote, a link or a sound you add gathers here. give it a need and it’s under that need too. only things you chose.</p>
       </div>
       <div className={t.section}>
         <Label faint as="h2" className={t.sectionHead}>your mandala</Label>
@@ -368,8 +346,8 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
         <div className={t.section}>
           <TileGrid label="your pick">
             {inspoPick === 'today'
-              ? <TagTile name="on today" top={`inspo · ${onTodayRows.length}`} on onClick={() => { setInspoPick(null); setOpenId(null) }} label={`on today, ${things(onTodayRows.length)}: show every need`} />
-              : <TagTile name={needName(inspoPick)} top={`need · ${pickedRows.length}`} on onClick={() => { setInspoPick(null); setOpenId(null) }} label={`${needName(inspoPick)}, ${things(pickedRows.length)}: show every need`} />}
+              ? <TagTile name="on today" top={`today · ${onTodayRows.length}`} on onClick={() => { setInspoPick(null); setOpenId(null) }} label={`on today, ${blooms(onTodayRows.length)}: show every need`} />
+              : <TagTile name={needName(inspoPick)} top={`need · ${pickedRows.length}`} on onClick={() => { setInspoPick(null); setOpenId(null) }} label={`${needName(inspoPick)}, ${blooms(pickedRows.length)}: show every need`} />}
             <TagTile dashed name="another need" small top="change" span={2} onClick={() => { setInspoPick(null); setOpenId(null) }} label="another need" />
           </TileGrid>
         </div>
@@ -377,10 +355,10 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
         <div className={t.section}>
           <div className={t.sectionRow}>
             <Label faint as="h2" className={t.sectionHead}>your mandala</Label>
-            <Label faint>{things(inspoRows.length)} marked inspo</Label>
+            <Label faint>{blooms(bloomRows.length)}</Label>
           </div>
           <TileGrid label="your mandala">
-            <TagTile name="on today" top={onTodayRows.length} today span={2} onClick={() => { setInspoPick('today'); setOpenId(null) }} label={`on today, ${things(onTodayRows.length)}`} />
+            <TagTile name="on today" top={onTodayRows.length} today span={2} onClick={() => { setInspoPick('today'); setOpenId(null) }} label={`on today, ${blooms(onTodayRows.length)}`} />
             {needTiles()}
           </TileGrid>
         </div>
@@ -388,9 +366,9 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
       <div className={t.wallTop}>
         {error && <p className={styles.error} role="alert">{error}</p>}
         <div className={t.wallHead}>
-          <Label faint>{inspoPick ? (inspoPick === 'today' ? 'on today' : `inspo for ${needName(inspoPick)}`) : 'all inspo'} · {things(pickedRows.length)}</Label>
+          <Label faint>{inspoPick ? (inspoPick === 'today' ? 'on today' : needName(inspoPick)) : 'all blooms'} · {blooms(pickedRows.length)}</Label>
         </div>
-        {pickedRows.length ? inspoWall(pickedRows, `inspo-${inspoPick || 'all'}`) : <p className={styles.quiet}>nothing here now.</p>}
+        {pickedRows.length ? wall(pickedRows, `blooms-${inspoPick || 'all'}`) : <p className={styles.quiet}>nothing here now.</p>}
       </div>
     </>
   )
@@ -401,7 +379,7 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
 
   const body = read || (
     <>
-      {mode === 'full' ? full : inspo}
+      {mode === 'full' ? full : bloomsView}
       <Link to="/log" className={styles.oldLink}>the old drafts page, with the calendar</Link>
     </>
   )

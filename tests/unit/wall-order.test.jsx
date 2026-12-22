@@ -104,7 +104,7 @@ describe('the seed: in memory, new on a cold start or after ten minutes away', (
 })
 
 describe('Today’s wall in the fresh order', () => {
-  const ROWS = Array.from({ length: 10 }, (_, i) => ({ id: `r${i}`, entry: `thing ${i}`, on_today: true, created_at: `2026-12-${10 + i}T08:00:00Z` }))
+  const ROWS = Array.from({ length: 10 }, (_, i) => ({ id: `r${i}`, kind: 'entry', entry: `thing ${i}`, on_today: true, created_at: `2026-12-${10 + i}T08:00:00Z` }))
   const DECK = [{ id: 'n1', text: 'take up space.' }]
   const order = { seed: 1234, first: [] }
   const cardsShown = () => [...document.querySelectorAll('[data-wall-id]')].map(el => el.dataset.wallId)
