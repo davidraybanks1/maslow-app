@@ -160,9 +160,11 @@ const ProfileMenu = forwardRef(function ProfileMenu({
     setDeleteError(null)
   }
 
-  function openMenu() {
+  // page: 'reminders' opens straight on the reminders view ("make it yours")
+  function openMenu(page) {
     if (closeTimerRef.current) clearTimeout(closeTimerRef.current)
     resetView()
+    if (page === 'reminders') setPage('reminders')
     setPhase('open')
   }
 
@@ -182,7 +184,8 @@ const ProfileMenu = forwardRef(function ProfileMenu({
   }
 
   // Expose openMenu() so an external trigger (e.g. ProfileBadge) can open the sheet
-  // without rendering the built-in trigger button (hideTrigger mode).
+  // without rendering the built-in trigger button (hideTrigger mode);
+  // open('reminders') opens it on its reminders view.
   useImperativeHandle(ref, () => ({ open: openMenu }), [])
 
   useEffect(() => {
@@ -269,6 +272,10 @@ const ProfileMenu = forwardRef(function ProfileMenu({
 
       <div className={styles.group}>
       <h3 className={styles.groupLabel}>customize</h3>
+      <button type="button" className={`${styles.card} ${styles.youRow}`} onClick={() => close(() => navigate('/you'))}>
+        <span className={styles.tileLabel}>make it yours</span>
+        <span aria-hidden="true">→</span>
+      </button>
       <div className={styles.tiles}>
         <button type="button" className={`${styles.card} ${styles.tile}`} onClick={() => open('needs', '/canvas')}>
           <div className={styles.spheres} aria-hidden="true">

@@ -1032,7 +1032,7 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
       onBack={closeNeed}
       onEditPractice={(need, practice) => setEditingPractice({ need, practice })}
       onAddIdea={addPractice && openGroup.practices.length < MAX_PRACTICES ? () => setIdeaFor(openGroup.need.id) : undefined}
-      onOpenFocus={() => navigate(`/mandala/${openGroup.need.id}`)}
+      onOpenFocus={() => navigate(`/mandala/${openGroup.need.id}`, { state: { from: '/today' } })}
       sheet={!isDesktop}
     />
   )

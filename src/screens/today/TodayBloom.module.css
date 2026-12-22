@@ -10,10 +10,10 @@
 }
 
 /* ── phone ── */
-/* The bottom of the page clears the tab bar and the floating "+ write" on its
-   own (button top: 86px + its 41px height + the safe-area inset), so the last
-   thing on the page is never under the button, even where the scroll
-   container's own bottom padding is not counted (WebKit). */
+/* The bottom of the page clears the tab bar on its own (with room to spare,
+   plus the safe-area inset), so the last thing on the page is never under
+   it, even where the scroll container's own bottom padding is not counted
+   (WebKit). */
 .phone { padding: 30px 22px calc(140px + var(--safe-bottom)); }
 /* The top bar stays put while Today scrolls under it (it reaches up under the
    safe area, so nothing shows above it). */

@@ -1,12 +1,10 @@
-/* The mandala (design/bloom-scroll/screens/desktop-mandala-home.html and
-   phone-scroll-mandala-write-rewrite.html frame 2; board 45: nine places by
-   mode, no middle). */
+/* A need's focus (/mandala/:needId). The mandala itself is on "make it
+   yours" (MakeItYours.module.css). */
 
 .root { min-height: 100%; background: var(--bloom-ground); color: var(--bloom-ink); font: 400 16px/1.5 var(--bloom-font); }
 .phone { padding: 30px 22px 56px; }
 .phoneTop { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .phoneTopRight { display: flex; align-items: center; gap: 12px; }
-.phoneHeadline { margin: 22px 0 18px; }
 .account {
   width: 30px; height: 30px;
   display: grid; place-items: center;
@@ -18,39 +16,6 @@
   cursor: pointer;
 }
 
-/* ── the 3x3 ── */
-.grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  grid-auto-rows: 1fr;
-  aspect-ratio: 1;
-  border-top: var(--bloom-rule-open);
-  border-left: var(--bloom-rule-grid);
-}
-.cell {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  min-width: 0;
-  min-height: 0;
-  padding: 9px;
-  overflow: hidden;
-  border: 0;
-  border-right: var(--bloom-rule-grid);
-  border-bottom: var(--bloom-rule-grid);
-  background: none;
-  color: var(--bloom-ink);
-  text-align: left;
-  font: inherit;
-}
-.needCell { cursor: pointer; }
-.needCell:hover { background: var(--bloom-wash); }
-.cellTop { display: flex; justify-content: space-between; gap: 6px; }
-.cellFoot { display: flex; flex-direction: column; gap: 4px; }
-.needName { font: 600 17px/1 var(--bloom-font); letter-spacing: -.04em; overflow-wrap: anywhere; }
-.empty { background: var(--bloom-wash); }
-
-.hint { margin: 10px 0 0; text-transform: none; }
 .red {
   display: block;
   width: 100%;
@@ -74,21 +39,9 @@
   opacity: .6;
   text-decoration: none;
 }
-.needCell:focus-visible, .red:focus-visible, .small:focus-visible, .account:focus-visible {
+.red:focus-visible, .small:focus-visible, .account:focus-visible {
   outline: 2px solid var(--bloom-ink);
   outline-offset: 2px;
-}
-
-/* ── desktop ── */
-.deskHeadline { margin-top: 56px; line-height: .8; }
-.reading { margin-bottom: 8px; }
-.modeRow { display: flex; justify-content: space-between; gap: 14px; padding: 10px 0; border-top: var(--bloom-rule-row); font: 500 14px/1.25 var(--bloom-font); }
-.modeNames { text-align: right; opacity: .7; }
-.deskMain { max-width: 760px; }
-.deskTop { margin-bottom: 12px; }
-@media (min-width: 900px) {
-  .cell { padding: 14px; }
-  .needName { font-size: 28px; letter-spacing: -.045em; }
 }
 
 /* ── a need's focus (desktop-mandala-focus.html; phone frames 3-4) ── */

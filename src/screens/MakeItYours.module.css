@@ -1,0 +1,90 @@
+/* "make it yours" (design canvas boards 48-49): the mandala, compact, and the
+   rows that set things up, ruled. */
+
+.root { min-height: 100%; background: var(--bloom-ground); color: var(--bloom-ink); font: 400 16px/1.5 var(--bloom-font); }
+.phone { padding: 30px 22px 56px; }
+.phoneTop { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.phoneBack { margin-top: 20px; }
+.phoneHeadline { margin: 8px 0 22px; line-height: .86; }
+.account {
+  width: 30px; height: 30px;
+  display: grid; place-items: center;
+  border: 1px solid var(--bloom-ink);
+  border-radius: var(--bloom-radius);
+  background: none;
+  font: 500 var(--bloom-label)/1 var(--bloom-mono);
+  color: var(--bloom-ink);
+  cursor: pointer;
+}
+.back {
+  font: 400 var(--bloom-label)/1.4 var(--bloom-mono);
+  letter-spacing: var(--bloom-track-label);
+  text-transform: uppercase;
+  color: var(--bloom-ink);
+  text-decoration: none;
+}
+
+/* ── my mandala: a compact 3x3 ── */
+.sectionHead { display: block; margin: 0 0 8px; }
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: var(--bloom-rule-open);
+  border-left: var(--bloom-rule-grid);
+}
+.cell {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  min-height: 78px;
+  padding: 9px;
+  overflow: hidden;
+  border: 0;
+  border-right: var(--bloom-rule-grid);
+  border-bottom: var(--bloom-rule-grid);
+  background: none;
+  color: var(--bloom-ink);
+  text-align: left;
+  font: inherit;
+}
+.needCell { cursor: pointer; }
+.needCell:hover { background: var(--bloom-wash); }
+.needName { font: 600 16px/1 var(--bloom-font); letter-spacing: -.04em; overflow-wrap: anywhere; }
+.cellFoot { display: flex; flex-direction: column; gap: 3px; }
+.empty { background: var(--bloom-wash); }
+.line { margin: 10px 0 0; font: 400 var(--bloom-label)/1.4 var(--bloom-mono); letter-spacing: var(--bloom-track-label); }
+
+/* ── the rows ── */
+.rows { display: flex; flex-direction: column; margin-top: 28px; border-top: var(--bloom-rule-open); }
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  min-height: 52px;
+  padding: 14px 0;
+  border: 0;
+  border-bottom: var(--bloom-rule-row);
+  background: none;
+  color: var(--bloom-ink);
+  text-align: left;
+  cursor: pointer;
+}
+.rowName { font: 600 19px/1.1 var(--bloom-font); letter-spacing: -.03em; }
+.arrow { font: 400 16px/1 var(--bloom-font); }
+.needCell:focus-visible, .row:focus-visible, .back:focus-visible, .account:focus-visible {
+  outline: 2px solid var(--bloom-ink);
+  outline-offset: 2px;
+}
+
+/* ── desktop ── */
+.deskBack { margin-top: 40px; }
+.deskHeadline { margin-top: 14px; line-height: .82; }
+.deskMain { max-width: 640px; }
+@media (min-width: 900px) {
+  .cell { min-height: 120px; padding: 14px; }
+  .needName { font-size: 24px; letter-spacing: -.045em; }
+  .rows { margin-top: 0; }
+}

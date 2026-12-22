@@ -215,6 +215,18 @@ button.card, .tile, .remCard {
   -webkit-tap-highlight-color: transparent;
 }
 .tile:hover, .remCard:hover { transform: none; }
+/* "make it yours →", first in customize: one row, the arrow at the end */
+.youRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 0;
+  cursor: pointer;
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+}
 .spheres {
   display: flex;
   gap: 3px;
@@ -458,7 +470,7 @@ div.moreRow { cursor: default; }
 }
 .toggleOn .toggleKnob { transform: translateX(18px); }
 .toggle:focus-visible, .pill:focus-visible,
-.tile:focus-visible, .remCard:focus-visible, .moreHead:focus-visible, .closeBtn:focus-visible {
+.tile:focus-visible, .youRow:focus-visible, .remCard:focus-visible, .moreHead:focus-visible, .closeBtn:focus-visible {
   outline: 2px solid rgba(26, 26, 26, .35);
   outline-offset: 2px;
 }

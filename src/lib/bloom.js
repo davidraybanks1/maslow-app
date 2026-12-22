@@ -1,11 +1,12 @@
 // The Bloom Scroll: small shared facts the bloom screens agree on.
 
-// Where the four places live. A tab owns its paths and anything under them
-// (/mandala/movement is the mandala's).
+// The places along the bar (after add). A tab owns its paths and anything
+// under them. The mandala is not a place: it lives on "make it yours" (/you,
+// from the profile menu), so /you, /mandala, /canvas, /practices and
+// /rewrite have no tab.
 export const BLOOM_TABS = [
   { key: 'today', label: 'today', to: '/today', match: ['/today'] },
   { key: 'threads', label: 'threads', to: '/threads', match: ['/threads', '/scroll', '/log', '/drafts'] },
-  { key: 'mandala', label: 'mandala', to: '/mandala', match: ['/mandala', '/canvas', '/practices', '/rewrite'] },
   { key: 'data', label: 'data', to: '/data', match: ['/data'] },
 ]
 
@@ -15,7 +16,7 @@ export function bloomTabFor(pathname) {
 
 // The screens already rebuilt as The Bloom Scroll: they carry their own frame
 // on a desktop (the old desk strip steps aside) and the bloom ground behind.
-const BLOOM_SCREENS = ['/today', '/threads', '/scroll', '/capture', '/mandala', '/rewrite', '/data']
+const BLOOM_SCREENS = ['/today', '/threads', '/scroll', '/capture', '/you', '/mandala', '/rewrite', '/data']
 export function isBloomPath(pathname) {
   return BLOOM_SCREENS.some(m => pathname === m || pathname.startsWith(`${m}/`))
 }

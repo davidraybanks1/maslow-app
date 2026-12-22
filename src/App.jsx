@@ -30,7 +30,7 @@ import Write from './screens/Write'
 import { BloomTabBar } from './components/bloom/index.jsx'
 import AddFlow from './screens/today/AddFlow'
 import { isBloomPath } from './lib/bloom'
-import MandalaHome from './screens/mandala/MandalaHome'
+import MakeItYours from './screens/MakeItYours'
 import MandalaFocus from './screens/mandala/MandalaFocus'
 import Rewrite from './screens/mandala/Rewrite'
 import DataBloom from './screens/data/DataBloom'
@@ -323,7 +323,9 @@ function AppInner() {
           <Route path="/capture" element={<Protected onboarded={state.onboarded} userId={state.userId}>{['photo', 'link'].includes(location.state?.preset?.kind)
             ? (isDesktop ? <BloomWrite state={state} variant="page" preset={location.state.preset} /> : <BloomWrite state={state} variant="sheet" preset={location.state.preset} onClose={() => navigate('/today')} />)
             : <WordsSheet state={state} preset={{ kind: 'words', onToday: false, needId: null, ...location.state?.preset }} desk={isDesktop} onClose={() => navigate('/today')} />}</Protected>} />
-          <Route path="/mandala" element={<Protected onboarded={state.onboarded} userId={state.userId}><MandalaHome state={state} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
+          <Route path="/you" element={<Protected onboarded={state.onboarded} userId={state.userId}><MakeItYours state={state} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
+          {/* the mandala lives on "make it yours" now; a need's own screen stays */}
+          <Route path="/mandala" element={<Navigate to="/you" replace />} />
           <Route path="/mandala/:needId" element={<Protected onboarded={state.onboarded} userId={state.userId}><MandalaFocus state={state} checkIn={checkIn} clearPracticeCheckins={clearPracticeCheckins} incrementCheckinCount={incrementCheckinCount} setCheckinDetail={setCheckinDetail} updatePractice={updatePractice} updateRemindersEnabled={updateRemindersEnabled} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
           <Route path="/rewrite" element={<Protected onboarded={state.onboarded} userId={state.userId}><Rewrite state={state} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
           <Route path="/threads" element={<Protected onboarded={state.onboarded} userId={state.userId}><Threads state={state} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />

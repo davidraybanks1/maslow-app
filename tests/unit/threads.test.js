@@ -14,7 +14,7 @@ describe('threads: the tab', () => {
     expect(tab.label).toBe('threads')
     expect(tab.to).toBe('/threads')
     for (const p of ['/threads', '/scroll', '/log', '/drafts']) expect(bloomTabFor(p)).toBe('threads')
-    expect(BLOOM_TABS.some(t => t.label === 'scroll')).toBe(false)
+    expect(BLOOM_TABS.some(t => t.label === 'scroll' || t.key === 'mandala')).toBe(false)
     expect(isBloomPath('/threads')).toBe(true)
   })
 })

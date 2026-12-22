@@ -1,5 +1,5 @@
 import { cloneElement, useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { todayKey, loadScroll, setJournalOnToday } from '../../lib/store'
 import { createDataStats } from '../../lib/dataStats'
 import { needsWithPractices, practicePercent, withOnToday } from '../../lib/todayBloom'
@@ -27,6 +27,10 @@ const modePhrase = mode => (ZONE_BY_KEY[mode]?.label || '').replace(/[.。]$/, '
 export default function MandalaFocus({ state, checkIn, clearPracticeCheckins, incrementCheckinCount, setCheckinDetail, updatePractice, updateRemindersEnabled, profileMenu, profileMenuRef }) {
   const { needId } = useParams()
   const navigate = useNavigate()
+  // back: to Today if it opened from there (Today's need, "see it all"),
+  // otherwise to the mandala on "make it yours"
+  const fromToday = useLocation().state?.from === '/today'
+  const backTo = fromToday ? '/today' : '/you'
   const isDesktop = useIsDesktop()
   const day = todayKey()
   const checked = state.checkins?.[day] || []
@@ -63,7 +67,7 @@ export default function MandalaFocus({ state, checkIn, clearPracticeCheckins, in
       <div className={styles.root}>
         <div className={styles.phone}>
           <p className={today.quiet}>that need isn’t on your mandala.</p>
-          <Link to="/mandala" className={styles.small}>‹ your mandala</Link>
+          <Link to={backTo} className={styles.small}>{fromToday ? '‹ today' : '‹ your mandala'}</Link>
         </div>
       </div>
     )
@@ -86,7 +90,7 @@ export default function MandalaFocus({ state, checkIn, clearPracticeCheckins, in
     window.dispatchEvent(new CustomEvent('maslow:entry-updated', { detail: { entry: { ...row, on_today: next } } }))
   }
 
-  const back = <Link to="/mandala" className={styles.backLine}>‹ your mandala · {modePhrase(group.mode)}</Link>
+  const back = <Link to={backTo} className={styles.backLine}>{fromToday ? '‹ today' : '‹ your mandala'} · {modePhrase(group.mode)}</Link>
   const progress = (
     <div className={today.progress}>
       <Label faint as="div">practices checked today</Label>
@@ -134,7 +138,7 @@ export default function MandalaFocus({ state, checkIn, clearPracticeCheckins, in
       {cloneElement(profileMenu, { hideTrigger: true })}
       {isDesktop ? (
         <BloomDesk
-          current="mandala"
+          current={null}
           account={account}
           head={(
             <>
@@ -147,7 +151,7 @@ export default function MandalaFocus({ state, checkIn, clearPracticeCheckins, in
               {progress}
               {weekStrip}
               {rewrite}
-              <Link to="/mandala" className={styles.small}>back to the mandala</Link>
+              <Link to={backTo} className={styles.small}>{fromToday ? 'back to today' : 'back to the mandala'}</Link>
             </>
           )}
         >

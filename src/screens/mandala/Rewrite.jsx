@@ -182,7 +182,7 @@ export default function Rewrite({ state, profileMenu, profileMenuRef }) {
       <Label faint as="div" className={styles.blockHead}>{topicName}, in one line</Label>
       <p className={styles.doneLine}>{done}</p>
       <div className={styles.doneActions}>
-        <Link to="/mandala" className={styles.primary}>see my mandala →</Link>
+        <Link to="/you" className={styles.primary}>see my mandala →</Link>
         <Link to={`/mandala/${topic}`} className={styles.secondary}>back to {topicName}</Link>
         <button type="button" className={styles.secondary} onClick={startOver}>rewrite something else</button>
       </div>
@@ -209,7 +209,7 @@ export default function Rewrite({ state, profileMenu, profileMenuRef }) {
       {cloneElement(profileMenu, { hideTrigger: true })}
       {isDesktop ? (
         <BloomDesk
-          current="mandala"
+          current={null}
           account={account}
           head={<Headline size={fitHeadline(longest, 428, 104)} className={styles.deskHeadline}>{headWord}</Headline>}
           foot={(
