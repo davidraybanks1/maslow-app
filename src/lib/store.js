@@ -1082,7 +1082,7 @@ export async function updateJournalEntryTags(id, { needId, customLabel, moodBand
 // The journal rows the person tagged "today" (on_today), any date. Until
 // migration 20261218000001_bloom_journal.sql has been run the column does not
 // exist; the request then fails and Today shows nothing kept, without error.
-const KEPT_COLS = 'id, date_key, entry, slot, need_id, image_url, quoted_text, quoted_date, created_at, mood_band, mood_feeling, shape, kind, lens, on_today, link_url, link_title, overlay'
+const KEPT_COLS = 'id, date_key, entry, slot, need_id, image_url, quoted_text, quoted_date, created_at, mood_band, mood_feeling, shape, kind, on_today, link_url, link_title, overlay'
 // The words' own style (migration 20261220000001): asked for first; until the
 // migration has been run, the same rows without it.
 const STYLE_COLS = 'tile_bg, marks'
@@ -1130,7 +1130,7 @@ async function selectOptional(run, base, groups) {
 
 // ── Bloom Scroll: the scroll ────────────────────────────────────────────────
 // Everything the person captured, newest first. Asks for the Bloom columns
-// (kind, lens, on_today, link_*); until migration 20261218000001 has been run
+// (kind, on_today, link_*); until migration 20261218000001 has been run
 // those do not exist, so it asks again without them and the scroll still shows.
 const SCROLL_BASE = 'id, date_key, entry, slot, need_id, state, custom, image_url, favorite, revisit, quoted_text, quoted_date, created_at, mood_band, mood_feeling, shape'
 export async function loadScroll(userId) {
@@ -1140,7 +1140,7 @@ export async function loadScroll(userId) {
     .select(cols)
     .eq('user_id', userId)
     .order('created_at', { ascending: false })
-  const full = await selectOptional(scroll, `${SCROLL_BASE}, kind, lens, on_today, link_url, link_title, overlay`, [STYLE_GROUP, SOUND_GROUP, INSPO_GROUP])
+  const full = await selectOptional(scroll, `${SCROLL_BASE}, kind, on_today, link_url, link_title, overlay`, [STYLE_GROUP, SOUND_GROUP, INSPO_GROUP])
   if (!full.error) return { rows: full.data || [], bloom: true }
   const base = await supabase
     .from('journal')
@@ -1152,12 +1152,12 @@ export async function loadScroll(userId) {
 }
 
 // One captured thing, edited from the scroll: its words (or a link's own
-// line), lens, need and "today" dot, in one write. undefined leaves a field
+// line), need and "today" dot, in one write. undefined leaves a field
 // alone; null clears it.
 // tileBg and marks: the words' own style, written only when given.
 // inspoNeed: inspo with a need (null: none); before its migration a write
 // that only clears it leaves it out, and one that sets it fails.
-export async function updateScrollItem(id, { text, linkTitle, lens, needId, onToday, inspoNeed, overlay, tileBg, marks }) {
+export async function updateScrollItem(id, { text, linkTitle, needId, onToday, inspoNeed, overlay, tileBg, marks }) {
   const updates = {}
   if (inspoNeed !== undefined) updates.inspo_need = inspoNeed
   if (tileBg !== undefined)    updates.tile_bg    = tileBg
@@ -1165,7 +1165,6 @@ export async function updateScrollItem(id, { text, linkTitle, lens, needId, onTo
   if (overlay !== undefined)   updates.overlay    = overlay // text and marks only; image_url is never written
   if (text !== undefined)      updates.entry      = text
   if (linkTitle !== undefined) updates.link_title = linkTitle
-  if (lens !== undefined)      updates.lens       = lens
   if (needId !== undefined)    updates.need_id    = needId
   if (onToday !== undefined)   updates.on_today   = !!onToday
   if (!Object.keys(updates).length) return { error: null }

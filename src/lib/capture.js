@@ -9,7 +9,7 @@
 //               anything from it.                      kind 'link', link_url, link_title, image_url
 //   quote       the words, and an optional source line kind 'quote', entry, link_title (the source)
 //
-// Tags at save time: lens (calm | confident | curious), need, and inspo:
+// Tags at save time: need, and inspo:
 // on today (on_today) or with a need (inspo_need). The new columns are only written when used, so a plain free
 // write still saves before migration 20261218000001 has been run.
 // Words (an entry or a quote) may carry their background (tileBg, a palette
@@ -23,7 +23,6 @@ import { storedBg, marksForTrimmed, validMarks } from './wordsStyle'
 export const CAPTURE_KINDS = ['entry', 'photo', 'link', 'quote']
 // an older draft's screenshot is a photo now
 const kindOf = k => (k === 'screenshot' ? 'photo' : CAPTURE_KINDS.includes(k) ? k : 'entry')
-const LENS_KEYS = ['calm', 'confident', 'curious']
 
 const clean = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
 
@@ -85,7 +84,6 @@ export function capturePayload(draft, { moodBand = null, moodFeeling = null } = 
     if (marks.length) row.marks = marks
   }
   if (draft.needId) row.need_id = draft.needId
-  if (LENS_KEYS.includes(draft.lens)) row.lens = draft.lens
   inspoTo(row, draft)
   return row
 }
@@ -106,7 +104,7 @@ export function inspoMissing(tags = {}) {
 // Its background defaults to ink and is written only when it isn't.
 // -> the journal row, or null without a clip.
 export const SOUND_LINE_MAX = 120
-export function soundPayload({ audioPath, ms, peaks, line = '', tileBg, lens, needId, onToday, inspoWhere, inspoNeed } = {}) {
+export function soundPayload({ audioPath, ms, peaks, line = '', tileBg, needId, onToday, inspoWhere, inspoNeed } = {}) {
   if (!audioPath || !(ms > 0)) return null
   const row = {
     kind: 'sound',
@@ -118,7 +116,6 @@ export function soundPayload({ audioPath, ms, peaks, line = '', tileBg, lens, ne
   const bg = storedBg('sound', tileBg)
   if (bg) row.tile_bg = bg
   if (needId) row.need_id = needId
-  if (LENS_KEYS.includes(lens)) row.lens = lens
   inspoTo(row, { onToday, inspoWhere, inspoNeed })
   return row
 }
@@ -128,17 +125,17 @@ const pixels = n => Number.isInteger(n) && n > 0 && n < 100000
 
 // A draft with nothing in it.
 export function emptyDraft() {
-  return { kind: 'entry', text: '', lens: null, needId: null, onToday: false, inspoWhere: null, inspoNeed: null, imageUrl: null, imageW: null, imageH: null, linkUrl: '', linkTitle: '', source: '', overlay: null }
+  return { kind: 'entry', text: '', needId: null, onToday: false, inspoWhere: null, inspoNeed: null, imageUrl: null, imageW: null, imageH: null, linkUrl: '', linkTitle: '', source: '', overlay: null }
 }
 
-// Read back a saved draft, keeping only what a draft may hold.
+// Read back a saved draft, keeping only what a draft may hold (keys it no
+// longer holds, from older saved drafts, are left behind).
 export function restoreDraft(raw) {
   const base = emptyDraft()
   if (!raw || typeof raw !== 'object') return base
   return {
     kind: kindOf(raw.kind),
     text: typeof raw.text === 'string' ? raw.text : '',
-    lens: LENS_KEYS.includes(raw.lens) ? raw.lens : null,
     needId: typeof raw.needId === 'string' ? raw.needId : null,
     onToday: !!raw.onToday,
     inspoWhere: raw.inspoWhere === 'today' || raw.inspoWhere === 'need' ? raw.inspoWhere : null,

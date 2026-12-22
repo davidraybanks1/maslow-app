@@ -8,17 +8,17 @@ describe('save payloads, one per kind', () => {
     expect(capturePayload({ kind: 'entry', text: '  had lunch outside.  ' }, { moodBand: 'good', moodFeeling: 'calm' }))
       .toEqual({ entry: 'had lunch outside.', mood_band: 'good', mood_feeling: 'calm' })
   })
-  it('free write with tags: lens, need, today', () => {
-    expect(capturePayload({ kind: 'entry', text: 'words', lens: 'calm', needId: 'rest', onToday: true }))
-      .toEqual({ entry: 'words', lens: 'calm', need_id: 'rest', on_today: true })
+  it('free write with tags: need, today', () => {
+    expect(capturePayload({ kind: 'entry', text: 'words', needId: 'rest', onToday: true }))
+      .toEqual({ entry: 'words', need_id: 'rest', on_today: true })
   })
   it('photo: kind and image, words optional', () => {
     expect(capturePayload({ kind: 'photo', imageUrl: IMG, text: '' }))
       .toEqual({ entry: '', kind: 'photo', image_url: IMG })
   })
   it('a screenshot (an older draft) saves as a photo: no new row is a screenshot', () => {
-    expect(capturePayload({ kind: 'screenshot', imageUrl: IMG, text: 'from a friend', lens: 'confident' }))
-      .toEqual({ entry: 'from a friend', kind: 'photo', image_url: IMG, lens: 'confident' })
+    expect(capturePayload({ kind: 'screenshot', imageUrl: IMG, text: 'from a friend' }))
+      .toEqual({ entry: 'from a friend', kind: 'photo', image_url: IMG })
   })
   it('link: the address, their line, their own preview image; nothing from the page', () => {
     expect(capturePayload({ kind: 'link', linkUrl: 'quietwork.example/one-thing', linkTitle: ' the case for one thing ', imageUrl: IMG }))
@@ -44,19 +44,20 @@ describe('what can be saved', () => {
     expect(normalizeUrl('localhost')).toBeNull()
     expect(normalizeUrl('')).toBeNull()
   })
-  it('a bad lens is dropped', () => {
-    expect(capturePayload({ kind: 'entry', text: 'x', lens: 'angry' })).toEqual({ entry: 'x' })
-  })
 })
 
 describe('drafts', () => {
   it('restores only what a draft holds', () => {
-    expect(restoreDraft({ kind: 'link', linkUrl: 'a.example', lens: 'nope', extra: 1 })).toEqual({ ...emptyDraft(), kind: 'link', linkUrl: 'a.example' })
+    expect(restoreDraft({ kind: 'link', linkUrl: 'a.example', extra: 1 })).toEqual({ ...emptyDraft(), kind: 'link', linkUrl: 'a.example' })
     expect(restoreDraft(null)).toEqual(emptyDraft())
+  })
+  it('an older saved draft with a key it no longer holds still loads, without it', () => {
+    const back = restoreDraft({ kind: 'entry', text: 'kept', lens: 'calm', needId: 'rest' })
+    expect(back).toEqual({ ...emptyDraft(), text: 'kept', needId: 'rest' })
+    expect('lens' in back).toBe(false)
   })
   it('knows an empty draft', () => {
     expect(draftIsEmpty(emptyDraft())).toBe(true)
-    expect(draftIsEmpty({ ...emptyDraft(), lens: 'calm' })).toBe(true)
     expect(draftIsEmpty({ ...emptyDraft(), text: 'x' })).toBe(false)
   })
 })

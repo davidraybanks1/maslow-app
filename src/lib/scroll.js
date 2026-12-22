@@ -29,20 +29,19 @@ export function monthName(key, now = new Date()) {
   return y === now.getFullYear() ? name : `${name} ${y}`
 }
 
-// Does a row pass the filters? lens: 'all' | a lens key; need: null | need id.
-export function matches(row, { lens = 'all', need = null } = {}) {
-  if (lens !== 'all' && row.lens !== lens) return false
+// Does a row pass the filter? need: null | need id.
+export function matches(row, { need = null } = {}) {
   if (need && row.need_id !== need) return false
   return true
 }
 
 // One month's rows that pass the filters, as days (newest first), each day's
 // rows newest first.
-export function scrollDays(rows = [], { month, lens = 'all', need = null } = {}) {
+export function scrollDays(rows = [], { month, need = null } = {}) {
   const byDay = new Map()
   for (const r of rows) {
     if (month && monthOf(r) !== month) continue
-    if (!matches(r, { lens, need })) continue
+    if (!matches(r, { need })) continue
     const day = r.date_key || localDateKey(new Date(r.created_at))
     if (!byDay.has(day)) byDay.set(day, [])
     byDay.get(day).push(r)
@@ -77,7 +76,6 @@ export function scrollChanges(row, draft) {
   }
   if (draft.text !== undefined && draft.text !== (row.entry || '')) out.text = draft.text
   if (draft.linkTitle !== undefined && draft.linkTitle !== (row.link_title || '')) out.linkTitle = draft.linkTitle || null
-  if (draft.lens !== undefined && (draft.lens || null) !== (row.lens || null)) out.lens = draft.lens || null
   if (draft.needId !== undefined && (draft.needId || null) !== (row.need_id || null)) out.needId = draft.needId || null
   if (draft.onToday !== undefined && !!draft.onToday !== !!row.on_today) out.onToday = !!draft.onToday
   // inspo with a need (15d): exclusive with on today, so both are compared
@@ -99,7 +97,6 @@ export function applyChanges(row, c) {
     ...row,
     ...(c.text !== undefined ? { entry: c.text } : {}),
     ...(c.linkTitle !== undefined ? { link_title: c.linkTitle } : {}),
-    ...(c.lens !== undefined ? { lens: c.lens } : {}),
     ...(c.needId !== undefined ? { need_id: c.needId } : {}),
     ...(c.onToday !== undefined ? { on_today: c.onToday } : {}),
     ...(c.inspoNeed !== undefined ? { inspo_need: c.inspoNeed } : {}),

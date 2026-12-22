@@ -135,8 +135,8 @@ describe('choosing a file (14c maths)', () => {
 
 describe('a sound row', () => {
   it('saves kind sound with its path, length, peaks and line; ink is not written', () => {
-    expect(soundPayload({ audioPath: 'u/x.wav', ms: 23456.4, peaks: [0, 50.4, 120], line: '  the rain  ', tileBg: 'ink', onToday: true, lens: 'calm', needId: 'rest' }))
-      .toEqual({ kind: 'sound', entry: 'the rain', audio_path: 'u/x.wav', audio_ms: 23456, audio_peaks: [0, 50, 100], on_today: true, lens: 'calm', need_id: 'rest' })
+    expect(soundPayload({ audioPath: 'u/x.wav', ms: 23456.4, peaks: [0, 50.4, 120], line: '  the rain  ', tileBg: 'ink', onToday: true, needId: 'rest' }))
+      .toEqual({ kind: 'sound', entry: 'the rain', audio_path: 'u/x.wav', audio_ms: 23456, audio_peaks: [0, 50, 100], on_today: true, need_id: 'rest' })
     expect(soundPayload({ audioPath: 'u/x.wav', ms: 1000, peaks: [], tileBg: 'gold' }).tile_bg).toBe('gold')
     expect(soundPayload({ audioPath: 'u/x.wav', ms: 1000, line: 'x'.repeat(200) }).entry).toHaveLength(120)
     expect(soundPayload({ audioPath: null, ms: 1000 })).toBeNull()

@@ -202,7 +202,7 @@ describe('the opened sound’s controls (14b)', () => {
 describe('edit and delete a sound (14b)', () => {
   beforeEach(() => { ready['u/s1.wav'] = 'https://signed.test/1' })
 
-  it('edits its line, background, lens, need and today; the sound itself stays', async () => {
+  it('edits its line, background, need and today; the sound itself stays', async () => {
     const { container } = wall([SOUND])
     tap(container, 's1')
     fireEvent.click(screen.getByRole('button', { name: 'edit' }))
@@ -210,10 +210,9 @@ describe('edit and delete a sound (14b)', () => {
     expect(screen.queryByRole('button', { name: 'mark words' })).toBeNull()
     fireEvent.change(screen.getByLabelText('a line in your words · optional'), { target: { value: 'the kettle' } })
     fireEvent.click(screen.getByRole('radio', { name: 'gold' }))
-    fireEvent.click(screen.getByRole('button', { name: '○ calm' }))
     fireEvent.click(screen.getByRole('button', { name: 'save' }))
     await waitFor(() => expect(updateScrollItem).toHaveBeenCalled())
-    expect(updateScrollItem.mock.calls[0]).toEqual(['s1', expect.objectContaining({ text: 'the kettle', tileBg: 'gold', lens: 'calm' })])
+    expect(updateScrollItem.mock.calls[0]).toEqual(['s1', expect.objectContaining({ text: 'the kettle', tileBg: 'gold' })])
     expect(updateScrollItem.mock.calls[0][1]).not.toHaveProperty('marks')
   })
 
