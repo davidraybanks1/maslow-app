@@ -48,6 +48,8 @@ describe('firstWords', () => {
     expect(firstWords('  one   two\n three ')).toBe('one two three')
     expect(firstWords('one two three four five')).toBe('one two three four five')
     expect(firstWords('a b c', 2)).toBe('a b…')
+    expect(firstWords('lunch at my desk again. i keep saying')).toBe('lunch at my desk again…')
+    expect(firstWords('i showed up, i rested', 3)).toBe('i showed up…')
     expect(firstWords('')).toBe('')
     expect(firstWords(null)).toBe('')
   })

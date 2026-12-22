@@ -6,7 +6,8 @@
 export function firstWords(text, n = 5) {
   const words = String(text ?? '').trim().split(/\s+/).filter(Boolean)
   if (words.length <= n) return words.join(' ')
-  return `${words.slice(0, n).join(' ')}…`
+  // "again.…" reads as a typo: drop the cut word's trailing punctuation
+  return `${words.slice(0, n).join(' ').replace(/[.,;:!?…]+$/, '')}…`
 }
 
 // "2:14pm", lowercase, from a timestamp ('' when there is none).
