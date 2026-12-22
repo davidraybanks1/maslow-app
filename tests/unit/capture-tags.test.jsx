@@ -18,9 +18,11 @@ afterEach(() => { cleanup(); localStorage.clear(); addCapture.mockClear() })
 const mount = preset => render(<MemoryRouter><BloomWrite state={STATE} variant="sheet" preset={preset} onClose={() => {}} /></MemoryRouter>)
 
 describe('tags after the capture', () => {
-  it('from the add square: inspo (on today) on and + need, then "keep it"', async () => {
+  it('from the add square: on today on, + need, both kept together', async () => {
     mount({ kind: 'link', onToday: true, needId: null })
-    expect(screen.getByRole('button', { name: 'inspo' }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByRole('button', { name: 'on today' }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.queryByRole('button', { name: 'inspo' })).toBeNull()
+    expect(screen.queryByText('where should it show?')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'add a need' }))
     fireEvent.click(screen.getByRole('button', { name: 'rest' }))
     expect(screen.getByRole('button', { name: 'need: rest, change it' })).toBeTruthy()
@@ -48,14 +50,31 @@ describe('tags after the capture', () => {
     expect(clicks).toEqual(['environment', null])
   })
 
-  it('inspo off: neither column', async () => {
+  it('on today off, no need: neither column', async () => {
     mount({ kind: 'link', onToday: true, needId: null })
     fireEvent.change(screen.getByPlaceholderText('example.com/something'), { target: { value: 'example.test/a' } })
-    fireEvent.click(screen.getByRole('button', { name: 'inspo' }))
-    expect(screen.queryByText('where should it show?')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'on today' }))
+    expect(screen.getByRole('button', { name: 'on today' }).getAttribute('aria-pressed')).toBe('false')
     fireEvent.click(screen.getByRole('button', { name: 'keep it' }))
     await waitFor(() => expect(addCapture).toHaveBeenCalled())
     expect(addCapture.mock.calls[0][3]).not.toHaveProperty('on_today')
+    expect(addCapture.mock.calls[0][3]).not.toHaveProperty('need_id')
     expect(addCapture.mock.calls[0][3]).not.toHaveProperty('inspo_need')
+  })
+
+  it('a need only, then cleared by tapping it again', async () => {
+    mount({ kind: 'link', onToday: false, needId: null })
+    fireEvent.click(screen.getByRole('button', { name: 'add a need' }))
+    fireEvent.click(screen.getByRole('button', { name: 'movement' }))
+    fireEvent.click(screen.getByRole('button', { name: 'need: movement, change it' }))
+    fireEvent.click(screen.getByRole('button', { name: 'movement' }))
+    expect(screen.getByRole('button', { name: 'add a need' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'add a need' }))
+    fireEvent.click(screen.getByRole('button', { name: 'rest' }))
+    fireEvent.change(screen.getByPlaceholderText('example.com/something'), { target: { value: 'example.test/b' } })
+    fireEvent.click(screen.getByRole('button', { name: 'keep it' }))
+    await waitFor(() => expect(addCapture).toHaveBeenCalled())
+    expect(addCapture.mock.calls[0][3]).toMatchObject({ need_id: 'rest' })
+    expect(addCapture.mock.calls[0][3]).not.toHaveProperty('on_today')
   })
 })

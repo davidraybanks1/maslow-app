@@ -95,11 +95,6 @@ function tagsTo(row, { onToday, needId } = {}) {
   if (onToday) row.on_today = true
   if (needId) row.need_id = needId
 }
-// (phase 22b removes this, with the last screens that ask)
-export function inspoMissing() {
-  return false
-}
-
 // A sound (phase 14): its stored clip (path, length, waveform) and the
 // person's own optional line (120 characters), tagged like everything else.
 // Its background defaults to ink and is written only when it isn't.

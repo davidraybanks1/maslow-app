@@ -18,7 +18,7 @@ afterEach(cleanup)
 
 const LONG = 'i keep saying i need more time. what i think i need is one quiet hour with nothing in it. not a plan, not a list. yesterday i got twenty minutes by accident, on the walk home.'
 const ROWS = [
-  { id: 'a', entry: LONG, on_today: true, created_at: '2026-12-19T07:40:00Z', date_key: '2026-12-19' },
+  { id: 'a', kind: 'entry', entry: LONG, on_today: true, created_at: '2026-12-19T07:40:00Z', date_key: '2026-12-19' },
   { id: 'b', kind: 'photo', image_url: 'x.jpg', entry: '', on_today: true, created_at: '2026-12-18T07:40:00Z' },
   { id: 'c', kind: 'link', link_url: 'https://example.test/a', link_title: 'my own line', entry: '', on_today: true, created_at: '2026-12-17T07:40:00Z' },
 ]
@@ -45,7 +45,7 @@ describe('kept for today: a long entry opens in place', () => {
     const region = await screen.findByRole('region', { name: 'the whole entry' })
     expect(region.textContent).toContain(LONG)
     expect(await screen.findByText('one quiet hour is enough to start.')).toBeTruthy()
-    expect(within(region).getByRole('button', { name: 'take off inspo' }).getAttribute('aria-pressed')).toBe('true')
+    expect(within(region).getByRole('button', { name: 'take off today' }).getAttribute('aria-pressed')).toBe('true')
     // the date and time at the top: the only place they show
     expect(region.firstElementChild.textContent).toMatch(/^dec 19 · \d{1,2}:\d\d[AP]M/i)
     expect(region.textContent).not.toMatch(/[○△□]|calm|confident|curious|lens|seen as/i)
@@ -126,7 +126,7 @@ describe('kept for today: nothing on a card but its content', () => {
     expect(faces).toContain('my own line')
     expect(faces).toContain('take up space.')
     // no today dot on any face: the opened card's chip is the control
-    expect(container.querySelectorAll('[aria-label="take off inspo"]').length).toBe(0)
+    expect(container.querySelectorAll('[aria-label="take off today"]').length).toBe(0)
     expect(container.querySelectorAll('[class*="dotBtn"]').length).toBe(0)
     // every card is a button that opens in place
     for (const cell of container.querySelectorAll('[data-wall-id]')) {
@@ -219,11 +219,11 @@ describe('any card opens in place: everything saved on it', () => {
     expect(a.getAttribute('rel')).toContain('noopener')
   })
 
-  it('takes a card off inspo from its "on today" chip', () => {
+  it('takes a card off today from its "on today" chip', () => {
     const onToggle = vi.fn()
     render(<KeptForToday rows={ROWS} deck={[]} onToggle={onToggle} scroll userId="u-1" />)
     fireEvent.click(document.querySelector('[aria-controls="kept-open-a"]'))
-    fireEvent.click(screen.getByRole('button', { name: 'take off inspo' }))
+    fireEvent.click(screen.getByRole('button', { name: 'take off today' }))
     expect(onToggle).toHaveBeenCalledWith(ROWS[0])
   })
 })
@@ -270,16 +270,15 @@ describe('edit, on the opened card', () => {
     expect(updateScrollItem).not.toHaveBeenCalled()
   })
 
-  it('has need and inspo (no "seen as"), and delete asks twice', async () => {
+  it('has on today and a need, no "seen as" or inspo, and delete asks twice', async () => {
     deleteJournalEntry.mockClear()
     const region = open()
     expect(within(region).queryByRole('group', { name: 'seen as' })).toBeNull()
-    expect(within(region).queryByText(/seen as|no lens/)).toBeNull()
-    expect(within(region).getByRole('group', { name: 'need' })).toBeTruthy()
-    const inspo = within(region).getByRole('group', { name: 'inspo' })
-    expect(within(inspo).getByRole('button', { name: 'on today' }).getAttribute('aria-pressed')).toBe('true')
-    expect(within(inspo).getByRole('button', { name: 'off' })).toBeTruthy()
-    expect(within(inspo).getByRole('button', { name: 'with a need' })).toBeTruthy()
+    expect(within(region).queryByText(/seen as|no lens|inspo|where should it show/)).toBeNull()
+    const today = within(region).getByRole('group', { name: 'today' })
+    expect(within(today).getByRole('button', { name: 'on today' }).getAttribute('aria-pressed')).toBe('true')
+    const need = within(region).getByRole('group', { name: 'need' })
+    expect(within(need).getByRole('button', { name: 'no need' }).getAttribute('aria-pressed')).toBe('true')
     const del = within(region).getByRole('button', { name: 'delete' })
     fireEvent.click(del)
     expect(deleteJournalEntry).not.toHaveBeenCalled()
@@ -302,20 +301,52 @@ describe('edit, on the opened card', () => {
   })
 })
 
-describe('threads inspo mode: an opened thing (15e)', () => {
-  it('says what it is inspo for, and has put on today, edit and take off inspo', () => {
-    const onInspo = vi.fn()
-    const rows = [{ id: 'n', entry: 'start before you feel ready.', on_today: false, inspo_need: 'movement', created_at: '2026-12-14T09:00:00Z', date_key: '2026-12-14' }]
-    render(<KeptForToday rows={rows} deck={[]} onlyToday={false} bare scroll userId="u-1" onToggle={() => {}} openProps={{ onInspo }} />)
+describe('edit: on today and a need, independent (22)', () => {
+  const editA = () => {
+    render(<KeptForToday rows={ROWS} deck={[]} onToggle={() => {}} scroll userId="u-1" canvas={{ rest: 'nourishment', play: 'appreciation' }} />)
+    fireEvent.click(document.querySelector('[aria-controls="kept-open-a"]'))
+    const region = screen.getByRole('region', { name: 'the whole entry' })
+    fireEvent.click(within(region).getByRole('button', { name: 'edit' }))
+    return region
+  }
+  it('a need added keeps it on today: one save writes only the need', async () => {
+    updateScrollItem.mockClear()
+    const region = editA()
+    fireEvent.click(within(within(region).getByRole('group', { name: 'need' })).getByRole('button', { name: 'play' }))
+    expect(within(region).getByRole('button', { name: 'save' }).disabled).toBe(false)
+    fireEvent.click(within(region).getByRole('button', { name: 'save' }))
+    await waitFor(() => expect(updateScrollItem).toHaveBeenCalledWith('a', { needId: 'play' }))
+  })
+  it('both changed at once are both saved', async () => {
+    updateScrollItem.mockClear()
+    const region = editA()
+    fireEvent.click(within(within(region).getByRole('group', { name: 'today' })).getByRole('button', { name: 'on today' }))
+    fireEvent.click(within(within(region).getByRole('group', { name: 'need' })).getByRole('button', { name: 'rest' }))
+    fireEvent.click(within(region).getByRole('button', { name: 'save' }))
+    await waitFor(() => expect(updateScrollItem).toHaveBeenCalledWith('a', { onToday: false, needId: 'rest' }))
+  })
+})
+
+describe('an opened bloom with a need (22)', () => {
+  const rows = [{ id: 'n', kind: 'entry', entry: 'start before you feel ready.', on_today: true, need_id: 'movement', created_at: '2026-12-14T09:00:00Z', date_key: '2026-12-14' }]
+  it('names its need beside the date and time; the today chip toggles only on today', () => {
+    const onToggle = vi.fn()
+    render(<KeptForToday rows={rows} deck={[]} onlyToday={false} bare scroll userId="u-1" onToggle={onToggle} />)
     fireEvent.click(document.querySelector('[aria-controls="kept-open-n"]'))
     const region = screen.getByRole('region', { name: 'the whole entry' })
-    expect(region.textContent).toMatch(/inspo for movement/)
-    const group = within(region).getByRole('group', { name: 'inspo' })
-    fireEvent.click(within(group).getByRole('button', { name: 'put on today' }))
-    expect(onInspo).toHaveBeenLastCalledWith(rows[0], { where: 'today' })
-    fireEvent.click(within(group).getByRole('button', { name: 'take off inspo' }))
-    expect(onInspo).toHaveBeenLastCalledWith(rows[0], { where: null })
-    fireEvent.click(within(group).getByRole('button', { name: 'edit' }))
-    expect(within(region).getByRole('textbox')).toBeTruthy()
+    expect(region.firstElementChild.textContent).toMatch(/^dec 14 · \d{1,2}:\d\d[AP]M · movement/i)
+    expect(region.textContent).not.toMatch(/inspo/)
+    const group = within(region).getByRole('group', { name: 'today' })
+    fireEvent.click(within(group).getByRole('button', { name: 'take off today' }))
+    expect(onToggle).toHaveBeenLastCalledWith(rows[0])
+    expect(within(region).getByRole('button', { name: 'edit' })).toBeTruthy()
+  })
+  it('a plain written line has no today chip', () => {
+    const line = [{ ...rows[0], id: 'p', kind: null }]
+    render(<KeptForToday rows={line} deck={[]} onlyToday={false} bare scroll userId="u-1" onToggle={() => {}} />)
+    fireEvent.click(document.querySelector('[aria-controls="kept-open-p"]'))
+    const region = screen.getByRole('region', { name: 'the whole entry' })
+    expect(within(region).queryByRole('group', { name: 'today' })).toBeNull()
+    expect(region.firstElementChild.textContent).toMatch(/movement/)
   })
 })

@@ -5,7 +5,7 @@ import { currentSlot } from '../../lib/slots'
 import { normalizeBand } from '../../lib/frequency'
 import { formatClock } from '../../lib/formatTime'
 import { todayKey, addCapture, uploadNoteImage, loadJournalEntries } from '../../lib/store'
-import { capturePayload, canSave, emptyDraft, restoreDraft, draftIsEmpty, inspoMissing } from '../../lib/capture'
+import { capturePayload, canSave, emptyDraft, restoreDraft, draftIsEmpty } from '../../lib/capture'
 import { tileKind, tileText } from '../../lib/todayBloom'
 import SignedImg from '../../components/SignedImg'
 import ImageWithOverlay from '../../components/bloom/ImageWithOverlay'
@@ -47,7 +47,7 @@ const KIND_ADDS = [
 const KIND_WORD = { photo: 'photo', link: 'link' }
 
 /* A photo (or screenshot) or a link, from "add to your scroll", then tagged
-   if the person wants (CaptureTags: inspo, a need) and kept as
+   if the person wants (CaptureTags: on today, a need) and kept as
    one journal row (lib/capture.js). Words have their own screen (WordsSheet):
    "+ words" here closes this and opens it. Everything
    saved lands on the scroll; tagged "today", it is kept on Today too.
@@ -157,13 +157,13 @@ export default function BloomWrite({ state, variant = 'sheet', onClose, profileA
 
   const kind = draft.kind
   const isImage = kind === 'photo'
-  const ready = canSave(draft) && !inspoMissing(draft)
+  const ready = canSave(draft)
   const stamp = `${KIND_WORD[kind]} · ${new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }).toLowerCase().replace(',', '')} · ${formatClock(new Date()).toLowerCase()}`
 
   // words have one screen: this closes and opens it, with the same tags
   function toWords() {
     onClose?.()
-    window.dispatchEvent(new CustomEvent('maslow:open-capture', { detail: { kind: 'words', onToday: !!draft.onToday, needId: draft.needId || null, inspoNeed: draft.inspoWhere === 'need' ? draft.inspoNeed || null : null } }))
+    window.dispatchEvent(new CustomEvent('maslow:open-capture', { detail: { kind: 'words', onToday: !!draft.onToday, needId: draft.needId || null } }))
   }
 
   const imageBlock = isImage && (
@@ -241,14 +241,14 @@ export default function BloomWrite({ state, variant = 'sheet', onClose, profileA
     </>
   )
 
-  const tags = <CaptureTags onToday={draft.onToday} inspoWhere={draft.inspoWhere} inspoNeed={draft.inspoNeed} needId={draft.needId} needs={needs} set={set} />
+  const tags = <CaptureTags onToday={draft.onToday} needId={draft.needId} needs={needs} set={set} />
 
   const saveButton = (
     <button type="button" className={styles.save} onClick={save} disabled={!ready || saving || uploading}>
       {saving ? 'keeping…' : 'keep it'}
     </button>
   )
-  const note = <Label faint as="p" className={styles.note}>everything you save is in threads. mark it inspo for today and it’s on Today too.</Label>
+  const note = <Label faint as="p" className={styles.note}>everything you save is in threads. tag it on today and it’s on Today too.</Label>
   const status = (
     <>
       {error && <p className={styles.error} role="alert">{error}</p>}
@@ -282,9 +282,8 @@ export default function BloomWrite({ state, variant = 'sheet', onClose, profileA
             <>
               <Label faint as="div">about tags</Label>
               <dl className={styles.about}>
-                <dt>○ △ □</dt><dd>what it made you feel: calm, confident or curious</dd>
-                <dt>a need</dt><dd>which part of your life it connects to</dd>
-                <dt>inspo</dt><dd>on Today, beside your practices, or with one of your needs</dd>
+                <dt>on today</dt><dd>on Today’s wall, beside your practices</dd>
+                <dt>a need</dt><dd>which part of your life it connects to. it’s found under that need in threads</dd>
               </dl>
               {status}
               {saveButton}

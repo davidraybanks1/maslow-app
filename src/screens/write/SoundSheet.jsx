@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { allNeeds } from '../../lib/constants'
 import { currentSlot } from '../../lib/slots'
 import { todayKey, addCapture, uploadSound } from '../../lib/store'
-import { soundPayload, SOUND_LINE_MAX, inspoMissing } from '../../lib/capture'
+import { soundPayload, SOUND_LINE_MAX } from '../../lib/capture'
 import {
   MAX_SEC, audioContext, clampWindow, decodeAudio, formatTime, makeClip, peaks as peaksOf,
   rangeLabel, recorderType, refuseFile,
@@ -366,7 +366,7 @@ function Keep({ state, preset, clip, onRedo, onClose }) {
   const [bg, setBg] = useState('ink')
   const [tags, setTags] = useState(() => {
     const onToday = preset ? !!preset.onToday : true
-    return { onToday, inspoWhere: onToday ? 'today' : null, inspoNeed: null, needId: preset?.needId || null }
+    return { onToday, needId: preset?.needId || null }
   })
   const [saving, setSaving] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -426,9 +426,9 @@ function Keep({ state, preset, clip, onRedo, onClose }) {
         <Label faint as="div">background</Label>
         <BgRow value={bg} onChange={setBg} label="background" />
       </div>
-      <CaptureTags onToday={tags.onToday} inspoWhere={tags.inspoWhere} inspoNeed={tags.inspoNeed} needId={tags.needId} needs={needs} set={p => setTags(t => ({ ...t, ...p }))} />
+      <CaptureTags onToday={tags.onToday} needId={tags.needId} needs={needs} set={p => setTags(t => ({ ...t, ...p }))} />
       {failed && <p className={ws.error} role="alert">couldn’t keep that. your sound is still here.</p>}
-      <button type="button" className={ws.keep} onClick={keep} disabled={saving || inspoMissing(tags)}>{saving ? 'keeping…' : failed ? 'try again' : 'keep it'}</button>
+      <button type="button" className={ws.keep} onClick={keep} disabled={saving}>{saving ? 'keeping…' : failed ? 'try again' : 'keep it'}</button>
     </Shell>
   )
 }

@@ -3,6 +3,7 @@ import { shortDate } from '../../lib/bloom'
 import { formatClock } from '../../lib/formatTime'
 import { needName } from '../../lib/constants'
 import { tileKind, tileMarks } from '../../lib/todayBloom'
+import { isBloom } from '../../lib/threads'
 import { loadRewriteFor, updateNoteDeckCard } from '../../lib/store'
 import { overlayText } from '../../lib/overlay'
 import { knownRatio } from '../../lib/imageRatio'
@@ -27,8 +28,9 @@ const WHAT = { photo: 'the photo', link: 'the link', quote: 'the quote', entry: 
    view), the link's address ("open link →") and the person's line, a
    quote and its source, or the whole entry, or a sound (SoundOpen: it plays
    from the tap that opened it); the person's own "in my words" line (a
-   sound's own line, or a rewrite's that pinned it); its "on today" chip (the way to
-   take it off inspo); "edit" and "fold ↑". Not a page and not a dialog: the
+   sound's own line, or a rewrite's that pinned it); its "on today" chip (a
+   bloom's quick way on or off Today: it never touches the need); "edit" and
+   "fold ↑". Not a page and not a dialog: the
    wall moves down to make room, and fold puts it back.
    "edit" turns it into the scroll's own editor (ScrollEditForm), in place:
    its words, need, the today tag, and delete. Escape cancels the edit,
@@ -38,13 +40,10 @@ const WHAT = { photo: 'the photo', link: 'the link', quote: 'the quote', entry: 
      onToggle  (row) => void, the today chip
      onImage   (url) => void, the full-screen photo
      onFold    () => void */
-// onInspo: threads' inspo mode. The chips are then "put on today", "edit"
-// and "take off inspo" (onInspo(row, { where })), and the head says what it
-// is inspo for.
 // editable (default true): false is Today's wall with edit mode off. The card
 // is read-only: what is saved on it and nothing that changes it (no "edit",
-// inspo chips), and a tap on it anywhere but a control folds it.
-export default function KeptOpen({ row, id, userId, canvas, onToggle, onImage, onFold, onInspo, editable = true }) {
+// no today chip), and a tap on it anywhere but a control folds it.
+export default function KeptOpen({ row, id, userId, canvas, onToggle, onImage, onFold, editable = true }) {
   const kind = tileKind(row)
   const [line, setLine] = useState(null)
   const [editing, setEditing] = useState(false)
@@ -71,11 +70,12 @@ export default function KeptOpen({ row, id, userId, canvas, onToggle, onImage, o
     e.stopPropagation(); onFold()
   }
 
-  // the date and time: shown here only, never on the tile
+  // the date, the time and its need (when it has one): shown here only,
+  // never on the tile
   const when = [
     shortDate(row.date_key || row.created_at),
     row.created_at ? formatClock(row.created_at) : '',
-    onInspo ? (row.on_today ? 'inspo on today' : row.inspo_need ? `inspo for ${needName(row.inspo_need)}` : '') : '',
+    row.need_id ? needName(row.need_id) : '',
   ].filter(Boolean).join(' · ')
   const text = (row.entry || '').trim()
   // words on the background the person chose, as on their tile
@@ -86,7 +86,7 @@ export default function KeptOpen({ row, id, userId, canvas, onToggle, onImage, o
       <div className={styles.openHead}>
         <Label faint as="span">{when}</Label>
         <span className={styles.openHeadActions}>
-          {editable && !editing && !onInspo && <button ref={editRef} type="button" className={styles.fold} onClick={() => setEditing(true)}>edit</button>}
+          {editable && !editing && <button ref={editRef} type="button" className={styles.fold} onClick={() => setEditing(true)}>edit</button>}
           <button ref={foldRef} type="button" className={styles.fold} aria-expanded="true" aria-controls={id} onClick={onFold}>fold ↑</button>
         </span>
       </div>
@@ -135,20 +135,14 @@ export default function KeptOpen({ row, id, userId, canvas, onToggle, onImage, o
               <p className={styles.mineLine}>{kind === 'sound' ? text || line : line}</p>
             </div>
           )}
-          {!editable ? null : onInspo ? (
-            <div className={styles.openChips} role="group" aria-label="inspo">
-              <Chip small on={!!row.on_today} onClick={() => { if (!row.on_today) onInspo(row, { where: 'today' }) }}>put on today</Chip>
-              <Chip small onClick={() => setEditing(true)}>edit</Chip>
-              <Chip small onClick={() => onInspo(row, { where: null })}>take off inspo</Chip>
+          {editable && isBloom(row) && onToggle && (
+            <div className={styles.openChips} role="group" aria-label="today">
+              {/* on: it takes it off today; off: it puts it on. Only on_today
+                  changes; its need stays as it is */}
+              <Chip small on={!!row.on_today} onClick={() => onToggle(row)} aria-label={row.on_today ? 'take off today' : 'put on today'}>
+                on today
+              </Chip>
             </div>
-          ) : (
-          <div className={styles.openChips} role="group" aria-label="inspo">
-            {/* inspo on today: on, it takes it off inspo; off (or inspo with a
-                need), it puts it on today */}
-            <Chip small on={!!row.on_today} onClick={() => onToggle(row)} aria-label={row.on_today ? 'take off inspo' : 'put on today'}>
-              on today
-            </Chip>
-          </div>
           )}
         </>
       )}

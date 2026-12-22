@@ -128,7 +128,7 @@ describe('the words screen', () => {
     expect(screen.getByRole('switch', { name: /someone else’s/ }).getAttribute('aria-checked')).toBe('false')
     expect(screen.getByText('how it will sit on the wall')).toBeTruthy()
     expect(screen.getAllByRole('radio')).toHaveLength(7)
-    expect(screen.getByRole('button', { name: 'inspo' }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByRole('button', { name: 'on today' }).getAttribute('aria-pressed')).toBe('true')
     expect(screen.getByRole('button', { name: 'keep it' }).disabled).toBe(true)
   })
 
@@ -170,7 +170,7 @@ describe('the words screen', () => {
   it('plain words with no styling save only the words and their kind', async () => {
     mount()
     fireEvent.change(screen.getByRole('textbox', { name: 'your words' }), { target: { value: 'one line.' } })
-    fireEvent.click(screen.getByRole('button', { name: 'inspo' }))
+    fireEvent.click(screen.getByRole('button', { name: 'on today' }))
     fireEvent.click(screen.getByRole('button', { name: 'keep it' }))
     await waitFor(() => expect(inserts).toHaveLength(1))
     expect(Object.keys(inserts[0]).sort()).toEqual(['date_key', 'entry', 'kind', 'slot', 'user_id'])
