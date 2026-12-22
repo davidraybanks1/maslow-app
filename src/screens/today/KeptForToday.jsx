@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { LENSES, shortDate } from '../../lib/bloom'
 import { keptForToday, tileKind, tileText, tileMarks } from '../../lib/todayBloom'
-import { packWall, noteField, TYPE } from '../../lib/scrollWall'
+import { packWall, noteField, TYPE, shuffleWall } from '../../lib/scrollWall'
 import { useImageRatios } from '../../lib/imageRatio'
 import { Tile, Label } from '../../components/bloom/index.jsx'
 import KeptOpen, { NoteOpen } from './KeptOpen'
@@ -36,7 +36,10 @@ import addStyles from './AddSheet.module.css'
 // is read-only (it shows what is saved, and a tap folds it); on, it opens with
 // all its edit options and every card says so. Without onEditMode (threads)
 // there is no edit square and opened cards are always editable.
-export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, onImage, onOpen, error, desk = false, onlyToday = true, title = 'inspo', hint, empty, scroll = false, userId, canvas, onNoteSaved, onAdd, addOpen = false, bare = false, openId: shownId, onOpenId, openProps, more, editMode = false, onEditMode }) {
+// order: Today's fresh order, { seed, first } (useWallSeed): the cards in
+// shuffleWall's order, the ones just added first. Without it (threads, a
+// need's focus) the cards keep keptForToday's order.
+export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, onImage, onOpen, error, desk = false, onlyToday = true, title = 'inspo', hint, empty, scroll = false, userId, canvas, onNoteSaved, onAdd, addOpen = false, bare = false, openId: shownId, onOpenId, openProps, more, editMode = false, onEditMode, order }) {
   const editable = onEditMode ? editMode : true
   const [lens, setLens] = useState('all')
   const [ownOpenId, setOwnOpenId] = useState(null) // the card opened in place on the wall
@@ -46,7 +49,10 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
   const [cut, setCut] = useState({}) // id -> its words don't all fit its tile
   const deskCols = useDeskCols(scroll && desk)
   const cols = desk ? deskCols.cols : 4
-  const items = keptForToday(rows, deck, lens, { onlyToday })
+  // (a lens filters first; the order of what remains is unchanged, since each
+  // card's place depends only on the seed and its own id)
+  const listed = keptForToday(rows, deck, lens, { onlyToday })
+  const items = order ? shuffleWall(listed, order.seed, order.first) : listed
   const tagged = rows.filter(r => !onlyToday || r.on_today).length
   const total = tagged + deck.filter(c => (c.text || '').trim()).length
   const tile = (it, grid = {}) => it.type === 'note' ? (

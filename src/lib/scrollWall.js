@@ -60,6 +60,44 @@ export function idHash(id) {
   return Math.abs(h)
 }
 
+// ── Today's fresh order (20c) ──────────────────────────────────────────────
+// A small seeded generator (mulberry32): the same seed, the same numbers.
+export function seededRandom(seed) {
+  let a = seed >>> 0
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0
+    let t = a
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+// A string to 32 bits (FNV-1a), to mix a card's id into the seed.
+function hash32(s) {
+  let h = 0x811C9DC5
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193)
+  return h >>> 0
+}
+
+// The wall's cards in a fresh order for this seed: a pure function of
+// (items, seed, first). Each card's place comes from the seed and its own id
+// (its own draw from the seeded generator), never from its neighbours, so a
+// filter, a deletion or a saved edit leaves the others in the same order, and
+// the order the items arrive in doesn't matter. A plain Fisher-Yates over the
+// current list would reshuffle everything whenever one card went.
+//   items  [{ id, ... }] the cards (no add or edit square)
+//   first  ids shown first, in this order (cards just added this session)
+// -> a new array; items is not changed.
+export function shuffleWall(items = [], seed = 0, first = []) {
+  const ahead = first.map(id => items.find(it => it.id === id)).filter(Boolean)
+  const key = new Map(items.map(it => [it.id, seededRandom((seed ^ hash32(String(it.id))) >>> 0)()]))
+  const rest = items
+    .filter(it => !ahead.includes(it))
+    .sort((a, b) => key.get(a.id) - key.get(b.id) || (String(a.id) < String(b.id) ? -1 : 1))
+  return [...ahead, ...rest]
+}
+
 // A long entry: more than LONG_CHARS characters, or any line break.
 export function isLong(text) {
   const t = String(text || '').trim()

@@ -34,6 +34,7 @@ import PracticeLayer from './today/PracticeLayer'
 import BloomMood from './today/BloomMood'
 import DayProgress from './today/DayProgress'
 import KeptForToday from './today/KeptForToday'
+import { useWallSeed } from '../lib/wallSeed'
 import { needsWithPractices, practicePercent, needProgress } from '../lib/todayBloom'
 import { withInspo, inspoFields } from '../lib/threads'
 import { placeNeeds } from '../lib/mandala'
@@ -688,6 +689,9 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
   // the inspo wall's edit mode: per visit, off each time Today mounts (an app
   // open, a tab change, a reload); never stored
   const [wallEdit, setWallEdit] = useState(false)
+  // the inspo wall's fresh order: a seed held in memory (lib/wallSeed), new on
+  // a cold start or a return after ten minutes away
+  const wallOrder = useWallSeed()
 
   // Today's practice area is the person's mandala: the nine places. Not
   // ready = the users.mandala column isn't there yet, and the practice list
@@ -1073,6 +1077,7 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
       addOpen={addOpen}
       editMode={wallEdit}
       onEditMode={setWallEdit}
+      order={wallOrder}
       more={<Link to="/threads?mode=inspo" className={bloomStyles.byNeed}>more by need →</Link>}
     />
   )
