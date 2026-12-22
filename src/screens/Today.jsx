@@ -38,7 +38,6 @@ import { useWallSeed } from '../lib/wallSeed'
 import { needsWithPractices, practicePercent, needProgress, withOnToday } from '../lib/todayBloom'
 import { placeNeeds } from '../lib/mandala'
 import TodayMandala, { NeedView } from './today/TodayMandala'
-import AddSheet from './today/AddSheet'
 import bloomStyles from './today/TodayBloom.module.css'
 
 const MODE_THRESHOLDS = { exploration: 80, appreciation: 60, nourishment: 50, survival: 20 }
@@ -171,8 +170,6 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
 
   const [lightboxImage, setLightboxImage] = useState(null)
   const [manageDeckOpen, setManageDeckOpen] = useState(false)
-  const [addOpen, setAddOpen] = useState(false) // "add to your scroll", from the add square
-  const [addLift, setAddLift] = useState(null) // the add square's box, lifted above the dim
   const [manageTagsOpen, setManageTagsOpen] = useState(false)
   const [customTags, setCustomTags] = useState([])
   const [profileReturnTo, setProfileReturnTo] = useState(null)
@@ -1072,8 +1069,6 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
         onActiveDeckChanged?.(next)
         return next
       })}
-      onAdd={box => { setAddLift(box); setAddOpen(true) }}
-      addOpen={addOpen}
       editMode={wallEdit}
       onEditMode={setWallEdit}
       order={wallOrder}
@@ -1098,7 +1093,6 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
             <>
               {progressBlock}
               <div className={bloomStyles.sideRule}>{mood}</div>
-              <button type="button" className={bloomStyles.writeBtn} onClick={() => window.dispatchEvent(new CustomEvent('maslow:open-capture', { detail: { kind: 'words', onToday: false, needId: null } }))}>write something →</button>
             </>
           )}
         >
@@ -1133,22 +1127,6 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
           {needView}
           {kept}
         </div>
-      )}
-
-      {addOpen && (
-        <AddSheet
-          desk={isDesktop}
-          lift={addLift}
-          onClose={() => setAddOpen(false)}
-          onAdd={preset => {
-            setAddOpen(false)
-            // the capture takes it from here: the sheet on a phone (App
-            // listens), the write page on a desktop; words and sound open as
-            // their own sheet (a centred panel on a desktop)
-            if (isDesktop && (preset.kind === 'photo' || preset.kind === 'link')) navigate('/capture', { state: { preset } })
-            else window.dispatchEvent(new CustomEvent('maslow:open-capture', { detail: preset }))
-          }}
-        />
       )}
 
       {manageDeckOpen && (

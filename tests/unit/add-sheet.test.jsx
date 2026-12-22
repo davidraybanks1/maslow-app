@@ -106,15 +106,3 @@ describe('AddSheet', () => {
     expect(onClose).toHaveBeenCalledTimes(2)
   })
 })
-
-describe('the lifted add square', () => {
-  it('shows a copy of the square above the dim on a phone only', () => {
-    const box = { left: -13, top: 300, width: 98, height: 104 }
-    render(<AddSheet onClose={() => {}} onAdd={() => {}} lift={box} />)
-    expect(document.body.textContent).toContain('add to your scroll')
-    expect([...document.querySelectorAll('[aria-hidden="true"]')].some(el => el.style.top === '300px')).toBe(true)
-    cleanup()
-    render(<AddSheet onClose={() => {}} onAdd={() => {}} lift={box} desk />)
-    expect([...document.querySelectorAll('[aria-hidden="true"]')].some(el => el.style.top === '300px')).toBe(false)
-  })
-})

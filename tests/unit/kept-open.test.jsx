@@ -74,20 +74,18 @@ describe('kept for today: a long entry opens in place', () => {
   })
 })
 
-describe('kept for today: the add square', () => {
-  it('is the first tile, labelled, and opens the sheet with its box', () => {
-    const onAdd = vi.fn()
-    render(<KeptForToday rows={ROWS} deck={[]} onToggle={() => {}} scroll userId="u-1" onAdd={onAdd} />)
-    const buttons = [...document.querySelectorAll('section button')].filter(b => !b.closest('[role=group]'))
-    expect(buttons[0].getAttribute('aria-label')).toBe('add to your scroll')
-    fireEvent.click(buttons[0])
-    expect(onAdd).toHaveBeenCalledTimes(1)
-    expect(onAdd.mock.calls[0][0]).toHaveProperty('top')
+describe('kept for today: no add square (24a: add is in the bottom bar)', () => {
+  it('the wall has no add tile; with edit mode it leads with edit', () => {
+    render(<KeptForToday rows={ROWS} deck={[]} onToggle={() => {}} scroll userId="u-1" editMode={false} onEditMode={() => {}} />)
+    expect(screen.queryByRole('button', { name: 'add to your scroll' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'add' })).toBeNull()
+    const first = document.querySelector('[data-wall="before"] > *')
+    expect(first.textContent).toBe('edit')
   })
 
-  it('stays when nothing is kept, with the one line under it', () => {
-    render(<KeptForToday rows={[]} deck={[]} onToggle={() => {}} scroll userId="u-1" onAdd={() => {}} />)
-    expect(screen.getByRole('button', { name: 'add to your scroll' })).toBeTruthy()
+  it('nothing kept: the one line, and no add tile', () => {
+    render(<KeptForToday rows={[]} deck={[]} onToggle={() => {}} scroll userId="u-1" />)
+    expect(screen.queryByRole('button', { name: 'add to your scroll' })).toBeNull()
     expect(screen.getByText('nothing on today yet.')).toBeTruthy()
     expect(screen.queryByText(/that’s all/)).toBeNull()
   })
@@ -96,7 +94,7 @@ describe('kept for today: the add square', () => {
 describe('kept for today: no help text on Today', () => {
   it('no hint under the heading, phone or desktop; the count and "more by need" stay, and nothing else', () => {
     for (const desk of [false, true]) {
-      render(<KeptForToday rows={ROWS} deck={[]} onToggle={() => {}} scroll desk={desk} userId="u-1" onAdd={() => {}} more={<a href="/threads?mode=inspo">more by need →</a>} />)
+      render(<KeptForToday rows={ROWS} deck={[]} onToggle={() => {}} scroll desk={desk} userId="u-1" more={<a href="/threads?mode=inspo">more by need →</a>} />)
       expect(screen.queryByText(/tap a card/)).toBeNull()
       expect(screen.queryByText(/mark anything in threads/)).toBeNull()
       expect(screen.getByText('on today · 3 things')).toBeTruthy()
@@ -113,7 +111,7 @@ describe('kept for today: no help text on Today', () => {
     expect(screen.getByText('everything you’ve tagged rest.')).toBeTruthy()
   })
   it('the empty sentence stays', () => {
-    render(<KeptForToday rows={[]} deck={[]} onToggle={() => {}} scroll userId="u-1" onAdd={() => {}} more={<a href="/x">more by need →</a>} />)
+    render(<KeptForToday rows={[]} deck={[]} onToggle={() => {}} scroll userId="u-1" more={<a href="/x">more by need →</a>} />)
     expect(screen.getByText('nothing on today yet.')).toBeTruthy()
   })
 })
@@ -190,7 +188,7 @@ describe('a note whose words don’t all fit its tile', () => {
 
   it('takes its colour and shape from the wall', () => {
     const deck = [{ id: 'n1', text: 'BANKS' }, { id: 'n2', text: 'Take up space.' }]
-    const { container } = render(<KeptForToday rows={[]} deck={deck} onToggle={() => {}} scroll onAdd={() => {}} />)
+    const { container } = render(<KeptForToday rows={[]} deck={deck} onToggle={() => {}} scroll />)
     for (const id of ['note-n1', 'note-n2']) {
       const cell = container.querySelector(`[data-wall-id="${id}"]`)
       expect(['S', 'W', 'T', 'M']).toContain(cell.dataset.shape)

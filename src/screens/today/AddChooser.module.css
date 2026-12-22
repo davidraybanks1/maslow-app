@@ -1,0 +1,40 @@
+/* the add chooser's two tiles, side by side: write (ink) and bloom (paper
+   with a rule). The sheet itself is AddSheet.module.css's. */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 18px;
+}
+.tile {
+  min-height: 190px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px;
+  border: 1.5px solid var(--bloom-ink);
+  border-radius: 0;
+  text-align: left;
+  cursor: pointer;
+}
+.write { background: var(--bloom-ink); color: var(--bloom-ground); }
+.bloom { background: var(--bloom-field-white); color: var(--bloom-ink); }
+.small {
+  font: 500 var(--bloom-label)/1 var(--bloom-mono);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  opacity: .75;
+}
+.big {
+  margin-top: auto;
+  font: 800 40px/.95 var(--bloom-font);
+  letter-spacing: var(--bloom-track-head);
+}
+.line {
+  font: 400 var(--bloom-label)/1.35 var(--bloom-mono);
+  letter-spacing: var(--bloom-track-label);
+  opacity: .75;
+}
+.tile:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset: 2px; }
+.bloom:active { background: var(--bloom-ink); color: var(--bloom-ground); }

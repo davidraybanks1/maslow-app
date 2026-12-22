@@ -27,23 +27,21 @@ const DECK = [{ id: 'n1', text: 'take up space.' }]
 // Today's wall, holding the edit mode as Today does
 function Wall({ onImage = () => {} }) {
   const [edit, setEdit] = useState(false)
-  return <KeptForToday rows={ROWS} deck={DECK} onToggle={() => {}} onImage={onImage} scroll userId="u-1" onAdd={() => {}} editMode={edit} onEditMode={setEdit} />
+  return <KeptForToday rows={ROWS} deck={DECK} onToggle={() => {}} onImage={onImage} scroll userId="u-1" editMode={edit} onEditMode={setEdit} />
 }
 const tile = id => document.querySelector(`[aria-controls="kept-open-${id}"]`)
 const editBtn = () => screen.getByRole('button', { name: /^(edit|done)$/ })
 const EDIT_OPTIONS = /^(edit|on today|take off today|put on today|delete)$|clear|sharp/
 
 describe('the edit square', () => {
-  it('sits second, after add, the same size (one cell)', () => {
+  it('sits first, one cell, with no add tile before it (24a)', () => {
     render(<Wall />)
     const tiles = [...document.querySelectorAll('[data-wall="before"] > *')]
-    expect(tiles[0].getAttribute('aria-label')).toBe('add to your scroll')
-    expect(tiles[1].textContent).toBe('edit')
-    const wall = packWall([{ type: 'add', id: 'add' }, { type: 'edit', id: 'edit' }, ...ROWS.map(r => ({ type: 'row', id: r.id, row: r }))], { cols: 4, width: 416 })
-    const [add, edit] = wall.tiles
-    expect([add.kind, add.col, add.top, add.w]).toEqual(['add', 0, 0, 1])
-    expect([edit.kind, edit.col, edit.top, edit.w]).toEqual(['edit', 1, 0, 1])
-    expect([edit.width, edit.h]).toEqual([add.width, add.h])
+    expect(tiles[0].textContent).toBe('edit')
+    expect(screen.queryByRole('button', { name: 'add to your scroll' })).toBeNull()
+    const wall = packWall([{ type: 'edit', id: 'edit' }, ...ROWS.map(r => ({ type: 'row', id: r.id, row: r }))], { cols: 4, width: 416 })
+    const [edit] = wall.tiles
+    expect([edit.kind, edit.col, edit.top, edit.w]).toEqual(['edit', 0, 0, 1])
   })
 
   it('toggles: off by default, on reads "done", pressed; nothing is stored', () => {

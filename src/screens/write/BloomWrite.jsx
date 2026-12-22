@@ -54,7 +54,7 @@ const KIND_WORD = { photo: 'photo', link: 'link' }
    The draft is kept on this device as it is typed, and closing never loses it.
    A link is only its address, the person's own line and a preview image they
    chose: the app never opens the page.
-     variant  'sheet' (phone: full sheet from "+ write") | 'page' (desktop) */
+     variant  'sheet' (phone: full sheet from "add to your scroll") | 'page' (desktop) */
 export default function BloomWrite({ state, variant = 'sheet', onClose, profileAccount, preset = null }) {
   const [draft, setDraft] = useState(() => readDraft(preset?.kind))
   const [saving, setSaving] = useState(false)

@@ -5,7 +5,7 @@ import { useOwnTags, OwnTagPicker } from './OwnTag'
 import styles from './CaptureTags.module.css'
 
 /* The tags, after the capture, all optional and independent: "on today" (a
-   toggle; on when it came from Today's add square), "+ need", which opens
+   toggle; on when it came from "add to your scroll"), "+ need", which opens
    the person's mandala needs, and "+ your tag", which opens their own tags
    and a field for a new one. A need or a tag once chosen shows as its own
    chip: tap it to change it, or tap the chosen one again to clear it. All

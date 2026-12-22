@@ -54,7 +54,7 @@ function writeDraft(d) {
    line is set as type, a long one is an entry with "read more". The draft is
    kept on this device as it is typed; closing never loses it.
    A full sheet on a phone, a centred panel on a desktop.
-     preset  { onToday, needId } from the add square */
+     preset  { onToday, needId } from "add to your scroll" */
 export default function WordsSheet({ state, preset = null, onClose, desk = false }) {
   const [draft, setDraft] = useState(readDraft)
   const [bg, setBg] = useState(() => (readDraft().quote ? 'ink' : lastBg() || 'white'))

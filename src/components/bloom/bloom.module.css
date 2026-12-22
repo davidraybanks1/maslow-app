@@ -80,7 +80,7 @@
 }
 .chipS { padding: 8px 10px; margin-bottom: 6px; font-size: 13px; }
 .chipOn { background: var(--bloom-ink); color: var(--bloom-ground); box-shadow: none; }
-.chip:focus-visible, .go:focus-visible, .tab:focus-visible, .write:focus-visible,
+.chip:focus-visible, .go:focus-visible, .tab:focus-visible,
 .dotBtn:focus-visible, .tileOpen:focus-visible, .deskNavItem:focus-visible, .ruledBtn:focus-visible {
   outline: 2px solid var(--bloom-ink);
   outline-offset: 2px;
@@ -296,44 +296,68 @@ button.tileOpen { cursor: pointer; }
 .tilePhoto .dotOff, .tileLink .dotOff { box-shadow: inset 0 0 0 1.5px var(--bloom-on-signal); }
 
 /* ── phone shell ── */
-.tabBar, .write { display: none; }
+/* add takes a quarter; the places share the rest, however many there are */
+.tabBar { display: none; }
 @media (max-width: 899px) {
   .tabBar {
     position: fixed;
     left: 0; right: 0; bottom: 0;
     z-index: 50;
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: 25%;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
     height: calc(70px + var(--safe-bottom));
     padding-bottom: calc(12px + var(--safe-bottom));
     border-top: var(--bloom-rule-open);
     background: var(--bloom-ground);
-  }
-  .write {
-    display: block;
-    position: fixed;
-    right: 18px;
-    bottom: calc(86px + var(--safe-bottom));
-    z-index: 45;
-    padding: 13px 16px;
-    border: 0;
-    border-radius: var(--bloom-radius);
-    background: var(--bloom-ink);
-    color: var(--bloom-ground);
-    font: 600 15px/1 var(--bloom-font);
-    cursor: pointer;
   }
 }
 .tab {
   display: flex;
   align-items: center;
   justify-content: center;
+  min-width: 0;
   font: 500 14px/1 var(--bloom-font);
   letter-spacing: -.01em;
   color: var(--bloom-ink);
   text-decoration: none;
 }
 .tabOn { box-shadow: inset 0 3px 0 var(--bloom-ink); font-weight: 700; }
+/* add: a flush ink cell, down through the safe area, no radius, no gap */
+.addCell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  margin: 0 0 calc(-12px - var(--safe-bottom));
+  padding: 0 0 calc(12px + var(--safe-bottom));
+  border: 0;
+  border-radius: 0;
+  background: var(--bloom-ink);
+  color: var(--bloom-ground);
+  cursor: pointer;
+}
+.addCellPlus { font: 200 34px/.7 var(--bloom-font); }
+.addCellWord {
+  font: 500 var(--bloom-label)/1 var(--bloom-mono);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+.addCell:focus-visible { outline: 2px solid var(--bloom-ground); outline-offset: -5px; }
+/* the desktop's "+ add", first in the side panel's nav */
+.deskAdd {
+  padding: 7px 10px;
+  border: 0;
+  border-radius: var(--bloom-radius);
+  background: var(--bloom-ink);
+  color: var(--bloom-ground);
+  font: 600 14px/1 var(--bloom-font);
+  cursor: pointer;
+}
+.deskAdd:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset: 2px; }
 
 /* ── desktop shell ── */
 .desk {

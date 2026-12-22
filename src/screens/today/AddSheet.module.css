@@ -1,42 +1,6 @@
-/* The add square (the first tile of the kept-for-today grid) and the "add to
-   your scroll" sheet it opens (design canvas board 32, "Today, round two").
-   Ink, not red. */
-
-/* ── the add square: a 1x1 ink tile, a thin "+" and a small mono "add" ── */
-.addSq {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-width: 0;
-  min-height: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: var(--bloom-ink);
-  color: #FFFFFF;
-  cursor: pointer;
-}
-/* on a phone the first column runs 13px off the screen: centre the + in what shows */
-.addSqEdge { padding-left: 13px; }
-.addPlus { font: 200 56px/.8 var(--bloom-font); margin-top: -4px; }
-.addWord {
-  margin-top: 6px;
-  font: 500 var(--bloom-label)/1 var(--bloom-mono);
-  letter-spacing: .1em;
-  text-transform: uppercase;
-  opacity: .85;
-}
-/* the ring sits inside the square, so it shows even where the square runs off the screen */
-.addSq:focus-visible { outline: 2px solid #FFFFFF; outline-offset: -7px; }
-/* a copy of the square lifted above the dim while the sheet is open (phone) */
-.lift {
-  position: fixed;
-  z-index: 1;
-  pointer-events: none;
-  box-shadow: 0 0 0 3px #FFFFFF, 0 12px 24px rgba(0, 0, 0, .4);
-}
+/* The "add" sheets: the add chooser (write or bloom) and "add to your
+   scroll", the four ways to bloom (design canvas boards 32 and 47). Ink, not
+   red. AddChooser uses the shell below (layer, dim, sheet, head) too. */
 
 /* ── the sheet ── */
 .layer { position: fixed; inset: 0; z-index: 70; }

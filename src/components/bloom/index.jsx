@@ -279,13 +279,24 @@ export function BloomMark({ size = 19 }) {
   return <span className={styles.mark} style={{ fontSize: size }}>bloom scroll</span>
 }
 
+/* "add": asks first, write or bloom (App owns the chooser). Any screen opens
+   it the same way. */
+export function openAdd() {
+  window.dispatchEvent(new CustomEvent('maslow:open-add'))
+}
+
 /* ── Phone shell ───────────────────────────────────────────────────────────
-   Four places along the bottom (today, scroll, mandala, data). Phone only. */
+   Along the bottom: add (a flush ink cell, first, never current), then the
+   places (BLOOM_TABS), sharing the rest of the width. Phone only. */
 export function BloomTabBar() {
   const { pathname } = useLocation()
   const current = bloomTabFor(pathname)
   return (
     <nav className={styles.tabBar} aria-label="Primary" data-tour="nav">
+      <button type="button" className={styles.addCell} aria-label="add" aria-haspopup="dialog" onClick={openAdd}>
+        <span className={styles.addCellPlus} aria-hidden="true">+</span>
+        <span className={styles.addCellWord} aria-hidden="true">add</span>
+      </button>
       {BLOOM_TABS.map(t => (
         <NavLink
           key={t.key}
@@ -298,14 +309,9 @@ export function BloomTabBar() {
   )
 }
 
-/* The floating "+ write", above the tab bar. Phone only. */
-export function BloomWriteButton({ onClick }) {
-  return <button type="button" className={styles.write} onClick={onClick}>+ write</button>
-}
-
 /* ── Desktop shell ─────────────────────────────────────────────────────────
-   A 520px side panel (the wordmark and the four places, the screen's giant
-   headline, its actions at the foot) beside a ruled main area. */
+   A 520px side panel (the wordmark, "+ add" and the places, the screen's
+   giant headline, its actions at the foot) beside a ruled main area. */
 export function BloomDesk({ current, account, head, foot, children }) {
   return (
     <div className={styles.desk}>
@@ -314,6 +320,7 @@ export function BloomDesk({ current, account, head, foot, children }) {
           <div className={styles.sideTop}>
             <BloomMark size={22} />
             <nav aria-label="Main" className={styles.deskNav}>
+              <button type="button" className={styles.deskAdd} aria-haspopup="dialog" onClick={openAdd}>+ add</button>
               {BLOOM_TABS.map(t => (
                 <NavLink
                   key={t.key}

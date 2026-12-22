@@ -6,7 +6,7 @@
 //   photo    its own proportions: portrait or square 1 or 2 columns (a plain
 //            one 1 then 2 by turns; one with the person's words never 1),
 //            landscape 3 or 4. Never stretched.
-//   add      S, the add square
+//   add      S, the add square (no longer on Today's wall; kept for the packer)
 //   edit     S, the edit square, beside add (add first, edit second)
 //   note     S, W, T or M: a shape its words fit at that shape's least type
 //   entry    the same; a long one L (its first lines, a fade, "+ read more")

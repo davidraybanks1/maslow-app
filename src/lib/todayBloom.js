@@ -87,7 +87,7 @@ export function keptForToday(rows = [], deck = [], { onlyToday = true } = {}) {
   return [...kept, ...notes]
 }
 
-// "add to your scroll" (the add square on Today): four ways in, in the
+// "add to your scroll" (add, then bloom): four ways in, in the
 // sheet's order, a 2x2 grid of big tiles. Each opens its capture at once; the
 // tags come after, on the capture itself. Image is a photo or a screenshot
 // (one kind, 'photo': a screenshot is chosen from the photos). Words is one

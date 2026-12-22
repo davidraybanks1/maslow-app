@@ -419,9 +419,6 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
               <p className={t.sub}>{SUB}</p>
             </>
           )}
-          foot={(
-            <button type="button" className={styles.writeLink} onClick={() => window.dispatchEvent(new CustomEvent('maslow:open-capture', { detail: { kind: 'words', onToday: false, needId: null } }))}>write something →</button>
-          )}
         >
           {!reading && modeBar}
           {body}

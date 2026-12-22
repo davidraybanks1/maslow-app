@@ -27,7 +27,8 @@ import ProfileMenu from './components/ProfileMenu'
 import DeskShell from './components/DeskShell'
 import { DeskChromeProvider, useDeskChrome } from './lib/deskChrome'
 import Write from './screens/Write'
-import { BloomTabBar, BloomWriteButton } from './components/bloom/index.jsx'
+import { BloomTabBar } from './components/bloom/index.jsx'
+import AddFlow from './screens/today/AddFlow'
 import { isBloomPath } from './lib/bloom'
 import MandalaHome from './screens/mandala/MandalaHome'
 import MandalaFocus from './screens/mandala/MandalaFocus'
@@ -67,9 +68,6 @@ class AppErrorBoundary extends Component {
     return this.props.children
   }
 }
-
-// The personalization pages are for setting things up; the floating draft button stays off them.
-const PERSONALIZE_PATHS = ['/canvas', '/practices']
 
 // On a desktop the writing page is the only full page. Today, data, drafts,
 // practices and needs open in the side panel beside it, so their old addresses (a
@@ -141,9 +139,9 @@ function AppInner() {
     () => onSignInRef.current?.()
   )
 
-  // The capture: opened by the floating "+ write", or by `maslow:open-capture`
-  // ({ detail: { kind, onToday, needId, source? } }) from Today's add square
-  // and every "write something". A photo or a link opens BloomWrite; anything
+  // The capture: opened by `maslow:open-capture` ({ detail: { kind, onToday,
+  // needId, source? } }) from the add sheet (AddFlow) and anything else that adds.
+  // A photo or a link opens BloomWrite; anything
   // else is words, which have one screen (WordsSheet); a sound has its own
   // (SoundSheet). null: closed.
   const [composer, setComposer] = useState(null)
@@ -347,9 +345,8 @@ function AppInner() {
       </div>
       </div>
       {state.onboarded && !typing && <BloomTabBar />}
-      {/* The floating "+ write" (phone): every screen but the ones that edit
-          the canvas and practices, and Today, where the add square adds. */}
-      {state.onboarded && !typing && !PERSONALIZE_PATHS.includes(location.pathname) && location.pathname !== '/rewrite' && location.pathname !== '/today' && <BloomWriteButton onClick={() => setComposer({ preset: { kind: 'words', onToday: false, needId: null }, at: Date.now() })} />}
+      {/* "add": write or bloom, then the four ways to bloom */}
+      {state.onboarded && <AddFlow desk={isDesktop} typing={typing} />}
       {state.onboarded && (
         composer && (['photo', 'link'].includes(composer.preset?.kind)
           ? <BloomWrite key={`${state.userId}-${composer.at}`} state={state} variant="sheet" preset={composer.preset} onClose={() => setComposer(null)} />

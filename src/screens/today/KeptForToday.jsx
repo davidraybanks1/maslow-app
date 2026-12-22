@@ -9,7 +9,6 @@ import { playRow, warmSounds } from './SoundOpen'
 import * as player from '../../lib/soundPlayer'
 import { overlayText } from '../../lib/overlay'
 import styles from './TodayBloom.module.css'
-import addStyles from './AddSheet.module.css'
 
 /* "Kept for today": what the person tagged "today", then their notes to self
    as plain tiles (so nothing that used to be on Today goes missing). A finite
@@ -24,20 +23,18 @@ import addStyles from './AddSheet.module.css'
 // text as tall as its words, running off the screen's edges: 4 columns on a
 // phone (both edges); on a desktop 6 to 8 by the room there is, running off
 // the right edge only. Otherwise the plain two-column grid.
-// onAdd: the grid starts with the add square (always first, even with nothing
-// kept); onAdd(box) gets the square's box, so a phone can lift it above the dim.
 // bare: the wall alone (threads): no heading, hint or end line.
 // openId / onOpenId: which card is open, when the screen keeps it (so one
 // card is open across several walls); otherwise the wall keeps its own.
 // more: a link at the right of the heading (Today's "more by need →").
-// editMode / onEditMode: Today's edit square, beside add. Off, an opened card
+// editMode / onEditMode: Today's edit square, first on the wall. Off, an opened card
 // is read-only (it shows what is saved, and a tap folds it); on, it opens with
 // all its edit options and every card says so. Without onEditMode (threads)
 // there is no edit square and opened cards are always editable.
 // order: Today's fresh order, { seed, first } (useWallSeed): the cards in
 // shuffleWall's order, the ones just added first. Without it (threads, a
 // need's focus) the cards keep keptForToday's order.
-export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, onImage, onOpen, error, desk = false, onlyToday = true, title = 'on today', hint, empty, scroll = false, userId, canvas, onNoteSaved, onAdd, addOpen = false, bare = false, openId: shownId, onOpenId, more, editMode = false, onEditMode, order }) {
+export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, onImage, onOpen, error, desk = false, onlyToday = true, title = 'on today', hint, empty, scroll = false, userId, canvas, onNoteSaved, bare = false, openId: shownId, onOpenId, more, editMode = false, onEditMode, order }) {
   const editable = onEditMode ? editMode : true
   const [ownOpenId, setOwnOpenId] = useState(null) // the card opened in place on the wall
   const openId = onOpenId ? shownId : ownOpenId
@@ -75,7 +72,8 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
   )
   // a card opens in place: the grid splits round it, the tiles before it
   // above, the opened card across the full width, the rest placed again below
-  const tools = scroll && onAdd ? [{ type: 'add', id: 'add' }, ...(onEditMode ? [{ type: 'edit', id: 'edit' }] : [])] : []
+  // (add lives in the bottom bar and the side panel now: the wall leads with edit)
+  const tools = scroll && onEditMode ? [{ type: 'edit', id: 'edit' }] : []
   const wall = [...tools, ...items]
   const at = openId ? wall.findIndex(it => it.id === openId) : -1
   const before = at >= 0 ? wall.slice(0, at) : wall
@@ -102,32 +100,17 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
         <div ref={key === 'before' ? wallWidth.ref : undefined} className={`${styles.wall} ${desk ? styles.wallDesk : ''}`} style={{ height: Math.ceil(wall.height) }} data-wall={key}>
           {wall.tiles.map(t => {
             const place = { left: t.left, top: t.top, width: t.width, height: t.h }
-            if (t.kind === 'add') return (
-              <button
-                key="add"
-                type="button"
-                className={`${addStyles.addSq} ${styles.wallTile} ${t.edgeL && !desk ? addStyles.addSqEdge : ''}`}
-                style={place}
-                aria-label="add to your scroll"
-                aria-haspopup="dialog"
-                aria-expanded={addOpen}
-                onClick={e => { setOpenId(null); onAdd(e.currentTarget.getBoundingClientRect()) }}
-              >
-                <span className={addStyles.addPlus} aria-hidden="true">+</span>
-                <span className={addStyles.addWord} aria-hidden="true">add</span>
-              </button>
-            )
             // edit: outlined; on, inverted and "done". Any open card stays open.
             if (t.kind === 'edit') return (
               <button
                 key="edit"
                 type="button"
-                className={`${styles.editSq} ${editMode ? styles.editSqOn : ''} ${styles.wallTile}`}
+                className={`${styles.editSq} ${editMode ? styles.editSqOn : ''} ${t.edgeL && !desk ? styles.editSqEdge : ''} ${styles.wallTile}`}
                 style={place}
                 aria-pressed={editMode}
                 onClick={() => onEditMode(!editMode)}
               >
-                <span className={addStyles.addWord}>{editMode ? 'done' : 'edit'}</span>
+                <span className={styles.editWord}>{editMode ? 'done' : 'edit'}</span>
               </button>
             )
             const long = t.kind === 'long'
