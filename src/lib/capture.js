@@ -1,7 +1,9 @@
 // Capture and write (Bloom Scroll, phase 3): what each kind of capture saves
 // as a journal row. Pure, so every payload can be tested.
 //
-//   entry       a free write: the words (kind stays null, as for every older entry)
+//   entry       words of the person's own                kind 'entry' (phase 22;
+//               earlier captured words, and every plain written line, have
+//               kind null: isBloom in threads.js)
 //   photo       a photo or a screenshot, with optional words   kind 'photo', image_url
 //               (older rows may say 'screenshot': read as a photo, never written)
 //   link        an address, the person's own line, and an optional preview
@@ -9,9 +11,9 @@
 //               anything from it.                      kind 'link', link_url, link_title, image_url
 //   quote       the words, and an optional source line kind 'quote', entry, link_title (the source)
 //
-// Tags at save time: need, and inspo:
-// on today (on_today) or with a need (inspo_need). The new columns are only written when used, so a plain free
-// write still saves before migration 20261218000001 has been run.
+// Tags at save time, each on its own: on today (on_today) and a need
+// (need_id). A thing can be both. (inspo_need, phase 15d, is retired: never
+// written or read.)
 // Words (an entry or a quote) may carry their background (tileBg, a palette
 // key: tile_bg, migration 20261220000001), written only when it isn't the
 // tile's own, so unstyled words save exactly as before. Their marks (marks,
@@ -73,6 +75,7 @@ export function capturePayload(draft, { moodBand = null, moodFeeling = null } = 
     const source = clean(draft.source, 300)
     if (source) row.link_title = source
   } else {
+    row.kind = 'entry' // a bloom of words, told apart from a plain written line
     // a free write keeps the mood of the moment, as the old composer did
     if (moodBand) row.mood_band = moodBand
     if (moodBand && moodFeeling) row.mood_feeling = moodFeeling
@@ -83,20 +86,18 @@ export function capturePayload(draft, { moodBand = null, moodFeeling = null } = 
     const marks = validMarks(text, marksForTrimmed(draft.text, draft.marks))
     if (marks.length) row.marks = marks
   }
-  if (draft.needId) row.need_id = draft.needId
-  inspoTo(row, draft)
+  tagsTo(row, draft)
   return row
 }
 
-// Inspo (phase 15d): on today (on_today), or with a need (inspo_need, one of
-// the person's mandala needs). Never both; "with a need" needs its need
-// chosen before the thing can be kept (inspoMissing).
-function inspoTo(row, { onToday, inspoWhere, inspoNeed } = {}) {
-  if (onToday && inspoWhere !== 'need') row.on_today = true
-  else if (inspoWhere === 'need' && inspoNeed) row.inspo_need = inspoNeed
+// The two tags, independent: on today, and a need.
+function tagsTo(row, { onToday, needId } = {}) {
+  if (onToday) row.on_today = true
+  if (needId) row.need_id = needId
 }
-export function inspoMissing(tags = {}) {
-  return tags.inspoWhere === 'need' && !tags.inspoNeed
+// (phase 22b removes this, with the last screens that ask)
+export function inspoMissing() {
+  return false
 }
 
 // A sound (phase 14): its stored clip (path, length, waveform) and the
@@ -104,7 +105,7 @@ export function inspoMissing(tags = {}) {
 // Its background defaults to ink and is written only when it isn't.
 // -> the journal row, or null without a clip.
 export const SOUND_LINE_MAX = 120
-export function soundPayload({ audioPath, ms, peaks, line = '', tileBg, needId, onToday, inspoWhere, inspoNeed } = {}) {
+export function soundPayload({ audioPath, ms, peaks, line = '', tileBg, needId, onToday } = {}) {
   if (!audioPath || !(ms > 0)) return null
   const row = {
     kind: 'sound',
@@ -115,8 +116,7 @@ export function soundPayload({ audioPath, ms, peaks, line = '', tileBg, needId, 
   }
   const bg = storedBg('sound', tileBg)
   if (bg) row.tile_bg = bg
-  if (needId) row.need_id = needId
-  inspoTo(row, { onToday, inspoWhere, inspoNeed })
+  tagsTo(row, { onToday, needId })
   return row
 }
 
@@ -125,21 +125,21 @@ const pixels = n => Number.isInteger(n) && n > 0 && n < 100000
 
 // A draft with nothing in it.
 export function emptyDraft() {
-  return { kind: 'entry', text: '', needId: null, onToday: false, inspoWhere: null, inspoNeed: null, imageUrl: null, imageW: null, imageH: null, linkUrl: '', linkTitle: '', source: '', overlay: null }
+  return { kind: 'entry', text: '', needId: null, onToday: false, imageUrl: null, imageW: null, imageH: null, linkUrl: '', linkTitle: '', source: '', overlay: null }
 }
 
 // Read back a saved draft, keeping only what a draft may hold (keys it no
-// longer holds, from older saved drafts, are left behind).
+// longer holds, from older saved drafts, are left behind). An older draft's
+// "inspo with a need" (inspoNeed) becomes its need when it has none, so
+// nothing the person chose is lost.
 export function restoreDraft(raw) {
   const base = emptyDraft()
   if (!raw || typeof raw !== 'object') return base
   return {
     kind: kindOf(raw.kind),
     text: typeof raw.text === 'string' ? raw.text : '',
-    needId: typeof raw.needId === 'string' ? raw.needId : null,
+    needId: typeof raw.needId === 'string' ? raw.needId : typeof raw.inspoNeed === 'string' ? raw.inspoNeed : null,
     onToday: !!raw.onToday,
-    inspoWhere: raw.inspoWhere === 'today' || raw.inspoWhere === 'need' ? raw.inspoWhere : null,
-    inspoNeed: typeof raw.inspoNeed === 'string' ? raw.inspoNeed : null,
     imageUrl: typeof raw.imageUrl === 'string' ? raw.imageUrl : null,
     imageW: typeof raw.imageUrl === 'string' && pixels(raw.imageW) ? raw.imageW : null,
     imageH: typeof raw.imageUrl === 'string' && pixels(raw.imageH) ? raw.imageH : null,

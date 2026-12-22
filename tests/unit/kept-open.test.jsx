@@ -302,23 +302,6 @@ describe('edit, on the opened card', () => {
   })
 })
 
-describe('edit: inspo with a need (15d)', () => {
-  it('off, on today, or with one of the mandala’s needs, which must be chosen', async () => {
-    updateScrollItem.mockClear()
-    render(<KeptForToday rows={ROWS} deck={[]} onToggle={() => {}} scroll userId="u-1" canvas={{ rest: 'nourishment', play: 'appreciation' }} />)
-    fireEvent.click(document.querySelector('[aria-controls="kept-open-a"]'))
-    const region = screen.getByRole('region', { name: 'the whole entry' })
-    fireEvent.click(within(region).getByRole('button', { name: 'edit' }))
-    const inspo = within(region).getByRole('group', { name: 'inspo' })
-    fireEvent.click(within(inspo).getByRole('button', { name: 'with a need' }))
-    expect(within(region).getByRole('button', { name: 'save' }).disabled).toBe(true)
-    fireEvent.click(within(within(region).getByRole('group', { name: 'inspo with which need' })).getByRole('button', { name: 'play' }))
-    expect(within(inspo).getByRole('button', { name: 'with play' })).toBeTruthy()
-    fireEvent.click(within(region).getByRole('button', { name: 'save' }))
-    await waitFor(() => expect(updateScrollItem).toHaveBeenCalledWith('a', { onToday: false, inspoNeed: 'play' }))
-  })
-})
-
 describe('threads inspo mode: an opened thing (15e)', () => {
   it('says what it is inspo for, and has put on today, edit and take off inspo', () => {
     const onInspo = vi.fn()

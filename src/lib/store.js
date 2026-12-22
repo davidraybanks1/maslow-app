@@ -1090,13 +1090,12 @@ const STYLE_NAMES = ['tile_bg', 'marks']
 // A sound's clip (migration 20261220000002), likewise: asked for first.
 const SOUND_COLS = 'audio_path, audio_ms, audio_peaks'
 const SOUND_NAMES = ['audio_path', 'audio_ms', 'audio_peaks']
-// Inspo with a need (migration 20261221000001), likewise.
-const INSPO_COLS = 'inspo_need'
+// (inspo_need, migration 20261221000001, is retired in phase 22: the column
+// stays, and is never asked for or written.)
 const INSPO_NAMES = ['inspo_need']
 const SIZE_GROUP = { cols: 'image_w, image_h', names: ['image_w', 'image_h'] }
 const STYLE_GROUP = { cols: STYLE_COLS, names: STYLE_NAMES }
 const SOUND_GROUP = { cols: SOUND_COLS, names: SOUND_NAMES }
-const INSPO_GROUP = { cols: INSPO_COLS, names: INSPO_NAMES }
 
 export async function loadKeptForToday(userId) {
   if (!userId) return []
@@ -1109,7 +1108,7 @@ export async function loadKeptForToday(userId) {
     .limit(200)
   // the newer columns are asked for first; any not there yet are dropped
   // (before migration 20261219000001 that is the sizes too)
-  const { data, error } = await selectOptional(kept, KEPT_COLS, [SIZE_GROUP, STYLE_GROUP, SOUND_GROUP, INSPO_GROUP])
+  const { data, error } = await selectOptional(kept, KEPT_COLS, [SIZE_GROUP, STYLE_GROUP, SOUND_GROUP])
   if (error) { console.warn('[loadKeptForToday] not available yet', error.message); return [] }
   return data || []
 }
@@ -1140,7 +1139,7 @@ export async function loadScroll(userId) {
     .select(cols)
     .eq('user_id', userId)
     .order('created_at', { ascending: false })
-  const full = await selectOptional(scroll, `${SCROLL_BASE}, kind, on_today, link_url, link_title, overlay`, [STYLE_GROUP, SOUND_GROUP, INSPO_GROUP])
+  const full = await selectOptional(scroll, `${SCROLL_BASE}, kind, on_today, link_url, link_title, overlay`, [STYLE_GROUP, SOUND_GROUP])
   if (!full.error) return { rows: full.data || [], bloom: true }
   const base = await supabase
     .from('journal')
@@ -1152,14 +1151,12 @@ export async function loadScroll(userId) {
 }
 
 // One captured thing, edited from the scroll: its words (or a link's own
-// line), need and "today" dot, in one write. undefined leaves a field
-// alone; null clears it.
+// line), need and "today" tag, in one write. The need and on today are
+// independent: either, both or neither. undefined leaves a field alone; null
+// clears it.
 // tileBg and marks: the words' own style, written only when given.
-// inspoNeed: inspo with a need (null: none); before its migration a write
-// that only clears it leaves it out, and one that sets it fails.
-export async function updateScrollItem(id, { text, linkTitle, needId, onToday, inspoNeed, overlay, tileBg, marks }) {
+export async function updateScrollItem(id, { text, linkTitle, needId, onToday, overlay, tileBg, marks }) {
   const updates = {}
-  if (inspoNeed !== undefined) updates.inspo_need = inspoNeed
   if (tileBg !== undefined)    updates.tile_bg    = tileBg
   if (marks !== undefined)     updates.marks      = marks
   if (overlay !== undefined)   updates.overlay    = overlay // text and marks only; image_url is never written
@@ -1168,11 +1165,7 @@ export async function updateScrollItem(id, { text, linkTitle, needId, onToday, i
   if (needId !== undefined)    updates.need_id    = needId
   if (onToday !== undefined)   updates.on_today   = !!onToday
   if (!Object.keys(updates).length) return { error: null }
-  let { error } = await supabase.from('journal').update(updates).eq('id', id)
-  if (error && updates.inspo_need === null && missingColumn(error, INSPO_NAMES)) {
-    const { inspo_need: _n, ...rest } = updates
-    ;({ error } = Object.keys(rest).length ? await supabase.from('journal').update(rest).eq('id', id) : { error: null })
-  }
+  const { error } = await supabase.from('journal').update(updates).eq('id', id)
   if (error) logSupabaseError('updateScrollItem', error)
   return { error }
 }
@@ -1184,8 +1177,6 @@ export async function updateScrollItem(id, { text, linkTitle, needId, onToday, i
 // 20261218000001 has been run. Returns the saved row.
 // A photo's image_w / image_h come with migration 20261219000001; until it has
 // been run the insert is tried again without them, so nothing is lost.
-// Inspo with a need (inspo_need, migration 20261221000001) likewise: the thing
-// is kept without it.
 export async function addCapture(userId, dateKey, slot, row) {
   const insert = r => supabase
     .from('journal')
@@ -1195,8 +1186,8 @@ export async function addCapture(userId, dateKey, slot, row) {
   let r = { ...row }
   let { data, error } = await insert(r)
   // a newer column not there yet: kept without it (the words plain, the
-  // photo unsized, the inspo need dropped), each group at most once
-  const groups = [STYLE_NAMES, INSPO_NAMES, ['image_w', 'image_h']]
+  // photo unsized), each group at most once
+  const groups = [STYLE_NAMES, ['image_w', 'image_h']]
   for (let tries = 0; error && tries < groups.length; tries++) {
     const g = groups.find(names => names.some(n => n in r) && missingColumn(error, names))
     if (!g) break

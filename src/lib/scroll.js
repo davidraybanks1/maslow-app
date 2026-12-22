@@ -78,8 +78,6 @@ export function scrollChanges(row, draft) {
   if (draft.linkTitle !== undefined && draft.linkTitle !== (row.link_title || '')) out.linkTitle = draft.linkTitle || null
   if (draft.needId !== undefined && (draft.needId || null) !== (row.need_id || null)) out.needId = draft.needId || null
   if (draft.onToday !== undefined && !!draft.onToday !== !!row.on_today) out.onToday = !!draft.onToday
-  // inspo with a need (15d): exclusive with on today, so both are compared
-  if (draft.inspoNeed !== undefined && (draft.inspoNeed || null) !== (row.inspo_need || null)) out.inspoNeed = draft.inspoNeed || null
   // the words' own style: a background (null: the tile's own), and marks on
   // the words as edited (those that no longer fit them are dropped)
   if (draft.tileBg !== undefined && (draft.tileBg || null) !== (row.tile_bg || null)) out.tileBg = draft.tileBg || null
@@ -99,7 +97,6 @@ export function applyChanges(row, c) {
     ...(c.linkTitle !== undefined ? { link_title: c.linkTitle } : {}),
     ...(c.needId !== undefined ? { need_id: c.needId } : {}),
     ...(c.onToday !== undefined ? { on_today: c.onToday } : {}),
-    ...(c.inspoNeed !== undefined ? { inspo_need: c.inspoNeed } : {}),
     ...(c.overlay !== undefined ? { overlay: c.overlay } : {}),
     ...(c.tileBg !== undefined ? { tile_bg: c.tileBg } : {}),
     ...(c.marks !== undefined ? { marks: c.marks } : {}),

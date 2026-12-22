@@ -133,6 +133,19 @@ export function distinctDays(rows = []) {
   return new Set(rows.map(r => r.date_key || String(r.created_at || '').slice(0, 10)).filter(Boolean)).size
 }
 
+// ── Blooms (phase 22) ───────────────────────────────────────────────────────
+// A bloom is a thing the capture flow made: a photo, words, a quote, a link or
+// a sound. Every one of them has a kind (BLOOM_KINDS; words have said 'entry'
+// since phase 22, and 'screenshot' is an older photo). A plain written line
+// (the old Write screen) has none, and is not a bloom.
+// Its tags are independent: on today (on_today; withOnToday in todayBloom.js)
+// and a need (need_id; withNeed). It can carry both.
+export const BLOOM_KINDS = ['entry', 'photo', 'screenshot', 'link', 'quote', 'sound']
+export const isBloom = row => BLOOM_KINDS.includes(row?.kind)
+export function withNeed(rows = [], id, needId) {
+  return rows.map(r => (r.id === id ? { ...r, need_id: needId || null } : r))
+}
+
 // ── Inspo (15d) ─────────────────────────────────────────────────────────────
 // A thing is inspo on today (on_today) or inspo with a need (inspo_need),
 // never both: setting one clears the other. Older builds see on_today alone.

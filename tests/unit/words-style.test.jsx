@@ -67,11 +67,11 @@ describe('the palette', () => {
 })
 
 describe('saving words', () => {
-  it('unstyled words send no new column', () => {
-    expect(capturePayload({ kind: 'entry', text: 'one line.', tileBg: 'white' })).toEqual({ entry: 'one line.' })
+  it('unstyled words send no style column (only their kind)', () => {
+    expect(capturePayload({ kind: 'entry', text: 'one line.', tileBg: 'white' })).toEqual({ entry: 'one line.', kind: 'entry' })
     expect(capturePayload({ kind: 'quote', text: 'begin.', tileBg: 'ink' })).toEqual({ entry: 'begin.', kind: 'quote' })
-    expect(capturePayload({ kind: 'entry', text: 'one line.' })).toEqual({ entry: 'one line.' })
-    expect(capturePayload({ kind: 'entry', text: 'one line.', tileBg: 'pink' })).toEqual({ entry: 'one line.', tile_bg: 'pink' })
+    expect(capturePayload({ kind: 'entry', text: 'one line.' })).toEqual({ entry: 'one line.', kind: 'entry' })
+    expect(capturePayload({ kind: 'entry', text: 'one line.', tileBg: 'pink' })).toEqual({ entry: 'one line.', kind: 'entry', tile_bg: 'pink' })
     expect(capturePayload({ kind: 'link', linkUrl: 'example.test', tileBg: 'pink' })).not.toHaveProperty('tile_bg')
   })
   it('before the migration, styled words are kept plain', async () => {
@@ -167,12 +167,13 @@ describe('the words screen', () => {
     expect(inserts[0]).not.toHaveProperty('tile_bg')
   })
 
-  it('plain words with no styling save exactly as before', async () => {
+  it('plain words with no styling save only the words and their kind', async () => {
     mount()
     fireEvent.change(screen.getByRole('textbox', { name: 'your words' }), { target: { value: 'one line.' } })
     fireEvent.click(screen.getByRole('button', { name: 'inspo' }))
     fireEvent.click(screen.getByRole('button', { name: 'keep it' }))
     await waitFor(() => expect(inserts).toHaveLength(1))
-    expect(Object.keys(inserts[0]).sort()).toEqual(['date_key', 'entry', 'slot', 'user_id'])
+    expect(Object.keys(inserts[0]).sort()).toEqual(['date_key', 'entry', 'kind', 'slot', 'user_id'])
+    expect(inserts[0].kind).toBe('entry')
   })
 })

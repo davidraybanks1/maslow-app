@@ -48,22 +48,6 @@ describe('tags after the capture', () => {
     expect(clicks).toEqual(['environment', null])
   })
 
-  it('inspo asks where it shows; with a need waits for one of the mandala’s needs', async () => {
-    mount({ kind: 'link', onToday: true, needId: null })
-    fireEvent.change(screen.getByPlaceholderText('example.com/something'), { target: { value: 'example.test/a' } })
-    expect(screen.getByText('where should it show?')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'on today' }).getAttribute('aria-pressed')).toBe('true')
-    fireEvent.click(screen.getByRole('button', { name: 'with a need' }))
-    expect(screen.getByRole('button', { name: 'keep it' }).disabled).toBe(true)
-    expect(screen.getByText('choose a need for it.')).toBeTruthy()
-    fireEvent.click(within(screen.getByRole('group', { name: 'which need' })).getByRole('button', { name: 'rest' }))
-    fireEvent.click(screen.getByRole('button', { name: 'keep it' }))
-    await waitFor(() => expect(addCapture).toHaveBeenCalled())
-    const row = addCapture.mock.calls[0][3]
-    expect(row).toMatchObject({ inspo_need: 'rest' })
-    expect(row).not.toHaveProperty('on_today')
-  })
-
   it('inspo off: neither column', async () => {
     mount({ kind: 'link', onToday: true, needId: null })
     fireEvent.change(screen.getByPlaceholderText('example.com/something'), { target: { value: 'example.test/a' } })

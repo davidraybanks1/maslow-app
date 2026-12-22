@@ -4,13 +4,13 @@ import { capturePayload, canSave, normalizeUrl, restoreDraft, emptyDraft, draftI
 const IMG = 'https://x.supabase.co/storage/v1/object/public/note-images/u/1.jpg'
 
 describe('save payloads, one per kind', () => {
-  it('free write: the words, the mood of the moment, no new columns', () => {
+  it('words: the words, their kind, the mood of the moment', () => {
     expect(capturePayload({ kind: 'entry', text: '  had lunch outside.  ' }, { moodBand: 'good', moodFeeling: 'calm' }))
-      .toEqual({ entry: 'had lunch outside.', mood_band: 'good', mood_feeling: 'calm' })
+      .toEqual({ entry: 'had lunch outside.', kind: 'entry', mood_band: 'good', mood_feeling: 'calm' })
   })
-  it('free write with tags: need, today', () => {
+  it('words with both tags: need and today', () => {
     expect(capturePayload({ kind: 'entry', text: 'words', needId: 'rest', onToday: true }))
-      .toEqual({ entry: 'words', need_id: 'rest', on_today: true })
+      .toEqual({ entry: 'words', kind: 'entry', need_id: 'rest', on_today: true })
   })
   it('photo: kind and image, words optional', () => {
     expect(capturePayload({ kind: 'photo', imageUrl: IMG, text: '' }))

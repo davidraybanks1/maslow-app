@@ -66,8 +66,8 @@ describe('marks on the words', () => {
     const raw = '\n  take up space.'
     const m = [{ ...at(raw, 'space.'), k: 'marker', t: 'space.' }]
     expect(W.marksForTrimmed(raw, m)).toEqual([{ s: 8, e: 14, k: 'marker', t: 'space.' }])
-    expect(capturePayload({ kind: 'entry', text: raw, marks: m })).toEqual({ entry: 'take up space.', marks: [{ s: 8, e: 14, k: 'marker', t: 'space.' }] })
-    expect(capturePayload({ kind: 'entry', text: raw, marks: [] })).toEqual({ entry: 'take up space.' })
+    expect(capturePayload({ kind: 'entry', text: raw, marks: m })).toEqual({ entry: 'take up space.', kind: 'entry', marks: [{ s: 8, e: 14, k: 'marker', t: 'space.' }] })
+    expect(capturePayload({ kind: 'entry', text: raw, marks: [] })).toEqual({ entry: 'take up space.', kind: 'entry' })
     expect(tileMarks({ entry: raw, marks: m })).toEqual([{ s: 8, e: 14, k: 'marker', t: 'space.' }])
     expect(tileMarks({ kind: 'photo', image_url: 'x', entry: raw, marks: m })).toBeUndefined()
   })
