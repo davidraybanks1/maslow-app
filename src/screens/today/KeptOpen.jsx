@@ -42,7 +42,10 @@ const WHAT = { photo: 'the photo', link: 'the link', quote: 'the quote', entry: 
 // onInspo: threads' inspo mode. The chips are then "put on today", "edit"
 // and "take off inspo" (onInspo(row, { where })), and the head says what it
 // is inspo for.
-export default function KeptOpen({ row, id, userId, canvas, onToggle, onImage, onFold, onInspo }) {
+// editable (default true): false is Today's wall with edit mode off. The card
+// is read-only: what is saved on it and nothing that changes it (no "edit",
+// lens or inspo chips), and a tap on it anywhere but a control folds it.
+export default function KeptOpen({ row, id, userId, canvas, onToggle, onImage, onFold, onInspo, editable = true }) {
   const kind = tileKind(row)
   const [line, setLine] = useState(null)
   const [lens, setLens] = useState(row.lens || null)
@@ -53,6 +56,8 @@ export default function KeptOpen({ row, id, userId, canvas, onToggle, onImage, o
   const was = useRef(false)
 
   useEffect(() => { foldRef.current?.focus({ preventScroll: true }) }, [])
+  // edit mode turned off while the editor is open: back to the card as saved
+  useEffect(() => { if (!editable) setEditing(false) }, [editable])
   useEffect(() => { setLens(row.lens || null) }, [row.lens])
   useEffect(() => {
     let live = true
@@ -61,9 +66,9 @@ export default function KeptOpen({ row, id, userId, canvas, onToggle, onImage, o
   }, [userId, row.id])
   // back from the editor: focus on "edit" again
   useEffect(() => {
-    if (was.current && !editing) editRef.current?.focus({ preventScroll: true })
+    if (was.current && !editing && editable) editRef.current?.focus({ preventScroll: true })
     was.current = editing
-  }, [editing])
+  }, [editing, editable])
 
   // the lens is the person's own: tap one to set it, tap it again to clear it
   async function pick(key) {
@@ -92,15 +97,15 @@ export default function KeptOpen({ row, id, userId, canvas, onToggle, onImage, o
   const bg = (kind === 'entry' || kind === 'quote') && isBg(row.tile_bg) ? row.tile_bg : null
   const onBg = node => (bg ? <div className={`${styles.openWords} ${fieldClass(bg)}`}>{node}</div> : node)
   return (
-    <div className={styles.open} id={id} role="region" aria-label={WHAT[kind]} onKeyDown={onKeyDown}>
+    <div className={`${styles.open} ${editable ? '' : styles.openRead}`} id={id} role="region" aria-label={WHAT[kind]} onKeyDown={onKeyDown} onClick={editable ? undefined : e => tapToFold(e, onFold)}>
       <div className={styles.openHead}>
         <Label faint as="span">{when}</Label>
         <span className={styles.openHeadActions}>
-          {!editing && !onInspo && <button ref={editRef} type="button" className={styles.fold} onClick={() => setEditing(true)}>edit</button>}
+          {editable && !editing && !onInspo && <button ref={editRef} type="button" className={styles.fold} onClick={() => setEditing(true)}>edit</button>}
           <button ref={foldRef} type="button" className={styles.fold} aria-expanded="true" aria-controls={id} onClick={onFold}>fold ↑</button>
         </span>
       </div>
-      {editing ? (
+      {editable && editing ? (
         <KeptEdit row={row} canvas={canvas} onDone={() => setEditing(false)} />
       ) : (
         <>
@@ -145,7 +150,7 @@ export default function KeptOpen({ row, id, userId, canvas, onToggle, onImage, o
               <p className={styles.mineLine}>{kind === 'sound' ? text || line : line}</p>
             </div>
           )}
-          {onInspo ? (
+          {!editable ? null : onInspo ? (
             <div className={styles.openChips} role="group" aria-label="inspo">
               <Chip small on={!!row.on_today} onClick={() => { if (!row.on_today) onInspo(row, { where: 'today' }) }}>put on today</Chip>
               <Chip small onClick={() => setEditing(true)}>edit</Chip>
@@ -168,6 +173,17 @@ export default function KeptOpen({ row, id, userId, canvas, onToggle, onImage, o
       )}
     </div>
   )
+}
+
+// A read-only card folds on a tap anywhere but a control of its own (a
+// player, "open link", "view photo", "fold"), and not when the tap ends a
+// text selection.
+const CONTROL = 'button, a, input, textarea, select, label, audio, video, [role="slider"], [role="button"], [tabindex]:not([tabindex="-1"])'
+function tapToFold(e, onFold) {
+  if (e.target.closest(CONTROL)) return
+  const sel = typeof window !== 'undefined' && window.getSelection?.()
+  if (sel && !sel.isCollapsed && e.currentTarget.contains(sel.anchorNode)) return
+  onFold()
 }
 
 // The photo's box: at its own proportions when they're known (up to most of
@@ -209,17 +225,19 @@ function KeptEdit({ row, canvas, onDone }) {
    field, with its marks, and "fold ↑". "edit" turns its words into a field,
    with its background and "mark words". A note has no date or lens.
      field   'white' | 'pink' | 'blue', as on its tile
-     onSaved (card) => void, the note as saved */
-export function NoteOpen({ card, field, id, userId, onSaved, onFold }) {
+     onSaved (card) => void, the note as saved
+     editable  false: read-only, no "edit"; a tap folds it (as KeptOpen) */
+export function NoteOpen({ card, field, id, userId, onSaved, onFold, editable = true }) {
   const [editing, setEditing] = useState(false)
   const foldRef = useRef(null)
   const editRef = useRef(null)
   const was = useRef(false)
   useEffect(() => { foldRef.current?.focus({ preventScroll: true }) }, [])
+  useEffect(() => { if (!editable) setEditing(false) }, [editable])
   useEffect(() => {
-    if (was.current && !editing) editRef.current?.focus({ preventScroll: true })
+    if (was.current && !editing && editable) editRef.current?.focus({ preventScroll: true })
     was.current = editing
-  }, [editing])
+  }, [editing, editable])
   function onKeyDown(e) {
     if (e.key !== 'Escape') return
     e.stopPropagation()
@@ -227,15 +245,15 @@ export function NoteOpen({ card, field, id, userId, onSaved, onFold }) {
     else onFold()
   }
   return (
-    <div className={`${styles.open} ${styles.noteOpen} ${editing ? '' : fieldClass(field)}`} id={id} role="region" aria-label="the whole note" onKeyDown={onKeyDown}>
+    <div className={`${styles.open} ${styles.noteOpen} ${editable && editing ? '' : fieldClass(field)} ${editable ? '' : styles.openRead}`} id={id} role="region" aria-label="the whole note" onKeyDown={onKeyDown} onClick={editable ? undefined : e => tapToFold(e, onFold)}>
       <div className={styles.openHead}>
         <span />
         <span className={styles.openHeadActions}>
-          {!editing && <button ref={editRef} type="button" className={styles.fold} onClick={() => setEditing(true)}>edit</button>}
+          {editable && !editing && <button ref={editRef} type="button" className={styles.fold} onClick={() => setEditing(true)}>edit</button>}
           <button ref={foldRef} type="button" className={styles.fold} aria-expanded="true" aria-controls={id} onClick={onFold}>fold ↑</button>
         </span>
       </div>
-      {editing
+      {editable && editing
         ? <NoteEdit card={card} field={field} userId={userId} onSaved={onSaved} onDone={() => setEditing(false)} />
         : <p className={styles.noteOpenText}>{noteWords(card.text || '', card.parts, card.marks)}</p>}
     </div>

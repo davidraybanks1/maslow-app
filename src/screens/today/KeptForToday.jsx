@@ -32,7 +32,12 @@ import addStyles from './AddSheet.module.css'
 // openProps: more for the opened card (KeptOpen), as threads' inspo actions.
 // more: a link at the right of the heading (Today's "more by need →"); the
 // lenses then sit on the hint's line.
-export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, onImage, onOpen, error, desk = false, onlyToday = true, title = 'inspo', hint, empty, scroll = false, userId, canvas, onNoteSaved, onAdd, addOpen = false, bare = false, openId: shownId, onOpenId, openProps, more }) {
+// editMode / onEditMode: Today's edit square, beside add. Off, an opened card
+// is read-only (it shows what is saved, and a tap folds it); on, it opens with
+// all its edit options and every card says so. Without onEditMode (threads)
+// there is no edit square and opened cards are always editable.
+export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, onImage, onOpen, error, desk = false, onlyToday = true, title = 'inspo', hint, empty, scroll = false, userId, canvas, onNoteSaved, onAdd, addOpen = false, bare = false, openId: shownId, onOpenId, openProps, more, editMode = false, onEditMode }) {
+  const editable = onEditMode ? editMode : true
   const [lens, setLens] = useState('all')
   const [ownOpenId, setOwnOpenId] = useState(null) // the card opened in place on the wall
   const openId = onOpenId ? shownId : ownOpenId
@@ -69,7 +74,8 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
   )
   // a card opens in place: the grid splits round it, the tiles before it
   // above, the opened card across the full width, the rest placed again below
-  const wall = scroll && onAdd ? [{ type: 'add', id: 'add' }, ...items] : items
+  const tools = scroll && onAdd ? [{ type: 'add', id: 'add' }, ...(onEditMode ? [{ type: 'edit', id: 'edit' }] : [])] : []
+  const wall = [...tools, ...items]
   const at = openId ? wall.findIndex(it => it.id === openId) : -1
   const before = at >= 0 ? wall.slice(0, at) : wall
   const after = at >= 0 ? wall.slice(at + 1) : []
@@ -110,6 +116,19 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
                 <span className={addStyles.addWord} aria-hidden="true">add</span>
               </button>
             )
+            // edit: outlined; on, inverted and "done". Any open card stays open.
+            if (t.kind === 'edit') return (
+              <button
+                key="edit"
+                type="button"
+                className={`${styles.editSq} ${editMode ? styles.editSqOn : ''} ${styles.wallTile}`}
+                style={place}
+                aria-pressed={editMode}
+                onClick={() => onEditMode(!editMode)}
+              >
+                <span className={addStyles.addWord}>{editMode ? 'done' : 'edit'}</span>
+              </button>
+            )
             const long = t.kind === 'long'
             const own = t.item.type !== 'note' ? t.item.row : null
             const id = t.item.id
@@ -117,7 +136,7 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
             // fits its shape; if they don't all fit, it opens in place
             const fitType = TYPE[t.kind]?.[t.shape]
             return (
-              <div key={id} className={styles.wallTile} style={place} data-wall-id={id} data-shape={t.shape} data-long={long ? '' : undefined}>
+              <div key={id} className={styles.wallTile} style={place} data-wall-id={id} data-shape={t.shape} data-long={long ? '' : undefined} data-edge-l={t.edgeL && !desk ? '' : undefined} data-edge-r={t.edgeR && !desk ? '' : undefined}>
                 {tile(t.item, {
                   className: styles.scrollTile,
                   style: { width: '100%', height: '100%' },
@@ -150,6 +169,8 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
                   expanded: false,
                   controls: openDom(t.item),
                 })}
+                {/* edit mode is on: a quiet dashed frame on every card */}
+                {onEditMode && editMode && <span className={styles.editCue} aria-hidden="true" data-edit-cue="" />}
               </div>
             )
           })}
@@ -213,8 +234,8 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
           {opened && (
             <div className={`${styles.openWrap} ${desk ? styles.openWrapDesk : ''}`}>
               {opened.type === 'note'
-                ? <NoteOpen key={opened.id} card={opened.card} field={openField || noteField(opened.card)} id={openDom(opened)} userId={userId} onSaved={onNoteSaved} onFold={() => fold(opened.id)} />
-                : <KeptOpen key={opened.id} row={opened.row} id={openDom(opened)} userId={userId} canvas={canvas} onToggle={onToggle} onImage={onImage} onFold={() => fold(opened.id)} {...openProps} />}
+                ? <NoteOpen key={opened.id} card={opened.card} field={openField || noteField(opened.card)} id={openDom(opened)} userId={userId} onSaved={onNoteSaved} onFold={() => fold(opened.id)} editable={editable} />
+                : <KeptOpen key={opened.id} row={opened.row} id={openDom(opened)} userId={userId} canvas={canvas} onToggle={onToggle} onImage={onImage} onFold={() => fold(opened.id)} editable={editable} {...openProps} />}
             </div>
           )}
           {grid(after, 'after')}

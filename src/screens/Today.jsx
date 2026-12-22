@@ -685,6 +685,9 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
 
   // Phones: the one need whose practices are open (only one at a time)
   const [openNeedId, setOpenNeedId] = useState(null)
+  // the inspo wall's edit mode: per visit, off each time Today mounts (an app
+  // open, a tab change, a reload); never stored
+  const [wallEdit, setWallEdit] = useState(false)
 
   // Today's practice area is the person's mandala: the nine places. Not
   // ready = the users.mandala column isn't there yet, and the practice list
@@ -1068,6 +1071,8 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
       })}
       onAdd={box => { setAddLift(box); setAddOpen(true) }}
       addOpen={addOpen}
+      editMode={wallEdit}
+      onEditMode={setWallEdit}
       more={<Link to="/threads?mode=inspo" className={bloomStyles.byNeed}>more by need →</Link>}
     />
   )

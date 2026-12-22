@@ -7,6 +7,7 @@
 //            one 1 then 2 by turns; one with the person's words never 1),
 //            landscape 3 or 4. Never stretched.
 //   add      S, the add square
+//   edit     S, the edit square, beside add (add first, edit second)
 //   note     S, W, T or M: a shape its words fit at that shape's least type
 //   entry    the same; a long one L (its first lines, a fade, "+ read more")
 //   quote    F, the full width (F2 if it needs two rows)
@@ -68,6 +69,7 @@ export function isLong(text) {
 // What an item is on the wall.
 export function wallKind(item) {
   if (item.type === 'add') return 'add'
+  if (item.type === 'edit') return 'edit'
   if (item.type === 'note') return 'note'
   const kind = tileKind(item.row)
   if (kind === 'entry') return isLong(tileText(item.row)) ? 'long' : 'entry'
@@ -195,7 +197,7 @@ export function shapesFor(item, { cols = 4, colW = 98, gap = GAP, ratio = 1 } = 
   const h = idHash(item.id)
   const pick = (a, b) => (h % 2 ? [a, b] : [b, a])
   const full = w => Math.max(1, Math.min(w, cols))
-  if (kind === 'add') return ['S']
+  if (kind === 'add' || kind === 'edit') return ['S']
   if (kind === 'long') return ['L']
   if (kind === 'link') return ['W']
   if (kind === 'sound') return [String(item.row?.entry || '').trim() ? 'AL' : 'A']
@@ -273,6 +275,8 @@ export function planWall(items, { cols = 4, colW = 98, gap = GAP, ratios = {}, p
 // may grow to close a gap (each to its own cap: see put); a photo a little
 const GROWS = new Set(['note', 'entry', 'long', 'quote', 'link', 'photo'])
 const TEXTISH = new Set(['note', 'entry', 'long', 'quote', 'link'])
+// the squares that are controls, not cards: they lead the wall (packWall)
+const TOOLS = new Set(['add', 'edit'])
 
 // How a wall is packed (each way is tried and the best wall kept):
 //   mode  how a column left behind (one alone, that no one-column tile still
@@ -469,7 +473,7 @@ function packOnce(items, { cols = 4, width = 416, gap = GAP, plan } = {}, policy
         // choice is better
         const foot = y + h
         let trap = 0
-        if (kind !== 'add') {
+        if (!TOOLS.has(kind)) {
           for (let c = 0; c < cols; c++) {
             if (c >= col && c < col + w) continue
             if (tops[c] < foot && tops[c] > y - 1 && last[c] >= 0 && !TEXTISH.has(tiles[last[c]].kind)) trap = 1
@@ -529,6 +533,13 @@ function packOnce(items, { cols = 4, width = 416, gap = GAP, plan } = {}, policy
   // above it far, one of the few after it that fits without a gap goes first
   // (filling the low columns), and the wide one is tried again
   const queue = [...items]
+  // the tool squares (add, then edit) lead the wall: the first row, from the
+  // left, one column each, in the order given; nothing is placed before them
+  for (let col = 0; queue.length && TOOLS.has(plan.get(queue[0]).kind) && col < cols; col++) {
+    const item = queue.shift()
+    const h = tileHeight(item, 'S', { cols, colW, gap })
+    put(item, { col, w: 1, h, y: tops[col], waste: 0, stretch: 0, bad: 0, kind: plan.get(item).kind, shape: 'S' })
+  }
   const ones = new Map(items.map(it => { const p = plan.get(it); return [it, p.keys.some(k => shapePx(k, { cols, colW, gap, ratio: p.ratio })[0] === 1)] }))
   while (queue.length) {
     const left = queue.reduce((n, it) => n + (ones.get(it) ? 1 : 0), 0)
