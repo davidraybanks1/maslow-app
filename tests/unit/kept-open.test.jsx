@@ -98,6 +98,28 @@ describe('kept for today: the add square', () => {
   })
 })
 
+describe('kept for today: no help text on Today', () => {
+  it('no hint under the heading, phone or desktop; the count, "more by need" and lenses stay', () => {
+    for (const desk of [false, true]) {
+      render(<KeptForToday rows={ROWS} deck={[]} onToggle={() => {}} scroll desk={desk} userId="u-1" onAdd={() => {}} more={<a href="/threads?mode=inspo">more by need →</a>} />)
+      expect(screen.queryByText(/tap a card/)).toBeNull()
+      expect(screen.queryByText(/mark anything in threads/)).toBeNull()
+      expect(screen.getByText('inspo · 3 things')).toBeTruthy()
+      expect(screen.getByRole('link', { name: 'more by need →' })).toBeTruthy()
+      expect(screen.getByRole('group', { name: 'lens' })).toBeTruthy()
+      cleanup()
+    }
+  })
+  it('a hint a screen passes in still shows', () => {
+    render(<KeptForToday rows={ROWS} deck={[]} onToggle={() => {}} onlyToday={false} title="kept for rest" hint="everything you’ve tagged rest." userId="u-1" />)
+    expect(screen.getByText('everything you’ve tagged rest.')).toBeTruthy()
+  })
+  it('the empty sentence stays', () => {
+    render(<KeptForToday rows={[]} deck={[]} onToggle={() => {}} scroll userId="u-1" onAdd={() => {}} more={<a href="/x">more by need →</a>} />)
+    expect(screen.getByText('nothing on today yet.')).toBeTruthy()
+  })
+})
+
 describe('kept for today: nothing on a card but its content', () => {
   it('prints no date, lens or kind on the tiles', () => {
     const rows = [...ROWS, { id: 'd', kind: 'photo', image_url: 'y.jpg', entry: '', lens: 'curious', on_today: true, created_at: '2026-12-16T07:40:00Z',

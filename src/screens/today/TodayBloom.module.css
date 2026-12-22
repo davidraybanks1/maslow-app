@@ -32,9 +32,6 @@
 }
 .phoneTopRight { display: flex; align-items: center; gap: 12px; }
 .phoneHeadline { margin-top: 18px; }
-.phoneEdit { display: flex; justify-content: flex-end; padding: 0 0 12px; border-top: var(--bloom-rule-row); }
-/* a full-height tap target for "edit needs and practices" */
-.phoneEdit .textBtn { min-height: 44px; padding: 12px 0; }
 
 .account {
   width: 30px; height: 30px;
@@ -426,6 +423,8 @@ button.practiceText { cursor: pointer; }
 }
 .keptSub { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 8px 0 12px; }
 .keptSub .keptHint { margin: 0; }
+/* no hint (Today): the lenses keep their place at the right */
+.keptSubEnd { justify-content: flex-end; }
 .byNeed { font: 400 var(--bloom-label)/1.3 var(--bloom-mono); letter-spacing: var(--bloom-track-label); text-transform: uppercase; text-decoration: underline; color: var(--bloom-ink); white-space: nowrap; }
 .byNeed:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset: 2px; }
 .keptTitle { white-space: nowrap; }

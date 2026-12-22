@@ -1122,9 +1122,6 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
           {mood}
           {practiceArea}
           {needView}
-          <div className={bloomStyles.phoneEdit}>
-            <button type="button" className={bloomStyles.textBtn} onClick={() => navigate('/practices', { state: { returnTo: '/today' } })}>edit needs and practices</button>
-          </div>
           {kept}
         </div>
       )}

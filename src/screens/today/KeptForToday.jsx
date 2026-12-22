@@ -190,13 +190,8 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
         ))}
       </div>
   )
-  const hintLine = (
-    <p className={styles.keptHint}>
-      {hint || (desk
-        ? 'tap a card to open it. take it off inspo there. mark anything in threads as inspo to bring it here.'
-        : 'tap a card to open it. take it off inspo there.')}
-    </p>
-  )
+  // a hint only when the screen gives one (a need's focus); Today has none
+  const hintLine = hint ? <p className={styles.keptHint}>{hint}</p> : null
   return (
     <section ref={deskCols.ref} className={bare ? '' : styles.kept} {...(bare ? {} : { 'aria-labelledby': 'bloom-kept' })}>
       {!bare && <>
@@ -205,7 +200,7 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
         {more || lensGroup}
       </div>
       {more ? (
-        <div className={styles.keptSub}>
+        <div className={`${styles.keptSub} ${hintLine ? '' : styles.keptSubEnd}`}>
           {hintLine}
           {lensGroup}
         </div>
