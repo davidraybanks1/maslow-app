@@ -57,13 +57,10 @@
 
 /* the check-in */
 .mood { position: relative; padding-top: 12px; }
-/* the current part of the day has no mood saved: a red bar at the screen's
-   left edge (phone: across the page's 22px padding; desktop: across the side
-   panel's 52px), as tall as the check. Out of the flow, so nothing moves. */
-.moodBar { position: absolute; top: 0; bottom: 0; left: -22px; width: 7px; background: var(--bloom-signal); }
-@media (min-width: 900px) {
-  .moodBar { left: -52px; }
-}
+/* the current part of the day has no mood saved: a thin red line in the left
+   margin, 10px beside the question (phone and desktop alike), as tall as the
+   check. Out of the flow, so nothing moves. */
+.moodBar { position: absolute; top: 0; bottom: 0; left: -10px; width: 3px; background: var(--bloom-signal); }
 .srOnly { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .moodAsk { margin-bottom: 8px; }
 .moodEarlier { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 2px 0 8px; }

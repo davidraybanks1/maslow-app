@@ -13,15 +13,15 @@ function mood(props) {
   )
 }
 
-describe('BloomMood: the red bar for the current part of the day', () => {
-  it('shows the bar and the hidden phrase when the current part has no mood', () => {
+describe('BloomMood: the thin red line for the current part of the day', () => {
+  it('shows the line and the hidden phrase when the current part has no mood', () => {
     mood({ slot: 'morning', selections: {} })
-    const bar = screen.getByTestId('mood-bar')
-    expect(bar.getAttribute('aria-hidden')).toBe('true')
+    const line = screen.getByTestId('mood-bar')
+    expect(line.getAttribute('aria-hidden')).toBe('true')
     expect(screen.getByText(PHRASE)).toBeTruthy()
   })
 
-  it('has no bar once the current part has a mood', () => {
+  it('has no line once the current part has a mood', () => {
     mood({ slot: 'morning', selections: { morning: 'good' } })
     expect(screen.queryByTestId('mood-bar')).toBeNull()
     expect(screen.queryByText(PHRASE)).toBeNull()
