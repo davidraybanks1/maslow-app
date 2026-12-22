@@ -4,6 +4,7 @@ import { shrinkImage, imageSize } from './imageResize'
 import { STARTER_PRACTICES, STARTER_NOTES } from './starterContent.js'
 import { TIME_RE, setCustomNeeds, MAX_CUSTOM_NEEDS, MAX_CUSTOM_NEED_NAME, allNeeds } from './constants'
 import { sanitizeConfig } from './practiceTypes'
+import { cleanTagLabel, OWN_TAG_MAX } from './threads'
 import * as Sentry from '@sentry/capacitor'
 
 const STORAGE_KEY = 'maslow_state'
@@ -1082,7 +1083,9 @@ export async function updateJournalEntryTags(id, { needId, customLabel, moodBand
 // The journal rows the person tagged "today" (on_today), any date. Until
 // migration 20261218000001_bloom_journal.sql has been run the column does not
 // exist; the request then fails and Today shows nothing kept, without error.
-const KEPT_COLS = 'id, date_key, entry, slot, need_id, image_url, quoted_text, quoted_date, created_at, mood_band, mood_feeling, shape, kind, on_today, link_url, link_title, overlay'
+// custom (the person's own tag) is an original column, so it is in the base
+// here as in SCROLL_BASE: no fallback needed
+const KEPT_COLS = 'id, date_key, entry, slot, need_id, custom, image_url, quoted_text, quoted_date, created_at, mood_band, mood_feeling, shape, kind, on_today, link_url, link_title, overlay'
 // The words' own style (migration 20261220000001): asked for first; until the
 // migration has been run, the same rows without it.
 const STYLE_COLS = 'tile_bg, marks'
@@ -1150,12 +1153,14 @@ export async function loadScroll(userId) {
 }
 
 // One captured thing, edited from the scroll: its words (or a link's own
-// line), need and "today" tag, in one write. The need and on today are
-// independent: either, both or neither. undefined leaves a field alone; null
+// line), need, "today" tag and own tag, in one write. The three tags are
+// independent: any, all or none. undefined leaves a field alone; null
 // clears it.
+// custom: the person's own tag, as its label (journal.custom).
 // tileBg and marks: the words' own style, written only when given.
-export async function updateScrollItem(id, { text, linkTitle, needId, onToday, overlay, tileBg, marks }) {
+export async function updateScrollItem(id, { text, linkTitle, needId, onToday, custom, overlay, tileBg, marks }) {
   const updates = {}
+  if (custom !== undefined)    updates.custom     = custom
   if (tileBg !== undefined)    updates.tile_bg    = tileBg
   if (marks !== undefined)     updates.marks      = marks
   if (overlay !== undefined)   updates.overlay    = overlay // text and marks only; image_url is never written
@@ -1309,6 +1314,23 @@ export async function createCustomTag(userId, label) {
     .single()
   if (error) logSupabaseError('createCustomTag', error)
   return { data, error }
+}
+
+// The person's own tag from what they typed (phase 23: the capture and the
+// editor): cleaned as ManageTags cleans it (cleanTagLabel) and at most
+// OWN_TAG_MAX long. A label they already have is that one, never a second
+// row; one made meanwhile elsewhere (the table's unique label, 23505) is
+// taken as theirs too. -> { tag: { id?, label }, error }; tag null when
+// nothing was typed.
+export async function addOwnTag(userId, raw, existing = []) {
+  const label = cleanTagLabel(raw, OWN_TAG_MAX)
+  if (!label) return { tag: null, error: null }
+  const have = existing.find(t => t.label === label)
+  if (have) return { tag: have, error: null }
+  const { data, error } = await createCustomTag(userId, label)
+  if (error?.code === '23505') return { tag: { label }, error: null }
+  if (error) return { tag: null, error }
+  return { tag: data, error: null }
 }
 
 export async function deleteCustomTag(id) {

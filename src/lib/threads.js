@@ -149,3 +149,28 @@ export const isBloom = row => BLOOM_KINDS.includes(row?.kind)
 export function withNeed(rows = [], id, needId) {
   return rows.map(r => (r.id === id ? { ...r, need_id: needId || null } : r))
 }
+
+// ── Your own tag (phase 23) ─────────────────────────────────────────────────
+// The third tag: one label from the person's own tags (custom_tags), kept as
+// its text in journal.custom, as the old Write screen keeps it.
+// A label as typed, made into a tag: spaces closed up, trimmed, lowercase
+// (as ManageTags does), and cut to max when given. A new tag from the capture
+// or the editor is at most OWN_TAG_MAX long.
+export const OWN_TAG_MAX = 24
+export function cleanTagLabel(raw, max = Infinity) {
+  return String(raw ?? '').replace(/\s+/g, ' ').trim().toLowerCase().slice(0, max).trim()
+}
+// The own tags these rows carry, most used first (then the first seen): the
+// filter offers only tags in use.
+export function tagsInUse(rows = []) {
+  const count = new Map()
+  for (const r of rows) {
+    const t = tagOf(r, 'tag')
+    if (t) count.set(t, (count.get(t) || 0) + 1)
+  }
+  return [...count.entries()].map(([label, n]) => ({ label, count: n })).sort((a, b) => b.count - a.count)
+}
+// Rows with this own tag (all of them when none is picked).
+export function withOwnTag(rows = [], label = null) {
+  return label ? rows.filter(r => tagOf(r, 'tag') === label) : rows
+}

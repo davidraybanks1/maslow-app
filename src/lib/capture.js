@@ -11,9 +11,9 @@
 //               anything from it.                      kind 'link', link_url, link_title, image_url
 //   quote       the words, and an optional source line kind 'quote', entry, link_title (the source)
 //
-// Tags at save time, each on its own: on today (on_today) and a need
-// (need_id). A thing can be both. (inspo_need, phase 15d, is retired: never
-// written or read.)
+// Tags at save time, each on its own: on today (on_today), a need (need_id)
+// and the person's own tag (custom: its label, phase 23). A thing can carry
+// all three. (inspo_need, phase 15d, is retired: never written or read.)
 // Words (an entry or a quote) may carry their background (tileBg, a palette
 // key: tile_bg, migration 20261220000001), written only when it isn't the
 // tile's own, so unstyled words save exactly as before. Their marks (marks,
@@ -90,17 +90,19 @@ export function capturePayload(draft, { moodBand = null, moodFeeling = null } = 
   return row
 }
 
-// The two tags, independent: on today, and a need.
-function tagsTo(row, { onToday, needId } = {}) {
+// The tags, independent: on today, a need, and the person's own tag (its
+// label as chosen from their tags, written as it is).
+function tagsTo(row, { onToday, needId, custom } = {}) {
   if (onToday) row.on_today = true
   if (needId) row.need_id = needId
+  if (typeof custom === 'string' && custom.trim()) row.custom = custom
 }
 // A sound (phase 14): its stored clip (path, length, waveform) and the
 // person's own optional line (120 characters), tagged like everything else.
 // Its background defaults to ink and is written only when it isn't.
 // -> the journal row, or null without a clip.
 export const SOUND_LINE_MAX = 120
-export function soundPayload({ audioPath, ms, peaks, line = '', tileBg, needId, onToday } = {}) {
+export function soundPayload({ audioPath, ms, peaks, line = '', tileBg, needId, onToday, custom } = {}) {
   if (!audioPath || !(ms > 0)) return null
   const row = {
     kind: 'sound',
@@ -111,7 +113,7 @@ export function soundPayload({ audioPath, ms, peaks, line = '', tileBg, needId, 
   }
   const bg = storedBg('sound', tileBg)
   if (bg) row.tile_bg = bg
-  tagsTo(row, { onToday, needId })
+  tagsTo(row, { onToday, needId, custom })
   return row
 }
 
@@ -120,7 +122,7 @@ const pixels = n => Number.isInteger(n) && n > 0 && n < 100000
 
 // A draft with nothing in it.
 export function emptyDraft() {
-  return { kind: 'entry', text: '', needId: null, onToday: false, imageUrl: null, imageW: null, imageH: null, linkUrl: '', linkTitle: '', source: '', overlay: null }
+  return { kind: 'entry', text: '', needId: null, onToday: false, custom: null, imageUrl: null, imageW: null, imageH: null, linkUrl: '', linkTitle: '', source: '', overlay: null }
 }
 
 // Read back a saved draft, keeping only what a draft may hold (keys it no
@@ -135,6 +137,7 @@ export function restoreDraft(raw) {
     text: typeof raw.text === 'string' ? raw.text : '',
     needId: typeof raw.needId === 'string' ? raw.needId : typeof raw.inspoNeed === 'string' ? raw.inspoNeed : null,
     onToday: !!raw.onToday,
+    custom: typeof raw.custom === 'string' && raw.custom.trim() ? raw.custom : null,
     imageUrl: typeof raw.imageUrl === 'string' ? raw.imageUrl : null,
     imageW: typeof raw.imageUrl === 'string' && pixels(raw.imageW) ? raw.imageW : null,
     imageH: typeof raw.imageUrl === 'string' && pixels(raw.imageH) ? raw.imageH : null,
