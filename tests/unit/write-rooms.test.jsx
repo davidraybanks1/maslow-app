@@ -4,6 +4,8 @@ import { MemoryRouter } from 'react-router-dom'
 
 // No network: the page only reads today's entries.
 vi.mock('../../src/lib/store', () => ({
+  loadCustomTags: vi.fn(() => Promise.resolve([])),
+  addOwnTag: vi.fn(),
   todayKey: () => '2026-12-18',
   addCapture: vi.fn(),
   uploadNoteImage: vi.fn(),

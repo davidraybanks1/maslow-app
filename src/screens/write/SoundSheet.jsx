@@ -366,7 +366,7 @@ function Keep({ state, preset, clip, onRedo, onClose }) {
   const [bg, setBg] = useState('ink')
   const [tags, setTags] = useState(() => {
     const onToday = preset ? !!preset.onToday : true
-    return { onToday, needId: preset?.needId || null }
+    return { onToday, needId: preset?.needId || null, custom: null }
   })
   const [saving, setSaving] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -426,7 +426,7 @@ function Keep({ state, preset, clip, onRedo, onClose }) {
         <Label faint as="div">background</Label>
         <BgRow value={bg} onChange={setBg} label="background" />
       </div>
-      <CaptureTags onToday={tags.onToday} needId={tags.needId} needs={needs} set={p => setTags(t => ({ ...t, ...p }))} />
+      <CaptureTags onToday={tags.onToday} needId={tags.needId} custom={tags.custom} needs={needs} userId={state.userId} set={p => setTags(t => ({ ...t, ...p }))} />
       {failed && <p className={ws.error} role="alert">couldn’t keep that. your sound is still here.</p>}
       <button type="button" className={ws.keep} onClick={keep} disabled={saving}>{saving ? 'keeping…' : failed ? 'try again' : 'keep it'}</button>
     </Shell>

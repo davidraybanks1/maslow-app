@@ -4,6 +4,8 @@ import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-li
 const updateScrollItem = vi.fn(() => Promise.resolve({ error: null }))
 const updateNoteDeckCard = vi.fn((id, { text }) => Promise.resolve({ data: { id, text }, error: null }))
 vi.mock('../../src/lib/store', () => ({
+  loadCustomTags: vi.fn(() => Promise.resolve([])),
+  addOwnTag: vi.fn(),
   loadRewriteFor: vi.fn(() => Promise.resolve(null)),
   updateScrollItem: (...a) => updateScrollItem(...a),
   updateNoteDeckCard: (...a) => updateNoteDeckCard(...a),

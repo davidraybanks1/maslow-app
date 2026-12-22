@@ -3,6 +3,8 @@ import { render, screen, cleanup, fireEvent, within } from '@testing-library/rea
 import { useState } from 'react'
 
 vi.mock('../../src/lib/store', () => ({
+  loadCustomTags: vi.fn(() => Promise.resolve([])),
+  addOwnTag: vi.fn(),
   loadRewriteFor: vi.fn(() => Promise.resolve({ id: 'rw', one_line: 'one quiet hour is enough to start.' })),
   updateScrollItem: vi.fn(() => Promise.resolve({ error: null })),
   deleteJournalEntry: vi.fn(() => Promise.resolve({ error: null })),

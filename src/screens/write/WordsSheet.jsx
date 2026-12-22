@@ -61,7 +61,7 @@ export default function WordsSheet({ state, preset = null, onClose, desk = false
   const [bgChosen, setBgChosen] = useState(false) // picked here: a quote no longer turns it ink
   const [tags, setTags] = useState(() => {
     const onToday = preset ? !!preset.onToday : true
-    return { onToday, needId: preset?.needId || null }
+    return { onToday, needId: preset?.needId || null, custom: null }
   })
   const [marks, setMarks] = useState([]) // on the words as typed
   const [marking, setMarking] = useState(false)
@@ -155,7 +155,7 @@ export default function WordsSheet({ state, preset = null, onClose, desk = false
         </div>
         <button type="button" className={styles.markBtn} onClick={() => setMarking(true)} disabled={!draft.text.trim()}>mark words</button>
 
-        <CaptureTags onToday={tags.onToday} needId={tags.needId} needs={needs} set={p => setTags(t => ({ ...t, ...p }))} />
+        <CaptureTags onToday={tags.onToday} needId={tags.needId} custom={tags.custom} needs={needs} userId={state.userId} set={p => setTags(t => ({ ...t, ...p }))} />
 
         {error && <p className={styles.error} role="alert">{error}</p>}
         <button type="button" className={styles.keep} onClick={keep} disabled={!ready || saving}>{saving ? 'keeping…' : 'keep it'}</button>

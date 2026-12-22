@@ -5,6 +5,8 @@ const updateJournalEntryTags = vi.fn(() => Promise.resolve({ error: null }))
 const setJournalOnToday = vi.fn(() => Promise.resolve({ error: null }))
 const updateScrollItem = vi.fn(() => Promise.resolve({ error: null }))
 vi.mock('../../src/lib/store', () => ({
+  loadCustomTags: vi.fn(() => Promise.resolve([])),
+  addOwnTag: vi.fn(),
   updateJournalEntryTags: (...a) => updateJournalEntryTags(...a),
   setJournalOnToday: (...a) => setJournalOnToday(...a),
   updateScrollItem: (...a) => updateScrollItem(...a),
@@ -74,7 +76,7 @@ describe('read it back (15c)', () => {
   it('rewrite opens the edit form in the card and counts a save', async () => {
     mount()
     fireEvent.click(screen.getByRole('button', { name: 'rewrite' }))
-    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'i walked. that was all.' } })
+    fireEvent.change(screen.getByRole('textbox', { name: 'your words' }), { target: { value: 'i walked. that was all.' } })
     fireEvent.click(screen.getByRole('button', { name: 'save' }))
     await waitFor(() => expect(updateScrollItem).toHaveBeenCalledWith('a', expect.objectContaining({ text: 'i walked. that was all.' })))
     await waitFor(() => expect(screen.getByRole('button', { name: 'next →' })).toBeTruthy())

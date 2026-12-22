@@ -11,8 +11,10 @@ const ROWS = [
   { id: 'l1', kind: null, entry: 'a plain line about rest.', on_today: true, need_id: 'rest', created_at: '2026-12-20T10:00:00Z', date_key: '2026-12-20' },
   { id: 'l2', entry: 'another line.', need_id: 'play', created_at: '2026-12-16T10:00:00Z', date_key: '2026-12-16' },
 ]
+const scroll = { rows: ROWS } // a test may swap in its own rows
 vi.mock('../../src/lib/store', () => ({
-  loadScroll: vi.fn(() => Promise.resolve({ rows: ROWS, bloom: true })),
+  loadScroll: vi.fn(() => Promise.resolve({ rows: scroll.rows, bloom: true })),
+  addOwnTag: vi.fn(),
   loadCustomTags: vi.fn(() => Promise.resolve([])),
   setJournalOnToday: vi.fn(() => Promise.resolve({ error: null })),
   loadRewriteFor: vi.fn(() => Promise.resolve(null)),
@@ -30,7 +32,7 @@ window.matchMedia = window.matchMedia || (q => ({ matches: false, media: q, addE
 
 const { default: Threads } = await import('../../src/screens/Threads')
 const STATE = { userId: 'u', canvas: { rest: 'nourishment', play: 'appreciation' } }
-afterEach(() => { cleanup(); localStorage.clear() })
+afterEach(() => { cleanup(); localStorage.clear(); scroll.rows = ROWS })
 
 const mount = (path = '/threads?mode=inspo') => render(<MemoryRouter initialEntries={[path]}><Threads state={STATE} profileMenu={<div />} /></MemoryRouter>)
 const shown = () => [...document.querySelectorAll('[data-wall-id]')].map(el => el.dataset.wallId).sort()
@@ -76,5 +78,42 @@ describe('threads: blooms (22)', () => {
     expect(screen.getByText('everything')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'switch to blooms' })).toBeTruthy()
     expect(localStorage.getItem('bloom.threads.mode')).toBe('full')
+  })
+})
+
+describe('threads: blooms by your own tag (23)', () => {
+  const TAGGED = [
+    { ...ROWS[0], custom: 'quotes' }, // rest, on today
+    { ...ROWS[1], custom: 'walks' }, // rest
+    { ...ROWS[2], custom: 'quotes' }, // no need
+    ROWS[3],
+    { ...ROWS[4], custom: 'lines only' }, // a plain line: never a bloom chip
+    ROWS[5],
+  ]
+
+  it('no tags in use on a bloom: no row', async () => {
+    mount()
+    await screen.findByText('4 blooms')
+    expect(screen.queryByRole('group', { name: 'your tags' })).toBeNull()
+    expect(screen.queryByText('your tags')).toBeNull()
+  })
+
+  it('a row of the tags in use, after the need filter, most used first; one picked filters the blooms', async () => {
+    scroll.rows = TAGGED
+    mount()
+    const row = await screen.findByRole('group', { name: 'your tags' })
+    expect(within(row).getAllByRole('button').map(b => b.textContent)).toEqual(['quotes', 'walks'])
+    const mandala = screen.getByRole('group', { name: 'your mandala' })
+    expect(mandala.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    fireEvent.click(within(row).getByRole('button', { name: 'quotes' }))
+    expect(shown()).toEqual(['b1', 'b3'])
+    expect(screen.getByText('quotes · 2 blooms')).toBeTruthy()
+    // with a need as well: both
+    fireEvent.click(within(screen.getByRole('group', { name: 'your mandala' })).getByRole('button', { name: 'rest, 2 blooms' }))
+    expect(shown()).toEqual(['b1'])
+    expect(screen.getByText('rest · quotes · 1 bloom')).toBeTruthy()
+    // tapped again: every tag
+    fireEvent.click(within(screen.getByRole('group', { name: 'your tags' })).getByRole('button', { name: 'quotes' }))
+    expect(shown()).toEqual(['b1', 'b2'])
   })
 })

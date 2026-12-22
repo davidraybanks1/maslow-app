@@ -6,6 +6,8 @@ const deleteJournalEntry = vi.fn(() => Promise.resolve({ error: null }))
 const signedSoundUrl = vi.fn(path => Promise.resolve(`https://signed.test/${path}`))
 let ready = {} // path -> a signed URL ready now
 vi.mock('../../src/lib/store', () => ({
+  loadCustomTags: vi.fn(() => Promise.resolve([])),
+  addOwnTag: vi.fn(),
   loadRewriteFor: vi.fn(() => Promise.resolve(null)),
   updateScrollItem: (...a) => updateScrollItem(...a),
   deleteJournalEntry: (...a) => deleteJournalEntry(...a),

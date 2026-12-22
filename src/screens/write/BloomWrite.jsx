@@ -241,7 +241,7 @@ export default function BloomWrite({ state, variant = 'sheet', onClose, profileA
     </>
   )
 
-  const tags = <CaptureTags onToday={draft.onToday} needId={draft.needId} needs={needs} set={set} />
+  const tags = <CaptureTags onToday={draft.onToday} needId={draft.needId} custom={draft.custom} needs={needs} userId={state.userId} set={set} />
 
   const saveButton = (
     <button type="button" className={styles.save} onClick={save} disabled={!ready || saving || uploading}>
@@ -284,6 +284,7 @@ export default function BloomWrite({ state, variant = 'sheet', onClose, profileA
               <dl className={styles.about}>
                 <dt>on today</dt><dd>on Today’s wall, beside your practices</dd>
                 <dt>a need</dt><dd>which part of your life it connects to. it’s found under that need in threads</dd>
+                <dt>your tag</dt><dd>one of your own words for it. it’s found under that tag in threads</dd>
               </dl>
               {status}
               {saveButton}

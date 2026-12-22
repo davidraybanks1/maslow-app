@@ -5,6 +5,8 @@ const updateScrollItem = vi.fn(() => Promise.resolve({ error: null }))
 const deleteJournalEntry = vi.fn(() => Promise.resolve({ error: null }))
 const updateNoteDeckCard = vi.fn((id, { text }) => Promise.resolve({ data: { id, text }, error: null }))
 vi.mock('../../src/lib/store', () => ({
+  loadCustomTags: vi.fn(() => Promise.resolve([{ id: 't1', label: 'quotes' }, { id: 't2', label: 'walks' }])),
+  addOwnTag: vi.fn(),
   loadRewriteFor: vi.fn(() => Promise.resolve({ id: 'rw', one_line: 'one quiet hour is enough to start.' })),
   updateScrollItem: (...a) => updateScrollItem(...a),
   deleteJournalEntry: (...a) => deleteJournalEntry(...a),
@@ -242,7 +244,7 @@ describe('edit, on the opened card', () => {
     const heard = vi.fn()
     window.addEventListener('maslow:entry-updated', heard)
     const region = open()
-    const box = within(region).getByRole('textbox')
+    const box = within(region).getByRole('textbox', { name: 'your words' })
     expect(box.value).toBe(LONG)
     expect(document.activeElement).toBe(box)
     fireEvent.change(box, { target: { value: 'one quiet hour.' } })
@@ -257,12 +259,12 @@ describe('edit, on the opened card', () => {
   it('cancel and Escape leave it as it was; a second Escape folds', () => {
     updateScrollItem.mockClear()
     let region = open()
-    fireEvent.change(within(region).getByRole('textbox'), { target: { value: 'changed' } })
+    fireEvent.change(within(region).getByRole('textbox', { name: 'your words' }), { target: { value: 'changed' } })
     fireEvent.click(within(region).getByRole('button', { name: 'cancel' }))
     expect(within(region).queryByRole('textbox')).toBeNull()
     expect(region.textContent).toContain(LONG)
     fireEvent.click(within(region).getByRole('button', { name: 'edit' }))
-    fireEvent.keyDown(within(region).getByRole('textbox'), { key: 'Escape' })
+    fireEvent.keyDown(within(region).getByRole('textbox', { name: 'your words' }), { key: 'Escape' })
     expect(within(region).queryByRole('textbox')).toBeNull()
     expect(screen.getByRole('region', { name: 'the whole entry' })).toBeTruthy()
     fireEvent.keyDown(within(region).getByRole('button', { name: 'edit' }), { key: 'Escape' })
@@ -327,6 +329,36 @@ describe('edit: on today and a need, independent (22)', () => {
   })
 })
 
+describe('edit: your own tag (23)', () => {
+  const editTagged = custom => {
+    const rows = [{ ...ROWS[0], custom }]
+    render(<KeptForToday rows={rows} deck={[]} onToggle={() => {}} scroll userId="u-1" canvas={{ rest: 'nourishment' }} />)
+    fireEvent.click(document.querySelector('[aria-controls="kept-open-a"]'))
+    const region = screen.getByRole('region', { name: 'the whole entry' })
+    fireEvent.click(within(region).getByRole('button', { name: 'edit' }))
+    return region
+  }
+  it('“no tag” clears it: one save writes custom null and nothing else', async () => {
+    updateScrollItem.mockClear()
+    const region = editTagged('quotes')
+    const group = within(region).getByRole('group', { name: 'your tag' })
+    await within(group).findByRole('button', { name: 'walks' })
+    expect(within(group).getByRole('button', { name: 'quotes' }).getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(within(group).getByRole('button', { name: 'no tag' }))
+    fireEvent.click(within(region).getByRole('button', { name: 'save' }))
+    await waitFor(() => expect(updateScrollItem).toHaveBeenCalledWith('a', { custom: null }))
+  })
+  it('one of their tags chosen is written as its label', async () => {
+    updateScrollItem.mockClear()
+    const region = editTagged(undefined)
+    const group = within(region).getByRole('group', { name: 'your tag' })
+    expect(within(group).getByRole('button', { name: 'no tag' }).getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(await within(group).findByRole('button', { name: 'walks' }))
+    fireEvent.click(within(region).getByRole('button', { name: 'save' }))
+    await waitFor(() => expect(updateScrollItem).toHaveBeenCalledWith('a', { custom: 'walks' }))
+  })
+})
+
 describe('an opened bloom with a need (22)', () => {
   const rows = [{ id: 'n', kind: 'entry', entry: 'start before you feel ready.', on_today: true, need_id: 'movement', created_at: '2026-12-14T09:00:00Z', date_key: '2026-12-14' }]
   it('names its need beside the date and time; the today chip toggles only on today', () => {
@@ -340,6 +372,12 @@ describe('an opened bloom with a need (22)', () => {
     fireEvent.click(within(group).getByRole('button', { name: 'take off today' }))
     expect(onToggle).toHaveBeenLastCalledWith(rows[0])
     expect(within(region).getByRole('button', { name: 'edit' })).toBeTruthy()
+  })
+  it('names your own tag after the need (23)', () => {
+    render(<KeptForToday rows={[{ ...rows[0], need_id: 'reflection', custom: 'quotes' }]} deck={[]} onlyToday={false} bare scroll userId="u-1" onToggle={() => {}} />)
+    fireEvent.click(document.querySelector('[aria-controls="kept-open-n"]'))
+    const region = screen.getByRole('region', { name: 'the whole entry' })
+    expect(region.firstElementChild.textContent).toMatch(/^dec 14 · \d{1,2}:\d\d[AP]M · reflection · quotes/i)
   })
   it('a plain written line has no today chip', () => {
     const line = [{ ...rows[0], id: 'p', kind: null }]

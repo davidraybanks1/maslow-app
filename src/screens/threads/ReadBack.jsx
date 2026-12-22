@@ -95,7 +95,7 @@ export default function ReadBack({ ids, rows, label, state, tags = [], onStop })
           <Label faint>{tagLine || 'no tags'}</Label>
         </div>
         {editing
-          ? <ReadEdit key={row.id} row={row} canvas={state.canvas} onDone={changed => { if (changed) setRewrote(s => new Set(s).add(row.id)); setEditing(false) }} />
+          ? <ReadEdit key={row.id} row={row} canvas={state.canvas} userId={state.userId} onDone={changed => { if (changed) setRewrote(s => new Set(s).add(row.id)); setEditing(false) }} />
           : <ReadThing row={row} />}
       </div>
 
@@ -160,7 +160,7 @@ function ReadThing({ row }) {
 }
 
 // Rewrite: the scroll's own editor, in the card. onDone(changed).
-function ReadEdit({ row, canvas, onDone }) {
+function ReadEdit({ row, canvas, userId, onDone }) {
   const edit = useScrollEdit(row, { bloom: true, onSaved: () => onDone(true), onDeleted: () => onDone(false), onClose: () => onDone(false) })
   const box = useRef(null)
   useEffect(() => { box.current?.querySelector('textarea, input')?.focus({ preventScroll: true }) }, [])
@@ -172,7 +172,7 @@ function ReadEdit({ row, canvas, onDone }) {
         </div>
       )}
       <PictureActions edit={edit} />
-      <ScrollEditForm edit={edit} canvas={canvas} idPrefix={`read-${row.id}`} />
+      <ScrollEditForm edit={edit} canvas={canvas} userId={userId} idPrefix={`read-${row.id}`} />
     </div>
   )
 }

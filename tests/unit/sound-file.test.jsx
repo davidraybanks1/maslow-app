@@ -4,6 +4,8 @@ import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/re
 const uploadSound = vi.fn(() => Promise.resolve({ path: 'u-1/abc.wav', error: null }))
 const addCapture = vi.fn((u, d, s, row) => Promise.resolve({ data: { id: 'new', ...row }, error: null }))
 vi.mock('../../src/lib/store', () => ({
+  loadCustomTags: vi.fn(() => Promise.resolve([])),
+  addOwnTag: vi.fn(),
   todayKey: () => '2026-12-20',
   addCapture: (...a) => addCapture(...a),
   uploadSound: (...a) => uploadSound(...a),

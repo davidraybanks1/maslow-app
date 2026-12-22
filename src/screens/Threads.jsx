@@ -8,8 +8,9 @@ import { useIsDesktop } from '../lib/useIsDesktop'
 import {
   isBloom, openingMode, rememberedMode, rememberMode, MODE_COLOUR, MODE_LABEL,
   TYPES, TYPE_NAME, NO_PICKS, picksLabel, tagIndex, filterRows, togglePick, isPicked, pickCount, wouldEmpty, distinctDays,
+  tagsInUse, withOwnTag,
 } from '../lib/threads'
-import { BloomDesk, BloomMark, Headline, Label } from '../components/bloom/index.jsx'
+import { BloomDesk, BloomMark, Chip, Headline, Label } from '../components/bloom/index.jsx'
 import SignedImg from '../components/SignedImg'
 import ManageTags from '../components/ManageTags'
 import KeptForToday from './today/KeptForToday'
@@ -67,6 +68,7 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
   const [image, setImage] = useState(null)
   const [reading, setReading] = useState(null) // { ids, label }: read it back
   const [inspoPick, setInspoPick] = useState(null) // blooms: 'today' | a need id | null
+  const [bloomTag, setBloomTag] = useState(null) // blooms: one of your own tags, or null
   const [error, setError] = useState(null)
   const top = useRef(null)
 
@@ -317,7 +319,26 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
   const bloomRows = filterRows(rows.filter(isBloom))
   const onTodayRows = bloomRows.filter(r => r.on_today)
   const forNeed = id => bloomRows.filter(r => r.need_id === id)
-  const pickedRows = inspoPick === 'today' ? onTodayRows : inspoPick ? forNeed(inspoPick) : bloomRows
+  const byNeedRows = inspoPick === 'today' ? onTodayRows : inspoPick ? forNeed(inspoPick) : bloomRows
+  // your own tags, only those on a bloom, most used first; picking one
+  // narrows the wall after the need. No tags in use: no row.
+  const bloomTags = tagsInUse(bloomRows)
+  const tagPick = bloomTags.some(x => x.label === bloomTag) ? bloomTag : null
+  const pickedRows = withOwnTag(byNeedRows, tagPick)
+  const pickedName = [
+    inspoPick ? (inspoPick === 'today' ? 'on today' : needName(inspoPick)) : (tagPick ? '' : 'all blooms'),
+    tagPick || '',
+  ].filter(Boolean).join(' · ')
+  const tagRow = bloomTags.length > 0 && (
+    <div className={t.section}>
+      <Label faint as="h2" className={t.sectionHead} id="blooms-your-tags">your tags</Label>
+      <div className={t.chipRow} role="group" aria-labelledby="blooms-your-tags">
+        {bloomTags.map(x => (
+          <Chip key={x.label} small on={tagPick === x.label} onClick={() => { setBloomTag(tagPick === x.label ? null : x.label); setOpenId(null) }}>{x.label}</Chip>
+        ))}
+      </div>
+    </div>
+  )
   // the needs with something first, most first; then those with nothing yet
   const needTiles = (empty = false) => mandala
     .map((n, i) => ({ n, i, c: empty ? 0 : forNeed(n.id).length }))
@@ -347,7 +368,7 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
           <TileGrid label="your pick">
             {inspoPick === 'today'
               ? <TagTile name="on today" top={`today · ${onTodayRows.length}`} on onClick={() => { setInspoPick(null); setOpenId(null) }} label={`on today, ${blooms(onTodayRows.length)}: show every need`} />
-              : <TagTile name={needName(inspoPick)} top={`need · ${pickedRows.length}`} on onClick={() => { setInspoPick(null); setOpenId(null) }} label={`${needName(inspoPick)}, ${blooms(pickedRows.length)}: show every need`} />}
+              : <TagTile name={needName(inspoPick)} top={`need · ${byNeedRows.length}`} on onClick={() => { setInspoPick(null); setOpenId(null) }} label={`${needName(inspoPick)}, ${blooms(byNeedRows.length)}: show every need`} />}
             <TagTile dashed name="another need" small top="change" span={2} onClick={() => { setInspoPick(null); setOpenId(null) }} label="another need" />
           </TileGrid>
         </div>
@@ -363,12 +384,13 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
           </TileGrid>
         </div>
       )}
+      {tagRow}
       <div className={t.wallTop}>
         {error && <p className={styles.error} role="alert">{error}</p>}
         <div className={t.wallHead}>
-          <Label faint>{inspoPick ? (inspoPick === 'today' ? 'on today' : needName(inspoPick)) : 'all blooms'} · {blooms(pickedRows.length)}</Label>
+          <Label faint>{pickedName} · {blooms(pickedRows.length)}</Label>
         </div>
-        {pickedRows.length ? wall(pickedRows, `blooms-${inspoPick || 'all'}`) : <p className={styles.quiet}>nothing here now.</p>}
+        {pickedRows.length ? wall(pickedRows, `blooms-${inspoPick || 'all'}-${tagPick || ''}`) : <p className={styles.quiet}>nothing here now.</p>}
       </div>
     </>
   )

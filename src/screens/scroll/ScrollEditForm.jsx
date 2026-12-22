@@ -12,11 +12,12 @@ import { SOUND_LINE_MAX } from '../../lib/capture'
 import { Chip, Label } from '../../components/bloom/index.jsx'
 import { BgRow } from '../../components/bloom/WordsStyle'
 import MarkWords from '../../components/bloom/MarkWords'
+import { useOwnTags, OwnTagPicker } from '../write/OwnTag'
 import styles from './Scroll.module.css'
 
 /* Editing one captured thing: its words (a link's own line, a quote's
-   source), the words and marks on a photo, its two tags (on today, for a
-   bloom, and a need or none: independent, either or both), and delete
+   source), the words and marks on a photo, its tags (on today, for a
+   bloom; a need or none; your own tag or none: independent), and delete
    (asked twice). Words (an entry or a quote) also take a
    background and the person's marks ("mark words", its own screen). The one editor: the scroll's sheet
    (ScrollDetail) and a card opened in place on Today both use it. A sound
@@ -34,6 +35,7 @@ export function useScrollEdit(row, { bloom, onSaved, onDeleted, onClose }) {
   // the two tags, independent: a need (or none) and on today
   const [needId, setNeedId] = useState(row.need_id || '')
   const [onToday, setOnToday] = useState(!!row.on_today)
+  const [custom, setCustom] = useState(row.custom || '') // your own tag's label, '' for none
   const [overlay, setOverlay] = useState(row.overlay || null)
   const [showOriginal, setShowOriginal] = useState(false)
   const [editing, setEditing] = useState(null) // 'text' | 'highlight' | null: the photo's own editor
@@ -55,6 +57,7 @@ export function useScrollEdit(row, { bloom, onSaved, onDeleted, onClose }) {
     const changes = scrollChanges(row, {
       text,
       needId,
+      custom,
       ...(kind === 'link' || kind === 'quote' ? { linkTitle } : {}),
       ...(bloom ? { overlay } : {}),
       ...(bloom && isBloom(row) ? { onToday } : {}),
@@ -84,7 +87,7 @@ export function useScrollEdit(row, { bloom, onSaved, onDeleted, onClose }) {
 
   return {
     row, kind, bloom, onClose,
-    text, setText, linkTitle, setLinkTitle, needId, setNeedId, onToday, setOnToday,
+    text, setText, linkTitle, setLinkTitle, needId, setNeedId, onToday, setOnToday, custom, setCustom,
     overlay, setOverlay, showOriginal, setShowOriginal, editing, setEditing,
     words, sound, bgKey, setBgKey, marks, setMarks, marking, setMarking,
     busy, error, confirmDelete, blank, save, remove,
@@ -107,10 +110,12 @@ export function PictureActions({ edit }) {
 }
 
 // The fields, then delete, cancel and save. canvas: the person's needs (for
-// the need chips). idPrefix keeps the group labels' ids apart on one page.
-export function ScrollEditForm({ edit, canvas, idPrefix = 'detail' }) {
+// the need chips); userId: for their own tags. idPrefix keeps the group
+// labels' ids apart on one page.
+export function ScrollEditForm({ edit, canvas, userId = null, idPrefix = 'detail' }) {
   const { row, kind, bloom } = edit
   const needs = allNeeds().filter(n => canvas?.[n.id] || n.id === row.need_id)
+  const own = useOwnTags(userId)
   return (
     <>
       {kind === 'link' ? (
@@ -167,6 +172,10 @@ export function ScrollEditForm({ edit, canvas, idPrefix = 'detail' }) {
           <Chip small on={!edit.needId} onClick={() => edit.setNeedId('')}>no need</Chip>
           {needs.map(n => <Chip key={n.id} small on={edit.needId === n.id} onClick={() => edit.setNeedId(n.id)}>{n.name}</Chip>)}
         </div>
+      </div>
+      <div className={styles.field}>
+        <Label faint as="span">your tag</Label>
+        <OwnTagPicker none tags={own.tags} add={own.add} value={edit.custom || null} onPick={label => edit.setCustom(label || '')} label="your tag" />
       </div>
 
       {edit.error && <p className={styles.error} role="alert">{edit.error}</p>}

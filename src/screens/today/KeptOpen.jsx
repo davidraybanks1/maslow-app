@@ -76,6 +76,7 @@ export default function KeptOpen({ row, id, userId, canvas, onToggle, onImage, o
     shortDate(row.date_key || row.created_at),
     row.created_at ? formatClock(row.created_at) : '',
     row.need_id ? needName(row.need_id) : '',
+    row.custom || '', // your own tag, after the need
   ].filter(Boolean).join(' · ')
   const text = (row.entry || '').trim()
   // words on the background the person chose, as on their tile
@@ -91,7 +92,7 @@ export default function KeptOpen({ row, id, userId, canvas, onToggle, onImage, o
         </span>
       </div>
       {editable && editing ? (
-        <KeptEdit row={row} canvas={canvas} onDone={() => setEditing(false)} />
+        <KeptEdit row={row} canvas={canvas} userId={userId} onDone={() => setEditing(false)} />
       ) : (
         <>
           {kind === 'photo' && row.image_url && (
@@ -173,7 +174,7 @@ function imgBox(row) {
 // The scroll's editor, inside the opened card (mounted fresh each time, so
 // it starts from the card as it is saved). Saving announces the new row
 // (maslow:entry-updated) and Today's wall takes it; delete removes the card.
-function KeptEdit({ row, canvas, onDone }) {
+function KeptEdit({ row, canvas, userId, onDone }) {
   const edit = useScrollEdit(row, { bloom: true, onSaved: onDone, onDeleted: () => {}, onClose: onDone })
   const box = useRef(null)
   useEffect(() => { box.current?.querySelector('textarea, input')?.focus({ preventScroll: true }) }, [])
@@ -191,7 +192,7 @@ function KeptEdit({ row, canvas, onDone }) {
           <PictureActions edit={edit} />
         </div>
       )}
-      <ScrollEditForm edit={edit} canvas={canvas} idPrefix={`kept-${row.id}`} />
+      <ScrollEditForm edit={edit} canvas={canvas} userId={userId} idPrefix={`kept-${row.id}`} />
     </div>
   )
 }
