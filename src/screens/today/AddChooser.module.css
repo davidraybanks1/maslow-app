@@ -36,5 +36,6 @@
   letter-spacing: var(--bloom-track-label);
   opacity: .75;
 }
+.draft { margin: 12px 0 0; text-transform: none; }
 .tile:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset: 2px; }
 .bloom:active { background: var(--bloom-ink); color: var(--bloom-ground); }

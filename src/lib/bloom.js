@@ -16,7 +16,7 @@ export function bloomTabFor(pathname) {
 
 // The screens already rebuilt as The Bloom Scroll: they carry their own frame
 // on a desktop (the old desk strip steps aside) and the bloom ground behind.
-const BLOOM_SCREENS = ['/today', '/threads', '/scroll', '/capture', '/you', '/mandala', '/rewrite', '/data']
+const BLOOM_SCREENS = ['/today', '/threads', '/scroll', '/capture', '/line', '/you', '/mandala', '/rewrite', '/data']
 export function isBloomPath(pathname) {
   return BLOOM_SCREENS.some(m => pathname === m || pathname.startsWith(`${m}/`))
 }

@@ -29,6 +29,7 @@ import { DeskChromeProvider, useDeskChrome } from './lib/deskChrome'
 import Write from './screens/Write'
 import { BloomTabBar } from './components/bloom/index.jsx'
 import AddFlow from './screens/today/AddFlow'
+import LineWrite from './screens/write/LineWrite'
 import { isBloomPath } from './lib/bloom'
 import MakeItYours from './screens/MakeItYours'
 import MandalaFocus from './screens/mandala/MandalaFocus'
@@ -327,6 +328,7 @@ function AppInner() {
           {/* the mandala lives on "make it yours" now; a need's own screen stays */}
           <Route path="/mandala" element={<Navigate to="/you" replace />} />
           <Route path="/mandala/:needId" element={<Protected onboarded={state.onboarded} userId={state.userId}><MandalaFocus state={state} checkIn={checkIn} clearPracticeCheckins={clearPracticeCheckins} incrementCheckinCount={incrementCheckinCount} setCheckinDetail={setCheckinDetail} updatePractice={updatePractice} updateRemindersEnabled={updateRemindersEnabled} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
+          <Route path="/line" element={<Protected onboarded={state.onboarded} userId={state.userId}><LineWrite state={state} logMood={logMood} /></Protected>} />
           <Route path="/rewrite" element={<Protected onboarded={state.onboarded} userId={state.userId}><Rewrite state={state} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
           <Route path="/threads" element={<Protected onboarded={state.onboarded} userId={state.userId}><Threads state={state} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
           {/* the scroll is threads now: an old link still lands there */}
@@ -346,9 +348,10 @@ function AppInner() {
         </Routes>
       </div>
       </div>
-      {state.onboarded && !typing && <BloomTabBar />}
+      {/* (the write screen is full screen: no bar) */}
+      {state.onboarded && !typing && location.pathname !== '/line' && <BloomTabBar />}
       {/* "add": write or bloom, then the four ways to bloom */}
-      {state.onboarded && <AddFlow desk={isDesktop} typing={typing} />}
+      {state.onboarded && <AddFlow desk={isDesktop} typing={typing} userId={state.userId} />}
       {state.onboarded && (
         composer && (['photo', 'link'].includes(composer.preset?.kind)
           ? <BloomWrite key={`${state.userId}-${composer.at}`} state={state} variant="sheet" preset={composer.preset} onClose={() => setComposer(null)} />

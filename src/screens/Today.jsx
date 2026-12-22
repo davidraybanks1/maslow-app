@@ -29,6 +29,7 @@ import { shapeLabel } from '../lib/shapeFacts'
 import EntryText from '../components/EntryText'
 import shapeStyles from '../components/shapes/Shapes.module.css'
 import { BloomDesk, BloomMark, Headline, Label } from '../components/bloom/index.jsx'
+import Toast from '../components/bloom/Toast'
 import BloomNeeds from './today/BloomNeeds'
 import PracticeLayer from './today/PracticeLayer'
 import BloomMood from './today/BloomMood'
@@ -194,6 +195,19 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
       navigate(location.pathname, { replace: true, state: {} })
     }
   }, [location.state]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // a line just saved on the write screen (/line): to your day, and a
+  // small "saved to today" with "see it ↓" for a few seconds
+  const [lineToast, setLineToast] = useState(null)
+  useEffect(() => {
+    if (!location.state?.lineSaved) return
+    setLineToast(location.state.lineSaved)
+    navigate(location.pathname, { replace: true, state: {} })
+    requestAnimationFrame(() => scrollToDay())
+  }, [location.state])
+  function scrollToDay() {
+    try { document.getElementById('your-day')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) } catch { /* gone */ }
+  }
 
   function loadDeck() {
     if (!state.userId) { console.error('[loadDeck] called without userId — session may be invalid'); return }
@@ -1128,6 +1142,12 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
           {kept}
         </div>
       )}
+
+      <Toast
+        message={lineToast ? 'saved to today' : null}
+        action={{ label: 'see it ↓', onClick: scrollToDay }}
+        onDone={() => setLineToast(null)}
+      />
 
       {manageDeckOpen && (
         <ManageDeck

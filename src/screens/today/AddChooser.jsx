@@ -1,5 +1,7 @@
 import { createPortal } from 'react-dom'
 import { useSheet } from './useSheet'
+import { timeLabel } from '../../lib/dayLines'
+import { Label } from '../../components/bloom/index.jsx'
 import sheet from './AddSheet.module.css'
 import styles from './AddChooser.module.css'
 
@@ -9,8 +11,9 @@ import styles from './AddChooser.module.css'
    A bottom sheet over a dim on a phone (closes by "close", the dim, a swipe
    down or Escape); a centred panel on a desktop. Focus goes back to what
    opened it.
-     onWrite, onBloom, onClose  () => void */
-export default function AddChooser({ onWrite, onBloom, onClose, desk = false }) {
+     onWrite, onBloom, onClose  () => void
+     draft  a line draft waiting on this device ({ text, at }), or null */
+export default function AddChooser({ onWrite, onBloom, onClose, desk = false, draft = null }) {
   const { headRef, drag, pull } = useSheet({ onClose, desk })
   return createPortal(
     <div className={`${sheet.layer} ${desk ? sheet.layerDesk : ''}`}>
@@ -41,6 +44,11 @@ export default function AddChooser({ onWrite, onBloom, onClose, desk = false }) 
             <span className={styles.line}>something to keep in front of you</span>
           </button>
         </div>
+        {draft?.text && (
+          <Label faint as="p" className={styles.draft}>
+            {draft.at && timeLabel(draft.at) ? `a draft from ${timeLabel(draft.at)} is waiting in write` : 'a draft is waiting in write'}
+          </Label>
+        )}
       </div>
     </div>,
     document.body,

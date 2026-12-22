@@ -70,16 +70,24 @@ describe('the add chooser (24a)', () => {
     expect(WRITE_PATH).toBe('/write')
   })
 
-  it('on a phone (where /write goes back to today) write opens the words capture, not on today', () => {
-    const heard = vi.fn()
-    window.addEventListener('maslow:open-capture', heard)
+  it('on a phone write goes to the write screen (/line, 25b)', () => {
     mountFlow()
     openAdd()
     fireEvent.click(screen.getByRole('button', { name: /^journalwrite/ }))
     expect(screen.queryByRole('dialog')).toBeNull()
-    expect(screen.getByTestId('where').textContent).toBe('/today')
-    expect(heard.mock.calls[0][0].detail).toEqual({ kind: 'words', onToday: false, needId: null })
-    window.removeEventListener('maslow:open-capture', heard)
+    expect(screen.getByTestId('where').textContent).toBe('/line')
+  })
+
+  it('a line draft waiting on this device is mentioned under the tiles (25b)', () => {
+    localStorage.setItem('bloom.lineDraft.u1', JSON.stringify({ text: 'half a thought', at: new Date(2026, 11, 22, 13, 58).toISOString() }))
+    mountFlow({ userId: 'u1' })
+    openAdd()
+    expect(screen.getByText('a draft from 1:58pm is waiting in write')).toBeTruthy()
+    cleanup()
+    localStorage.clear()
+    mountFlow({ userId: 'u1' })
+    openAdd()
+    expect(screen.queryByText(/a draft/)).toBeNull()
   })
 
   it('bloom closes it and opens the four-tile sheet, which opens the capture', () => {

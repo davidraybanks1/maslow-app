@@ -1,29 +1,28 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { readLineDraft } from '../../lib/dayLines'
 import AddChooser from './AddChooser'
 import AddSheet from './AddSheet'
 
-// Where "write" goes: the journal screen. (The old Write screen is desktop
-// only: on a phone /write goes back to Today, so there "write" opens the
-// words capture, as the floating "+ write" did. Phase 25's write screen
-// takes both.)
+// Where "write" goes: on a phone the write screen (/line); on a desktop the
+// writing page (/write), unchanged for now.
 export const WRITE_PATH = '/write'
-const WRITE_ON_PHONE = { kind: 'words', onToday: false, needId: null }
+export const LINE_PATH = '/line'
 function goWrite(navigate, desk) {
-  if (desk) navigate(WRITE_PATH)
-  else window.dispatchEvent(new CustomEvent('maslow:open-capture', { detail: WRITE_ON_PHONE }))
+  navigate(desk ? WRITE_PATH : LINE_PATH)
 }
 
 /* "add", app-wide (App renders it once, outside the routes). The bottom
    bar's add cell and the side panel's "+ add" dispatch `maslow:open-add`.
-   It asks first (AddChooser): write goes to the journal (goWrite); bloom opens "add to
-   your scroll" (AddSheet), whose tiles open the capture: on a desktop a
-   photo or a link goes to the /capture page, anything else (and everything
-   on a phone) to `maslow:open-capture`, which App listens for. Neither opens
-   while the person is typing.
+   It asks first (AddChooser): write goes to the journal (goWrite); bloom
+   opens "add to your scroll" (AddSheet), whose tiles open the capture: on a
+   desktop a photo or a link goes to the /capture page, anything else (and
+   everything on a phone) to `maslow:open-capture`, which App listens for.
+   Neither opens while the person is typing.
      desk    a desktop: centred panels
-     typing  a text field has focus */
-export default function AddFlow({ desk = false, typing = false }) {
+     typing  a text field has focus
+     userId  whose line draft to mention ("a draft … is waiting in write") */
+export default function AddFlow({ desk = false, typing = false, userId = null }) {
   const navigate = useNavigate()
   const [chooserOpen, setChooserOpen] = useState(false)
   const [addSheetOpen, setAddSheetOpen] = useState(false)
@@ -43,6 +42,7 @@ export default function AddFlow({ desk = false, typing = false }) {
       {chooserOpen && (
         <AddChooser
           desk={desk}
+          draft={desk ? null : readLineDraft(userId)}
           onClose={() => setChooserOpen(false)}
           onWrite={() => { setChooserOpen(false); goWrite(navigate, desk) }}
           onBloom={() => { setChooserOpen(false); setAddSheetOpen(true) }}
