@@ -31,12 +31,12 @@ export function countText({ done, total, extra = 0 }) {
 }
 
 // A need as a cell: mode word, name, its bar and count. Met: inverted.
-export function NeedCell({ group, progress, onOpen, size = 'm', current = false, centre = false }) {
+export function NeedCell({ group, progress, onOpen, size = 'm', current = false }) {
   const { done, total, extra = 0, complete } = progress
   return (
     <button
       type="button"
-      className={`${styles.cell} ${styles.needCell} ${size === 's' ? styles.cellS : ''} ${complete ? styles.done : ''} ${centre ? styles.centre : ''} ${current ? styles.current : ''}`}
+      className={`${styles.cell} ${styles.needCell} ${size === 's' ? styles.cellS : ''} ${complete ? styles.done : ''} ${current ? styles.current : ''}`}
       onClick={() => onOpen(group.need.id)}
       aria-current={current || undefined}
       aria-label={`${group.need.name}, ${modeWord(group.mode)}, ${done} of ${total} needed today${complete ? ', met' : ''}${extra > 0 ? `, ${extra} more` : ''}`}
@@ -63,7 +63,7 @@ export default function TodayMandala({ ring, bench, progressOf, onOpenNeed, desk
           if (c.kind === 'empty') return <div key={i} className={`${styles.cell} ${styles.empty}`} aria-hidden="true" />
           return (
             <div key={i} role="listitem" className={styles.item}>
-              <NeedCell group={c.group} progress={progressOf(c.group)} onOpen={onOpenNeed} centre={c.mode === 'exploration'} />
+              <NeedCell group={c.group} progress={progressOf(c.group)} onOpen={onOpenNeed} />
             </div>
           )
         })}

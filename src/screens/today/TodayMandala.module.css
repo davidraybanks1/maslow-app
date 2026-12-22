@@ -1,7 +1,7 @@
 /* Today's practice area as the mandala (design boards 19, 20 and 45). The
    cells follow the mandala's own (Mandala.module.css): ink rules, a met need
-   turns inverted, passion in the centre has a heavier frame. No red: red
-   stays for what the person chose. */
+   turns inverted. Passion is the centre cell, drawn like every other. No
+   red: red stays for what the person chose. */
 
 .wrap { border-top: var(--bloom-rule-open); }
 
@@ -53,7 +53,6 @@
 .done .bar i.barOn { background: var(--bloom-ground); }
 .done:focus-visible { outline-color: var(--bloom-signal); }
 
-.centre:not(.done) { box-shadow: inset 0 0 0 3px var(--bloom-ink); }
 .empty { background: var(--bloom-wash); }
 
 /* the bench */

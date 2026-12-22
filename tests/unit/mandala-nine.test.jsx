@@ -60,6 +60,14 @@ describe('the mandala on Today', () => {
     expect(screen.queryByText(/to be written/)).toBeNull()
     expect(screen.queryByText(/middle/)).toBeNull()
   })
+  it('the passion cell, not yet met, is drawn like every other cell', () => {
+    const { ring, bench } = ringAndBench(nine)
+    render(<TodayMandala ring={ring} bench={bench} progressOf={progressFrom({})} onOpenNeed={() => {}} />)
+    const items = within(screen.getByRole('list', { name: 'your mandala' })).getAllByRole('listitem')
+    const classes = items.map(li => li.querySelector('button').className)
+    expect(classes[4]).toBe(classes[0])
+    expect(classes[4]).not.toMatch(/centre/)
+  })
   it('a fourth survive need is on the bench, not in the grid', () => {
     const { ring, bench } = ringAndBench([...nine, G('money2', 'survival', ['x'])])
     render(<TodayMandala ring={ring} bench={bench} progressOf={progressFrom({})} onOpenNeed={() => {}} />)
@@ -76,6 +84,14 @@ describe('the percent', () => {
     const bar = screen.getByRole('progressbar')
     expect(bar.getAttribute('aria-label')).toBe('0 of 13 checks needed today')
     expect(bar.querySelectorAll('i')).toHaveLength(13)
+  })
+  it('no visible label; a screen reader hears what the number is', () => {
+    const { container } = render(<DayProgress percent={practicePercent(ring, doneFrom({}))} />)
+    const hidden = screen.getByText('practices checked today')
+    expect(hidden.className).toMatch(/srOnly/)
+    expect(hidden.parentElement.textContent).toBe('practices checked today 0%')
+    // the only text besides the number is the hidden label
+    expect([...container.querySelectorAll('div, span')].filter(el => !el.children.length && el.textContent.trim()).map(el => el.textContent.trim())).toEqual(['practices checked today', '0%'])
   })
   it('partway: 5 of 13 is 38%', () => {
     const done = { 'beauty-look': 1, 'play-game': 1, 'play-dance': 1, 'reflection-journal': 1, 'movement-walk': 1 }
