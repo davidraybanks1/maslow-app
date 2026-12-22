@@ -76,3 +76,11 @@ export function threadOf(feeling) {
 export function normalizeBand(band) {
   return band === 'fine' ? 'mid' : band
 }
+
+// The mood already given for this part of the day, or null: Today's check-in
+// is answered for a slot when the day has a mood record for it. dateKey: the
+// day to look in (moods hold every day's); without it, moods are taken as
+// that day's already.
+export function moodForSlot(moods, slot, dateKey) {
+  return (moods || []).find(m => m.prompt_time === slot && (dateKey == null || m.date_key === dateKey)) || null
+}

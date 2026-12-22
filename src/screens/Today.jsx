@@ -6,7 +6,7 @@ import { todayKey, loadJournalEntries, deleteJournalEntry, loadNoteDeck, loadCus
 import { createDataStats } from '../lib/dataStats'
 import { formatClock as formatEntryTime } from '../lib/formatTime'
 import { hapticTick, isNative, pendingNotifSlot, pendingNotifPractice } from '../lib/native'
-import { normalizeBand, BAND_LABEL, THREADS, THREAD_COPY, FREQUENCY_INTRO, splitFrequencyWords } from '../lib/frequency'
+import { normalizeBand, moodForSlot, BAND_LABEL, THREADS, THREAD_COPY, FREQUENCY_INTRO, splitFrequencyWords } from '../lib/frequency'
 import { useIsDesktop } from '../lib/useIsDesktop'
 import FrequencyCard, { MOOD_PIP_COLOR } from '../components/FrequencyCard'
 import Glyph from '../lib/glyphs'
@@ -460,7 +460,7 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
     } catch {}
   }, [draftText, draftKey])
 
-  const slotMood = todayMoods.find(m => m.prompt_time === slot)
+  const slotMood = moodForSlot(todayMoods, slot)
   const inheritedBand = slotMood ? normalizeBand(slotMood.mood) : null
   const inheritedFeeling = slotMood?.feeling || null
   const chipBand = draftMoodInherited ? inheritedBand : draftMoodBand
@@ -949,7 +949,7 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
   // when a part of the day was answered, but only if it was answered within its own
   // hours (a morning added at 2:30PM shows no time)
   const answeredAt = s => {
-    const at = (state.moods || []).find(m => m.date_key === today && m.prompt_time === s)?.created_at
+    const at = moodForSlot(state.moods, s, today)?.created_at
     return at && slotAt(at) === s ? at : null
   }
   const recordedAt = answeredAt(slot)

@@ -978,14 +978,78 @@ export async function loadJournalEntries(userId, dateKey) {
   return data || []
 }
 
-export async function addJournalEntry(userId, dateKey, { entry, slot, needId, state, custom, imageUrl, quotedText, quotedDate, moodBand, moodFeeling, shape }) {
+// A written line's row (kind null), as the writing page has always saved it.
+function journalRow(userId, dateKey, { entry, slot, needId, state, custom, imageUrl, quotedText, quotedDate, moodBand, moodFeeling, shape }) {
+  return { user_id: userId, date_key: dateKey, entry, slot: slot || null, need_id: needId || null, state: state || null, custom: custom || null, image_url: imageUrl || null, quoted_text: quotedText || null, quoted_date: quotedDate || null, mood_band: moodBand || null, mood_feeling: moodFeeling || null, shape: shape || null }
+}
+
+export async function addJournalEntry(userId, dateKey, fields) {
   const { data, error } = await supabase
     .from('journal')
-    .insert({ user_id: userId, date_key: dateKey, entry, slot: slot || null, need_id: needId || null, state: state || null, custom: custom || null, image_url: imageUrl || null, quoted_text: quotedText || null, quoted_date: quotedDate || null, mood_band: moodBand || null, mood_feeling: moodFeeling || null, shape: shape || null })
+    .insert(journalRow(userId, dateKey, fields))
     .select('id, entry, slot, need_id, state, custom, image_url, favorite, revisit, quoted_text, quoted_date, created_at, mood_band, mood_feeling, shape, revisit_question, revisit_marked_at')
     .single()
   if (error) logSupabaseError('addJournalEntry', error)
   return { data, error }
+}
+
+// ── Bloom Scroll: a line about your day ─────────────────────────────────────
+// One line from the write screen (/line): the same row the writing page saves
+// (kind null), stamped with the part of the day and its mood, with the three
+// tags. on_today and continues_id are written only when set. continues_id
+// ("add to this": the line it continues) comes with migration
+// 20261222000001; until it has been run the line is saved without it, as a
+// plain line.
+const CONTINUES = ['continues_id']
+export async function addLine(userId, dateKey, { entry, slot, moodBand, moodFeeling, needId, custom, onToday, continuesId }) {
+  const row = journalRow(userId, dateKey, { entry, slot, moodBand, moodFeeling, needId, custom })
+  if (onToday) row.on_today = true
+  if (continuesId) row.continues_id = continuesId
+  const insert = r => supabase.from('journal').insert(r).select('*').single()
+  let { data, error } = await insert(row)
+  if (error && row.continues_id && missingColumn(error, CONTINUES)) {
+    const plain = { ...row }
+    delete plain.continues_id
+    ;({ data, error } = await insert(plain))
+  }
+  if (error) logSupabaseError('addLine', error)
+  return { data, error }
+}
+
+// The day's lines (kind null), oldest first; continues_id when the column is
+// there. [] when the request fails.
+const LINE_COLS = 'id, date_key, entry, slot, need_id, custom, created_at, mood_band, mood_feeling, kind, on_today'
+const CONTINUES_GROUP = { cols: 'continues_id', names: CONTINUES }
+export async function loadDayLines(userId, dateKey) {
+  if (!userId || !dateKey) return []
+  const run = cols => supabase
+    .from('journal')
+    .select(cols)
+    .eq('user_id', userId)
+    .eq('date_key', dateKey)
+    .is('kind', null)
+    .order('created_at', { ascending: true })
+  const { data, error } = await selectOptional(run, LINE_COLS, [CONTINUES_GROUP])
+  if (error) { logSupabaseError('loadDayLines', error); return [] }
+  return data || []
+}
+
+// Lines kept on today from earlier days (on_today, a date before dateKey),
+// newest first, at most limit.
+export async function loadKeptLines(userId, dateKey, limit = 20) {
+  if (!userId || !dateKey) return []
+  const run = cols => supabase
+    .from('journal')
+    .select(cols)
+    .eq('user_id', userId)
+    .is('kind', null)
+    .eq('on_today', true)
+    .lt('date_key', dateKey)
+    .order('created_at', { ascending: false })
+    .limit(limit)
+  const { data, error } = await selectOptional(run, LINE_COLS, [CONTINUES_GROUP])
+  if (error) { logSupabaseError('loadKeptLines', error); return [] }
+  return data || []
 }
 
 export async function loadAllJournalMeta(userId) {

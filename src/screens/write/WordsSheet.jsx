@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { allNeeds } from '../../lib/constants'
 import { currentSlot } from '../../lib/slots'
-import { normalizeBand } from '../../lib/frequency'
+import { normalizeBand, moodForSlot } from '../../lib/frequency'
 import { todayKey, addCapture } from '../../lib/store'
 import { capturePayload, canSave } from '../../lib/capture'
 import { lastBg, rememberBg, marksForTrimmed } from '../../lib/wordsStyle'
@@ -87,7 +87,7 @@ export default function WordsSheet({ state, preset = null, onClose, desk = false
   function pickBg(key) { setBg(key); setBgChosen(true); rememberBg(key) }
 
   // the mood of the moment, kept on a free write as the composer does
-  const slotMood = (state.moods || []).find(m => m.date_key === today && m.prompt_time === slot)
+  const slotMood = moodForSlot(state.moods, slot, today)
   const moodBand = slotMood ? normalizeBand(slotMood.mood) : null
   const moodFeeling = slotMood?.feeling || null
 

@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { allNeeds, needName } from '../../lib/constants'
 import { currentSlot } from '../../lib/slots'
-import { normalizeBand } from '../../lib/frequency'
+import { normalizeBand, moodForSlot } from '../../lib/frequency'
 import { formatClock } from '../../lib/formatTime'
 import { todayKey, addCapture, uploadNoteImage, loadJournalEntries } from '../../lib/store'
 import { capturePayload, canSave, emptyDraft, restoreDraft, draftIsEmpty } from '../../lib/capture'
@@ -99,7 +99,7 @@ export default function BloomWrite({ state, variant = 'sheet', onClose, profileA
   const needs = allNeeds().filter(n => state.canvas?.[n.id])
 
   // the mood of the moment, as the old composer kept it on a free write
-  const slotMood = (state.moods || []).find(m => m.date_key === today && m.prompt_time === slot)
+  const slotMood = moodForSlot(state.moods, slot, today)
   const moodBand = slotMood ? normalizeBand(slotMood.mood) : null
   const moodFeeling = slotMood?.feeling || null
 
