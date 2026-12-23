@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, cloneElement } from 'react'
-import { Link, useNavigate, useLocation } from 'react-router-dom'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { allNeeds, needName, MODES, MODE_ORDER, MODE_MAX_BUBBLES, MODE_WEIGHTS, JOURNAL_TRUNCATE } from '../lib/constants'
 import { currentSlot, precedingSlots, slotAt, SLOTS, SLOT_NOUN, SLOT_GREETING } from '../lib/slots'
 import { todayKey, loadJournalEntries, deleteJournalEntry, loadCustomTags, addJournalEntry, uploadNoteImage, loadRevisitQueue, loadKeptForToday, setJournalOnToday, loadMandala } from '../lib/store'
@@ -982,7 +982,7 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
       anchors={anchorDay.picked}
       today={today}
       onOpenAnchor={anchorDay.open}
-      more={<Link to="/threads?mode=inspo" className={bloomStyles.byNeed}>more by need →</Link>}
+      headline="blooms"
     />
   )
 

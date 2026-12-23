@@ -47,7 +47,7 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
   const location = useLocation()
   const navigate = useNavigate()
   const [mode, setMode] = useState(() => openingMode(location.search, rememberedMode()))
-  // ?mode=inspo (Today's "more by need →") opens blooms, also when already here
+  // ?mode=inspo opens blooms, also when already here
   useEffect(() => {
     const asked = new URLSearchParams(location.search).get('mode')
     if (asked === 'inspo' || asked === 'full') setMode(asked)

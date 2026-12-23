@@ -7,7 +7,8 @@
 //            one 1 then 2 by turns; one with the person's words never 1),
 //            landscape 3 or 4. Never stretched.
 //   add      S, the add square (no longer on Today's wall; kept for the packer)
-//   edit     S, the edit square, beside add (add first, edit second)
+//   edit     S, the edit square: the last column of the first row, which it
+//            closes (the first card starts that row at the left edge)
 //   note     S, W, T or M: a shape its words fit at that shape's least type
 //   entry    the same; a long one L (its first lines, a fade, "+ read more")
 //   quote    F, the full width (F2 if it needs two rows)
@@ -313,7 +314,7 @@ export function planWall(items, { cols = 4, colW = 98, gap = GAP, ratios = {}, p
 // may grow to close a gap (each to its own cap: see put); a photo a little
 const GROWS = new Set(['note', 'entry', 'long', 'quote', 'link', 'photo'])
 const TEXTISH = new Set(['note', 'entry', 'long', 'quote', 'link'])
-// the squares that are controls, not cards: they lead the wall (packWall)
+// the squares that are controls, not cards: placed first, in the first row (packOnce)
 const TOOLS = new Set(['add', 'edit'])
 
 // How a wall is packed (each way is tried and the best wall kept):
@@ -571,14 +572,37 @@ function packOnce(items, { cols = 4, width = 416, gap = GAP, plan } = {}, policy
   // above it far, one of the few after it that fits without a gap goes first
   // (filling the low columns), and the wide one is tried again
   const queue = [...items]
-  // the tool squares (add, then edit) lead the wall: the first row, from the
-  // left, one column each, in the order given; nothing is placed before them
-  for (let col = 0; queue.length && TOOLS.has(plan.get(queue[0]).kind) && col < cols; col++) {
-    const item = queue.shift()
-    const h = tileHeight(item, 'S', { cols, colW, gap })
-    put(item, { col, w: 1, h, y: tops[col], waste: 0, stretch: 0, bad: 0, kind: plan.get(item).kind, shape: 'S' })
-  }
+  // the tool squares are placed before anything else, one column each in the
+  // first row: add leads it from the left; edit closes it, in the last column
+  // (32a), so the first card starts the wall at the left edge
+  const square = (item, col) => put(item, { col, w: 1, h: tileHeight(item, 'S', { cols, colW, gap }), y: tops[col], waste: 0, stretch: 0, bad: 0, kind: plan.get(item).kind, shape: 'S' })
+  let lead = 0
+  while (queue.length && plan.get(queue[0]).kind === 'add' && lead < cols) square(queue.shift(), lead++)
+  const closes = queue.length && plan.get(queue[0]).kind === 'edit' && lead < cols
+  if (closes) square(queue.shift(), cols - 1)
   const ones = new Map(items.map(it => { const p = plan.get(it); return [it, p.keys.some(k => shapePx(k, { cols, colW, gap, ratio: p.ratio })[0] === 1)] }))
+  // with the edit square closing the first row, the first card opens it: at
+  // the top, in the room the squares leave. One whose shapes are all too wide
+  // for that room (a quote's band, a sound with its line, a wide photo) takes
+  // exactly the room there is: a photo at its own proportions, a quote in one
+  // row or two as its words need at that width.
+  if (closes && queue.length) {
+    const item = queue[0]
+    const { kind, ratio, keys } = plan.get(item)
+    const room = cols - lead - 1
+    let first = room > 0 ? bestFor(item, null, 0, queue.length - 1) : null
+    if (first && first.y > 0.5) {
+      const width = pxW(room)
+      let shape = keys[0], h = tileHeight(item, shape, { cols, colW, gap, ratio })
+      if (kind === 'photo') { shape = `P${room}`; h = Math.round(width / ratio) }
+      else if (kind === 'quote') {
+        shape = fitsAt(tileText(item.row), width, Math.round(colW), TYPE.quote.F[0], FACE.quote) ? 'F' : 'F2'
+        h = Math.round(SHAPES[shape][1] * colW + (SHAPES[shape][1] - 1) * gap)
+      }
+      first = { col: lead, w: room, h, y: 0, waste: 0, stretch: 0, bad: 0, kind, shape }
+    }
+    if (first) put(queue.shift(), first)
+  }
   while (queue.length) {
     const left = queue.reduce((n, it) => n + (ones.get(it) ? 1 : 0), 0)
     const others = it => left - (ones.get(it) ? 1 : 0)
@@ -612,6 +636,15 @@ function packOnce(items, { cols = 4, width = 416, gap = GAP, plan } = {}, policy
     t.width = Math.round(pxW(t.w) * 100) / 100
     t.edgeL = t.col === 0
     t.edgeR = t.col + t.w === cols
+  }
+  // the edit square is listed where it is seen: after the cards of the first
+  // row, which it closes (so it is drawn, and reached, in that order)
+  const edit = tiles.findIndex(t => t.kind === 'edit')
+  if (edit >= 0) {
+    const [sq] = tiles.splice(edit, 1)
+    let after = -1
+    tiles.forEach((t, i) => { if (t.top < 0.5) after = i })
+    tiles.splice(after + 1, 0, sq)
   }
   return { tiles, height: Math.max(0, Math.max(0, ...tops) - gap), colW, gap }
 }

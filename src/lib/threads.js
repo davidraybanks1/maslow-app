@@ -6,8 +6,7 @@ import { FEELINGS } from './frequency'
 // Two modes, named by a colour edge and one tab: full (everything, by mood,
 // need and the person's own tags) and inspo, shown as "blooms" (every bloom,
 // by the needs on their mandala, and those on today). It opens on full; the
-// last mode is remembered on this device; ?mode=inspo (Today's "more by need
-// →") opens blooms.
+// last mode is remembered on this device; ?mode=inspo opens blooms.
 export const MODES = ['full', 'inspo']
 export const MODE_KEY = 'bloom.threads.mode'
 export const MODE_COLOUR = { full: '#B4D0EA', inspo: '#F2AE1A' }

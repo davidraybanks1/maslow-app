@@ -122,7 +122,7 @@ describe('Today’s wall in the fresh order', () => {
   let expected
   beforeAll(() => { render(<Wall />); expected = cardsShown(); cleanup() })
 
-  it('the cards in the seed’s order; edit first', () => {
+  it('the cards in the seed’s order; edit closes the first row', () => {
     render(<Wall />)
     expect([...cardsShown()].sort()).toEqual([...seeded].sort())
     expect(cardsShown()[0]).toBe(seeded[0])
@@ -130,14 +130,24 @@ describe('Today’s wall in the fresh order', () => {
     for (const id of seeded) expect(Math.abs(cardsShown().indexOf(id) - seeded.indexOf(id))).toBeLessThanOrEqual(2)
     const squares = [...document.querySelectorAll('[data-wall="before"] > button')]
     expect(squares.map(b => b.getAttribute('aria-label') || b.textContent)).toEqual(['edit'])
-    expect(squares.map(b => [b.style.left, b.style.top])).toEqual([['0px', '0px']])
+    // the edit square: the top row, to the right of every card in it, and
+    // not part of the shuffle (the same place under another seed)
+    const sq = squares[0]
+    expect(sq.style.top).toBe('0px')
+    const firstRow = placed().filter(el => parseFloat(el.style.top) === 0)
+    expect(parseFloat(firstRow[0].style.left)).toBe(0)
+    for (const el of firstRow) expect(parseFloat(el.style.left)).toBeLessThan(parseFloat(sq.style.left))
+    const left = sq.style.left
+    cleanup()
+    render(<Wall o={{ seed: 99, first: [] }} />)
+    const again = document.querySelector('[data-wall="before"] > button')
+    expect([again.style.left, again.style.top]).toEqual([left, '0px'])
   })
-  it('a just-added card is first after the edit square', () => {
+  it('a just-added card is first, at the left of the first row', () => {
     render(<Wall o={{ seed: 1234, first: ['r3'] }} />)
     expect(cardsShown()[0]).toBe('r3')
     const tops = placed().map(el => [el.dataset.wallId, parseFloat(el.style.top), parseFloat(el.style.left)])
-    // it is placed in the first row, right after the edit square
-    expect(tops.find(t => t[0] === 'r3')[1]).toBe(0)
+    expect(tops.find(t => t[0] === 'r3').slice(1)).toEqual([0, 0])
   })
   it('the order holds through edit mode, and opening and folding a card', () => {
     render(<Wall />)
@@ -181,12 +191,13 @@ describe('packing a shuffled wall', () => {
     { type: 'note', id: 'note-n1', card: { id: 'n1', text: 'Take up space.' } }, { type: 'note', id: 'note-n2', card: { id: 'n2', text: 'Slower is not the same as behind.', tile_bg: 'pink' } },
   ]
   const TOOLS = [{ type: 'add', id: 'add' }, { type: 'edit', id: 'edit' }]
-  it('two hundred seeds: no overlaps; the squares lead; holes taller than a row and a half stay rare', () => {
+  it('two hundred seeds: no overlaps; add leads the first row and edit closes it; holes taller than a row and a half stay rare', () => {
     let holed = 0
     for (let s = 1; s <= 200; s++) {
       const wall = packWall([...TOOLS, ...shuffleWall(items, s)], { cols: 4, width: 416, ratios: { p1: 0.75, p2: 1.5 } })
       expect(wallOverlaps(wall)).toBe(0)
-      expect(wall.tiles.slice(0, 2).map(t => [t.kind, t.col, t.top])).toEqual([['add', 0, 0], ['edit', 1, 0]])
+      expect(wall.tiles[0]).toMatchObject({ kind: 'add', col: 0, top: 0 })
+      expect(wall.tiles.find(t => t.kind === 'edit')).toMatchObject({ col: 3, top: 0, w: 1 })
       if (wallHoles(wall, 4, 1.5 * (wall.colW + wall.gap))) holed++
     }
     expect(holed / 200).toBeLessThan(0.05)

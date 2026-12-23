@@ -73,12 +73,13 @@ describe('kept for today: a long entry opens in place', () => {
 })
 
 describe('kept for today: no add square (24a: add is in the bottom bar)', () => {
-  it('the wall has no add tile; with edit mode it leads with edit', () => {
+  it('the wall has no add tile; with edit mode a bloom leads and the edit square follows its row (32a)', () => {
     render(<KeptForToday rows={ROWS} deck={[]} onToggle={() => {}} scroll userId="u-1" editMode={false} onEditMode={() => {}} />)
     expect(screen.queryByRole('button', { name: 'add to your scroll' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'add' })).toBeNull()
     const first = document.querySelector('[data-wall="before"] > *')
-    expect(first.textContent).toBe('edit')
+    expect(first.matches('[data-wall-id]')).toBe(true)
+    expect(document.querySelector('[data-wall="before"] > [data-edit-square]').textContent).toBe('edit')
   })
 
   it('nothing kept: the one line, and no add tile', () => {
@@ -90,26 +91,37 @@ describe('kept for today: no add square (24a: add is in the bottom bar)', () => 
 })
 
 describe('kept for today: no help text on Today', () => {
-  it('no hint under the heading, phone or desktop; the count and "more by need" stay, and nothing else', () => {
+  it('Today (32a): one h2, "blooms", that names the section; no count, no anchors progress, no link, no hint', () => {
+    const anchors = [{ id: 'z', kind: 'entry', entry: 'an anchor.', is_anchor: true, anchor_read_at: null, created_at: '2026-12-10T07:40:00Z' }]
     for (const desk of [false, true]) {
-      render(<KeptForToday rows={ROWS} deck={[]} onToggle={() => {}} scroll desk={desk} userId="u-1" more={<a href="/threads?mode=inspo">more by need →</a>} />)
+      const { container } = render(<KeptForToday rows={ROWS} deck={[]} onToggle={() => {}} scroll desk={desk} userId="u-1" headline="blooms" anchors={anchors} today="2026-12-20" editMode={false} onEditMode={() => {}} />)
+      const h2 = screen.getByRole('heading', { level: 2, name: 'blooms' })
+      expect(h2.textContent).toBe('blooms')
+      expect(h2.className).toMatch(/keptHeadline/)
+      expect(container.querySelector('section').getAttribute('aria-labelledby')).toBe(h2.id)
+      expect(screen.queryByText(/on today ·/)).toBeNull()
+      expect(screen.queryByText(/anchors ·/)).toBeNull()
+      expect(screen.queryByText(/more by need/)).toBeNull()
+      expect(container.querySelector('[data-anchor-count]')).toBeNull()
+      expect(within(container.querySelector('section')).queryByRole('link')).toBeNull()
       expect(screen.queryByText(/tap a card/)).toBeNull()
       expect(screen.queryByText(/mark anything in threads/)).toBeNull()
-      expect(screen.getByText('on today · 3 things')).toBeTruthy()
-      expect(screen.getByRole('link', { name: 'more by need →' })).toBeTruthy()
-      // the heading holds the count and the link; no empty line follows it
-      const head = screen.getByText('on today · 3 things').parentElement
-      expect([...head.children].map(c => c.textContent)).toEqual(['on today · 3 things', 'more by need →'])
-      expect(head.nextElementSibling.textContent.trim()).not.toBe('')
+      // the wall follows the headline directly
+      expect(h2.nextElementSibling.querySelector('[data-wall="before"]')).toBeTruthy()
       cleanup()
     }
   })
-  it('a hint a screen passes in still shows', () => {
-    render(<KeptForToday rows={ROWS} deck={[]} onToggle={() => {}} onlyToday={false} title="kept for rest" hint="everything you’ve tagged rest." userId="u-1" />)
+  it('a need’s page keeps its own header: the title with its count, and its hint', () => {
+    const { container } = render(<KeptForToday rows={ROWS} deck={[]} onToggle={() => {}} onlyToday={false} title="kept for rest" hint="everything you’ve tagged rest." userId="u-1" />)
+    const h2 = screen.getByRole('heading', { level: 2 })
+    expect(h2.textContent).toBe('kept for rest · 3 things')
+    expect(h2.className).not.toMatch(/keptHeadline/)
+    expect(container.querySelector('section').getAttribute('aria-labelledby')).toBe(h2.id)
     expect(screen.getByText('everything you’ve tagged rest.')).toBeTruthy()
+    expect(screen.queryByText('blooms')).toBeNull()
   })
   it('the empty sentence stays', () => {
-    render(<KeptForToday rows={[]} deck={[]} onToggle={() => {}} scroll userId="u-1" more={<a href="/x">more by need →</a>} />)
+    render(<KeptForToday rows={[]} deck={[]} onToggle={() => {}} scroll userId="u-1" headline="blooms" />)
     expect(screen.getByText('nothing on today yet.')).toBeTruthy()
   })
 })

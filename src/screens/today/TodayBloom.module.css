@@ -186,10 +186,16 @@ button.practiceText { cursor: pointer; }
 /* a wall with things on it keeps the room below it that its closing line
    used to take, so the next section does not sit against the last tiles */
 .keptFilled { padding-bottom: 28px; }
-/* the count and "more by need" wrap under the title when there is no room */
-.keptHead:has(.keptHeadRight) { flex-wrap: wrap; row-gap: 4px; }
-.keptHeadRight { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px 14px; margin-left: auto; min-width: 0; }
-.keptHeadRight [data-anchor-count] { text-transform: none; white-space: nowrap; }
+/* Today's wall: one headline under the section's ink rule ("blooms"), in the
+   bold style of "today." and "threads.", and nothing beside it */
+.keptLed { padding-top: 14px; }
+.keptHeadline {
+  margin: 0 0 14px;
+  font: 800 36px/.9 var(--bloom-font);
+  letter-spacing: var(--bloom-track-head);
+  text-transform: lowercase;
+  color: var(--bloom-ink);
+}
 /* the scroll wall (phone): 13px wider than the screen on each side, so the
    tiles run off both edges (98px columns at 390px); clipped at the screen so
    the page never scrolls sideways. Tiles are placed by packWall. */
@@ -197,7 +203,8 @@ button.practiceText { cursor: pointer; }
 .wall { position: relative; margin-left: -13px; width: calc(100% + 26px); }
 .wall .wallTile { position: absolute; }
 
-/* the edit square, first on the wall: one cell, outlined; on, inverted ("done") */
+/* the edit square, closing the wall's first row on the right: one cell, ink,
+   its word in the ground colour ("edit"; "done" while edit mode is on) */
 .editSq {
   display: flex;
   align-items: center;
@@ -207,9 +214,8 @@ button.practiceText { cursor: pointer; }
   padding: 0;
   border: 0;
   border-radius: 0;
-  box-shadow: inset 0 0 0 2px var(--bloom-ink);
-  background: var(--bloom-ground);
-  color: var(--bloom-ink);
+  background: var(--bloom-ink);
+  color: var(--bloom-ground);
   cursor: pointer;
 }
 .editWord {
@@ -217,19 +223,19 @@ button.practiceText { cursor: pointer; }
   letter-spacing: .1em;
   text-transform: uppercase;
 }
-/* on a phone the first column runs 13px off the screen: the outline and the
-   word sit in what shows */
-.editSqEdge { padding-left: 13px; box-shadow: none; }
-.editSqEdge::before {
+/* the last column runs 13px off the screen: the word sits in what shows */
+.editSqEdge { padding-right: 13px; }
+/* focus: a ground-colour ring inside the ink, as the bottom bar's add cell
+   has, kept within the part of the square that shows */
+.editSq:focus-visible { outline: none; }
+.editSq:focus-visible::after {
   content: '';
   position: absolute;
-  inset: 0 0 0 13px;
-  box-shadow: inset 0 0 0 2px var(--bloom-ink);
+  inset: 4px;
+  border: 2px solid var(--bloom-ground);
   pointer-events: none;
 }
-.editSqOn { background: var(--bloom-ink); color: var(--bloom-ground); }
-.editSq:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset: 2px; }
-.editSqOn:focus-visible { outline-offset: 2px; }
+.editSqEdge:focus-visible::after { right: 17px; }
 /* edit mode on: a dashed ink frame just inside each card, with a thin halo of
    the ground on both sides so it reads on a photo or a dark field alike. It
    sits in the card's padding, so it covers none of its words. No type, no red. */
@@ -438,6 +444,4 @@ button.practiceText { cursor: pointer; }
 @media (min-width: 900px) {
   .undo { left: auto; right: 52px; bottom: 32px; }
 }
-.byNeed { font: 400 var(--bloom-label)/1.3 var(--bloom-mono); letter-spacing: var(--bloom-track-label); text-transform: uppercase; text-decoration: underline; color: var(--bloom-ink); white-space: nowrap; }
-.byNeed:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset: 2px; }
 .keptTitle { white-space: nowrap; }

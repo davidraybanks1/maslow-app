@@ -99,12 +99,12 @@ describe('anchors on the wall', () => {
     expect(cell('l').textContent).not.toContain('light was low')
     expect(cell('l').firstElementChild.className).toMatch(/tileLineAnchor/)
   })
-  it('the header counts read of picked, only when there are anchors', () => {
+  it('the header no longer counts the anchors read (32a); each tile still says read or not', () => {
     wall({ anchors: [anchor('a'), anchor('b', { anchor_read_at: READ_NOW }), anchor('c'), anchor('d')] })
-    expect(screen.getByText('anchors · 1 of 4')).toBeTruthy()
-    cleanup()
-    wall({})
     expect(screen.queryByText(/anchors ·/)).toBeNull()
+    expect(document.querySelector('[data-anchor-count]')).toBeNull()
+    expect(markOf('a')).not.toBe('filled')
+    expect(markOf('b')).toBe('filled')
   })
   it('the wall has no end text (31a): not while some are unread, and no black row when all are read', () => {
     const read = { anchor_read_at: READ_NOW }
@@ -114,12 +114,10 @@ describe('anchors on the wall', () => {
     }
     wall({ anchors: [anchor('a', read), anchor('b')] })
     noEnd()
-    expect(screen.getByText('anchors · 1 of 2')).toBeTruthy()
     cleanup()
     wall({ anchors: [anchor('a', read), anchor('b', read)] })
     noEnd()
-    // the header still counts them, and read anchors still show the filled mark
-    expect(screen.getByText('anchors · 2 of 2')).toBeTruthy()
+    // read anchors still show the filled mark
     expect(markOf('a')).toBe('filled')
     expect(markOf('b')).toBe('filled')
     cleanup()

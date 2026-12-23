@@ -3,7 +3,7 @@ import { shortDate } from '../../lib/bloom'
 import { keptForToday, tileKind, tileText, tileMarks, anchorItems, anchorKindWord } from '../../lib/todayBloom'
 import { packWall, TYPE, shuffleWall } from '../../lib/scrollWall'
 import { useImageRatios } from '../../lib/imageRatio'
-import { weaveAnchors, isReadToday, anchorProgress, ANCHOR_WORD } from '../../lib/anchors'
+import { weaveAnchors, isReadToday, ANCHOR_WORD } from '../../lib/anchors'
 import { firstWords } from '../../lib/dayLines'
 import { Tile, Label } from '../../components/bloom/index.jsx'
 import KeptOpen from './KeptOpen'
@@ -27,8 +27,10 @@ import styles from './TodayBloom.module.css'
 // bare: the wall alone (threads): no heading or hint.
 // openId / onOpenId: which card is open, when the screen keeps it (so one
 // card is open across several walls); otherwise the wall keeps its own.
-// more: a link at the right of the heading (Today's "more by need →").
-// editMode / onEditMode: Today's edit square, first on the wall. Off, an opened card
+// headline: Today's header, the one word in the bold section style ("blooms")
+// and nothing beside it; without it the heading is the title and its count.
+// editMode / onEditMode: Today's edit square, black, closing the wall's first
+// row on the right (the first bloom starts it). Off, an opened card
 // is read-only (it shows what is saved, and a tap folds it); on, it opens with
 // all its edit options and every card says so. Without onEditMode (threads)
 // there is no edit square and opened cards are always editable.
@@ -39,7 +41,7 @@ import styles from './TodayBloom.module.css'
 // (weaveAnchors) after the fresh order; an anchor that is also on today is
 // there once, as an anchor. today: the date key (read today or not).
 // onOpenAnchor(row): any anchor tile opens the anchor card (read or not).
-export default function KeptForToday({ rows, onToggle, onImage, onOpen, error, desk = false, onlyToday = true, title = 'on today', hint, empty, scroll = false, userId, canvas, bare = false, openId: shownId, onOpenId, more, editMode = false, onEditMode, order, anchors = [], today = null, onOpenAnchor }) {
+export default function KeptForToday({ rows, onToggle, onImage, onOpen, error, desk = false, onlyToday = true, title = 'on today', hint, empty, scroll = false, userId, canvas, bare = false, openId: shownId, onOpenId, headline, editMode = false, onEditMode, order, anchors = [], today = null, onOpenAnchor }) {
   const editable = onEditMode ? editMode : true
   const [ownOpenId, setOwnOpenId] = useState(null) // the card opened in place on the wall
   const openId = onOpenId ? shownId : ownOpenId
@@ -54,7 +56,6 @@ export default function KeptForToday({ rows, onToggle, onImage, onOpen, error, d
   const woven = anchorItems(anchors, firstWords)
   const items = weaveAnchors(order ? shuffleWall(listed, order.seed, order.first) : listed, woven)
   const total = items.length // the blooms shown, and the anchors
-  const progress = anchorProgress(anchors, today)
   const anchorState = it => (it.anchor ? { read: isReadToday(it.source, today), kind: anchorKindWord(it.source), line: it.source.kind == null } : undefined)
   const tile = (it, grid = {}) => (
     <Tile
@@ -79,7 +80,9 @@ export default function KeptForToday({ rows, onToggle, onImage, onOpen, error, d
   )
   // a card opens in place: the grid splits round it, the tiles before it
   // above, the opened card across the full width, the rest placed again below
-  // (add lives in the bottom bar and the side panel now: the wall leads with edit)
+  // (add lives in the bottom bar and the side panel now. The edit square is
+  // listed first, so it is always above an opened card; the packer sets it in
+  // the last column of the first row and hands it back after that row's cards)
   const tools = scroll && onEditMode ? [{ type: 'edit', id: 'edit' }] : []
   const wall = [...tools, ...items]
   const at = openId ? wall.findIndex(it => it.id === openId) : -1
@@ -107,12 +110,13 @@ export default function KeptForToday({ rows, onToggle, onImage, onOpen, error, d
         <div ref={key === 'before' ? wallWidth.ref : undefined} className={`${styles.wall} ${desk ? styles.wallDesk : ''}`} style={{ height: Math.ceil(wall.height) }} data-wall={key}>
           {wall.tiles.map(t => {
             const place = { left: t.left, top: t.top, width: t.width, height: t.h }
-            // edit: outlined; on, inverted and "done". Any open card stays open.
+            // edit: a black square; on, it reads "done". Any open card stays open.
             if (t.kind === 'edit') return (
               <button
                 key="edit"
                 type="button"
-                className={`${styles.editSq} ${editMode ? styles.editSqOn : ''} ${t.edgeL && !desk ? styles.editSqEdge : ''} ${styles.wallTile}`}
+                data-edit-square=""
+                className={`${styles.editSq} ${t.edgeR ? styles.editSqEdge : ''} ${styles.wallTile}`}
                 style={place}
                 aria-pressed={editMode}
                 onClick={() => onEditMode(!editMode)}
@@ -190,17 +194,15 @@ export default function KeptForToday({ rows, onToggle, onImage, onOpen, error, d
   })
   // a hint only when the screen gives one (a need's focus); Today has none
   return (
-    <section ref={deskCols.ref} className={bare ? '' : `${styles.kept} ${items.length > 0 ? styles.keptFilled : ''}`} {...(bare ? {} : { 'aria-labelledby': 'bloom-kept' })}>
+    <section ref={deskCols.ref} className={bare ? '' : `${styles.kept} ${headline ? styles.keptLed : ''} ${items.length > 0 ? styles.keptFilled : ''}`} {...(bare ? {} : { 'aria-labelledby': 'bloom-kept' })}>
       {!bare && <>
-      <div className={styles.keptHead}>
-        <Label id="bloom-kept" as="h2" className={styles.keptTitle}>{title} · {total} {total === 1 ? 'thing' : 'things'}</Label>
-        {progress.total > 0 || more ? (
-          <span className={styles.keptHeadRight}>
-            {progress.total > 0 && <Label faint as="span" data-anchor-count="">{`${ANCHOR_WORD} · ${progress.read} of ${progress.total}`}</Label>}
-            {more}
-          </span>
-        ) : null}
-      </div>
+      {headline
+        ? <h2 id="bloom-kept" className={styles.keptHeadline}>{headline}</h2>
+        : (
+          <div className={styles.keptHead}>
+            <Label id="bloom-kept" as="h2" className={styles.keptTitle}>{title} · {total} {total === 1 ? 'thing' : 'things'}</Label>
+          </div>
+        )}
       {hint && <p className={styles.keptHint}>{hint}</p>}
       </>}
       {error && <p className={styles.keptError} role="alert">{error}</p>}
