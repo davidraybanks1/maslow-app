@@ -31,7 +31,7 @@ import Write from './screens/Write'
 import { BloomTabBar } from './components/bloom/index.jsx'
 import AddFlow from './screens/today/AddFlow'
 import LineWrite from './screens/write/LineWrite'
-import { isBloomPath } from './lib/bloom'
+import { isBloomPath, hasBloomGround } from './lib/bloom'
 import MakeItYours from './screens/MakeItYours'
 import MandalaFocus from './screens/mandala/MandalaFocus'
 import Rewrite from './screens/mandala/Rewrite'
@@ -318,7 +318,7 @@ function AppInner() {
           <AppHeader slot={headerSlot} name={state.profile.name} email={state.email} remindersEnabled={state.remindersEnabled} updateRemindersEnabled={updateRemindersEnabled} moodReminders={state.moodReminders} updateMoodReminder={updateMoodReminder} notifTypes={state.notifTypes} updateNotifType={updateNotifType} needCount={needCount} practiceCount={practiceCount} anchorCount={anchorCount} customTagCount={customTagCount} resetTour={resetTour} />
         </div>
       )}
-      <div className={styles.content} ref={contentRef} data-scroll {...(isBloomPath(location.pathname) && { 'data-bloom': '' })}>
+      <div className={styles.content} ref={contentRef} data-scroll {...(hasBloomGround(location.pathname, isDesktop) && { 'data-bloom': '' })}>
         <Routes>
           <Route path="/" element={<RootRedirect onboarded={state.onboarded} />} />
           <Route path="/onboarding" element={state.onboarded ? <Navigate to="/today" replace /> : <OnboardingFlow updateCanvas={updateCanvas} completeOnboarding={completeOnboarding} />} />

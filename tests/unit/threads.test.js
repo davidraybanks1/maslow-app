@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { openingMode, rememberedMode, rememberMode, MODE_KEY } from '../../src/lib/threads'
 import { tagIndex, filterRows, togglePick, wouldEmpty, tileSpan, topSpan, picksLabel, distinctDays, pickCount, NO_PICKS, MOODS } from '../../src/lib/threads'
-import { BLOOM_TABS, bloomTabFor, isBloomPath } from '../../src/lib/bloom'
+import { BLOOM_TABS, bloomTabFor, isBloomPath, hasBloomGround } from '../../src/lib/bloom'
 
 const memory = () => {
   const m = new Map()
@@ -16,6 +16,17 @@ describe('threads: the tab', () => {
     for (const p of ['/threads', '/scroll', '/log', '/drafts']) expect(bloomTabFor(p)).toBe('threads')
     expect(BLOOM_TABS.some(t => t.label === 'scroll' || t.key === 'mandala')).toBe(false)
     expect(isBloomPath('/threads')).toBe(true)
+  })
+
+  it('needs and practices take the bloom ground on a phone only, and stay out of the bloom paths (30d)', () => {
+    for (const p of ['/canvas', '/practices']) {
+      expect(isBloomPath(p)).toBe(false) // on a desktop they still live in the desk shell
+      expect(hasBloomGround(p, false)).toBe(true)
+      expect(hasBloomGround(p, true)).toBe(false)
+    }
+    expect(hasBloomGround('/today', true)).toBe(true)
+    expect(hasBloomGround('/today', false)).toBe(true)
+    expect(hasBloomGround('/log', false)).toBe(false)
   })
 })
 

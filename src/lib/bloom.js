@@ -21,6 +21,17 @@ export function isBloomPath(pathname) {
   return BLOOM_SCREENS.some(m => pathname === m || pathname.startsWith(`${m}/`))
 }
 
+// Screens in the Bloom look that are NOT Bloom paths, because on a desktop
+// they still live inside the old desk shell (isBloomPath decides that). On a
+// phone they fill the screen, so the scroll container behind them, which is
+// what shows behind the status bar, takes the bloom ground too.
+const BLOOM_GROUND_PHONE_ONLY = ['/canvas', '/practices']
+// Whether the scroll container is painted with the bloom ground.
+export function hasBloomGround(pathname, isDesktop) {
+  if (isBloomPath(pathname)) return true
+  return !isDesktop && BLOOM_GROUND_PHONE_ONLY.includes(pathname)
+}
+
 // "oct 3" for a date key ("2026-10-03") or a timestamp, lowercase like the rest.
 export function shortDate(value) {
   if (!value) return ''
