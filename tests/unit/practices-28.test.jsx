@@ -144,6 +144,14 @@ describe('reminders on the phone', () => {
     expect(screen.getByText('3 reminders is the maximum')).toBeTruthy()
   })
 
+  it('an archived practice with its reminder still on is not one of the three (30a)', async () => {
+    const on = (i, extra = {}) => P(`r${i}`, 'movement', `r ${i}`, { reminder_on: true, reminder_time: '08:00', ...extra })
+    show({ practicesDB: [on(1), on(2), on(3, { archived_at: '2026-12-01T00:00:00Z' }), P('p9', 'movement', 'walk')], canvas: { movement: 'survival' } })
+    await act(async () => {})
+    expect(screen.queryByText('3 reminders is the maximum')).toBeNull()
+    expect(screen.getByRole('button', { name: 'remind me' })).toBeTruthy()
+  })
+
   it('no permission: "enable in ios settings"', async () => {
     nat.perm = 'denied'
     show({ practicesDB: [P('p1', 'movement', 'walk')], canvas: { movement: 'survival' } })

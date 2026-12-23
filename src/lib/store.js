@@ -529,12 +529,13 @@ export function useAppState(onSignIn) {
       const previousPracticesDB = prev.practicesDB
       const previousPractices = prev.practices
       const archivedAt = new Date().toISOString()
-      const updatedDB = prev.practicesDB.map(p => p.id === practiceId ? { ...p, archived_at: archivedAt } : p)
+      // archiving turns its reminder off too: an archived practice goes quiet
+      const updatedDB = prev.practicesDB.map(p => p.id === practiceId ? { ...p, archived_at: archivedAt, reminder_on: false } : p)
       // Remove from JSONB for backward compat
       const needArr = (prev.practices[record.need_id] || []).filter(t => t !== record.label)
       const newPractices = { ...prev.practices, [record.need_id]: needArr }
       if (prev.userId) {
-        supabase.from('practices').update({ archived_at: archivedAt }).eq('id', practiceId).then(({ error }) => {
+        supabase.from('practices').update({ archived_at: archivedAt, reminder_on: false }).eq('id', practiceId).then(({ error }) => {
           if (error) {
             logSupabaseError('archivePractice', error)
             setState(p => ({ ...p, practicesDB: previousPracticesDB, practices: previousPractices }))
@@ -905,7 +906,7 @@ export function useAppState(onSignIn) {
         return
       }
       setState(prev => {
-        const activeCount = prev.practicesDB.filter(p => p.id !== practiceId && p.reminder_on).length
+        const activeCount = prev.practicesDB.filter(p => p.id !== practiceId && p.reminder_on && !p.archived_at).length
         if (on && activeCount >= 3) {
           reject(new Error('Maximum 3 practice reminders allowed'))
           return prev

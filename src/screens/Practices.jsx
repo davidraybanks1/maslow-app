@@ -55,7 +55,8 @@ export default function Practices({ state, addPractice, updatePractice, archiveP
   const stats = createDataStats({ canvas: state.canvas, checkins: state.checkins, moods: state.moods, practices: state.practices, practicesDB: state.practicesDB })
   const lastDoneByKey = new Map(stats.getPracticeStats().map(p => [p.practice?.id || `${p.need.id}_${p.text}`, p.daysSinceLast]))
 
-  const activeReminderCount = (state.practicesDB || []).filter(p => p.reminder_on).length
+  // an archived practice's reminder is not one of the three
+  const activeReminderCount = (state.practicesDB || []).filter(p => p.reminder_on && !p.archived_at).length
 
   // Count checkins per practice_id (from the last 30 days in state)
   const checkinCounts = useMemo(() => {
@@ -108,7 +109,7 @@ export default function Practices({ state, addPractice, updatePractice, archiveP
       if (data?.on && TIME_RE.test(data?.time)) taken.push({ time: data.time, label: `${slot} mood` })
     }
     for (const p of (state.practicesDB || [])) {
-      if (p.id !== excludeId && p.reminder_on && TIME_RE.test(p.reminder_time)) {
+      if (p.id !== excludeId && p.reminder_on && !p.archived_at && TIME_RE.test(p.reminder_time)) {
         taken.push({ time: p.reminder_time, label: p.label })
       }
     }

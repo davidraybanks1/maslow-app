@@ -99,7 +99,8 @@ export const MOOD_SLOTS = [
 export function groupReminders(practices) {
   const valid = []
   for (const p of practices) {
-    if (!p.reminder_on) continue
+    // an archived practice is quiet, whatever its reminder flag still says
+    if (!p.reminder_on || p.archived_at) continue
     if (!TIME_RE.test(p.reminder_time)) {
       console.warn(`[native] groupReminders: dropping "${p.label}" — invalid time: ${JSON.stringify(p.reminder_time)}`)
       continue
