@@ -6,6 +6,7 @@ import { TIME_RE } from '../lib/constants'
 import { isNative, checkNotifPermission, requestNotifPermission } from '../lib/native'
 import PracticeIcon from './PracticeIcon'
 import Sheet from './Sheet'
+import sp from './Sheet.module.css'
 import styles from './PracticeSheet.module.css'
 
 const optList = f => f.opts.map(o => (typeof o === 'object' ? o : { v: o, t: `${o}${f.unit || ''}` }))
@@ -263,36 +264,41 @@ export default function PracticeSheet({ needs, fullNeeds = [], initial = {}, onS
     onSave({ needId, label: name.trim(), kind, config: sanitizeConfig(kind, vals) })
   }
 
+  // the label row: "new practice", and the need once there is one
+  const needLabel = needs.find(n => n.id === needId)?.name
+  const kicker = `${editing ? 'edit' : 'new practice'}${needLabel ? ` · ${needLabel}` : ''}`
+
   if (!t) {
     return (
-      <Sheet label="New practice" onClose={onClose}>
-        <div className={styles.head}>what type of practice is it?</div>
-        <div className={styles.sub}>pick the one that fits. you can change it.</div>
-        <div className={styles.typeGrid}>
+      <Sheet variant="flush" kicker={kicker} label="New practice" onClose={onClose}>
+        <h2 className={sp.head}>what type of practice is it?</h2>
+        <p className={sp.sub}>pick the one that fits. you can change it.</p>
+        <div className={sp.choices}>
           {TYPES.map(ty => (
-            <button type="button" key={ty.id} className={styles.tile} onClick={() => pickKind(ty.id)}>
-              <PracticeIcon kind={ty.id} size={40} />
-              <span className={styles.tileLabel}>{ty.label}</span>
+            <button type="button" key={ty.id} className={`${sp.choice} ${styles.typeRow}`} onClick={() => pickKind(ty.id)}>
+              <span className={styles.glyph}><PracticeIcon kind={ty.id} size={18} flat color="var(--bloom-ink)" /></span>
+              <span className={styles.typeText}>
+                <span className={styles.typeName}>{ty.label}</span>
+                <span className={styles.typeBlurb}>{ty.blurb}</span>
+              </span>
             </button>
           ))}
         </div>
-        <div className={styles.actions}>
-          <button type="button" className={styles.secondary} onClick={onClose}>not now</button>
-        </div>
+        <button type="button" className={sp.plain} onClick={onClose}>not now</button>
       </Sheet>
     )
   }
 
   return (
-    <Sheet label={editing ? `Edit ${t.noun}` : `New ${t.noun}`} onClose={onClose}>
+    <Sheet variant="flush" kicker={kicker} label={editing ? `Edit ${t.noun}` : `New ${t.noun}`} onClose={onClose}>
       <div className={styles.top}>
-        <PracticeIcon kind={t.id} size={44} />
-        <div className={styles.head}>{editing ? `edit ${t.noun}.` : `a new ${t.noun}.`}</div>
+        <span className={`${styles.glyph} ${styles.glyphBig}`}><PracticeIcon kind={t.id} size={24} flat color="var(--bloom-ink)" /></span>
+        <h2 className={`${sp.head} ${styles.head}`}>{editing ? `edit ${t.noun}.` : `a new ${t.noun}.`}</h2>
       </div>
-      <div className={styles.sub}>
+      <p className={styles.sub}>
         {t.blurb}
         {' '}<button type="button" className={styles.link} onClick={() => setKind(null)}>change type</button>
-      </div>
+      </p>
       {!editing && (
         <div className={styles.field}>
           <div className={styles.eyebrow}>under which need?</div>
@@ -308,7 +314,7 @@ export default function PracticeSheet({ needs, fullNeeds = [], initial = {}, onS
       <div className={styles.field}>
         <div className={styles.eyebrow}>name</div>
         <input
-          className={styles.input}
+          className={`${sp.field} ${styles.nameInput}`}
           value={name}
           onChange={e => setName(e.target.value)}
           maxLength={80}
@@ -341,22 +347,21 @@ export default function PracticeSheet({ needs, fullNeeds = [], initial = {}, onS
           </div>
         )
       })}
-      <div className={styles.actions}>
-        <button type="button" className={styles.primary} disabled={!canSave} onClick={save}>
-          {editing ? 'save changes' : 'save'}
-        </button>
-        <button type="button" className={styles.secondary} onClick={onClose}>not now</button>
-      </div>
+      <button type="button" className={`${sp.solid} ${styles.save}`} disabled={!canSave} onClick={save}>
+        {editing ? 'save changes' : 'save'}
+      </button>
+      <button type="button" className={sp.plain} onClick={onClose}>not now</button>
       {editing && onArchive && (
         <div className={styles.archive}>
           <button
             type="button"
-            className={`${styles.archiveBtn} ${confirmArchive ? styles.archiveConfirm : ''}`}
+            className={sp.underline}
+            data-armed={confirmArchive || undefined}
             onClick={() => { if (confirmArchive) onArchive(); else setConfirmArchive(true) }}
           >
             {confirmArchive ? 'tap again to archive' : 'archive this practice'}
           </button>
-          <div className={styles.hint}>it stops appearing on Today. its history is kept.</div>
+          <div className={sp.note}>it stops appearing on Today. its history is kept.</div>
         </div>
       )}
     </Sheet>

@@ -1,190 +1,152 @@
-.screen { display: flex; flex-direction: column; min-height: 100%; background: var(--loam-paper); }
+/* Practices in the Bloom Scroll look (phase 28b): the profile's frame, a big
+   headline, sections opened by an ink rule, rows split by hairlines. */
+.screen { display: flex; flex-direction: column; min-height: 100%; background: var(--bloom-ground); color: var(--bloom-ink); font-family: var(--bloom-font); }
 
-.header { padding: 20px 16px 0; }
-.eyebrowRow { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
-.needsLink { font-family: var(--loam-font-mono); font-size: var(--loam-label); letter-spacing: 0.12em; text-transform: uppercase; color: var(--loam-muted); background: none; border: none; cursor: pointer; padding: 6px 0; -webkit-tap-highlight-color: transparent; }
-.needsLink:hover { color: var(--loam-ink); }
-.closeBtn { width: 32px; height: 32px; background: transparent; color: var(--loam-muted); font-family: var(--loam-font-mono); font-size: 13px; line-height: 1; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; -webkit-tap-highlight-color: transparent; border: none; }
-.closeBtn:hover { background: var(--track); }
-.title { font-family: var(--loam-font-display); font-size: 30px; line-height: 1.1; letter-spacing: -0.01em; color: var(--loam-ink); margin: 0; }
-
-.list { padding: 0 16px 32px; }
-
-.needGroup {
-  background: none;
-  padding: 14px 0;
-  margin-bottom: 9px;
-  border: none;
-  border-bottom: var(--loam-rule-row);
-}
-
-.needHeader { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
-.needPip { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
-.needName { font-family: var(--loam-font-display); font-size: 16px; color: var(--loam-ink); letter-spacing: -0.01em; }
-.needTag { font-family: var(--loam-font-mono); font-size: var(--loam-label); letter-spacing: 0.1em; color: var(--loam-muted); margin-left: auto; }
-
-.pool { display: flex; flex-direction: column; gap: 2px; margin-bottom: 10px; }
-.poolItem { display: flex; flex-direction: column; padding: 6px 0; border-top: 0.5px solid var(--loam-rule); }
-.poolItem:first-child { border-top: none; }
-.poolRow { display: flex; align-items: center; min-height: 38px; }
-.poolRowBtn { width: 100%; background: none; border: 0; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.poolRowBtn:active .poolText { opacity: .6; }
-.chev { width: 7px; height: 7px; flex: none; margin: 0 6px 0 8px; border-right: 1.5px solid var(--ink3); border-bottom: 1.5px solid var(--ink3); transform: rotate(-45deg); }
-.poolText { font-family: var(--loam-font-display); font-size: 15px; font-style: italic; color: var(--loam-ink); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lastDone { font-family: var(--loam-font-mono); font-size: var(--loam-label); color: var(--loam-muted); flex-shrink: 0; }
-
-/* ── Practice reminder affordance (native only) ── */
-.reminderControl { display: flex; align-items: center; gap: 6px; flex-shrink: 0; margin-left: 8px; }
-.reminderOffBtn { background: none; border: 0.5px solid var(--loam-rule); border-radius: 999px; font-family: var(--loam-font-mono); font-size: var(--loam-label); color: var(--loam-muted); padding: 3px 9px; cursor: pointer; flex-shrink: 0; -webkit-tap-highlight-color: transparent; white-space: nowrap; }
-.reminderOffBtn:active { opacity: .6; }
-.reminderCapped { font-family: var(--loam-font-mono); font-size: var(--loam-label); color: var(--loam-muted); white-space: nowrap; }
-.reminderError { font-family: var(--loam-font-mono); font-size: var(--loam-label); color: var(--loam-muted); white-space: nowrap; }
-.reminderTimeInput { padding: 3px 9px; border: 0.5px solid var(--loam-rule); border-radius: 999px; font-family: var(--loam-font-mono); font-size: var(--loam-label); color: var(--loam-ink); background: transparent; outline: none; width: auto; flex-shrink: 0; cursor: default; -webkit-tap-highlight-color: transparent; }
-.rToggleBtn { background: none; border: none; padding: 0; cursor: pointer; flex-shrink: 0; -webkit-tap-highlight-color: transparent; }
-.rTrack { width: 36px; height: 20px; background: rgba(0,0,0,.08); position: relative; transition: background 150ms ease-out, border-color 150ms ease-out; border: none; border-bottom: var(--loam-rule-row); }
-.rTrackOn { background: var(--exploration); border-color: var(--exploration); }
-.rKnob { position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; background: white; transition: left 150ms ease-out; display: block; }
-.rKnobOn { left: 18px; }
-@media (prefers-reduced-motion: reduce) { .rTrack { transition: none; } .rKnob { transition: none; } }
-
-/* Taken times — shown below the row while the time picker is focused */
-/* wraps onto extra lines instead of running off the card */
-.reminderTaken { display: flex; flex-wrap: wrap; gap: 0 10px; min-width: 0; font-family: var(--loam-font-mono); font-size: var(--loam-label); color: var(--loam-muted); padding: 2px 0 6px; line-height: 1.5; }
-.reminderTakenHead { color: var(--loam-muted); }
-.reminderTakenItem { min-width: 0; overflow-wrap: anywhere; }
-
-/* ── Once-only reminder offer ── */
-.offerRow { display: flex; align-items: center; gap: 8px; padding: 3px 0 6px; }
-.offerCopy { font-family: var(--loam-font-mono); font-size: var(--loam-label); color: var(--loam-muted); flex: 1; }
-.offerSetTime { background: none; border: 0.5px solid var(--loam-rule); border-radius: 999px; font-family: var(--loam-font-mono); font-size: var(--loam-label); color: var(--loam-ink); padding: 3px 9px; cursor: pointer; flex-shrink: 0; -webkit-tap-highlight-color: transparent; white-space: nowrap; }
-.offerSetTime:active { opacity: .6; }
-.offerNotNow { background: none; border: none; font-family: var(--loam-font-mono); font-size: var(--loam-label); color: var(--loam-muted); padding: 3px 6px; cursor: pointer; flex-shrink: 0; -webkit-tap-highlight-color: transparent; white-space: nowrap; }
-.offerNotNow:active { opacity: .6; }
-
-.empty { font-family: var(--loam-font-mono); font-size: 12px; color: var(--loam-muted); padding: 4px 0 8px; }
-
-.addToggle { display: block; width: 100%; text-align: left; background: none; border: none; font-family: var(--loam-font-mono); font-size: 12px; color: var(--loam-muted); cursor: pointer; padding: 4px 0 0; -webkit-tap-highlight-color: transparent; }
-.addToggle:hover { color: var(--loam-ink-2); }
-
-
-.maxNote { font-family: var(--loam-font-mono); font-size: var(--loam-label); color: var(--loam-muted); padding-top: 8px; }
-
-.listWithCta { padding-bottom: 88px; }
-
-.obFooter {
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  padding: 12px 16px;
-  padding-bottom: max(12px, var(--safe-bottom));
-  background: var(--loam-paper);
-  border-top: 0.5px solid var(--loam-rule);
-  z-index: 10;
-}
-
-.obBtn {
-  display: block;
-  width: 100%;
-  padding: 14px;
-  background: var(--nourishment);
-  color: var(--loam-ink);
-  border: none;
-  border-radius: 999px;
-  font-family: var(--loam-font-mono);
-  font-size: 13px;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  touch-action: manipulation;
-}
-
-/* ── Starter chips: empty lists are never a dead end ── */
-.starterWrap { padding: 4px 0 8px; }
-.starterLabel {
-  font-family: var(--loam-font-mono);
-  font-size: var(--loam-label);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--loam-muted);
-  margin-bottom: 8px;
-}
-.starterChips { display: flex; flex-wrap: wrap; gap: 8px; }
-.starterChip {
-  border: 1px dashed var(--loam-rule);
-  background: var(--card);
-  border-radius: 999px;
-  padding: 7px 13px;
-  font-family: var(--loam-font-mono);
-  font-size: 12px;
-  color: var(--loam-ink-2);
-  cursor: pointer;
+.header { padding: 20px 22px 0; }
+.eyebrowRow { display: flex; align-items: center; justify-content: space-between; min-height: 32px; }
+.needsLink {
+  font-family: var(--bloom-mono); font-size: var(--bloom-label); letter-spacing: var(--bloom-track-label);
+  color: var(--bloom-ink); background: none; border: none; cursor: pointer; padding: 6px 0;
   -webkit-tap-highlight-color: transparent;
 }
-.starterChip:active { transform: scale(0.97); }
+.closeBtn {
+  width: 32px; height: 32px; background: transparent; color: var(--bloom-ink); border: none; cursor: pointer;
+  font-family: var(--bloom-mono); font-size: 13px; line-height: 1;
+  display: flex; align-items: center; justify-content: flex-end; flex-shrink: 0; -webkit-tap-highlight-color: transparent;
+}
+.titleRow { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 18px; }
+.title { margin: 0; font-family: var(--bloom-font); font-size: 56px; font-weight: 800; letter-spacing: -.07em; line-height: .9; color: var(--bloom-ink); }
+/* the edit/done toggle: an ink-underlined mono word */
+.editBtn {
+  background: none; border: 0; padding: 6px 0; cursor: pointer;
+  font-family: var(--bloom-mono); font-size: var(--bloom-label); letter-spacing: var(--bloom-track-label); color: var(--bloom-ink);
+  text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 4px;
+  -webkit-tap-highlight-color: transparent;
+}
+.sub { margin: 12px 0 0; font-family: var(--bloom-mono); font-size: var(--bloom-label); letter-spacing: var(--bloom-track-label); color: var(--bloom-ink); }
 
-/* desktop tier: center the screen at a comfortable reading width */
-/* desktop page layout retired: this screen now lives in the desktop side panel at its phone layout (see DeskShell.jsx) */
-@media (min-width: 99999px) {
-  .screen { max-width: 660px; margin: 0 auto; width: 100%; background: transparent; }
+.sectionHead {
+  margin: 0; padding-top: 14px; border-top: var(--bloom-rule-open);
+  font-family: var(--bloom-mono); font-size: var(--bloom-label); font-weight: 400; letter-spacing: var(--bloom-track-label); color: var(--bloom-ink);
 }
 
-/* desktop page layout retired: this screen now lives in the desktop side panel at its phone layout (see DeskShell.jsx) */
-@media (min-width: 99999px) {
-  .obFooter {
-    position: sticky;
-    bottom: 0;
-    left: auto;
-    right: auto;
-  }
-}
-
-/* ── Practice types: pick a type first, or upgrade a plain add ── */
-/* ── Add a new practice: the six types, three across ── */
-.addSection { padding: 26px 16px 0; }
-.sectionHead { font-family: var(--loam-font-display); font-size: 22px; line-height: 1.15; color: var(--loam-ink); margin: 0; }
+/* ── add a new practice: the six types, three across ── */
+.addSection { padding: 28px 22px 0; }
 .typeGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
 .typeTile {
-  padding: 14px 0 11px;
-  background: none;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 9px;
-  cursor: pointer;
+  display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 10px; box-sizing: border-box;
+  background: none; border: 1.5px solid var(--bloom-ink); border-radius: 0; cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  transition: background 80ms ease;
-  border: none;
-  border-bottom: var(--loam-rule-row);
 }
-.typeTile:active { background: #F6F2E8; }
-.typeLabel { font-family: var(--loam-font-mono); font-size: var(--loam-label); color: var(--loam-ink-2); }
-.poolIcon { flex: none; margin-right: 10px; opacity: .85; }
+.typeTile:active { background: var(--bloom-wash); }
+.typeLabel { font-family: var(--bloom-mono); font-size: var(--bloom-label); letter-spacing: var(--bloom-track-label); color: var(--bloom-ink); }
+
+/* the practice-type glyph: a small ink-outlined square */
+.glyph {
+  width: 20px; height: 20px; flex: none; box-sizing: border-box;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 1.5px solid var(--bloom-ink);
+}
+.typeTile .glyph { border: 0; width: 16px; height: 16px; }
+
+/* ── edit your practices ── */
+.editHead { margin: 30px 22px 0; }
+.list { padding: 0 22px 40px; }
+
+.needGroup { padding: 18px 0 14px; border-top: var(--bloom-rule-open); margin-top: 18px; }
+.needHeader { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.needPip { width: 12px; height: 12px; flex-shrink: 0; }
+.needName { margin: 0; font-family: var(--bloom-font); font-size: 19px; font-weight: 800; letter-spacing: -.04em; color: var(--bloom-ink); }
+.needTag { margin-left: auto; font-family: var(--bloom-mono); font-size: var(--bloom-label); letter-spacing: var(--bloom-track-label); color: var(--bloom-ink); }
+
+.pool { display: flex; flex-direction: column; }
+.poolItem { display: flex; flex-direction: column; border-top: var(--bloom-rule-row); }
+.poolRow { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 8px 0; box-sizing: border-box; }
+.poolRowBtn {
+  width: 100%; background: none; border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.poolRowBtn:active .poolText { opacity: .6; }
+.chev { flex: none; font-family: var(--bloom-mono); font-size: 14px; color: var(--bloom-ink); }
+.poolText {
+  flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-family: var(--bloom-font); font-size: 16.5px; font-weight: 600; letter-spacing: -.02em; color: var(--bloom-ink);
+}
 .poolTag {
-  display: block;
-  font-family: var(--loam-font-mono);
-  font-style: normal;
-  font-size: var(--loam-label);
-  color: var(--loam-muted);
-  margin-top: 1px;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  display: block; margin-top: 2px; overflow: hidden; text-overflow: ellipsis;
+  font-family: var(--bloom-mono); font-size: var(--bloom-label); font-weight: 400; letter-spacing: var(--bloom-track-label); color: var(--bloom-ink); opacity: .6;
 }
-.starterTag { margin-left: 6px; padding-left: 6px; border-left: 0.5px solid var(--loam-rule); color: var(--loam-muted); }
-@media (prefers-reduced-motion: reduce) { .typeTile { transition: none; } }
+.lastDone { flex-shrink: 0; font-family: var(--bloom-mono); font-size: var(--bloom-label); letter-spacing: var(--bloom-track-label); color: var(--bloom-ink); opacity: .6; }
 
-/* ── Edit your practices ── */
-.editHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 30px 16px 14px; }
-.editBtn {
-  font-family: var(--loam-font-mono);
-  font-size: 13px;
-  color: var(--loam-ink);
-  background: none;
-  border: 1px solid rgba(0,0,0,.22);
-  border-radius: 999px;
-  min-height: 34px;
-  padding: 0 16px;
-  cursor: pointer;
+/* ── the reminder control (native only) ── */
+.reminderControl { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.reminderOffBtn {
+  background: none; border: 0; padding: 6px 0; cursor: pointer; white-space: nowrap; flex-shrink: 0;
+  font-family: var(--bloom-mono); font-size: var(--bloom-label); letter-spacing: var(--bloom-track-label); color: var(--bloom-ink);
+  text-decoration: underline; text-underline-offset: 3px; -webkit-tap-highlight-color: transparent;
+}
+.reminderCapped, .reminderError { font-family: var(--bloom-mono); font-size: var(--bloom-label); color: var(--bloom-ink); opacity: .6; white-space: nowrap; }
+.reminderTimeInput {
+  padding: 4px 6px; border: 1.5px solid var(--bloom-ink); border-radius: 0; background: var(--bloom-field-white);
+  font-family: var(--bloom-mono); font-size: var(--bloom-label); color: var(--bloom-ink); outline: none; flex-shrink: 0;
   -webkit-tap-highlight-color: transparent;
 }
-.editBtn[aria-pressed="true"] { background: var(--loam-ink); color: var(--card); border-color: var(--loam-ink); }
+.reminderTimeInput:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset: 2px; }
 
+/* taken times: below the row while the picker is focused, wrapping */
+.reminderTaken {
+  display: flex; flex-wrap: wrap; gap: 0 10px; min-width: 0; padding: 0 0 10px 32px; line-height: 1.5;
+  font-family: var(--bloom-mono); font-size: var(--bloom-label); color: var(--bloom-ink); opacity: .6;
+}
+.reminderTakenItem { min-width: 0; overflow-wrap: anywhere; }
+
+/* the once-only reminder offer, below its row */
+.offerRow { display: flex; align-items: center; gap: 14px; padding: 0 0 12px 32px; }
+.offerCopy { flex: 1; font-family: var(--bloom-mono); font-size: var(--bloom-label); letter-spacing: var(--bloom-track-label); color: var(--bloom-ink); }
+.offerSetTime, .offerNotNow {
+  background: none; border: 0; padding: 6px 0; cursor: pointer; white-space: nowrap; flex-shrink: 0;
+  font-family: var(--bloom-mono); font-size: var(--bloom-label); letter-spacing: var(--bloom-track-label); color: var(--bloom-ink);
+  -webkit-tap-highlight-color: transparent;
+}
+.offerSetTime { text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+.offerNotNow { opacity: .6; }
+
+.empty { padding: 12px 0 8px; border-top: var(--bloom-rule-row); font-family: var(--bloom-mono); font-size: var(--bloom-label); color: var(--bloom-ink); opacity: .6; }
+
+.addToggle {
+  display: block; width: 100%; text-align: left; background: none; border: 0; border-top: var(--bloom-rule-row); cursor: pointer;
+  padding: 14px 0 0; font-family: var(--bloom-mono); font-size: var(--bloom-label); letter-spacing: var(--bloom-track-label); color: var(--bloom-ink); opacity: .55;
+  -webkit-tap-highlight-color: transparent;
+}
+.addToggle:hover { opacity: 1; }
+.maxNote { padding-top: 14px; border-top: var(--bloom-rule-row); font-family: var(--bloom-mono); font-size: var(--bloom-label); color: var(--bloom-ink); opacity: .6; }
+
+/* ── starters: an empty list is never a dead end ── */
+.starterWrap { padding: 12px 0 10px; border-top: var(--bloom-rule-row); }
+.starterLabel { margin-bottom: 10px; font-family: var(--bloom-mono); font-size: var(--bloom-label); letter-spacing: var(--bloom-track-label); color: var(--bloom-ink); }
+.starterChips { display: flex; flex-wrap: wrap; gap: 8px; }
+.starterChip {
+  padding: 8px 12px; background: none; border: 1.5px dashed var(--bloom-ink); border-radius: 0; cursor: pointer;
+  font-family: var(--bloom-mono); font-size: var(--bloom-label); letter-spacing: var(--bloom-track-label); color: var(--bloom-ink);
+  -webkit-tap-highlight-color: transparent;
+}
+.starterChip:active { background: var(--bloom-wash); }
+.starterTag { margin-left: 8px; padding-left: 8px; border-left: 1px solid var(--bloom-hair-strong); opacity: .6; }
+
+/* ── onboarding: the one solid button ── */
+.listWithCta { padding-bottom: 96px; }
+.obFooter {
+  position: fixed; bottom: 0; left: 0; right: 0; z-index: 10;
+  padding: 12px 22px max(12px, var(--safe-bottom));
+  background: var(--bloom-ground); border-top: var(--bloom-rule-open);
+}
+.obBtn {
+  display: block; width: 100%; min-height: 50px; border: 0; border-radius: 0; cursor: pointer;
+  background: var(--bloom-ink); color: var(--bloom-ground);
+  font-family: var(--bloom-font); font-size: 16px; font-weight: 700; letter-spacing: -.01em;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+
+.screen :focus-visible { outline: 2px solid var(--bloom-ink); outline-offset: 2px; }
+
+/* desktop page layout retired: this screen lives in the desktop side panel at its phone layout (see DeskShell.jsx) */

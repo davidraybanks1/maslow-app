@@ -73,9 +73,18 @@ export const TIER_LIT = {
 
 // lit: null (unlit, shiny black) | [hi, lo] gradient pair for a lit tier colour
 // color: the stroke/line colour (ink by default; light on a dark card)
-export default function PracticeIcon({ kind = 'check', size = 24, lit = null, color = 'var(--ink)', className }) {
+// flat: the Bloom Scroll pages' look (practices, the builder): the same
+//   shapes in flat ink, no orb lighting. Today keeps the orbs.
+export default function PracticeIcon({ kind = 'check', size = 24, lit = null, color = 'var(--ink)', flat = false, className }) {
   const gid = useId().replace(/:/g, '')
   const id = `pi-${gid}`
+  if (flat) {
+    return (
+      <svg className={className} width={size} height={size} viewBox="0 0 40 40" aria-hidden="true" focusable="false" style={{ display: 'block', color }}>
+        {shapes(kind, 'currentColor')}
+      </svg>
+    )
+  }
   const stops = lit
     ? [[0, lit[0]], [100, lit[1]]]
     : [[0, UNLIT_DARK[0]], [45, UNLIT_DARK[1]], [100, UNLIT_DARK[2]]]

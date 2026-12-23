@@ -1,80 +1,41 @@
-.top { display: flex; align-items: center; gap: 12px; }
-.head {
-  font-family: var(--loam-font-display);
-  font-size: 28px;
-  line-height: 1.05;
-  color: var(--loam-ink);
+/* "how far did you stretch?" in the flush sheet (phase 28b) */
+.top { display: flex; align-items: center; gap: 14px; }
+.glyph {
+  width: 40px; height: 40px; flex: none; box-sizing: border-box;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 1.5px solid var(--bloom-ink); color: var(--bloom-ink);
 }
-.sub {
-  font-family: var(--loam-font-mono);
-  font-size: 13px;
-  line-height: 1.55;
-  color: var(--loam-ink-2);
-  margin-top: 10px;
-}
-.readout { display: flex; align-items: baseline; gap: 14px; margin: 26px 0 12px; }
+.head { margin: 0; }
+.sub { margin: 12px 0 0; font-family: var(--bloom-mono); font-size: var(--bloom-label); letter-spacing: var(--bloom-track-label); line-height: 1.5; color: var(--bloom-ink); }
+.readout { display: flex; align-items: baseline; gap: 14px; margin: 22px 0 10px; padding-top: 14px; border-top: var(--bloom-rule-open); }
 .big {
-  font-family: var(--loam-font-display);
-  font-size: 64px;
-  line-height: 1;
-  min-width: 40px;
-  color: var(--loam-ink);
-  font-variant-numeric: tabular-nums;
+  min-width: 40px; font-family: var(--bloom-font); font-size: 64px; font-weight: 800; letter-spacing: -.07em; line-height: 1;
+  color: var(--bloom-ink); font-variant-numeric: tabular-nums;
 }
-.word { font-family: var(--loam-font-mono); font-size: 13px; color: var(--loam-ink-2); }
+.word { font-family: var(--bloom-mono); font-size: var(--bloom-label); letter-spacing: var(--bloom-track-label); color: var(--bloom-ink); }
 
 .range {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 100%;
-  height: 36px;
-  background: transparent;
-  margin: 0;
+  -webkit-appearance: none; appearance: none;
+  width: 100%; height: 36px; margin: 0; background: transparent;
   --pct: 0%;
 }
 .range::-webkit-slider-runnable-track {
   height: 4px;
-  background: linear-gradient(to right, var(--loam-ink) var(--pct), var(--track) var(--pct));
+  background: linear-gradient(to right, var(--bloom-ink) var(--pct), var(--bloom-hair-strong) var(--pct));
 }
-.untouched::-webkit-slider-runnable-track { background: var(--track); }
+.untouched::-webkit-slider-runnable-track { background: var(--bloom-hair-strong); }
 .range::-webkit-slider-thumb {
   -webkit-appearance: none;
-  width: 30px;
-  height: 30px;
-  margin-top: -13px;
-  border-radius: 50%;
-  border: 0;
-  background: radial-gradient(circle at 34% 26%, #4A453E, #191612 45%, #060505);
+  width: 24px; height: 24px; margin-top: -10px; border: 0; border-radius: 0;
+  background: var(--bloom-ink);
 }
-.range::-moz-range-track { height: 4px; background: var(--track); }
-.range::-moz-range-progress { height: 4px; background: var(--loam-ink); }
+.range::-moz-range-track { height: 4px; background: var(--bloom-hair-strong); }
+.range::-moz-range-progress { height: 4px; background: var(--bloom-ink); }
 .untouched::-moz-range-progress { background: transparent; }
-.range::-moz-range-thumb {
-  width: 30px;
-  height: 30px;
-  border: 0;
-  border-radius: 50%;
-  background: radial-gradient(circle at 34% 26%, #4A453E, #191612 45%, #060505);
-}
-.range:focus-visible { outline: 2px solid rgba(26, 26, 26, .3); outline-offset: 4px; }
+.range::-moz-range-thumb { width: 24px; height: 24px; border: 0; border-radius: 0; background: var(--bloom-ink); }
+.range:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset: 4px; }
 .ends {
-  display: flex;
-  justify-content: space-between;
-  font-family: var(--loam-font-mono);
-  font-size: var(--loam-label);
-  color: var(--loam-muted);
-  margin-top: 2px;
+  display: flex; justify-content: space-between; margin-top: 2px;
+  font-family: var(--bloom-mono); font-size: var(--bloom-label); letter-spacing: var(--bloom-track-label); color: var(--bloom-ink); opacity: .6;
 }
-.actions { display: grid; gap: 10px; margin-top: 30px; }
-.primary, .secondary {
-  width: 100%;
-  padding: 14px;
-  border-radius: 999px;
-  font-family: var(--loam-font-mono);
-  font-size: 13px;
-  text-align: center;
-  cursor: pointer;
-}
-.primary { background: var(--loam-ink); color: var(--card); border: 0; }
-.primary:disabled { opacity: .3; cursor: default; }
-.secondary { background: none; border: .5px solid var(--loam-rule); color: var(--loam-ink-2); }
+.save { margin-top: 26px; }

@@ -4,9 +4,10 @@ import { allNeeds, MODES, MODE_ORDER, TIME_RE } from '../lib/constants'
 import { createDataStats, formatLastDone } from '../lib/dataStats'
 import { isNative, checkNotifPermission, requestNotifPermission, scheduleReminders } from '../lib/native'
 import { TYPES, TYPED_STARTERS, poolTag, itemReminderCount } from '../lib/practiceTypes'
-import PracticeIcon, { TIER_LIT } from '../components/PracticeIcon'
+import PracticeIcon from '../components/PracticeIcon'
 import PracticeSheet from '../components/PracticeSheet'
 import PanelBack from '../components/PanelBack'
+import Switch from '../components/Switch'
 import { ANCHOR_PRACTICE_STARTER } from '../lib/anchors'
 import styles from './Practices.module.css'
 
@@ -235,45 +236,47 @@ export default function Practices({ state, addPractice, updatePractice, archiveP
             aria-label="close practices"
           >✕</button>}
         </div>
-        <h1 className={styles.title}>Practices</h1>
+        <div className={styles.titleRow}>
+          <h1 className={styles.title}>practices</h1>
+          <button type="button" className={styles.editBtn} aria-pressed={editMode} onClick={handleToggleEdit}>
+            {editMode ? 'done' : 'edit'}
+          </button>
+        </div>
+        <p className={styles.sub} data-counts>
+          {totalPractices} {totalPractices === 1 ? 'practice' : 'practices'} · {sheetNeeds.length} {sheetNeeds.length === 1 ? 'need' : 'needs'}
+        </p>
       </div>
 
       <section className={styles.addSection} aria-labelledby="add-practice-head">
-        <h2 id="add-practice-head" className={styles.sectionHead}>Add a new practice</h2>
+        <h2 id="add-practice-head" className={styles.sectionHead}>add a new practice</h2>
         <div className={styles.typeGrid}>
           {TYPES.map(t => (
             <button type="button" key={t.id} className={styles.typeTile} onClick={() => setSheet({ kind: t.id })}>
-              <PracticeIcon kind={t.id} size={40} />
+              <span className={styles.glyph}><PracticeIcon kind={t.id} size={16} flat color="var(--bloom-ink)" /></span>
               <span className={styles.typeLabel}>{t.label}</span>
             </button>
           ))}
         </div>
       </section>
 
-      <div className={styles.editHead}>
-        <h2 className={styles.sectionHead}>Edit your practices</h2>
-        <button type="button" className={styles.editBtn} aria-pressed={editMode} onClick={handleToggleEdit}>
-          {editMode ? 'Done' : 'Edit'}
-        </button>
-      </div>
+      <h2 className={`${styles.sectionHead} ${styles.editHead}`}>edit your practices</h2>
 
       <div className={`${styles.list} ${showOnboardingCta ? styles.listWithCta : ''}`}>
         {MODE_ORDER.map(mode => {
           const modeNeeds = allNeeds().filter(n => state.canvas[n.id] === mode)
           if (!modeNeeds.length) return null
-          const modeColor = MODES[mode]?.pip
-          const modeLit = TIER_LIT[mode]
+          const modeColor = MODES[mode]?.color
           return modeNeeds.map(n => {
             const pool = useDB
               ? state.practicesDB.filter(p => p.need_id === n.id && !p.archived_at)
               : (state.practices[n.id] || []).map(label => ({ id: null, label }))
             const atMax = pool.length >= MAX
             return (
-              <div key={n.id} className={styles.needGroup}>
+              <div key={n.id} className={styles.needGroup} data-need-group={n.id}>
                 <div className={styles.needHeader}>
-                  <div className={styles.needPip} style={{ background: modeColor }} />
-                  <div className={styles.needName}>{n.name}</div>
-                  <div className={styles.needTag}>{pool.length}/{MAX}</div>
+                  <span className={styles.needPip} style={{ background: modeColor }} aria-hidden="true" />
+                  <h3 className={styles.needName}>{n.name}</h3>
+                  <span className={styles.needTag}>{pool.length}/{MAX}</span>
                 </div>
 
                 <div className={styles.pool}>
@@ -315,16 +318,16 @@ export default function Practices({ state, addPractice, updatePractice, archiveP
                                 aria-label={`edit ${p.label}`}
                                 onClick={() => setSheet({ kind: p.kind || 'check', needId: n.id, name: p.label, config: p.config, editing: true, practice: p })}
                               >
-                                <PracticeIcon kind={p.kind || 'check'} size={22} lit={modeLit} className={styles.poolIcon} />
+                                <span className={styles.glyph}><PracticeIcon kind={p.kind || 'check'} size={14} flat color="var(--bloom-ink)" /></span>
                                 <span className={styles.poolText}>
                                   {p.label}
                                   {poolTag(p) && <span className={styles.poolTag}>{poolTag(p)}</span>}
                                 </span>
-                                <i className={styles.chev} aria-hidden="true" />
+                                <span className={styles.chev} aria-hidden="true">→</span>
                               </button>
                             ) : (
                             <div className={styles.poolRow}>
-                              <PracticeIcon kind={p.kind || 'check'} size={22} lit={modeLit} className={styles.poolIcon} />
+                              <span className={styles.glyph}><PracticeIcon kind={p.kind || 'check'} size={14} flat color="var(--bloom-ink)" /></span>
                               <span className={styles.poolText}>
                                 {p.label}
                                 {poolTag(p) && <span className={styles.poolTag}>{poolTag(p)}</span>}
@@ -348,15 +351,7 @@ export default function Practices({ state, addPractice, updatePractice, archiveP
                                         onBlur={() => { handleCommitTime(p.id); setPickerOpenFor(null) }}
                                         onClick={e => e.stopPropagation()}
                                       />
-                                      <button
-                                        className={styles.rToggleBtn}
-                                        onClick={() => handleToggleReminder(p)}
-                                        aria-label="turn off reminder"
-                                      >
-                                        <div className={`${styles.rTrack} ${styles.rTrackOn}`}>
-                                          <span className={`${styles.rKnob} ${styles.rKnobOn}`} />
-                                        </div>
-                                      </button>
+                                      <Switch on label="turn off reminder" onClick={() => handleToggleReminder(p)} />
                                     </>
                                   ) : isAtCap ? (
                                     <span className={styles.reminderCapped}>3 reminders is the maximum</span>

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { STRETCH_WORDS } from '../lib/practiceTypes'
 import PracticeIcon from './PracticeIcon'
 import Sheet from './Sheet'
+import sp from './Sheet.module.css'
 import styles from './StretchSheet.module.css'
 
 // "How far did you stretch?" A 0–10 slider that starts unset, so saving always
@@ -10,12 +11,12 @@ export default function StretchSheet({ practice, initialLevel = null, onSave, on
   const [level, setLevel] = useState(initialLevel)
   const pct = level === null ? 0 : level * 10
   return (
-    <Sheet label="How far did you stretch" onClose={onClose}>
+    <Sheet variant="flush" kicker="stretch" label="How far did you stretch" onClose={onClose}>
       <div className={styles.top}>
-        <PracticeIcon kind="stretch" size={44} />
-        <div className={styles.head}>how far did you stretch?</div>
+        <span className={styles.glyph}><PracticeIcon kind="stretch" size={24} flat color="var(--bloom-ink)" /></span>
+        <h2 className={`${sp.head} ${styles.head}`}>how far did you stretch?</h2>
       </div>
-      <div className={styles.sub}>{practice.label}. how uncomfortable did you let yourself get?</div>
+      <p className={styles.sub}>{practice.label}. how uncomfortable did you let yourself get?</p>
       <div className={styles.readout} aria-live="polite">
         <span className={styles.big}>{level === null ? '—' : level}</span>
         <span className={styles.word}>{level === null ? 'slide to choose' : STRETCH_WORDS[level]}</span>
@@ -35,10 +36,8 @@ export default function StretchSheet({ practice, initialLevel = null, onSave, on
         onPointerUp={e => setLevel(Number(e.currentTarget.value))}
       />
       <div className={styles.ends}><span>barely</span><span>as far as I could go</span></div>
-      <div className={styles.actions}>
-        <button type="button" className={styles.primary} disabled={level === null} onClick={() => onSave(level)}>save</button>
-        <button type="button" className={styles.secondary} onClick={onClose}>not now</button>
-      </div>
+      <button type="button" className={`${sp.solid} ${styles.save}`} disabled={level === null} onClick={() => onSave(level)}>save</button>
+      <button type="button" className={sp.plain} onClick={onClose}>not now</button>
     </Sheet>
   )
 }
