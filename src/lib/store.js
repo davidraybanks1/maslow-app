@@ -1046,23 +1046,8 @@ export async function loadDayLines(userId, dateKey) {
   return data || []
 }
 
-// Lines kept on today from earlier days (on_today, a date before dateKey),
-// newest first, at most limit.
-export async function loadKeptLines(userId, dateKey, limit = 20) {
-  if (!userId || !dateKey) return []
-  const run = cols => supabase
-    .from('journal')
-    .select(cols)
-    .eq('user_id', userId)
-    .is('kind', null)
-    .eq('on_today', true)
-    .lt('date_key', dateKey)
-    .order('created_at', { ascending: false })
-    .limit(limit)
-  const { data, error } = await selectOptional(run, LINE_COLS, [CONTINUES_GROUP, ANCHOR_GROUP])
-  if (error) { logSupabaseError('loadKeptLines', error); return [] }
-  return data || []
-}
+// (Lines tagged on today from earlier days are no longer loaded for "your
+// day": since phase 33 they are tiles on Today's wall, from loadKeptForToday.)
 
 export async function loadAllJournalMeta(userId) {
   const { data } = await supabase

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { BANDS, BAND_LABEL, normalizeBand } from '../../lib/frequency'
-import { timeLabel } from '../../lib/dayLines'
+import { timeLabel, ON_TODAY_LINE_NOTE } from '../../lib/dayLines'
 import { Chip, Label } from '../../components/bloom/index.jsx'
 import CaptureTags from './CaptureTags'
 import { useLineWriter } from './useLineWriter'
@@ -16,7 +16,8 @@ export const moodWord = (band, feeling) => feeling || (band ? BAND_LABEL[normali
    line goes into your day, and onto the wall only if it is tagged on today),
    the stamp (the time and the part of the
    day), then the field, the cursor already in it. Above the keyboard: the
-   tags (on today off: a line already shows in your day) and, only when this
+   tags (on today off: a line already shows in your day; on, it is a tile
+   on the wall too, and a note under the tags says so) and, only when this
    part of the day has no mood yet, the mood check, which answers Today's
    too. Nothing is suggested or filled in.
    The words are kept on this device as they are typed (readLineDraft), so
@@ -112,6 +113,7 @@ export default function LineWrite({ state, logMood }) {
           withAnchor
           anchor={tags.anchor}
           anchorNote={ANCHOR_LINE_NOTE}
+          todayNote={ON_TODAY_LINE_NOTE}
         />
         {askMood && (
           <div className={styles.mood}>

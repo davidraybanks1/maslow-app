@@ -6,7 +6,6 @@
 /* a line just written below is brought into view: clear of the pinned top bar
    and of the bottom bar */
 .item { border-bottom: var(--bloom-rule-row); scroll-margin: calc(78px + var(--safe-top)) 0 calc(96px + var(--safe-bottom)); }
-.kept { background: var(--bloom-wash); }
 .row {
   display: flex;
   justify-content: space-between;
@@ -21,7 +20,6 @@
   text-align: left;
   cursor: pointer;
 }
-.kept .row, .kept .panel { padding-left: 10px; padding-right: 10px; }
 .rowText { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .meta { text-transform: none; }
 .words {

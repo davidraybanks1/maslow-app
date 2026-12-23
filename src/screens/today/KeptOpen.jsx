@@ -4,7 +4,9 @@ import { formatClock } from '../../lib/formatTime'
 import { needName } from '../../lib/constants'
 import { tileKind, tileMarks } from '../../lib/todayBloom'
 import { isBloom } from '../../lib/threads'
-import { loadRewriteFor } from '../../lib/store'
+import { useNavigate } from 'react-router-dom'
+import { loadRewriteFor, setJournalAnchor } from '../../lib/store'
+import { ANCHOR_WORD } from '../../lib/anchors'
 import { overlayText } from '../../lib/overlay'
 import { knownRatio } from '../../lib/imageRatio'
 import { isBg, onDark } from '../../lib/wordsStyle'
@@ -43,8 +45,13 @@ const WHAT = { photo: 'the photo', link: 'the link', quote: 'the quote', entry: 
 // editable (default true): false is Today's wall with edit mode off. The card
 // is read-only: what is saved on it and nothing that changes it (no "edit",
 // no today chip), and a tap on it anywhere but a control folds it.
-export default function KeptOpen({ row, id, userId, canvas, onToggle, onImage, onFold, editable = true }) {
+// asLine (Today's wall, phase 33): the row is a written line tagged on today,
+// not a bloom. It shows the whole line and only what a line can do: take it
+// off today, the anchors chip and "add to this" (LineActions), the same with
+// edit mode on or off. A line's words cannot be edited yet: no "edit" here.
+export default function KeptOpen({ row, id, userId, canvas, onToggle, onImage, onFold, editable: mayEdit = true, asLine = false }) {
   const kind = tileKind(row)
+  const editable = mayEdit && !asLine // the bloom editor is never a line's
   const [line, setLine] = useState(null)
   const [editing, setEditing] = useState(false)
   const foldRef = useRef(null)
@@ -83,7 +90,7 @@ export default function KeptOpen({ row, id, userId, canvas, onToggle, onImage, o
   const bg = (kind === 'entry' || kind === 'quote') && isBg(row.tile_bg) ? row.tile_bg : null
   const onBg = node => (bg ? <div className={`${styles.openWords} ${fieldClass(bg)}`}>{node}</div> : node)
   return (
-    <div className={`${styles.open} ${editable ? '' : styles.openRead}`} id={id} role="region" aria-label={WHAT[kind]} onKeyDown={onKeyDown} onClick={editable ? undefined : e => tapToFold(e, onFold)}>
+    <div className={`${styles.open} ${editable ? '' : styles.openRead}`} id={id} role="region" aria-label={asLine ? 'the whole line' : WHAT[kind]} data-open-line={asLine ? '' : undefined} onKeyDown={onKeyDown} onClick={editable ? undefined : e => tapToFold(e, onFold)}>
       <div className={styles.openHead}>
         <Label faint as="span">{when}</Label>
         <span className={styles.openHeadActions}>
@@ -136,6 +143,7 @@ export default function KeptOpen({ row, id, userId, canvas, onToggle, onImage, o
               <p className={styles.mineLine}>{kind === 'sound' ? text || line : line}</p>
             </div>
           )}
+          {asLine && <LineActions row={row} userId={userId} onToggle={onToggle} />}
           {editable && isBloom(row) && onToggle && (
             <div className={styles.openChips} role="group" aria-label="today">
               {/* on: it takes it off today; off: it puts it on. Only on_today
@@ -148,6 +156,41 @@ export default function KeptOpen({ row, id, userId, canvas, onToggle, onImage, o
         </>
       )}
     </div>
+  )
+}
+
+// What a line on the wall offers, opened: "on today" (on: it takes the line
+// off the wall; it stays in its own day), the anchors chip, and "add to
+// this", which opens the write screen continuing it, as its row in "your
+// day" does. Nothing here changes its words.
+function LineActions({ row, userId, onToggle }) {
+  const navigate = useNavigate()
+  const [error, setError] = useState(null)
+  async function toggleAnchor() {
+    const next = !row.anchor
+    setError(null)
+    const { error: e } = await setJournalAnchor(userId, row.id, next)
+    if (e) { setError('couldn’t change that. try again.'); return }
+    window.dispatchEvent(new CustomEvent('maslow:entry-updated', { detail: { entry: { ...row, anchor: next } } }))
+  }
+  function addTo() {
+    navigate('/line', { state: { continues: { id: row.id, entry: row.entry, created_at: row.created_at, mood_band: row.mood_band || null, mood_feeling: row.mood_feeling || null } } })
+  }
+  return (
+    <>
+      <div className={styles.openChips} role="group" aria-label="this line">
+        {onToggle && (
+          <Chip small on={!!row.on_today} onClick={() => onToggle(row)} aria-label={row.on_today ? 'take off today' : 'put on today'}>
+            on today
+          </Chip>
+        )}
+        <Chip small on={!!row.anchor} onClick={toggleAnchor}>{ANCHOR_WORD}</Chip>
+      </div>
+      {error && <Label as="p" role="alert">{error}</Label>}
+      <div className={styles.openActions}>
+        <button type="button" className={styles.openAction} onClick={addTo}>add to this ↓</button>
+      </div>
+    </>
   )
 }
 

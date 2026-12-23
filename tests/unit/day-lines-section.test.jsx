@@ -5,9 +5,13 @@ import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 let dayRows = []
 let keptRows = []
 const setJournalOnToday = vi.fn(() => Promise.resolve({ error: null }))
+// (loadKeptLines no longer exists in the store; the spy stands in for it so
+// a call to it would show)
+const loadKeptLines = vi.fn(() => Promise.resolve(keptRows))
+const loadDayLines = vi.fn(() => Promise.resolve(dayRows))
 vi.mock('../../src/lib/store', () => ({
-  loadDayLines: vi.fn(() => Promise.resolve(dayRows)),
-  loadKeptLines: vi.fn(() => Promise.resolve(keptRows)),
+  loadDayLines: (...a) => loadDayLines(...a),
+  loadKeptLines: (...a) => loadKeptLines(...a),
   setJournalOnToday: (...a) => setJournalOnToday(...a),
 }))
 
@@ -31,6 +35,8 @@ function mount() {
     </MemoryRouter>,
   )
 }
+const tree = dateKey => <MemoryRouter initialEntries={['/today']}><DayLines userId="u1" dateKey={dateKey} /></MemoryRouter>
+const mountAt = dateKey => render(tree(dateKey))
 const items = c => [...c.querySelectorAll('li[data-line-id]')]
 
 describe('your day on Today', () => {
@@ -40,11 +46,10 @@ describe('your day on Today', () => {
     expect(container.innerHTML).toBe('')
   })
 
-  it('counts today’s lines and kept ones in the heading, and says only you see them', async () => {
+  it('counts today’s lines in the heading, and says only you see them', async () => {
     dayRows = [line('a'), line('b')]
-    keptRows = [line('k', { date_key: '2026-12-19', on_today: true })]
     mount()
-    expect(await screen.findByRole('heading', { name: 'your day · 3 lines' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'your day · 2 lines' })).toBeTruthy()
     expect(screen.getByText('only you see these')).toBeTruthy()
   })
 
@@ -54,17 +59,42 @@ describe('your day on Today', () => {
     expect(await screen.findByRole('heading', { name: 'your day · 1 line' })).toBeTruthy()
   })
 
-  it('puts kept rows first, marked with their date and need', async () => {
-    dayRows = [line('a', { created_at: `${TODAY}T08:02:00`, mood_feeling: 'calm' }), line('b', { created_at: `${TODAY}T12:40:00` })]
+  // 33b: your day is today's lines only. A line from another day tagged on
+  // today is a tile on the wall, never a "kept from" row here.
+  it('today’s lines only, oldest first; nothing from an earlier day, tagged on today or not', async () => {
+    dayRows = [line('a', { created_at: `${TODAY}T08:02:00`, mood_feeling: 'calm' }), line('b', { created_at: `${TODAY}T12:40:00`, on_today: true })]
     keptRows = [line('k', { date_key: '2026-12-19', on_today: true, need_id: 'reflection' })]
     const { container } = mount()
     await screen.findByRole('heading')
     const rows = items(container)
-    expect(rows.map(r => r.dataset.lineId)).toEqual(['k', 'a', 'b'])
-    expect(rows[0].hasAttribute('data-kept')).toBe(true)
-    expect(rows[1].hasAttribute('data-kept')).toBe(false)
-    expect(rows[0].textContent).toMatch(/kept from dec 19 · reflection/)
-    expect(rows[1].textContent).toMatch(/8:02am · calm/)
+    expect(rows.map(r => r.dataset.lineId)).toEqual(['a', 'b'])
+    expect(container.querySelector('[data-kept]')).toBeNull()
+    expect(container.textContent).not.toMatch(/kept from/)
+    expect(rows[0].textContent).toMatch(/8:02am · calm/)
+    expect(loadKeptLines).not.toHaveBeenCalled()
+    // tagging one from an earlier day somewhere else does not bring it in
+    act(() => { window.dispatchEvent(new CustomEvent('maslow:entry-updated', { detail: { entry: line('k', { date_key: '2026-12-19', on_today: true }) } })) })
+    act(() => { window.dispatchEvent(new CustomEvent('maslow:entry-added', { detail: { entry: line('y', { date_key: '2026-12-21', on_today: true }), dateKey: '2026-12-21' } })) })
+    expect(items(container).map(r => r.dataset.lineId)).toEqual(['a', 'b'])
+  })
+
+  it('a row of another day that the load returns is still left out', async () => {
+    dayRows = [line('a'), line('old', { date_key: '2026-12-21', on_today: true })]
+    const { container } = mount()
+    await screen.findByRole('heading')
+    expect(items(container).map(r => r.dataset.lineId)).toEqual(['a'])
+  })
+
+  it('a new day: yesterday’s lines go at once and the new day’s load', async () => {
+    dayRows = [line('a'), line('b')]
+    const view = mountAt(TODAY)
+    await screen.findByRole('heading', { name: 'your day · 2 lines' })
+    dayRows = []
+    view.rerender(tree('2026-12-23'))
+    expect(view.container.querySelector('li[data-line-id]')).toBeNull()
+    await act(async () => {})
+    expect(view.container.querySelector('#your-day')).toBeNull()
+    expect(loadDayLines).toHaveBeenLastCalledWith('u1', '2026-12-23')
   })
 
   it('shows "added to" on a line that continues another', async () => {

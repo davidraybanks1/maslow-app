@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { BANDS, BAND_LABEL } from '../../lib/frequency'
 import { ANCHOR_LINE_NOTE } from '../../lib/anchors'
+import { ON_TODAY_LINE_NOTE } from '../../lib/dayLines'
 import { Chip, Label } from '../../components/bloom/index.jsx'
 import CaptureTags from '../write/CaptureTags'
 import { useLineWriter } from '../write/useLineWriter'
@@ -103,6 +104,7 @@ export default function TodayWrite({ state, logMood, desk = false }) {
           withAnchor
           anchor={tags.anchor}
           anchorNote={ANCHOR_LINE_NOTE}
+          todayNote={ON_TODAY_LINE_NOTE}
         />
       </div>
       {askMood && (

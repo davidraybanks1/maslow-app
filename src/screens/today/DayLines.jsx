@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { loadDayLines, loadKeptLines, setJournalOnToday, setJournalAnchor } from '../../lib/store'
+import { loadDayLines, setJournalOnToday, setJournalAnchor } from '../../lib/store'
 import { ANCHOR_WORD } from '../../lib/anchors'
 import { firstWords, timeLabel, continuesLabel } from '../../lib/dayLines'
-import { shortDate } from '../../lib/bloom'
 import { needName } from '../../lib/constants'
 import { BAND_LABEL, normalizeBand } from '../../lib/frequency'
 import { Chip, Label } from '../../components/bloom/index.jsx'
@@ -13,26 +12,25 @@ const moodWord = r => r.mood_feeling || (r.mood_band ? BAND_LABEL[normalizeBand(
 const isLine = r => r && r.kind == null
 
 /* Your day (design boards 47-49): the lines written today, under the wall,
-   a quiet list. Lines kept on today from earlier days come first, shaded
-   ("kept from dec 19"). A line is private: only its first few words show
-   until it is opened in place (one at a time), with its whole text, its
-   tags, "on today" (how a line is kept for later days) and "add to this".
-   Nothing at all when there are no lines. */
+   a quiet list, oldest first. Only the lines whose day is today (the phone's
+   local date): every morning it starts empty (phase 33). A line from an
+   earlier day is never here; one tagged "on today" is a tile on the wall
+   instead. A line is private: only its first few words show until it is
+   opened in place (one at a time), with its whole text, its tags, "on today"
+   (it puts the line on the wall of blooms too, until it is taken off) and
+   "add to this". Nothing at all when there are no lines. */
 export default function DayLines({ userId, dateKey }) {
   const navigate = useNavigate()
   const [today, setToday] = useState([])
-  const [kept, setKept] = useState([])
   const [openId, setOpenId] = useState(null)
   const [error, setError] = useState(null)
 
   useEffect(() => {
     if (!userId || !dateKey) return undefined
     let live = true
-    Promise.all([loadDayLines(userId, dateKey), loadKeptLines(userId, dateKey)]).then(([t, k]) => {
-      if (!live) return
-      setToday(t || [])
-      setKept(k || [])
-    })
+    // a new day: yesterday's lines go at once, before the new day's load
+    setToday([]); setOpenId(null); setError(null)
+    loadDayLines(userId, dateKey).then(t => { if (live) setToday((t || []).filter(r => (r.date_key || dateKey) === dateKey)) })
     return () => { live = false }
   }, [userId, dateKey])
 
@@ -46,9 +44,7 @@ export default function DayLines({ userId, dateKey }) {
     const onUpdated = e => {
       const row = e.detail?.entry
       if (!row?.id) return
-      const swap = p => p.map(r => (r.id === row.id ? { ...r, ...row } : r))
-      setToday(swap)
-      setKept(swap)
+      setToday(p => p.map(r => (r.id === row.id ? { ...r, ...row } : r)))
     }
     window.addEventListener('maslow:entry-added', onAdded)
     window.addEventListener('maslow:entry-updated', onUpdated)
@@ -58,7 +54,7 @@ export default function DayLines({ userId, dateKey }) {
     }
   }, [dateKey])
 
-  const all = [...kept, ...today]
+  const all = today
   if (!all.length) return null
 
   // a tag flipped in place: shown at once, put back if the write fails
@@ -66,9 +62,9 @@ export default function DayLines({ userId, dateKey }) {
     const next = !row[field]
     const set = on => p => p.map(r => (r.id === row.id ? { ...r, [field]: on } : r))
     setError(null)
-    setToday(set(next)); setKept(set(next))
+    setToday(set(next))
     const { error: e } = await write(next)
-    if (e) { setToday(set(!next)); setKept(set(!next)); setError('couldn’t change that. try again.'); return }
+    if (e) { setToday(set(!next)); setError('couldn’t change that. try again.'); return }
     window.dispatchEvent(new CustomEvent('maslow:entry-updated', { detail: { entry: { ...row, [field]: next } } }))
   }
   const toggleToday = row => toggle(row, 'on_today', on => setJournalOnToday(row.id, on))
@@ -79,14 +75,12 @@ export default function DayLines({ userId, dateKey }) {
   }
 
   const n = all.length
-  const row = (r, isKept) => {
+  const row = r => {
     const open = openId === r.id
-    const meta = isKept
-      ? ['kept from ' + shortDate(r.date_key || r.created_at), r.need_id ? needName(r.need_id) : ''].filter(Boolean).join(' · ')
-      : [timeLabel(r.created_at), moodWord(r), continuesLabel(r, all)].filter(Boolean).join(' · ')
+    const meta = [timeLabel(r.created_at), moodWord(r), continuesLabel(r, all)].filter(Boolean).join(' · ')
     const panel = `day-line-${r.id}`
     return (
-      <li key={r.id} className={`${styles.item} ${isKept ? styles.kept : ''} ${open ? styles.itemOpen : ''}`} data-line-id={r.id} data-kept={isKept ? '' : undefined}>
+      <li key={r.id} className={`${styles.item} ${open ? styles.itemOpen : ''}`} data-line-id={r.id}>
         <button type="button" className={styles.row} aria-expanded={open} aria-controls={panel} onClick={() => setOpenId(open ? null : r.id)}>
           <span className={styles.rowText}>
             <Label faint as="span" className={styles.meta}>{meta}</Label>
@@ -121,8 +115,7 @@ export default function DayLines({ userId, dateKey }) {
       </div>
       {error && <p className={styles.error} role="alert">{error}</p>}
       <ul className={styles.list}>
-        {kept.map(r => row(r, true))}
-        {today.map(r => row(r, false))}
+        {today.map(row)}
       </ul>
     </section>
   )

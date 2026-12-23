@@ -17,8 +17,12 @@ import styles from './CaptureTags.module.css'
      set              (patch) => void, as the draft's
      label            the row's heading
      withAnchor       offer the anchor tag too, first in the row (anchor: its
-                      value); anchorNote: a small line under the row */
-export default function CaptureTags({ onToday, needId, custom = null, needs = [], userId = null, set, label = 'tag it · all optional', withAnchor = false, anchor = false, anchorNote = null }) {
+                      value); anchorNote: a small line under the row
+     todayNote        where a line is written: a small line under the row
+                      while "on today" is on (what the chip does there).
+                      With it, the anchors note too shows only while its
+                      own chip is on. */
+export default function CaptureTags({ onToday, needId, custom = null, needs = [], userId = null, set, label = 'tag it · all optional', withAnchor = false, anchor = false, anchorNote = null, todayNote = null }) {
   const [open, setOpen] = useState(null) // 'need' | 'tag' | null
   const own = useOwnTags(userId)
   return (
@@ -40,7 +44,11 @@ export default function CaptureTags({ onToday, needId, custom = null, needs = []
           </Chip>
         )}
       </div>
-      {withAnchor && anchorNote && <Label faint as="p" className={styles.note}>{anchorNote}</Label>}
+      {/* where a line is written (todayNote given): each note only while its
+          own chip is on, so neither reads as if it applied to every line. A
+          bloom's capture keeps its anchors note as it was. */}
+      {withAnchor && anchorNote && (anchor || todayNote == null) && <Label faint as="p" className={styles.note} data-note="anchor">{anchorNote}</Label>}
+      {onToday && todayNote && <Label faint as="p" className={styles.note} data-note="today">{todayNote}</Label>}
       {open === 'tag' && (
         <OwnTagPicker
           tags={own.tags}

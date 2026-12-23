@@ -1,8 +1,8 @@
 import { useState, useEffect, useRef, cloneElement } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { allNeeds, needName, MODES, MODE_ORDER, MODE_MAX_BUBBLES, MODE_WEIGHTS, JOURNAL_TRUNCATE } from '../lib/constants'
-import { currentSlot, precedingSlots, slotAt, SLOTS, SLOT_NOUN, SLOT_GREETING } from '../lib/slots'
-import { todayKey, loadJournalEntries, deleteJournalEntry, loadCustomTags, addJournalEntry, uploadNoteImage, loadRevisitQueue, loadKeptForToday, setJournalOnToday, loadMandala } from '../lib/store'
+import { precedingSlots, slotAt, SLOTS, SLOT_NOUN, SLOT_GREETING } from '../lib/slots'
+import { loadJournalEntries, deleteJournalEntry, loadCustomTags, addJournalEntry, uploadNoteImage, loadRevisitQueue, loadMandala } from '../lib/store'
 import { createDataStats } from '../lib/dataStats'
 import { formatClock as formatEntryTime } from '../lib/formatTime'
 import { hapticTick, isNative, pendingNotifSlot, pendingNotifPractice } from '../lib/native'
@@ -33,13 +33,15 @@ import DayLines from './today/DayLines'
 import TodayWrite from './today/TodayWrite'
 import AnchorOpen from './today/AnchorOpen'
 import { useAnchors } from './today/useAnchors'
+import { useTodayClock } from './today/useTodayClock'
+import { useKeptRows } from './today/useKeptRows'
 import BloomNeeds from './today/BloomNeeds'
 import PracticeLayer from './today/PracticeLayer'
 import BloomMood from './today/BloomMood'
 import DayProgress from './today/DayProgress'
 import KeptForToday from './today/KeptForToday'
 import { useWallSeed } from '../lib/wallSeed'
-import { needsWithPractices, practicePercent, needProgress, withOnToday } from '../lib/todayBloom'
+import { needsWithPractices, practicePercent, needProgress } from '../lib/todayBloom'
 import { placeNeeds } from '../lib/mandala'
 import TodayMandala, { NeedView } from './today/TodayMandala'
 import bloomStyles from './today/TodayBloom.module.css'
@@ -81,21 +83,14 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
   const navigate = useNavigate()
   const location = useLocation()
   const isDesktop = useIsDesktop()
-  const [today, setToday] = useState(() => todayKey())
-  const [slot, setSlot] = useState(() => currentSlot())
+  // the day and the part of it: every minute, and at once on coming back to
+  // the front, so a new morning is a new Today (useTodayClock)
+  const { today, slot } = useTodayClock()
   const checked = state.checkins[today] || []
   // Typed practices (timed, checklist, ritual, ...): what's done, what's in
   // progress, and what a tap does. Shared by the accordion and the desktop popup.
   const practices = usePracticeActions({ today, checked, checkIn, clearPracticeCheckins, incrementCheckinCount, setCheckinDetail })
   const [editingPractice, setEditingPractice] = useState(null)
-
-  useEffect(() => {
-    const id = setInterval(() => {
-      setToday(todayKey())
-      setSlot(currentSlot())
-    }, 60_000)
-    return () => clearInterval(id)
-  }, [])
 
   // Cold-launch: mood reminder tapped while app was closed. App.jsx registers
   // the listener and stores the slot in pendingNotifSlot; Today.jsx consumes it
@@ -199,53 +194,11 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
 
   const [journalEntries, setJournalEntries] = useState([])
 
-  // "Kept for today": the person's own today-tagged things (on_today), any date
-  const [keptRows, setKeptRows] = useState([])
-  const [keptError, setKeptError] = useState(null)
-  useEffect(() => {
-    if (!state.userId) return
-    let live = true
-    loadKeptForToday(state.userId).then(rows => { if (live) setKeptRows(rows) })
-    return () => { live = false }
-  }, [state.userId])
-  // something tagged or edited elsewhere comes and goes with its dot
-  useEffect(() => {
-    function onChanged(e) {
-      const row = e.detail?.entry
-      if (!row || row.on_today === undefined) return
-      setKeptRows(prev => (prev.some(x => x.id === row.id)
-        ? prev.map(x => (x.id === row.id ? { ...x, ...row } : x))
-        : row.on_today ? [row, ...prev] : prev))
-    }
-    function onDeleted(e) {
-      const id = e.detail?.id
-      if (!id) return
-      setKeptRows(prev => prev.filter(x => x.id !== id))
-      setJournalEntries(prev => prev.filter(x => x.id !== id))
-    }
-    window.addEventListener('maslow:entry-updated', onChanged)
-    window.addEventListener('maslow:entry-added', onChanged)
-    window.addEventListener('maslow:entry-deleted', onDeleted)
-    return () => {
-      window.removeEventListener('maslow:entry-updated', onChanged)
-      window.removeEventListener('maslow:entry-added', onChanged)
-      window.removeEventListener('maslow:entry-deleted', onDeleted)
-    }
-  }, [])
-  // the "on today" chip: take it off today (or put it back) at once; only
-  // on_today changes, never its need; undo if the save fails
-  async function toggleKept(row) {
-    const next = !row.on_today
-    setKeptError(null)
-    setKeptRows(prev => withOnToday(prev, row.id, next))
-    const { error } = await setJournalOnToday(row.id, next)
-    if (error) {
-      setKeptRows(prev => prev.map(x => (x.id === row.id ? row : x)))
-      setKeptError(next ? 'couldn’t put that back on today. try again.' : 'couldn’t take that off today. try again.')
-      return
-    }
-    window.dispatchEvent(new CustomEvent('maslow:entry-updated', { detail: { entry: { ...row, on_today: next } } }))
-  }
+  // "Kept for today": the person's own today-tagged things (on_today), any
+  // date, kept live from the app's events; the "on today" chip (useKeptRows)
+  const { keptRows, keptError, toggleKept } = useKeptRows(state.userId, {
+    onDeleted: id => setJournalEntries(prev => prev.filter(x => x.id !== id)),
+  })
   // which part of the day the check-in chips answer (null: now)
   const [moodPick, setMoodPick] = useState(null)
   const [pendingDeleteId, setPendingDeleteId] = useState(null)
@@ -984,6 +937,7 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
       today={today}
       onOpenAnchor={anchorDay.open}
       headline="blooms"
+      lines
     />
   )
 

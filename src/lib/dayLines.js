@@ -1,6 +1,12 @@
-// Your day: the lines written today (journal rows with kind null), and lines
-// kept on today from earlier days. Pure, except the draft, which lives on
-// this device only (localStorage) and is never sent anywhere until saved.
+// Your day: the lines written today (journal rows with kind null), and
+// nothing from any other day (phase 33: a line tagged "on today" is a tile on
+// Today's wall instead, until the tag comes off). Pure, except the draft,
+// which lives on this device only (localStorage) and is never sent anywhere
+// until saved.
+
+// Under the tags where a line is written, while "on today" is on: every line
+// shows in your day anyway, so the chip is about the wall.
+export const ON_TODAY_LINE_NOTE = 'also shows in your blooms on today, until you take it off'
 
 // The first n words, then "…" if there were more. Whitespace collapses.
 export function firstWords(text, n = 5) {

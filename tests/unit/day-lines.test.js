@@ -33,7 +33,8 @@ vi.mock('../../src/lib/supabase', () => {
 })
 vi.mock('@sentry/capacitor', () => ({ captureException: () => {}, addBreadcrumb: () => {}, withScope: () => {} }))
 
-const { addLine, loadDayLines, loadKeptLines } = await import('../../src/lib/store')
+const store = await import('../../src/lib/store')
+const { addLine, loadDayLines } = store
 const { firstWords, splitDay, continuesLabel, timeLabel, readLineDraft, writeLineDraft } = await import('../../src/lib/dayLines')
 const { moodForSlot } = await import('../../src/lib/frequency')
 
@@ -138,17 +139,15 @@ describe('addLine', () => {
   })
 })
 
-describe('loadDayLines and loadKeptLines', () => {
+describe('loadDayLines', () => {
   it('the day’s lines: kind null, this date, oldest first, with continues_id', async () => {
     await loadDayLines('u1', '2026-12-22')
     const sel = calls.find(c => c.op === 'select')
     expect(sel.cols).toMatch(/continues_id/)
     expect(sel.filters).toEqual(expect.arrayContaining([['eq', 'date_key', '2026-12-22'], ['is', 'kind', null], ['order', 'created_at', true]]))
   })
-  it('kept lines: on today, an earlier date, newest first, capped', async () => {
-    await loadKeptLines('u1', '2026-12-22')
-    const sel = calls.find(c => c.op === 'select')
-    expect(sel.filters).toEqual(expect.arrayContaining([['eq', 'on_today', true], ['lt', 'date_key', '2026-12-22'], ['is', 'kind', null], ['order', 'created_at', false], ['limit', 20]]))
+  it('33b: there is no load of earlier days’ lines for your day any more', () => {
+    expect(store.loadKeptLines).toBeUndefined()
   })
   it('before the migration: asked again without continues_id', async () => {
     db.noContinues = true

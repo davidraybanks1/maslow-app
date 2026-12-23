@@ -17,7 +17,6 @@ vi.mock('../../src/lib/store', () => ({
   loadCustomTags: vi.fn(() => Promise.resolve([{ id: 't1', label: 'walks' }])),
   addOwnTag: vi.fn(),
   loadDayLines: vi.fn(() => Promise.resolve(dayRows)),
-  loadKeptLines: vi.fn(() => Promise.resolve([])),
   setJournalOnToday: vi.fn(() => Promise.resolve({ error: null })),
   setJournalAnchor: vi.fn(() => Promise.resolve({ error: null })),
 }))
@@ -293,5 +292,27 @@ describe('the mood ask in the section', () => {
   it('is not there when this part of the day already had a mood', () => {
     mount({ moods: [{ date_key: TODAY, prompt_time: 'midday', mood: 'good', feeling: 'steady' }] })
     expect(within(section()).queryByText('how are you feeling right now? (optional)')).toBeNull()
+  })
+})
+
+describe('the notes under the section’s tags (33b)', () => {
+  const TODAY_NOTE = 'also shows in your blooms on today, until you take it off'
+  const ANCHOR_NOTE = 'shows on today’s wall until you’ve read it'
+  const note = text => within(section()).queryByText(text)
+  it('each shows only while its own chip is on', () => {
+    mount()
+    expect(note(TODAY_NOTE)).toBeNull()
+    expect(note(ANCHOR_NOTE)).toBeNull()
+    fireEvent.click(within(section()).getByRole('button', { name: 'on today' }))
+    expect(note(TODAY_NOTE)).toBeTruthy()
+    expect(note(ANCHOR_NOTE)).toBeNull()
+    fireEvent.click(within(section()).getByRole('button', { name: 'anchors' }))
+    expect(note(TODAY_NOTE)).toBeTruthy()
+    expect(note(ANCHOR_NOTE)).toBeTruthy()
+    fireEvent.click(within(section()).getByRole('button', { name: 'on today' }))
+    expect(note(TODAY_NOTE)).toBeNull()
+    expect(note(ANCHOR_NOTE)).toBeTruthy()
+    fireEvent.click(within(section()).getByRole('button', { name: 'anchors' }))
+    expect(note(ANCHOR_NOTE)).toBeNull()
   })
 })

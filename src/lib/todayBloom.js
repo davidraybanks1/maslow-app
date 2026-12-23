@@ -73,15 +73,19 @@ export function tileMarks(row) {
 }
 
 // "Kept for today": the blooms the person put on today, of any date (newest
-// first). A plain written line on today is not a bloom and is not on this
-// wall (isBloom, threads.js). The old notes to self are no longer here
-// (phase 26: they are anchors now); the second argument is ignored.
+// first). The old notes to self are no longer here (phase 26: they are
+// anchors now); the second argument is ignored.
+// lines (Today's wall, phase 33): a written line (kind null) tagged on today
+// is on the wall too, of any date, until the tag comes off. A line is still
+// not a bloom (isBloom, threads.js): without `lines` it is left out, and an
+// untagged line is never here.
 // onlyToday false: every row given, as given (a need's focus lists
 // everything tagged with that need; threads lists what it chose).
 // without: ids left out (the day's anchors, which the wall weaves in itself).
-export function keptForToday(rows = [], _deck = null, { onlyToday = true, without = null } = {}) {
+export const isLine = row => !!row && row.kind == null
+export function keptForToday(rows = [], _deck = null, { onlyToday = true, without = null, lines = false } = {}) {
   return rows
-    .filter(r => !onlyToday || (r.on_today && isBloom(r)))
+    .filter(r => !onlyToday || (r.on_today && (isBloom(r) || (lines && isLine(r) && !!(r.entry || '').trim()))))
     .filter(r => !without || !without.has(r.id))
     .sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')))
     .map(r => ({ type: 'journal', id: r.id, row: r }))

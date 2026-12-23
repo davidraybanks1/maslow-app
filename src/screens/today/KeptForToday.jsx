@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { shortDate } from '../../lib/bloom'
-import { keptForToday, tileKind, tileText, tileMarks, anchorItems, anchorKindWord } from '../../lib/todayBloom'
+import { keptForToday, isLine, tileKind, tileText, tileMarks, anchorItems, anchorKindWord } from '../../lib/todayBloom'
 import { packWall, TYPE, shuffleWall } from '../../lib/scrollWall'
 import { useImageRatios } from '../../lib/imageRatio'
 import { weaveAnchors, isReadToday, ANCHOR_WORD } from '../../lib/anchors'
@@ -27,6 +27,11 @@ import styles from './TodayBloom.module.css'
 // bare: the wall alone (threads): no heading or hint.
 // openId / onOpenId: which card is open, when the screen keeps it (so one
 // card is open across several walls); otherwise the wall keeps its own.
+// lines: Today's wall (phase 33): a written line tagged "on today" is a tile
+// here too, the tile a words entry gets, in the wall's order like any other;
+// opened, it offers only what a line can do (KeptOpen asLine). An anchor
+// that is also on today is there once, as the anchor. Not on a need's page
+// or on threads.
 // headline: Today's header, the one word in the bold section style ("blooms")
 // and nothing beside it; without it the heading is the title and its count.
 // editMode / onEditMode: Today's edit square, black, closing the wall's first
@@ -41,7 +46,7 @@ import styles from './TodayBloom.module.css'
 // (weaveAnchors) after the fresh order; an anchor that is also on today is
 // there once, as an anchor. today: the date key (read today or not).
 // onOpenAnchor(row): any anchor tile opens the anchor card (read or not).
-export default function KeptForToday({ rows, onToggle, onImage, onOpen, error, desk = false, onlyToday = true, title = 'on today', hint, empty, scroll = false, userId, canvas, bare = false, openId: shownId, onOpenId, headline, editMode = false, onEditMode, order, anchors = [], today = null, onOpenAnchor }) {
+export default function KeptForToday({ rows, onToggle, onImage, onOpen, error, desk = false, onlyToday = true, title = 'on today', hint, empty, scroll = false, userId, canvas, bare = false, openId: shownId, onOpenId, headline, lines = false, editMode = false, onEditMode, order, anchors = [], today = null, onOpenAnchor }) {
   const editable = onEditMode ? editMode : true
   const [ownOpenId, setOwnOpenId] = useState(null) // the card opened in place on the wall
   const openId = onOpenId ? shownId : ownOpenId
@@ -52,7 +57,7 @@ export default function KeptForToday({ rows, onToggle, onImage, onOpen, error, d
   // (a card's place depends only on the seed and its own id, so taking one
   // away leaves the others' order as it was)
   const anchorIds = new Set(anchors.map(r => r.id))
-  const listed = keptForToday(rows, null, { onlyToday, without: anchorIds })
+  const listed = keptForToday(rows, null, { onlyToday, without: anchorIds, lines })
   const woven = anchorItems(anchors, firstWords)
   const items = weaveAnchors(order ? shuffleWall(listed, order.seed, order.first) : listed, woven)
   const total = items.length // the blooms shown, and the anchors
@@ -211,7 +216,7 @@ export default function KeptForToday({ rows, onToggle, onImage, onOpen, error, d
           {grid(before, 'before')}
           {opened && (
             <div className={`${styles.openWrap} ${desk ? styles.openWrapDesk : ''}`}>
-              <KeptOpen key={opened.id} row={opened.row} id={openDom(opened)} userId={userId} canvas={canvas} onToggle={onToggle} onImage={onImage} onFold={() => fold(opened.id)} editable={editable} />
+              <KeptOpen key={opened.id} row={opened.row} id={openDom(opened)} userId={userId} canvas={canvas} onToggle={onToggle} onImage={onImage} onFold={() => fold(opened.id)} editable={editable} asLine={lines && isLine(opened.row)} />
             </div>
           )}
           {grid(after, 'after')}

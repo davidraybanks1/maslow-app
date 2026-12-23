@@ -18,7 +18,6 @@ vi.mock('../../src/lib/store', () => ({
   updateScrollItem: (...a) => updateScrollItem(...a),
   deleteJournalEntry: vi.fn(() => Promise.resolve({ error: null })),
   loadDayLines: vi.fn(() => Promise.resolve(dayRows)),
-  loadKeptLines: vi.fn(() => Promise.resolve([])),
   signedSoundUrl: vi.fn(() => Promise.resolve(null)),
   cachedSoundUrl: vi.fn(() => null),
 }))
@@ -56,9 +55,20 @@ describe('the anchors tag', () => {
 
   it('shows and saves on the write screen', async () => {
     render(<MemoryRouter initialEntries={['/today', '/line']} initialIndex={1}><LineWrite state={{ userId: 'u1', canvas: {}, moods: [] }} logMood={() => Promise.resolve({})} /></MemoryRouter>)
-    expect(screen.getByText('shows on today’s wall until you’ve read it')).toBeTruthy()
+    // 33b: each note shows only while its own chip is on
+    const ANCHOR_NOTE = 'shows on today’s wall until you’ve read it'
+    const TODAY_NOTE = 'also shows in your blooms on today, until you take it off'
+    expect(screen.queryByText(ANCHOR_NOTE)).toBeNull()
+    expect(screen.queryByText(TODAY_NOTE)).toBeNull()
     fireEvent.change(screen.getByLabelText('write a line about your day'), { target: { value: 'keep this one close.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'on today' }))
+    expect(screen.getByText(TODAY_NOTE)).toBeTruthy()
+    expect(screen.queryByText(ANCHOR_NOTE)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'on today' }))
+    expect(screen.queryByText(TODAY_NOTE)).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'anchors' }))
+    expect(screen.getByText(ANCHOR_NOTE)).toBeTruthy()
+    expect(screen.queryByText(TODAY_NOTE)).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'add' }))
     await waitFor(() => expect(addLine).toHaveBeenCalled())
     expect(addLine.mock.calls[0][2]).toMatchObject({ entry: 'keep this one close.', anchor: true })
