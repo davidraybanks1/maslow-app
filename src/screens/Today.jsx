@@ -29,6 +29,7 @@ import shapeStyles from '../components/shapes/Shapes.module.css'
 import { BloomDesk, BloomMark, Headline, Label } from '../components/bloom/index.jsx'
 import Toast from '../components/bloom/Toast'
 import DayLines from './today/DayLines'
+import TodayWrite from './today/TodayWrite'
 import AnchorOpen from './today/AnchorOpen'
 import { useAnchors } from './today/useAnchors'
 import BloomNeeds from './today/BloomNeeds'
@@ -1019,6 +1020,7 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
             </div>
             <div className={bloomStyles.keptRow}>{kept}</div>
             <DayLines userId={state.userId} dateKey={today} />
+            <TodayWrite state={state} logMood={logMood} desk />
           </div>
         </BloomDesk>
       ) : (
@@ -1037,6 +1039,7 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
           {needView}
           {kept}
           <DayLines userId={state.userId} dateKey={today} />
+          <TodayWrite state={state} logMood={logMood} />
         </div>
       )}
 

@@ -3,7 +3,9 @@
 .head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 10px 0 6px; }
 .headLabel { margin: 0; font-weight: 400; }
 .list { list-style: none; margin: 0; padding: 0; }
-.item { border-bottom: var(--bloom-rule-row); }
+/* a line just written below is brought into view: clear of the pinned top bar
+   and of the bottom bar */
+.item { border-bottom: var(--bloom-rule-row); scroll-margin: calc(78px + var(--safe-top)) 0 calc(96px + var(--safe-bottom)); }
 .kept { background: var(--bloom-wash); }
 .row {
   display: flex;

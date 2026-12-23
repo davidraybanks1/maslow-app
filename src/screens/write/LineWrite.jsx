@@ -1,12 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { addLine, todayKey } from '../../lib/store'
-import { currentSlot } from '../../lib/slots'
-import { allNeeds } from '../../lib/constants'
-import { BANDS, BAND_LABEL, moodForSlot, normalizeBand } from '../../lib/frequency'
-import { readLineDraft, writeLineDraft, timeLabel } from '../../lib/dayLines'
+import { BANDS, BAND_LABEL, normalizeBand } from '../../lib/frequency'
+import { timeLabel } from '../../lib/dayLines'
 import { Chip, Label } from '../../components/bloom/index.jsx'
 import CaptureTags from './CaptureTags'
+import { useLineWriter } from './useLineWriter'
 import { ANCHOR_LINE_NOTE } from '../../lib/anchors'
 import styles from './LineWrite.module.css'
 
@@ -27,29 +25,17 @@ export default function LineWrite({ state, logMood }) {
   const navigate = useNavigate()
   const location = useLocation()
   const userId = state.userId
-  const today = todayKey()
-  const [slot] = useState(() => currentSlot())
   const [now] = useState(() => new Date().toISOString())
 
-  // a draft waiting is restored (its text, tags and what it continues)
-  // (opened to add to a line, a draft for another line is not this one)
+  // the words, tags, draft, mood and save are useLineWriter's, shared with
+  // the section at the end of Today; after a save this screen goes to Today
   const continuing = location.state?.continues || null
-  const [initial] = useState(() => {
-    const d = readLineDraft(userId)
-    return d && (!continuing || d.continuesId === continuing.id) ? d : null
+  const { text, setText, tags, setTags, needs, continuesId, slot, band, feeling, askMood, pickMood, saving, error, ready, save, keepDraft } = useLineWriter({
+    state,
+    logMood,
+    continuing,
+    onSaved: row => navigate('/today', { state: { lineSaved: row.id } }),
   })
-  const [text, setText] = useState(initial?.text || '')
-  const [tags, setTags] = useState({ onToday: !!initial?.onToday, anchor: !!initial?.anchor, needId: initial?.needId || null, custom: initial?.custom || null })
-  const continuesId = continuing?.id || initial?.continuesId || null
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState(null)
-
-  // the mood check shows only if this part of the day had none when the
-  // screen opened; once picked it stays, so it can be changed
-  const slotMood = moodForSlot(state.moods, slot, today)
-  const [askMood] = useState(() => !slotMood)
-  const band = slotMood ? normalizeBand(slotMood.mood) : null
-  const feeling = slotMood?.feeling || null
 
   const fieldRef = useRef(null)
   useLayoutEffect(() => {
@@ -65,44 +51,11 @@ export default function LineWrite({ state, logMood }) {
     try { el?.setSelectionRange(end, end) } catch { /* not a text field */ }
   }, [])
 
-  // kept as typed, about 400ms after the last key
-  const draft = { text, ...tags, continuesId }
-  const draftRef = useRef(draft)
-  draftRef.current = draft
-  useEffect(() => {
-    const t = setTimeout(() => writeLineDraft(userId, { ...draftRef.current, at: initial?.at }), 400)
-    return () => clearTimeout(t)
-  }, [text, tags.onToday, tags.anchor, tags.needId, tags.custom, continuesId])
-
-  const needs = allNeeds().filter(n => state.canvas?.[n.id])
-  const ready = !!text.trim() && !saving
-
   function close() {
     // words typed stay as the draft; nothing typed, nothing kept
-    writeLineDraft(userId, text.trim() ? { ...draft, at: initial?.at } : null)
+    keepDraft()
     if (location.key && location.key !== 'default') navigate(-1)
     else navigate('/today')
-  }
-
-  async function save() {
-    if (!ready || !userId) return
-    setSaving(true); setError(null)
-    const { data, error: err } = await addLine(userId, today, {
-      entry: text.trim(),
-      slot,
-      moodBand: band,
-      moodFeeling: feeling,
-      needId: tags.needId,
-      custom: tags.custom,
-      onToday: tags.onToday,
-      anchor: tags.anchor,
-      continuesId,
-    })
-    setSaving(false)
-    if (err || !data) { setError('couldn’t save that. try again.'); return }
-    writeLineDraft(userId, null)
-    window.dispatchEvent(new CustomEvent('maslow:entry-added', { detail: { entry: data, dateKey: today } }))
-    navigate('/today', { state: { lineSaved: data.id } })
   }
 
   function onKeyDown(e) {
@@ -163,7 +116,7 @@ export default function LineWrite({ state, logMood }) {
             <Label faint as="div" id="line-mood-ask">how are you feeling right now? (optional)</Label>
             <div className={styles.moodChips} role="group" aria-labelledby="line-mood-ask">
               {BANDS.map(b => (
-                <Chip key={b} small on={band === b} onClick={() => logMood?.(userId, slot, b, slotMood?.note || null, today, band === b ? feeling : null)}>{BAND_LABEL[b]}</Chip>
+                <Chip key={b} small on={band === b} onClick={() => pickMood(b)}>{BAND_LABEL[b]}</Chip>
               ))}
             </div>
           </div>
