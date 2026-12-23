@@ -3,9 +3,10 @@
 
 .root { min-height: 100%; background: var(--bloom-ground); color: var(--bloom-ink); font: 400 16px/1.5 var(--bloom-font); }
 .phone { padding: 30px 22px 56px; }
-.phoneTop { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+/* the pinned top bar, shared by the six screens that have it */
+.phoneTop { composes: bar from '../../components/bloom/PhoneTop.module.css'; }
 .phoneTopRight { display: flex; align-items: center; gap: 12px; }
-.phoneHeadline { margin: 22px 0 6px; line-height: .82; }
+.phoneHeadline { margin: 18px 0 6px; line-height: .82; }
 .deskHeadline { margin-top: 56px; line-height: .8; }
 .main { max-width: 900px; }
 .account {

@@ -15,24 +15,8 @@
    it, even where the scroll container's own bottom padding is not counted
    (WebKit). */
 .phone { padding: 30px 22px calc(140px + var(--safe-bottom)); }
-/* The top bar stays put while Today scrolls under it (it reaches up under the
-   safe area, so nothing shows above it). Its scroll container (.content in
-   App.module.css) is padded by the top inset, and sticky is measured from
-   inside that padding: top must take the inset back off, or the bar pins one
-   inset below the top of the screen and covers the headline. */
-.phoneTop {
-  position: sticky;
-  top: calc(-1 * var(--safe-top));
-  z-index: 20;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  margin: calc(-30px - var(--safe-top)) -22px 0;
-  padding: calc(18px + var(--safe-top)) 22px 12px;
-  background: var(--bloom-ground);
-  border-bottom: var(--bloom-rule-open);
-}
+/* The pinned top bar, shared by the six screens that have it. */
+.phoneTop { composes: bar from '../../components/bloom/PhoneTop.module.css'; }
 .phoneTopRight { display: flex; align-items: center; gap: 12px; }
 .phoneHeadline { margin-top: 18px; }
 

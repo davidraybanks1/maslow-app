@@ -3,7 +3,8 @@
 
 .root { min-height: 100%; background: var(--bloom-ground); color: var(--bloom-ink); font: 400 16px/1.5 var(--bloom-font); }
 .phone { padding: 30px 22px 56px; }
-.phoneTop { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+/* the pinned top bar, shared by the six screens that have it */
+.phoneTop { composes: bar from '../../components/bloom/PhoneTop.module.css'; }
 .phoneTopRight { display: flex; align-items: center; gap: 12px; }
 .account {
   width: 30px; height: 30px;
@@ -54,7 +55,7 @@
   text-decoration: none;
 }
 .backLine:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset: 2px; }
-.phoneBack { margin-top: 16px; }
+.phoneBack { margin-top: 18px; }
 .deskBack { margin-top: 40px; }
 .focusHeadline { margin-top: 14px; line-height: .82; white-space: nowrap; }
 .focusHeadlinePhone { margin-top: 10px; line-height: .82; white-space: nowrap; }

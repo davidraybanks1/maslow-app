@@ -3,8 +3,9 @@
 
 .root { min-height: 100%; background: var(--bloom-ground); color: var(--bloom-ink); font: 400 16px/1.5 var(--bloom-font); }
 .phone { padding: 30px 22px 56px; }
-.phoneTop { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.phoneBack { margin-top: 20px; }
+/* the pinned top bar, shared by the six screens that have it */
+.phoneTop { composes: bar from '../components/bloom/PhoneTop.module.css'; }
+.phoneBack { margin-top: 18px; }
 .phoneHeadline { margin: 8px 0 22px; line-height: .86; }
 .account {
   width: 30px; height: 30px;

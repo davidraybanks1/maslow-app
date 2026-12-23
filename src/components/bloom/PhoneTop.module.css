@@ -1,0 +1,31 @@
+/* The phone's top bar ("bloom scroll" and the account square), pinned. One
+   rule for every Bloom screen that has it: Today, Threads, Data, make it
+   yours, the need page and rewrite each compose it into their own .phoneTop,
+   so the six cannot drift apart.
+
+   It expects to be the first thing inside a page padded 30px 22px (each
+   screen's .phone): the negative margin pulls it up over that padding and up
+   under the safe area, so its ground reaches the top of the screen and
+   nothing shows above it while the page scrolls under it.
+
+   Its scroll container (.content in App.module.css) is padded by the top
+   inset, and sticky is measured from inside that padding: top must take the
+   inset back off, or the bar pins one inset below the top of the screen and
+   covers the headline (phase 30c; a desktop browser's inset is 0, which hid
+   it). tests/e2e/top-bar-inset.spec.js measures this on all six.
+
+   z-index 20: above anything in the page, below the tab bar (50), an opened
+   card (60) and the sheets (300). */
+.bar {
+  position: sticky;
+  top: calc(-1 * var(--safe-top));
+  z-index: 20;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin: calc(-30px - var(--safe-top)) -22px 0;
+  padding: calc(18px + var(--safe-top)) 22px 12px;
+  background: var(--bloom-ground);
+  border-bottom: var(--bloom-rule-open);
+}

@@ -2,9 +2,10 @@
    phone-data.html). Ink squares, hairlines; nothing graded. */
 .root { min-height: 100%; background: var(--bloom-ground); color: var(--bloom-ink); font: 400 16px/1.5 var(--bloom-font); }
 .phone { padding: 30px 22px 56px; }
-.phoneTop { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+/* the pinned top bar, shared by the six screens that have it */
+.phoneTop { composes: bar from '../../components/bloom/PhoneTop.module.css'; }
 .phoneTopRight { display: flex; align-items: center; gap: 12px; }
-.phoneHeadline { margin: 22px 0 0; line-height: .82; }
+.phoneHeadline { margin: 18px 0 0; line-height: .82; }
 .deskHeadline { margin-top: 56px; line-height: .8; }
 .main { max-width: 860px; }
 .account { width: 30px; height: 30px; display: grid; place-items: center; border: 1px solid var(--bloom-ink); border-radius: var(--bloom-radius); background: none; font: 500 var(--bloom-label)/1 var(--bloom-mono); color: var(--bloom-ink); cursor: pointer; }

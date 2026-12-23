@@ -4,7 +4,8 @@
 .sub { margin: 10px 0 0; font: 500 15px/1.3 var(--bloom-font); letter-spacing: -.01em; opacity: .8; }
 
 /* ── the mode: a colour edge, one tab, a link ── */
-.modeBar { margin: 16px -22px 0; }
+/* on a phone the colour edge sits flush under the pinned top bar's rule */
+.modeBar { margin: 0 -22px; }
 .modeBarDesk { margin: -30px -52px 26px -40px; }
 .modeRule { height: 10px; }
 .modeRow { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 22px 0; }
@@ -88,7 +89,9 @@ button.tile:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset:
 }
 
 /* ── the wall ── */
-.wallTop { margin-top: 22px; scroll-margin-top: 16px; }
+/* folding scrolls back to here: on a phone it must stop below the pinned top
+   bar (about 62px, plus the safe area), not under it */
+.wallTop { margin-top: 22px; scroll-margin-top: calc(78px + var(--safe-top)); }
 .wallHead { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 0 0 10px; }
 .more {
   display: block;
@@ -113,6 +116,7 @@ button.tile:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset:
   .read { max-width: 640px; }
   /* tiles keep their phone widths: the word-width spans are for ~88px columns */
   .section, .card { max-width: 400px; }
+  .wallTop { scroll-margin-top: 16px; }
   .showBar { position: sticky; left: auto; right: auto; bottom: 20px; max-width: 400px; margin-top: 16px; }
 }
 

@@ -10,7 +10,8 @@
 
 /* ── phone ── */
 .phone { padding: 30px 22px 56px; }
-.phoneTop { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+/* the pinned top bar, shared by the six screens that have it */
+.phoneTop { composes: bar from '../../components/bloom/PhoneTop.module.css'; }
 .phoneTopRight { display: flex; align-items: center; gap: 12px; }
 .phoneHeadline { margin-top: 22px; line-height: .82; }
 
