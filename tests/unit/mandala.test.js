@@ -13,18 +13,34 @@ const ids = list => list.map(x => x.need.id)
 const layout = cells => cells.map(c => (c.kind === 'need' ? c.group.need.id : `(${c.mode})`))
 
 describe('the nine places by mode, and no bench', () => {
-  it('places all nine: joy, joy, function / function, passion, function / survive x3', () => {
+  it('the places cascade: exploration, joy, joy / function x3 / survival x3', () => {
+    expect(GRID_MODES).toEqual([
+      'exploration', 'appreciation', 'appreciation',
+      'nourishment', 'nourishment', 'nourishment',
+      'survival', 'survival', 'survival',
+    ])
+  })
+  it('places all nine in canvas order, reading like a page', () => {
     const ring = placeNeeds(nine)
     expect(ring).toHaveLength(9)
     expect(layout(gridCells(ring))).toEqual([
-      'play', 'community', 'money',
-      'dwelling', 'beauty', 'reflection',
+      'beauty', 'play', 'community',
+      'money', 'dwelling', 'reflection',
       'nutrition', 'rest', 'movement',
     ])
   })
-  it('passion is the centre cell', () => {
-    expect(GRID_MODES[4]).toBe('exploration')
-    expect(gridCells(placeNeeds(nine))[4].group.need.id).toBe('beauty')
+  it('within a mode, needs keep the order they were given', () => {
+    const swapped = [nine[0], nine[2], nine[1], nine[5], nine[3], nine[4], nine[8], nine[6], nine[7]]
+    expect(layout(gridCells(placeNeeds(swapped)))).toEqual([
+      'beauty', 'community', 'play',
+      'reflection', 'money', 'dwelling',
+      'movement', 'nutrition', 'rest',
+    ])
+  })
+  it('exploration is the first place, and the centre is an ordinary function place', () => {
+    expect(GRID_MODES[0]).toBe('exploration')
+    expect(GRID_MODES[4]).toBe('nourishment')
+    expect(gridCells(placeNeeds(nine))[0].group.need.id).toBe('beauty')
   })
   it('there is no middle cell', () => {
     expect(gridCells(placeNeeds(nine)).some(c => c.kind === 'middle')).toBe(false)
@@ -47,14 +63,26 @@ describe('the nine places by mode, and no bench', () => {
     expect(gridCells(ring).filter(c => c.kind === 'need')).toHaveLength(3)
     expect(gridCells(ring).some(c => c.kind === 'need' && c.group.need.id === 'money')).toBe(false)
   })
+  it('an extra need in a full mode moves nothing: the other nine keep their places', () => {
+    const withExtra = [...nine.slice(0, 6), g('information', 'nourishment'), ...nine.slice(6)]
+    expect(layout(gridCells(placeNeeds(withExtra)))).toEqual(layout(gridCells(placeNeeds(nine))))
+  })
   it('a mode with fewer needs than places leaves those cells empty, kept for that mode', () => {
     const cells = gridCells(placeNeeds([g('beauty', 'exploration'), g('play', 'appreciation')]))
     expect(layout(cells)).toEqual([
-      'play', '(appreciation)', '(nourishment)',
-      '(nourishment)', 'beauty', '(nourishment)',
+      'beauty', 'play', '(appreciation)',
+      '(nourishment)', '(nourishment)', '(nourishment)',
       '(survival)', '(survival)', '(survival)',
     ])
     expect(cells.filter(c => c.kind === 'empty')).toHaveLength(7)
+  })
+  it('a partly filled canvas keeps each mode’s empty places in the cascade', () => {
+    const some = [g('play', 'appreciation'), g('money', 'nourishment'), g('dwelling', 'nourishment'), g('rest', 'survival')]
+    expect(layout(gridCells(placeNeeds(some)))).toEqual([
+      '(exploration)', 'play', '(appreciation)',
+      'money', 'dwelling', '(nourishment)',
+      'rest', '(survival)', '(survival)',
+    ])
   })
   it('a second passion need is not placed', () => {
     expect(ids(placeNeeds([g('beauty', 'exploration'), g('thrill', 'exploration')]))).toEqual(['beauty'])
@@ -68,7 +96,7 @@ describe('the nine places by mode, and no bench', () => {
   it('an old stored bench is ignored: a need once set there takes its place', () => {
     // placeNeeds takes no bench; a second argument changes nothing
     expect(ids(placeNeeds(nine, ['beauty', 'dwelling']))).toEqual(ids(nine))
-    expect(gridCells(placeNeeds(nine))[4].group.need.id).toBe('beauty')
+    expect(gridCells(placeNeeds(nine))[0].group.need.id).toBe('beauty')
   })
 })
 

@@ -312,7 +312,8 @@ export function SwipeDeck({ deck, cards, onCards, onDone, onSkip }) {
 // ── 4. Your first mandala ─────────────────────────────────────────────────
 //   group  groupPicks(cards)
 export function SwipeResult({ group, total, onLooksRight, onChange }) {
-  // the nine places by mode, as the app draws them (passion in the centre)
+  // the nine places by mode, as the app draws them (gridCells: exploration
+  // first, then joy, function and survival, like a page)
   const cells = gridCells(group.ring).map(c => (c.kind === 'need' ? c.group : null))
   const unpicked = group.ring.filter(r => !group.picked.includes(r.id)).map(r => r.id)
   const from = group.seen < total ? `from ${group.seen} of ${total} cards` : `from ${total} cards`

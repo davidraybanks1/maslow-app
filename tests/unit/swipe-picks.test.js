@@ -358,6 +358,15 @@ describe('your first mandala (the result screen)', () => {
     expect((html.match(/role="listitem"/g) || []).length).toBe(4)
     expect(html).toContain('reflection, movement, nutrition and rest are always on the mandala: reflection in “function”; movement, nutrition and rest in “survival”.')
   })
+  it('a full first mandala cascades: exploration, joy, joy / function x3 / survival x3', async () => {
+    const { SwipeResult } = await import('../../src/screens/Onboarding/flow/screens/SwipeScreens')
+    const cards = ['community', 'beauty', 'intimacy', 'play', 'money', 'dwelling', 'thrill'].map(n => yes(n))
+    const group = groupPicks(cards)
+    expect(gridCells(group.ring).every(c => c.kind === 'need')).toBe(true)
+    const html = renderToStaticMarkup(createElement(SwipeResult, { group, total: 36, onLooksRight: () => {}, onChange: () => {} }))
+    const words = [...html.matchAll(/role="listitem"[^>]*aria-label="[^",]+, ([^"]+)"/g)].map(m => m[1])
+    expect(words).toEqual(['exploration', 'joy', 'joy', 'function', 'function', 'function', 'survival', 'survival', 'survival'])
+  })
   it('has no bench line, and promises nothing about the needs with no place', async () => {
     const { SwipeResult } = await import('../../src/screens/Onboarding/flow/screens/SwipeScreens')
     const cards = ['community', 'beauty', 'intimacy', 'play', 'money', 'dwelling', 'thrill'].map(n => yes(n))

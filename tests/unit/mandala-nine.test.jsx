@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
 import { render, screen, cleanup, within, fireEvent } from '@testing-library/react'
-import TodayMandala, { NeedCell, NeedView, countText } from '../../src/screens/today/TodayMandala'
+import TodayMandala, { NeedCell, NeedView, cellLabel } from '../../src/screens/today/TodayMandala'
 import DayProgress from '../../src/screens/today/DayProgress'
 import { needProgress, practicePercent, extraPractices } from '../../src/lib/todayBloom'
 import { placeNeeds } from '../../src/lib/mandala'
@@ -24,27 +24,38 @@ describe('a need cell', () => {
   it('shows one segment per required check, not per practice', () => {
     const { container } = render(<NeedCell group={beauty} progress={{ done: 1, total: 3, extra: 0, complete: false }} onOpen={() => {}} />)
     expect(container.querySelectorAll('i')).toHaveLength(3)
-    expect(screen.getByText('1/3')).toBeTruthy()
   })
-  it('says how many are needed today', () => {
+  it('shows no count in figures: the mode, the name and the bar, nothing else', () => {
+    const { container } = render(<NeedCell group={beauty} progress={{ done: 1, total: 3, extra: 0, complete: false }} onOpen={() => {}} />)
+    expect(container.textContent).toBe('explorationbeauty')
+    expect(container.textContent).not.toMatch(/\d\s*\/\s*\d/)
+    // the bar is the last thing in the tile, straight after the name
+    const kids = [...screen.getByRole('button').children]
+    expect(kids).toHaveLength(3)
+    expect(kids[1].textContent).toBe('beauty')
+    expect(kids[2].querySelectorAll('i')).toHaveLength(3)
+  })
+  it('its name says the progress in words', () => {
+    render(<NeedCell group={nine[2]} progress={{ done: 0, total: 2, extra: 0, complete: false }} onOpen={() => {}} />)
+    expect(screen.getByRole('button', { name: 'community, joy, 0 of 2 done today' })).toBeTruthy()
+    cleanup()
     render(<NeedCell group={beauty} progress={{ done: 2, total: 3, extra: 0, complete: false }} onOpen={() => {}} />)
-    expect(screen.getByRole('button', { name: 'beauty, exploration, 2 of 3 needed today' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'beauty, exploration, 2 of 3 done today' })).toBeTruthy()
   })
   it('inverts when met', () => {
     render(<NeedCell group={nine[7]} progress={{ done: 1, total: 1, extra: 0, complete: true }} onOpen={() => {}} />)
-    const b = screen.getByRole('button', { name: 'rest, survival, 1 of 1 needed today, met' })
+    const b = screen.getByRole('button', { name: 'rest, survival, 1 of 1 done today, met' })
     expect(b.className).toMatch(/done/)
   })
   it('is not inverted partway', () => {
     render(<NeedCell group={beauty} progress={{ done: 2, total: 3, extra: 0, complete: false }} onOpen={() => {}} />)
     expect(screen.getByRole('button').className).not.toMatch(/done/)
   })
-  it('shows checks past the number as "+n"', () => {
-    render(<NeedCell group={nine[7]} progress={{ done: 1, total: 1, extra: 2, complete: true }} onOpen={() => {}} />)
-    expect(screen.getByText('1/1 +2')).toBeTruthy()
-    expect(screen.getByRole('button').getAttribute('aria-label')).toBe('rest, survival, 1 of 1 needed today, met, 2 more')
-    expect(countText({ done: 3, total: 3, extra: 1 })).toBe('3/3 +1')
-    expect(countText({ done: 0, total: 2, extra: 0 })).toBe('0/2')
+  it('checks past the number are said, not shown', () => {
+    const { container } = render(<NeedCell group={nine[7]} progress={{ done: 1, total: 1, extra: 2, complete: true }} onOpen={() => {}} />)
+    expect(container.textContent).toBe('survivalrest')
+    expect(screen.getByRole('button').getAttribute('aria-label')).toBe('rest, survival, 1 of 1 done today, met, 2 more')
+    expect(cellLabel(nine[3], { done: 0, total: 1, extra: 0, complete: false })).toBe('money, function, 0 of 1 done today')
   })
 })
 
@@ -53,18 +64,53 @@ describe('the mandala on Today', () => {
     render(<TodayMandala ring={placeNeeds(nine)} progressOf={progressFrom({})} onOpenNeed={() => {}} />)
     const items = within(screen.getByRole('list', { name: 'your mandala' })).getAllByRole('listitem')
     expect(items.map(li => li.querySelector('button').getAttribute('aria-label').split(',')[0])).toEqual([
-      'play', 'community', 'money', 'dwelling', 'beauty', 'reflection', 'nutrition', 'rest', 'movement',
+      'beauty', 'play', 'community', 'money', 'dwelling', 'reflection', 'nutrition', 'rest', 'movement',
     ])
     expect(screen.queryByText('me')).toBeNull()
     expect(screen.queryByText(/to be written/)).toBeNull()
     expect(screen.queryByText(/middle/)).toBeNull()
   })
-  it('the passion cell, not yet met, is drawn like every other cell', () => {
+  it('each tile carries its mode’s word, cascading 1, 2, 3, 3', () => {
+    render(<TodayMandala ring={placeNeeds(nine)} progressOf={progressFrom({})} onOpenNeed={() => {}} />)
+    const items = within(screen.getByRole('list', { name: 'your mandala' })).getAllByRole('listitem')
+    expect(items.map(li => li.querySelector('button').firstElementChild.textContent)).toEqual([
+      'exploration', 'joy', 'joy', 'function', 'function', 'function', 'survival', 'survival', 'survival',
+    ])
+  })
+  it('no tile holds an "n/n" count, and each one’s name still says its progress', () => {
+    const done = { 'beauty-look': 1, 'play-game': 1, 'play-dance': 1, 'rest-nap': 1 }
+    render(<TodayMandala ring={placeNeeds(nine)} progressOf={progressFrom(done)} onOpenNeed={() => {}} />)
+    const list = screen.getByRole('list', { name: 'your mandala' })
+    expect(list.textContent).not.toMatch(/\d/)
+    expect(within(list).getAllByRole('listitem').map(li => li.querySelector('button').getAttribute('aria-label'))).toEqual([
+      'beauty, exploration, 1 of 3 done today',
+      'play, joy, 2 of 2 done today, met',
+      'community, joy, 0 of 2 done today',
+      'money, function, 0 of 1 done today',
+      'dwelling, function, 0 of 1 done today',
+      'reflection, function, 0 of 1 done today',
+      'nutrition, survival, 0 of 1 done today',
+      'rest, survival, 1 of 1 done today, met',
+      'movement, survival, 0 of 1 done today',
+    ])
+  })
+  it('a partly filled canvas: the empty places stay in the cascade', () => {
+    const some = [nine[1], nine[3], nine[4], nine[7]]
+    render(<TodayMandala ring={placeNeeds(some)} progressOf={progressFrom({})} onOpenNeed={() => {}} />)
+    // an empty place is a blank cell, hidden from a screen reader
+    const places = [...screen.getByRole('list', { name: 'your mandala' }).children]
+    expect(places).toHaveLength(9)
+    expect(places.filter(el => el.getAttribute('aria-hidden') === 'true')).toHaveLength(5)
+    expect(places.map(el => el.querySelector('button')?.getAttribute('aria-label').split(',')[0] || null)).toEqual([
+      null, 'play', null, 'money', 'dwelling', null, 'rest', null, null,
+    ])
+  })
+  it('no cell is special: the first and the centre are drawn like every other', () => {
     render(<TodayMandala ring={placeNeeds(nine)} progressOf={progressFrom({})} onOpenNeed={() => {}} />)
     const items = within(screen.getByRole('list', { name: 'your mandala' })).getAllByRole('listitem')
     const classes = items.map(li => li.querySelector('button').className)
-    expect(classes[4]).toBe(classes[0])
-    expect(classes[4]).not.toMatch(/centre/)
+    expect(new Set(classes).size).toBe(1)
+    expect(classes[0]).not.toMatch(/centre/)
   })
   it('a fourth survive need is not on Today at all: no cell, no bench, no "show"', () => {
     const ring = placeNeeds([...nine, G('money2', 'survival', ['x'])])

@@ -10,16 +10,18 @@
 
 export const MAX_PINS = 5
 
-// The nine places of the 3x3, row-major, each kept for one mode. Passion
-// (exploration) is the centre:
-//   joy       joy       function
-//   function  passion   function
-//   survive   survive   survive
-// So the places per mode are MODE_NEED_CAP (1, 2, 3, 3), and the checks a day
-// per need are MODE_MAX_BUBBLES (3, 2, 1, 1): 13 in all.
+// The nine places of the 3x3, row-major, each kept for one mode. They read
+// like a page (phase 38b), top left to bottom right, in the modes' order
+// (MODE_ORDER; a person reads the words in MODE_WORDS):
+//   exploration  joy       joy
+//   function     function  function
+//   survival     survival  survival
+// No place is special: the one-need mode is simply first. So the places per
+// mode are MODE_NEED_CAP (1, 2, 3, 3), and the checks a day per need are
+// MODE_MAX_BUBBLES (3, 2, 1, 1): 13 in all.
 export const GRID_MODES = [
-  'appreciation', 'appreciation', 'nourishment',
-  'nourishment', 'exploration', 'nourishment',
+  'exploration', 'appreciation', 'appreciation',
+  'nourishment', 'nourishment', 'nourishment',
   'survival', 'survival', 'survival',
 ]
 export const GRID_SIZE = GRID_MODES.length
@@ -34,8 +36,10 @@ export function readMandala(raw) {
 
 // groups: needsWithPractices(state), in canvas order -> the placed needs
 // (at most nine). A need takes the next free place of its own mode; one past
-// its mode's places (a fourth survive need from before there were three) is
-// not placed. A bench stored on users.mandala is not looked at.
+// its mode's places (a fourth survival need from before there were three) is
+// not placed: the three before it keep their places, it is on no grid, and
+// the needs page says so under that mode ("only the first 3 show on today").
+// A bench stored on users.mandala is not looked at.
 export function placeNeeds(groups = []) {
   const used = {}
   const ring = []

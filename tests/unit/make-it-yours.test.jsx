@@ -58,7 +58,10 @@ describe('make it yours (/you, 24b)', () => {
     show()
     const cells = within(screen.getByRole('list', { name: 'my mandala' })).getAllByRole('listitem')
     expect(cells).toHaveLength(9)
-    expect(cells[4].getAttribute('aria-label')).toBe('beauty, exploration, 3 a day')
+    expect(cells[0].getAttribute('aria-label')).toBe('beauty, exploration, 3 a day')
+    expect(cells.map(c => c.getAttribute('aria-label')?.split(', ')[1])).toEqual([
+      'exploration', 'joy', 'joy', 'function', 'function', 'function', 'survival', 'survival', 'survival',
+    ])
     expect(screen.getByRole('listitem', { name: 'play, joy, 2 a day' })).toBeTruthy()
     expect(screen.getByRole('listitem', { name: 'money, function, 1 a day' })).toBeTruthy()
     expect(screen.getByRole('listitem', { name: 'movement, survival, 1 a day' })).toBeTruthy()

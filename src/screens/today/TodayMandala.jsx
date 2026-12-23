@@ -8,8 +8,8 @@ import { PracticeList } from './BloomNeeds'
 import styles from './TodayMandala.module.css'
 
 /* Today's practice area as the person's mandala (design boards 19, 20, 45):
-   nine places by mode, passion in the centre, a cell per need counting to its
-   mode's number. The nine places are the whole mandala. Tapping a need opens its check-off view
+   nine places by mode, reading like a page (exploration, joy, joy / function
+   x3 / survival x3), a cell per need with a bar of its mode's number. The nine places are the whole mandala. Tapping a need opens its check-off view
    (NeedView): the same practice rows, panels and undo line as everywhere else
    (PracticeList and usePracticeActions). */
 
@@ -24,28 +24,28 @@ function CellBar({ done, total }) {
   )
 }
 
-// "3/3 +1": the count, and any checks beyond the need's number.
-export function countText({ done, total, extra = 0 }) {
-  return `${done}/${total}${extra > 0 ? ` +${extra}` : ''}`
+// A screen reader's name for a need's cell: the bars say the progress to the
+// eye only, so the name says it in words ("community, joy, 0 of 2 done
+// today"), with "met" once it is, and any checks beyond the need's number.
+export function cellLabel(group, { done, total, extra = 0, complete }) {
+  return `${group.need.name}, ${modeWord(group.mode)}, ${done} of ${total} done today${complete ? ', met' : ''}${extra > 0 ? `, ${extra} more` : ''}`
 }
 
-// A need as a cell: mode word, name, its bar and count. Met: inverted.
+// A need as a cell: mode word, name, and its bar (no count in figures, phase
+// 38b: the bar shows it, the name says it). Met: inverted.
 export function NeedCell({ group, progress, onOpen, size = 'm', current = false }) {
-  const { done, total, extra = 0, complete } = progress
+  const { done, total, complete } = progress
   return (
     <button
       type="button"
       className={`${styles.cell} ${styles.needCell} ${size === 's' ? styles.cellS : ''} ${complete ? styles.done : ''} ${current ? styles.current : ''}`}
       onClick={() => onOpen(group.need.id)}
       aria-current={current || undefined}
-      aria-label={`${group.need.name}, ${modeWord(group.mode)}, ${done} of ${total} needed today${complete ? ', met' : ''}${extra > 0 ? `, ${extra} more` : ''}`}
+      aria-label={cellLabel(group, progress)}
     >
       <Label faint={!complete} className={styles.mode}>{modeWord(group.mode)}</Label>
       <span className={styles.name}>{group.need.name}</span>
-      <span className={styles.foot}>
-        <CellBar done={done} total={total} />
-        <span className={styles.count}>{countText(progress)}</span>
-      </span>
+      <CellBar done={done} total={total} />
     </button>
   )
 }

@@ -1,6 +1,7 @@
 /* Today's practice area as the mandala (design boards 19, 20 and 45). The
    cells follow the mandala's own (MakeItYours.module.css): ink rules, a met need
-   turns inverted. Passion is the centre cell, drawn like every other. No
+   turns inverted. Every cell is drawn alike: mode word, name, then its bar
+   at the cell's own bottom padding (no count in figures under it). No
    red: red stays for what the person chose. */
 
 .wrap { border-top: var(--bloom-rule-open); }
@@ -37,8 +38,6 @@
 .needCell:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset: -3px; }
 .mode { display: block; }
 .name { font: 600 17px/1 var(--bloom-font); letter-spacing: -.04em; overflow-wrap: break-word; hyphens: auto; }
-.foot { display: flex; flex-direction: column; gap: 4px; }
-.count { font: 500 var(--bloom-label)/1 var(--bloom-mono); letter-spacing: var(--bloom-track-label); }
 
 /* the bar: one segment per required check */
 .bar { display: flex; gap: 2px; height: 6px; }
