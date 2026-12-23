@@ -157,7 +157,7 @@ describe('the profile menu: "make it yours →" (24b)', () => {
   it('open("reminders") opens it on its reminders view', () => {
     const ref = mount()
     act(() => ref.current.open('reminders'))
-    expect(screen.getByRole('heading', { name: 'reminders.' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'reminders' })).toBeTruthy()
     expect(screen.queryByRole('group', { name: 'customize' })).toBeNull()
   })
 })

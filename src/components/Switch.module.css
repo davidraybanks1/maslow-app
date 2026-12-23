@@ -1,0 +1,30 @@
+/* The flat switch: 46 by 26, no radius. */
+.switch {
+  flex: none;
+  position: relative;
+  width: 46px;
+  height: 26px;
+  padding: 0;
+  border: 1.5px solid var(--bloom-ink);
+  border-radius: 0;
+  background: var(--bloom-ground);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  box-sizing: border-box;
+}
+.knob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 17px;
+  height: 17px;
+  background: var(--bloom-ink);
+  transition: transform 120ms ease;
+}
+.on { background: var(--bloom-ink); }
+.on .knob { background: var(--bloom-ground); transform: translateX(20px); }
+.switch:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset: 3px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .knob { transition: none; }
+}

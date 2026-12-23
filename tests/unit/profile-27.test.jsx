@@ -246,6 +246,129 @@ describe('delete account', () => {
   })
 })
 
+describe('the reminders view (27b)', () => {
+  const toReminders = (props = {}) => {
+    const fns = { updateRemindersEnabled: vi.fn(), updateMoodReminder: vi.fn(), updateNotifType: vi.fn() }
+    mount({ ...fns, ...props })
+    fireEvent.click(screen.getByRole('button', { name: /^reminders/ }))
+    return fns
+  }
+  const sw = name => screen.getByRole('switch', { name })
+
+  it('has all reminders, the window, three slots and three nudges, with the new words', () => {
+    toReminders()
+    const p = panel()
+    expect(within(p).getByRole('heading', { name: 'reminders' })).toBeTruthy()
+    expect(p.textContent).toContain('one switch for everything below')
+    expect(p.textContent).toContain('check-ins · window 6:00am to 11:00pm')
+    expect(sw('all reminders').getAttribute('aria-checked')).toBe('true')
+    expect(['morning', 'midday', 'evening'].map(s => sw(`${s} check-in`).getAttribute('aria-checked'))).toEqual(['true', 'false', 'true'])
+    const nudges = [...p.querySelectorAll('[data-nudge]')].map(r => [r.dataset.nudge, r.textContent])
+    expect(nudges).toEqual([
+      ['streaks', 'after you keep goinga short note when a practice sticks'],
+      ['skips', 'when one goes quietone nudge, then it leaves you alone'],
+      ['plain', 'at the time you setthe time on the practice itself'],
+    ])
+    expect(p.textContent).not.toMatch(/\bstreaks?\b|\bskips\b|a cheer/)
+    // the off slot's time is dimmed, not hidden
+    expect(p.querySelector('[data-slot-row="midday"]').textContent).toBe('midday1:00pm')
+    expect(p.querySelector('[data-slot-row="midday"] [class*="dim"]')).toBeTruthy()
+  })
+
+  it('all reminders: off writes false and dims and locks the rest; on (web) writes true', () => {
+    const fns = toReminders()
+    fireEvent.click(sw('all reminders'))
+    expect(fns.updateRemindersEnabled).toHaveBeenCalledWith(false)
+    cleanup()
+    const off = toReminders({ remindersEnabled: false })
+    const body = panel().querySelector('[data-rem-body]')
+    expect(body.hasAttribute('inert')).toBe(true)
+    expect(body.className).toMatch(/remBodyOff/)
+    fireEvent.click(sw('all reminders'))
+    expect(off.updateRemindersEnabled).toHaveBeenCalledWith(true)
+  })
+
+  it('a slot switch saves through the same update, its time kept', () => {
+    const fns = toReminders()
+    fireEvent.click(sw('midday check-in'))
+    expect(fns.updateMoodReminder).toHaveBeenCalledWith('midday', { on: true, time: '13:00' })
+    fireEvent.click(sw('morning check-in'))
+    expect(fns.updateMoodReminder).toHaveBeenLastCalledWith('morning', { on: false, time: '08:00' })
+  })
+
+  it('the nudge switches write the same keys as before', () => {
+    const fns = toReminders()
+    fireEvent.click(sw('after you keep going'))
+    fireEvent.click(sw('when one goes quiet'))
+    fireEvent.click(sw('at the time you set'))
+    expect(fns.updateNotifType.mock.calls).toEqual([['streaks', false], ['skips', true], ['plain', false]])
+  })
+
+  it('the switches are flat: no radius, and the slide stops under reduced motion', () => {
+    const css = readFileSync(join(__dirname, '../../src/components/Switch.module.css'), 'utf8')
+    expect(css).toMatch(/border-radius: 0/)
+    expect(css).toMatch(/prefers-reduced-motion: reduce\)\s*\{\s*\.knob \{ transition: none; \}/)
+  })
+})
+
+describe('the set-a-time sheet (27b)', () => {
+  const openTime = (slot = 'morning') => {
+    const fns = { updateMoodReminder: vi.fn() }
+    mount(fns)
+    fireEvent.click(screen.getByRole('button', { name: /^reminders/ }))
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${slot} time`) }))
+    return { fns, sheet: screen.getByRole('dialog', { name: `${slot} check-in time` }) }
+  }
+
+  it('offers the quarter hours inside the window only, the current one filled', () => {
+    const { sheet } = openTime()
+    expect(sheet.textContent).toContain('morning check-in')
+    expect(sheet.textContent).toContain('window 6:00am to 11:00pm')
+    const chips = within(within(sheet).getByRole('group', { name: 'times' })).getAllByRole('button')
+    expect(chips).toHaveLength(69)
+    expect(chips[0].textContent).toBe('6:00am')
+    expect(chips[chips.length - 1].textContent).toBe('11:00pm')
+    expect(chips.filter(c => c.getAttribute('aria-pressed') === 'true').map(c => c.textContent)).toEqual(['8:00am'])
+  })
+
+  it('a chip, then save time, saves through the existing update and turns the slot on', () => {
+    const { fns, sheet } = openTime('midday')
+    fireEvent.click(within(sheet).getByRole('button', { name: '12:45pm' }))
+    expect(fns.updateMoodReminder).not.toHaveBeenCalled() // only on save
+    fireEvent.click(within(sheet).getByRole('button', { name: 'save time' }))
+    expect(fns.updateMoodReminder).toHaveBeenCalledWith('midday', { on: true, time: '12:45' })
+    expect(screen.queryByRole('dialog', { name: 'midday check-in time' })).toBeNull()
+  })
+
+  it('"other time" still takes any minute, as the old stepper reached any time', () => {
+    const { fns, sheet } = openTime()
+    fireEvent.change(within(sheet).getByLabelText('other time'), { target: { value: '05:07' } })
+    expect(within(sheet).getByText('5:07am')).toBeTruthy()
+    fireEvent.click(within(sheet).getByRole('button', { name: 'save time' }))
+    expect(fns.updateMoodReminder).toHaveBeenCalledWith('morning', { on: true, time: '05:07' })
+  })
+
+  it('cancel and Escape save nothing', () => {
+    const { fns, sheet } = openTime()
+    fireEvent.click(within(sheet).getByRole('button', { name: '9:15am' }))
+    fireEvent.click(within(sheet).getByRole('button', { name: 'cancel' }))
+    expect(screen.queryByRole('dialog', { name: 'morning check-in time' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /^morning time/ }))
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('dialog', { name: 'morning check-in time' })).toBeNull()
+    expect(screen.getByRole('heading', { name: 'reminders' })).toBeTruthy() // the view stays
+    expect(fns.updateMoodReminder).not.toHaveBeenCalled()
+  })
+})
+
+describe('the nudge words live in one place', () => {
+  it('nudgeWords.js holds them; the profile has no other copy of them', () => {
+    const src = readFileSync(join(__dirname, '../../src/components/ProfileMenu.jsx'), 'utf8')
+    expect(src).not.toMatch(/after you keep going|when one goes quiet|a cheer when/)
+    expect(src).toMatch(/import \{ NUDGES \} from '\.\.\/lib\/nudgeWords'/)
+  })
+})
+
 describe('no red on the profile', () => {
   it('the profile’s styles name no red and no signal colour', () => {
     const css = readFileSync(join(__dirname, '../../src/components/ProfileMenu.module.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')

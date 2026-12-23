@@ -7,23 +7,14 @@ import { deleteAccount, wipeLocalData, signOutEverywhere } from '../lib/store'
 import { formatTimeOfDay } from '../lib/formatTime'
 import { GRID_SIZE } from '../lib/mandala'
 import { ANCHOR_WORD } from '../lib/anchors'
+import { NUDGES } from '../lib/nudgeWords'
 import Sheet from './Sheet'
+import Switch from './Switch'
 import styles from './ProfileMenu.module.css'
 import { version as APP_VERSION } from '../../package.json'
 
 const SLOTS = ['morning', 'midday', 'evening']
 const DEFAULT_SLOT_TIMES = { morning: '09:00', midday: '13:00', evening: '19:00' }
-// quick picks, in minutes after midnight
-const PRESETS = {
-  morning: [420, 480, 540, 600],
-  midday: [720, 780, 840],
-  evening: [1140, 1200, 1230, 1290],
-}
-const TONES = [
-  { key: 'streaks', label: 'streaks', desc: 'a cheer when one keeps going' },
-  { key: 'skips', label: 'skips', desc: 'a nudge when one goes quiet' },
-  { key: 'plain', label: 'time reminders', desc: 'at the time you set' },
-]
 
 const FEEDBACK_EMAIL = 'hello@loamdaybook.com'
 const DAY_START = 360 // 6 am
@@ -49,18 +40,47 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
 // a long name steps down so it fits on one or two lines
 const nameStep = name => (name.length > 18 ? styles.nameS : name.length > 11 ? styles.nameM : '')
 
-function Toggle({ on, onClick, label }) {
+const WINDOW = `window ${fmt(DAY_START)} to ${fmt(DAY_START + DAY_SPAN)}`
+// the quarter hours inside the window, the time chips
+const QUARTERS = Array.from({ length: DAY_SPAN / 15 + 1 }, (_, i) => DAY_START + i * 15)
+
+/* The set-a-time sheet's body: the time large, the window, the quarter-hour
+   chips inside it, and "other time" for any minute (the old stepper reached
+   any time of day, so that stays possible). Saves only on "save time". */
+function TimeSheet({ slot, minutes, onSave, onCancel }) {
+  const [draft, setDraft] = useState(minutes)
+  const chipsRef = useRef(null)
+  useEffect(() => {
+    chipsRef.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView?.({ block: 'center' })
+  }, [])
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      aria-label={label}
-      className={`${styles.toggle} ${on ? styles.toggleOn : ''}`}
-      onClick={onClick}
-    >
-      <span className={styles.toggleKnob} />
-    </button>
+    <div className={styles.sheetBody} data-sheet="time">
+      <div className={styles.top}>
+        <span className={styles.label}>{slot} check-in</span>
+        <button type="button" className={styles.textBtn} onClick={onCancel}>cancel</button>
+      </div>
+      <p className={styles.timeBig} aria-live="polite">{fmt(draft)}</p>
+      <p className={styles.label}>{WINDOW}</p>
+      <div ref={chipsRef} className={styles.chips} role="group" aria-label="times">
+        {QUARTERS.map(t => (
+          <button key={t} type="button" className={`${styles.chip} ${t === draft ? styles.chipOn : ''}`} aria-pressed={t === draft} onClick={() => setDraft(t)}>
+            {fmt(t)}
+          </button>
+        ))}
+      </div>
+      <div className={styles.timeFoot}>
+        <label className={styles.other}>
+          <span className={styles.label}>other time</span>
+          <input
+            type="time"
+            className={styles.otherField}
+            value={toHHMM(draft)}
+            onChange={e => { if (e.target.value) setDraft(toMinutes(e.target.value)) }}
+          />
+        </label>
+        <button type="button" className={`${styles.solid} ${styles.saveTime}`} onClick={() => onSave(draft)}>save time</button>
+      </div>
+    </div>
   )
 }
 
@@ -280,7 +300,7 @@ const ProfileMenu = forwardRef(function ProfileMenu({
 
   const toneOn = key => (notifTypes ? notifTypes[key] !== false : true)
   const slotsOn = SLOTS.filter(s => slotData(s).on).length
-  const tonesOn = TONES.filter(t => toneOn(t.key)).length
+  const tonesOn = NUDGES.filter(t => toneOn(t.key)).length
   const permissionDenied = isNative() && notifPermission === 'denied' && !on
 
   const goTo = (path, state) => close(() => navigate(path, { state: { fromProfile: true, returnTo: location.pathname, ...state } }))
@@ -407,47 +427,54 @@ const ProfileMenu = forwardRef(function ProfileMenu({
   // ── reminders ──
   const reminders = (
     <div className={`${styles.view} ${styles.viewIn}`} key="reminders">
-      <div className={styles.remPageHead}>
-        <button type="button" className={styles.back} onClick={back}>← profile</button>
-        <div className={styles.remPageRow}>
-          <h2 className={styles.title} data-view-head tabIndex={-1}>reminders.</h2>
-          <Toggle on={on} onClick={handleMasterToggle} label="all reminders" />
+      <button type="button" className={styles.back} onClick={back}>← profile</button>
+      <h2 className={`${styles.head} ${styles.headRem}`} data-view-head tabIndex={-1}>reminders</h2>
+      {permissionDenied && (
+        <p className={`${styles.label} ${styles.note}`}>turn on notifications for this app in your ios settings.</p>
+      )}
+
+      <div className={styles.rows}>
+        <div className={styles.row}>
+          <span className={styles.rowText}>
+            <span className={styles.rowName}>all reminders</span>
+            <span className={styles.label}>one switch for everything below</span>
+          </span>
+          <Switch on={on} onClick={handleMasterToggle} label="all reminders" />
         </div>
-        {permissionDenied && (
-          <div className={styles.mono}>turn on notifications for this app in your ios settings.</div>
-        )}
       </div>
 
-      <div ref={bodyRef} className={`${styles.remBody} ${on ? '' : styles.remBodyOff}`}>
-        <div className={`${styles.card} ${styles.listCard}`}>
-          <div className={`${styles.mono} ${styles.cardLabel}`}>check-ins</div>
-          {SLOTS.map((slot, i) => {
+      <div ref={bodyRef} className={`${styles.remBody} ${on ? '' : styles.remBodyOff}`} data-rem-body>
+        <p className={`${styles.label} ${styles.section}`}>check-ins · {WINDOW}</p>
+        <div className={styles.rows}>
+          {SLOTS.map(slot => {
             const d = slotData(slot), m = slotMinutes(slot)
             return (
-              <div key={slot} className={`${styles.slotRow} ${styles.slot} ${i < SLOTS.length - 1 ? styles.rule : ''}`}>
-                <span className={`${styles.slotLabel} ${styles.slotName}`}>{slot}</span>
+              <div key={slot} className={styles.row} data-slot-row={slot}>
                 <button
                   type="button"
-                  className={`${styles.pill} ${d.on ? '' : styles.pillOff}`}
+                  className={styles.timeBtn}
                   aria-haspopup="dialog"
-                  aria-label={`${slot} time, ${d.on ? fmt(m) : 'off'}`}
+                  aria-label={`${slot} time, ${d.on ? fmt(m) : 'off'}: set a time`}
                   onClick={() => setEditing(slot)}
-                >{d.on ? fmt(m) : 'off'}</button>
-                <Toggle on={!!d.on} onClick={() => saveSlot(slot, { on: !d.on })} label={`${slot} check-in`} />
+                >
+                  <span className={styles.label}>{slot}</span>
+                  <span className={`${styles.timeRow} ${d.on ? '' : styles.dim}`}>{fmt(m)}</span>
+                </button>
+                <Switch on={!!d.on} onClick={() => saveSlot(slot, { on: !d.on })} label={`${slot} check-in`} />
               </div>
             )
           })}
         </div>
 
-        <div className={`${styles.card} ${styles.listCard}`}>
-          <div className={`${styles.mono} ${styles.cardLabel}`}>practice nudges</div>
-          {TONES.map((t, i) => (
-            <div key={t.key} className={`${styles.tone} ${i < TONES.length - 1 ? styles.rule : ''}`}>
-              <div className={styles.toneText}>
-                <span className={styles.toneLabel}>{t.label}</span>
-                <span className={`${styles.mono} ${styles.toneDesc}`}>{t.desc}</span>
-              </div>
-              <Toggle on={toneOn(t.key)} onClick={() => updateNotifType?.(t.key, !toneOn(t.key))} label={t.label} />
+        <p className={`${styles.label} ${styles.section}`}>practice nudges</p>
+        <div className={styles.rows}>
+          {NUDGES.map(t => (
+            <div key={t.key} className={styles.row} data-nudge={t.key}>
+              <span className={styles.rowText}>
+                <span className={styles.rowName}>{t.name}</span>
+                <span className={styles.label}>{t.sub}</span>
+              </span>
+              <Switch on={toneOn(t.key)} onClick={() => updateNotifType?.(t.key, !toneOn(t.key))} label={t.name} />
             </div>
           ))}
         </div>
@@ -455,30 +482,16 @@ const ProfileMenu = forwardRef(function ProfileMenu({
     </div>
   )
 
-  const timeSheet = editing && (() => {
-    const slot = editing, d = slotData(slot), m = slotMinutes(slot)
-    return (
-      <Sheet label={`${slot} check-in time`} onClose={() => setEditing(null)}>
-        <h2 className={styles.shTitle}>{slot}</h2>
-        <div className={styles.shStepper}>
-          <button type="button" className={styles.shStep} onClick={() => saveSlot(slot, { minutes: m - 15, on: true })}>− 15</button>
-          <span className={styles.shTime} aria-live="polite">{fmt(m)}</span>
-          <button type="button" className={styles.shStep} onClick={() => saveSlot(slot, { minutes: m + 15, on: true })}>+ 15</button>
-        </div>
-        <div className={styles.shPresets}>
-          {PRESETS[slot].map(t => (
-            <button
-              key={t}
-              type="button"
-              className={`${styles.shPreset} ${d.on && m === t ? styles.shPresetOn : ''}`}
-              onClick={() => saveSlot(slot, { minutes: t, on: true })}
-            >{fmt(t)}</button>
-          ))}
-        </div>
-        <button type="button" className={styles.shDone} onClick={() => setEditing(null)}>Done</button>
-      </Sheet>
-    )
-  })()
+  const timeSheet = editing && (
+    <Sheet variant="flush" label={`${editing} check-in time`} onClose={() => setEditing(null)}>
+      <TimeSheet
+        slot={editing}
+        minutes={slotMinutes(editing)}
+        onCancel={() => setEditing(null)}
+        onSave={minutes => { saveSlot(editing, { minutes, on: true }); setEditing(null) }}
+      />
+    </Sheet>
+  )
 
   // ── the two confirm sheets ──
   const signOutSheet = confirmSignOut && (

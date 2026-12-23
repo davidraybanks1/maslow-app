@@ -356,87 +356,86 @@ div.row { cursor: default; }
 .sheetBody :focus-visible { outline: 2px solid var(--bloom-ink); outline-offset: 2px; }
 .sheetBody .solid:focus-visible { outline-offset: 3px; }
 
-/* ── Reminders (restyled in 27b) ── */
-.title {
-  margin: 0;
-  font-size: 30px;
-  font-weight: 800;
-  letter-spacing: -.05em;
-  line-height: 1.1;
+/* ── Reminders ── */
+.headRem { font-size: 56px; }
+.note { margin: 12px 0 0; }
+.rowText { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.section { margin: 26px 0 0; }
+.remBody { display: flex; flex-direction: column; transition: opacity var(--motion-hover); }
+.remBodyOff { opacity: .4; pointer-events: none; }
+.remBody .rows { margin-top: 8px; }
+.timeBtn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+  padding: 2px 0;
+  background: none;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
 }
-.mono {
-  font-family: var(--bloom-mono);
-  font-size: var(--bloom-label);
+.timeRow { font-size: 28px; font-weight: 800; letter-spacing: -.05em; line-height: 1; }
+.dim { opacity: .35; }
+
+/* ── Set-a-time sheet (Sheet variant="flush") ── */
+.sheetBody .top { min-height: 0; }
+.sheetBody .textBtn { color: var(--bloom-ink); padding: 6px 0 6px 12px; }
+.timeBig {
+  margin: 10px 0 2px;
+  font-family: var(--bloom-font);
+  font-size: 44px;
+  font-weight: 800;
+  letter-spacing: -.06em;
+  line-height: 1;
   color: var(--bloom-ink);
 }
-.card { border-bottom: var(--bloom-rule-row); }
-.remPageHead { display: flex; flex-direction: column; gap: 8px; padding-bottom: 6px; }
-.remPageRow { display: flex; align-items: center; justify-content: space-between; }
-.remBody { display: flex; flex-direction: column; gap: 12px; transition: opacity var(--motion-hover); }
-.remBodyOff { opacity: 0.4; pointer-events: none; }
-.listCard { padding: 8px 0; }
-.cardLabel { padding: 10px 0 4px; }
-.rule { border-bottom: var(--bloom-rule-row); }
-.toggle {
-  flex: none;
-  position: relative;
-  width: 44px;
-  height: 26px;
-  padding: 0;
-  border: 1.5px solid var(--bloom-ink);
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 14px;
+  max-height: 212px;
+  overflow-y: auto;
+  padding: 2px;
+}
+.sheetBody .chip {
+  min-height: 36px;
+  padding: 0 10px;
   background: none;
+  border: 1.5px solid var(--bloom-ink);
+  border-radius: 0;
+  font-family: var(--bloom-mono);
+  font-size: var(--bloom-label);
+  letter-spacing: var(--bloom-track-label);
+  color: var(--bloom-ink);
   cursor: pointer;
 }
-.toggleOn { background: var(--bloom-ink); }
-.toggleKnob {
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 17px;
-  height: 17px;
-  background: var(--bloom-ink);
-  transition: transform var(--motion-toggle);
+.sheetBody .chipOn { background: var(--bloom-ink); color: var(--bloom-ground); }
+.timeFoot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 18px;
 }
-.toggleOn .toggleKnob { transform: translateX(18px); background: var(--bloom-ground); }
-.slot { padding: 12px 0; }
-.slotRow { display: flex; align-items: center; gap: 12px; }
-.slotName { flex: 1; min-width: 0; }
-.slotLabel { font-size: 19px; font-weight: 700; }
-.pill {
-  padding: 7px 12px;
+.other { display: flex; flex-direction: column; gap: 6px; }
+.otherField {
+  min-height: 44px;
+  padding: 0 10px;
   border: 1.5px solid var(--bloom-ink);
-  background: none;
-  font-size: 17px;
-  white-space: nowrap;
-  cursor: pointer;
+  border-radius: 0;
+  background: var(--bloom-ground);
+  color: var(--bloom-ink);
+  font-family: var(--bloom-mono);
+  font-size: 15px;
 }
-.pillOff { opacity: .5; }
-.tone { display: flex; gap: 14px; align-items: center; padding: 12px 0; }
-.toneText { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.toneLabel { font-size: 17px; font-weight: 700; }
-.toneDesc { line-height: 1.5; }
-
-/* ── Check-in time sheet (rendered in a portal, so global tokens only; 27b) ── */
-.shTitle { font-family: var(--bloom-font); font-size: 22px; font-weight: 800; line-height: 1.15; color: var(--bloom-ink); margin: 0 0 16px; }
-.shStepper { display: flex; align-items: center; gap: 10px; }
-.shStep {
-  flex: 1; min-height: 48px; background: none;
-  font-family: var(--bloom-mono); font-size: 14px; color: var(--bloom-ink); cursor: pointer; border: 1.5px solid var(--bloom-ink);
-}
-.shTime { flex: 1.5; text-align: center; font-family: var(--bloom-font); font-weight: 800; font-size: 32px; color: var(--bloom-ink); white-space: nowrap; }
-.shPresets { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
-.shPreset {
-  min-height: 40px; padding: 0 14px; background: none; border: 1.5px solid var(--bloom-ink);
-  font-family: var(--bloom-mono); font-size: 13px; color: var(--bloom-ink); cursor: pointer;
-}
-.shPresetOn { background: var(--bloom-ink); color: var(--bloom-ground); }
-.shDone {
-  display: block; width: 100%; min-height: 48px; margin-top: 20px; border: none;
-  background: var(--bloom-ink); color: var(--bloom-ground); font-family: var(--bloom-font); font-weight: 700; font-size: 16px; cursor: pointer;
-}
+.otherField:focus { outline: 2px solid var(--bloom-ink); outline-offset: 2px; }
+.sheetBody .saveTime { width: auto; margin-top: 0; padding: 0 22px; min-height: 48px; }
 
 /* ── Reduced motion: no slides, no fades ── */
 @media (prefers-reduced-motion: reduce) {
   .panel, .panelClosing, .scrim, .scrimClosing, .viewIn { animation: none !important; }
-  .avatar, .toggleKnob, .remBody { transition: none !important; }
+  .avatar, .remBody { transition: none !important; }
 }
