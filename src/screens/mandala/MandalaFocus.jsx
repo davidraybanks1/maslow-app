@@ -12,6 +12,7 @@ import { PracticeList } from '../today/BloomNeeds'
 import KeptForToday from '../today/KeptForToday'
 import PracticeLayer from '../today/PracticeLayer'
 import ScrollDetail from '../scroll/ScrollDetail'
+import OpenCard from '../today/OpenCard'
 import today from '../today/TodayBloom.module.css'
 import styles from './Mandala.module.css'
 
@@ -181,7 +182,20 @@ export default function MandalaFocus({ state, checkIn, clearPracticeCheckins, in
           {rewrite}
         </div>
       )}
-      {openRow && (
+      {/* a phone opens it full screen, as every wall does (phase 37): the
+          card, with "edit" in it; a desktop keeps the editor's sheet */}
+      {openRow && !isDesktop && (
+        <OpenCard
+          key={openRow.id}
+          row={openRow}
+          editable
+          userId={state.userId}
+          canvas={state.canvas}
+          onToggle={toggle}
+          onClose={() => setOpenId(null)}
+        />
+      )}
+      {openRow && isDesktop && (
         <ScrollDetail
           key={openRow.id}
           row={openRow}

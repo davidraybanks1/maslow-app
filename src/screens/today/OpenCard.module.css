@@ -1,7 +1,7 @@
-/* An anchor opened: full screen over the app and its bottom bar, on the
-   tile's own colour (the ground for a line, a photo and a link). It is drawn
-   into <body> (OverBody): inside the page's scroll container this z-index
-   would not count against the bottom bar on an iPhone. */
+/* Anything on a wall, opened: full screen over the app and its bottom bar,
+   on the tile's own colour (the ground for a line, a photo and a link). It
+   is drawn into <body> (OverBody): inside the page's scroll container this
+   z-index would not count against the bottom bar on an iPhone. */
 .card {
   position: fixed;
   inset: 0;
@@ -50,10 +50,13 @@
   overscroll-behavior: contain; /* its scroll never carries on to the page behind */
   display: flex;
   flex-direction: column;
-  justify-content: center;
   gap: 14px;
   padding: 12px 22px 20px;
 }
+/* in the middle while it fits; from the top, and scrolling, once it is
+   longer than the screen (centring with justify-content would cut its top) */
+.body > :first-child { margin-top: auto; }
+.body > :last-child { margin-bottom: auto; }
 .words {
   margin: 0;
   font-family: var(--bloom-font);
@@ -74,13 +77,18 @@
   .type_l { font-size: 56px; }
 }
 .source { margin: 0; font: 400 var(--bloom-label)/1.4 var(--bloom-mono); letter-spacing: var(--bloom-track-label); opacity: .8; }
+/* what was quoted, beside the person's own words about it */
+.quoted { margin: 0; padding-left: 12px; border-left: 2px solid currentColor; font: 500 16px/1.4 var(--bloom-font); white-space: pre-wrap; overflow-wrap: anywhere; }
 
 .photo { margin: 0; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
 .photoBox { position: relative; width: 100%; max-height: 62vh; flex: 0 0 auto; }
-.caption { font: 500 17px/1.4 var(--bloom-font); }
+.caption { margin: 0; font: 500 17px/1.4 var(--bloom-font); overflow-wrap: anywhere; }
 
 .link {
   align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   font: 400 var(--bloom-label)/1.4 var(--bloom-mono);
   letter-spacing: var(--bloom-track-label);
   color: inherit;
@@ -93,9 +101,36 @@
 .sound { display: flex; flex-direction: column; gap: 16px; }
 .dark .sound > :last-child { padding: 14px; background: var(--bloom-ground); color: var(--bloom-ink); }
 
+/* the person's own line, from a rewrite that pinned this */
+.mine { padding: 12px 14px; background: var(--bloom-ground); color: var(--bloom-ink); border: var(--bloom-rule-grid); }
+.mineLine { margin: 5px 0 0; font: 800 25px/.98 var(--bloom-font); letter-spacing: -.05em; overflow-wrap: anywhere; }
+
 .foot {
   display: flex;
   flex-direction: column;
   gap: 4px;
   padding: 10px 22px calc(18px + var(--safe-bottom, 0px));
 }
+/* with chips or "edit" in it the foot sits on the ground, whatever the
+   card's colour, so they read as they do everywhere else */
+.footTools { gap: 10px; padding-top: 14px; background: var(--bloom-ground); color: var(--bloom-ink); border-top: var(--bloom-rule-open); }
+.tools { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.edit {
+  min-height: 44px;
+  padding: 0 0 0 12px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: 400 var(--bloom-label)/1 var(--bloom-mono);
+  letter-spacing: var(--bloom-track-label);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.edit:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+
+/* "edit": the scroll's own editor, from the top, on the ground */
+.editing .body { padding-bottom: calc(24px + var(--safe-bottom, 0px)); }
+.editing .body > :first-child { margin-top: 0; }
+.editing .body > :last-child { margin-bottom: 0; }

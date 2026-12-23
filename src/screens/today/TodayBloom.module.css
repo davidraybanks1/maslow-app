@@ -253,9 +253,9 @@ button.practiceText { cursor: pointer; }
 .wall.wallDesk { margin-left: 0; width: calc(100% + 13px); }
 .openWrapDesk { margin: 8px 0 18px; }
 
-/* a long entry opened in place: full width, an ink edge and an offset ink
-   shadow; the wall carries on below it */
-.openWrap { margin: 8px -8px 14px; }
+/* a card opened in place (a desktop wall only; a phone opens it full screen,
+   OpenCard): full width, an ink edge and an offset ink shadow; the wall
+   carries on below it */
 .open {
   display: flex;
   flex-direction: column;

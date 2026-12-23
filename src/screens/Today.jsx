@@ -32,7 +32,7 @@ import Toast from '../components/bloom/Toast'
 import DayLines from './today/DayLines'
 import TodayWrite from './today/TodayWrite'
 import SectionHead from './today/SectionHead'
-import AnchorOpen from './today/AnchorOpen'
+import OpenCard from './today/OpenCard'
 import { useAnchors } from './today/useAnchors'
 import { useTodayClock } from './today/useTodayClock'
 import { useKeptRows } from './today/useKeptRows'
@@ -1011,7 +1011,7 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
         onDone={() => setLineToast(null)}
       />
       <Toast message={anchorDay.toast} onDone={anchorDay.clearToast} />
-      {anchorDay.openRow && <AnchorOpen row={anchorDay.openRow} read={anchorDay.visitRead.includes(anchorDay.openRow.id)} onClose={anchorDay.close} desk={isDesktop} />}
+      {anchorDay.openRow && <OpenCard anchor row={anchorDay.openRow} read={anchorDay.visitRead.includes(anchorDay.openRow.id)} onClose={anchorDay.close} desk={isDesktop} />}
 
       {manageTagsOpen && (
         <ManageTags

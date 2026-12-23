@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
-import { render, screen, cleanup, fireEvent, waitFor, act } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent, waitFor, act, within } from '@testing-library/react'
 
 const updateScrollItem = vi.fn(() => Promise.resolve({ error: null }))
 const deleteJournalEntry = vi.fn(() => Promise.resolve({ error: null }))
@@ -88,7 +88,12 @@ describe('open and play (14b)', () => {
     expect(el().plays).toBe(before + 1)
     expect(el().src).toBe('https://signed.test/ready')
     expect(player.getState()).toMatchObject({ id: 's1', playing: true })
-    expect(screen.getByRole('region', { name: 'the sound' })).toBeTruthy()
+    // (phase 37: the full-screen card, with the waveform and the player)
+    const card = screen.getByRole('dialog')
+    expect(card.parentElement).toBe(document.body)
+    expect(card.firstElementChild.textContent).toMatch(/^sound · dec 20/)
+    expect(screen.getByRole('slider', { name: 'the sound' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'pause' })).toBeTruthy()
   })
 
   it('a URL not signed yet: the player is woken in the tap, then given it', async () => {
@@ -106,11 +111,11 @@ describe('open and play (14b)', () => {
     expect(player.getState().id).toBe(null)
   })
 
-  it('stops when the card folds, and when another card opens', async () => {
+  it('stops when the card closes, and when another card opens', async () => {
     ready['u/s1.wav'] = 'https://signed.test/1'
     const { container } = wall([SOUND, WORDS])
     tap(container, 's1')
-    fireEvent.click(screen.getByRole('button', { name: 'fold ↑' }))
+    fireEvent.click(screen.getByRole('button', { name: 'close ✕' }))
     await act(tick)
     expect(player.getState().id).toBe(null)
     tap(container, 's1')
@@ -130,12 +135,14 @@ describe('open and play (14b)', () => {
     expect(player.getState()).toMatchObject({ id: null, playing: false })
   })
 
-  it('shows its own line in the gold "in my words" block', () => {
+  it('shows its own line above the waveform, as the anchor card always did', () => {
     ready['u/s2.wav'] = 'https://signed.test/2'
     const { container } = wall([SOUND2])
     tap(container, 's2')
-    expect(screen.getByText('in my words')).toBeTruthy()
-    expect(screen.getByText('the rain on the roof')).toBeTruthy()
+    const card = screen.getByRole('dialog')
+    const line = within(card).getByText('the rain on the roof')
+    expect(line.tagName).toBe('P')
+    expect(line.compareDocumentPosition(within(card).getByRole('slider')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 })
 

@@ -25,8 +25,9 @@ const fieldClass = key => `${OPEN_FIELD[key] || ''} ${onDark(key) ? styles.openD
 
 const WHAT = { photo: 'the photo', link: 'the link', quote: 'the quote', entry: 'the whole entry', sound: 'the sound' }
 
-/* A card opened in place on Today's wall, across the full width: everything
-   saved on it. Its date and time at the top (the only place they show); the photo with its own words ("view photo" for the old full-screen
+/* A card opened in place on a desktop wall, across the full width: everything
+   saved on it. (On a phone every tile opens full screen instead: OpenCard,
+   phase 37.) Its date and time at the top (the only place they show); the photo with its own words ("view photo" for the old full-screen
    view), the link's address ("open link →") and the person's line, a
    quote and its source, or the whole entry, or a sound (SoundOpen: it plays
    from the tap that opened it); the person's own "in my words" line (a
@@ -162,8 +163,9 @@ export default function KeptOpen({ row, id, userId, canvas, onToggle, onImage, o
 // What a line on the wall offers, opened: "on today" (on: it takes the line
 // off the wall; it stays in its own day), the anchors chip, and "add to
 // this", which opens the write screen continuing it, as its row in "your
-// day" does. Nothing here changes its words.
-function LineActions({ row, userId, onToggle }) {
+// day" does. Nothing here changes its words. (The full-screen card on a
+// phone, OpenCard, draws the same.)
+export function LineActions({ row, userId, onToggle }) {
   const navigate = useNavigate()
   const [error, setError] = useState(null)
   async function toggleAnchor() {
@@ -217,7 +219,8 @@ function imgBox(row) {
 // The scroll's editor, inside the opened card (mounted fresh each time, so
 // it starts from the card as it is saved). Saving announces the new row
 // (maslow:entry-updated) and Today's wall takes it; delete removes the card.
-function KeptEdit({ row, canvas, userId, onDone }) {
+// (The full-screen card on a phone, OpenCard, uses the same editor.)
+export function KeptEdit({ row, canvas, userId, onDone }) {
   const edit = useScrollEdit(row, { bloom: true, onSaved: onDone, onDeleted: () => {}, onClose: onDone })
   const box = useRef(null)
   useEffect(() => { box.current?.querySelector('textarea, input')?.focus({ preventScroll: true }) }, [])

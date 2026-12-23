@@ -23,7 +23,8 @@ vi.mock('../../src/lib/native', () => ({ hapticTick: () => hapticTick() }))
 
 const { weaveAnchors } = await import('../../src/lib/anchors')
 const { default: KeptForToday } = await import('../../src/screens/today/KeptForToday')
-const { default: AnchorOpen } = await import('../../src/screens/today/AnchorOpen')
+// (phase 37: the anchors' card is the one full-screen card, with `anchor`)
+const { default: OpenCard } = await import('../../src/screens/today/OpenCard')
 const { useAnchors } = await import('../../src/screens/today/useAnchors')
 const { createWallSeed, readThisVisit, AWAY_MS } = await import('../../src/lib/wallSeed')
 const { ANCHOR_NOTE, ANCHOR_SHEET_NOTE, ANCHOR_LINE_NOTE, pickAnchors } = await import('../../src/lib/anchors')
@@ -150,7 +151,7 @@ function Day({ state, checked = [], checkIn = () => {}, today = TODAY }) {
       <KeptForToday rows={[bloom('b1')]} onToggle={() => {}} scroll userId="u" anchors={a.picked} anchorsRead={a.visitRead} onOpenAnchor={a.open} />
       <span data-testid="marked">{String(a.practiceMarked)}</span>
       <span data-testid="set">{a.picked.map(r => r.id).join(' ')}</span>
-      {a.openRow && <AnchorOpen row={a.openRow} read={a.visitRead.includes(a.openRow.id)} onClose={a.close} />}
+      {a.openRow && <OpenCard anchor row={a.openRow} read={a.visitRead.includes(a.openRow.id)} onClose={a.close} />}
       <Toast message={a.toast} onDone={a.clearToast} />
     </>
   )
@@ -173,7 +174,7 @@ describe('the anchor card', () => {
     expect(dialog.textContent).toContain('“the words of a”')
     expect(dialog.textContent).toContain('quote · dec 4 · reflection')
     expect(dialog.textContent).toContain('close it and it counts as read')
-    expect(document.activeElement.id).toBe('anchor-open-head')
+    expect(document.activeElement.id).toBe('open-card-head')
     await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: 'close ✕' })) })
     expect(card()).toBeNull()
     expect(markAnchorRead).toHaveBeenCalledTimes(1)
@@ -201,7 +202,7 @@ describe('the anchor card', () => {
     expect(dialog.closest('[data-scroll]')).toBeNull()
     // it is still the dialog it was: modal, named by its head, focus inside
     expect(dialog.getAttribute('aria-modal')).toBe('true')
-    expect(dialog.getAttribute('aria-labelledby')).toBe('anchor-open-head')
+    expect(dialog.getAttribute('aria-labelledby')).toBe('open-card-head')
     expect(dialog.contains(document.activeElement)).toBe(true)
     await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: 'close ✕' })) })
     expect(card()).toBeNull()

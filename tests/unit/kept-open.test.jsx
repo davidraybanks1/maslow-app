@@ -26,42 +26,63 @@ const ROWS = [
 function mount() {
   return render(<KeptForToday rows={ROWS} deck={[]} onToggle={() => {}} scroll userId="u-1" />)
 }
+// a card's tile on the wall, and the meta line at the opened card's foot
+const tileOf = id => document.querySelector(`[data-wall-id="${id}"] button`)
+const metaOf = card => card.querySelector('[class*="foot"] > span').textContent
 
-describe('kept for today: a long entry opens in place', () => {
+// (phase 37: on a phone every tile opens the full-screen card, drawn into
+// <body>; the desktop's in-place card has its own suite at the end)
+describe('kept for today: a long entry opens full screen', () => {
   it('is a 3-column tile with a fade and "+ read more", the whole tile the tap target', () => {
     const { container } = mount()
     const cell = container.querySelector('[data-wall-id="a"]')
     expect(cell.hasAttribute('data-long')).toBe(true)
-    const tap = cell.querySelector('[aria-controls="kept-open-a"]')
+    const tap = cell.querySelector('button')
     expect(tap.textContent).toContain('read more')
     expect(tap.textContent).toContain(LONG)
   })
 
-  it('opens with its whole text, the rewrite line and the today chip, then folds', async () => {
-    mount()
-    const tile = document.querySelector('[aria-controls="kept-open-a"]')
-    expect(tile.getAttribute('aria-expanded')).toBe('false')
+  it('opens with its whole text, the rewrite line and the today chip, then closes', async () => {
+    const { container } = mount()
+    const tile = tileOf('a')
+    // a dialog of its own: the tile names nothing it expands
+    expect(tile.hasAttribute('aria-expanded')).toBe(false)
+    expect(tile.hasAttribute('aria-controls')).toBe(false)
     fireEvent.click(tile)
-    const region = await screen.findByRole('region', { name: 'the whole entry' })
-    expect(region.textContent).toContain(LONG)
+    const card = await screen.findByRole('dialog')
+    // into <body>, not inside the wall
+    expect(card.parentElement).toBe(document.body)
+    expect(container.contains(card)).toBe(false)
+    expect(card.getAttribute('aria-modal')).toBe('true')
+    expect(card.textContent).toContain(LONG)
     expect(await screen.findByText('one quiet hour is enough to start.')).toBeTruthy()
-    expect(within(region).getByRole('button', { name: 'take off today' }).getAttribute('aria-pressed')).toBe('true')
-    // the date and time at the top: the only place they show
-    expect(region.firstElementChild.textContent).toMatch(/^dec 19 · \d{1,2}:\d\d[AP]M/i)
-    expect(region.textContent).not.toMatch(/[○△□]|calm|confident|curious|lens|seen as/i)
-    const fold = screen.getByRole('button', { name: 'fold ↑' })
-    expect(fold.getAttribute('aria-expanded')).toBe('true')
-    fireEvent.click(fold)
-    expect(screen.queryByRole('region', { name: 'the whole entry' })).toBeNull()
+    expect(within(card).getByRole('button', { name: 'take off today' }).getAttribute('aria-pressed')).toBe('true')
+    // the kind and its date on top; the date and time at the foot
+    expect(card.firstElementChild.textContent).toMatch(/^words · dec 19close ✕$/i)
+    expect(metaOf(card)).toMatch(/^dec 19 · \d{1,2}:\d\d[AP]M/i)
+    expect(card.textContent).not.toMatch(/[○△□]|calm|confident|curious|lens|seen as|fold/i)
+    fireEvent.click(screen.getByRole('button', { name: 'close ✕' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('the wall does not split or move under an open card', () => {
+    const { container } = mount()
+    const places = () => [...container.querySelectorAll('[data-wall-id]')].map(el => [el.dataset.wallId, el.style.left, el.style.top, el.closest('[data-wall]').dataset.wall])
+    const before = places()
+    fireEvent.click(tileOf('c'))
+    expect(screen.getByRole('dialog')).toBeTruthy()
+    expect(places()).toEqual(before)
+    expect(container.querySelectorAll('[data-wall]')).toHaveLength(1)
+    expect(container.querySelector('[class*="openWrap"]')).toBeNull()
   })
 
   it('opens the other card when another tile is tapped', async () => {
     mount()
-    fireEvent.click(document.querySelector('[aria-controls="kept-open-a"]'))
-    await screen.findByRole('region', { name: 'the whole entry' })
-    fireEvent.click(screen.getByRole('button', { name: /my own line/ }))
-    expect(screen.queryByRole('region', { name: 'the whole entry' })).toBeNull()
-    expect(screen.getByRole('region', { name: 'the link' })).toBeTruthy()
+    fireEvent.click(tileOf('a'))
+    await screen.findByRole('dialog')
+    fireEvent.click(tileOf('c'))
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+    expect(screen.getByRole('dialog').dataset.openCard).toBe('c')
   })
 
   it('shows a link only as its pointer and the person’s own line', () => {
@@ -144,10 +165,9 @@ describe('kept for today: nothing on a card but its content', () => {
     // no today dot on any face: the opened card's chip is the control
     expect(container.querySelectorAll('[aria-label="take off today"]').length).toBe(0)
     expect(container.querySelectorAll('[class*="dotBtn"]').length).toBe(0)
-    // every card is a button that opens in place
+    // every card is one button, which opens it
     for (const cell of container.querySelectorAll('[data-wall-id]')) {
-      const tap = cell.querySelector('button[aria-expanded="false"]')
-      expect(tap?.getAttribute('aria-controls')).toBe(`kept-open-${cell.dataset.wallId}`)
+      expect(cell.querySelectorAll('button')).toHaveLength(1)
     }
   })
 
@@ -180,32 +200,54 @@ describe('a note whose words don’t all fit its tile', () => {
   })
 })
 
-describe('any card opens in place: everything saved on it', () => {
-  it('a photo opens in place first, with "view photo" for the full-screen view', async () => {
+describe('any card opens full screen: everything saved on it', () => {
+  it('a photo: the whole photo with its own words; no lightbox and no "view photo"', async () => {
     const onImage = vi.fn()
-    render(<KeptForToday rows={ROWS} deck={[]} onToggle={() => {}} onImage={onImage} scroll userId="u-1" />)
-    fireEvent.click(document.querySelector('[aria-controls="kept-open-b"]'))
+    const rows = [{ ...ROWS[1], entry: 'the long way home.' }]
+    render(<KeptForToday rows={rows} deck={[]} onToggle={() => {}} onImage={onImage} scroll userId="u-1" />)
+    fireEvent.click(tileOf('b'))
+    const card = screen.getByRole('dialog')
+    expect(card.firstElementChild.textContent).toMatch(/^photo · dec 1\d/)
+    expect(card.querySelector('figure [class*="photoBox"]')).toBeTruthy()
+    expect(card.querySelector('figcaption').textContent).toBe('the long way home.')
+    expect(within(card).queryByRole('button', { name: 'view photo' })).toBeNull()
     expect(onImage).not.toHaveBeenCalled()
-    const region = screen.getByRole('region', { name: 'the photo' })
-    fireEvent.click(within(region).getByRole('button', { name: 'view photo' }))
-    expect(onImage).toHaveBeenCalledWith('x.jpg')
   })
 
-  it('a link shows its address, the person’s line and "open link →"', () => {
+  it('a link: its title, its address, and the control that opens it', () => {
     mount()
-    fireEvent.click(document.querySelector('[aria-controls="kept-open-c"]'))
-    const region = screen.getByRole('region', { name: 'the link' })
-    expect(region.textContent).toContain('my own line')
-    expect(region.textContent).toContain('https://example.test/a')
-    const a = within(region).getByRole('link', { name: 'open link →' })
+    fireEvent.click(tileOf('c'))
+    const card = screen.getByRole('dialog')
+    expect(card.textContent).toContain('my own line')
+    const a = within(card).getByRole('link', { name: 'https://example.test/a ↗' })
     expect(a.getAttribute('href')).toBe('https://example.test/a')
+    expect(a.getAttribute('target')).toBe('_blank')
     expect(a.getAttribute('rel')).toContain('noopener')
+  })
+
+  it('words and a quote: the whole text on its own background, with the person’s marks', () => {
+    const rows = [
+      { id: 'w', kind: 'entry', entry: 'slower is not behind.', tile_bg: 'green', marks: [{ s: 0, e: 6, k: 'box', t: 'slower' }], on_today: true, created_at: '2026-12-19T07:40:00Z' },
+      { id: 'q', kind: 'quote', entry: 'begin anywhere.', link_title: 'john cage', on_today: true, created_at: '2026-12-18T07:40:00Z' },
+    ]
+    render(<KeptForToday rows={rows} deck={[]} onToggle={() => {}} scroll userId="u-1" />)
+    fireEvent.click(tileOf('w'))
+    let card = screen.getByRole('dialog')
+    expect(card.className).toMatch(/dark/)
+    expect(card.style.background).not.toBe('')
+    expect(card.querySelector('[data-mark="box"]').textContent).toBe('slower')
+    fireEvent.click(screen.getByRole('button', { name: 'close ✕' }))
+    fireEvent.click(tileOf('q'))
+    card = screen.getByRole('dialog')
+    expect(card.firstElementChild.textContent).toMatch(/^quote · dec 1\d/)
+    expect(card.textContent).toContain('“begin anywhere.”')
+    expect(card.textContent).toContain('john cage')
   })
 
   it('takes a card off today from its "on today" chip', () => {
     const onToggle = vi.fn()
     render(<KeptForToday rows={ROWS} deck={[]} onToggle={onToggle} scroll userId="u-1" />)
-    fireEvent.click(document.querySelector('[aria-controls="kept-open-a"]'))
+    fireEvent.click(tileOf('a'))
     fireEvent.click(screen.getByRole('button', { name: 'take off today' }))
     expect(onToggle).toHaveBeenCalledWith(ROWS[0])
   })
@@ -214,8 +256,8 @@ describe('any card opens in place: everything saved on it', () => {
 describe('edit, on the opened card', () => {
   const open = () => {
     mount()
-    fireEvent.click(document.querySelector('[aria-controls="kept-open-a"]'))
-    const region = screen.getByRole('region', { name: 'the whole entry' })
+    fireEvent.click(tileOf('a'))
+    const region = screen.getByRole('dialog')
     fireEvent.click(within(region).getByRole('button', { name: 'edit' }))
     return region
   }
@@ -237,7 +279,7 @@ describe('edit, on the opened card', () => {
     window.removeEventListener('maslow:entry-updated', heard)
   })
 
-  it('cancel and Escape leave it as it was; a second Escape folds', () => {
+  it('cancel and Escape leave it as it was; a second Escape closes', () => {
     updateScrollItem.mockClear()
     let region = open()
     fireEvent.change(within(region).getByRole('textbox', { name: 'your words' }), { target: { value: 'changed' } })
@@ -247,9 +289,9 @@ describe('edit, on the opened card', () => {
     fireEvent.click(within(region).getByRole('button', { name: 'edit' }))
     fireEvent.keyDown(within(region).getByRole('textbox', { name: 'your words' }), { key: 'Escape' })
     expect(within(region).queryByRole('textbox')).toBeNull()
-    expect(screen.getByRole('region', { name: 'the whole entry' })).toBeTruthy()
+    expect(screen.getByRole('dialog')).toBeTruthy()
     fireEvent.keyDown(within(region).getByRole('button', { name: 'edit' }), { key: 'Escape' })
-    expect(screen.queryByRole('region', { name: 'the whole entry' })).toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
     expect(updateScrollItem).not.toHaveBeenCalled()
   })
 
@@ -273,8 +315,8 @@ describe('edit, on the opened card', () => {
 describe('edit: on today and a need, independent (22)', () => {
   const editA = () => {
     render(<KeptForToday rows={ROWS} deck={[]} onToggle={() => {}} scroll userId="u-1" canvas={{ rest: 'nourishment', play: 'appreciation' }} />)
-    fireEvent.click(document.querySelector('[aria-controls="kept-open-a"]'))
-    const region = screen.getByRole('region', { name: 'the whole entry' })
+    fireEvent.click(tileOf('a'))
+    const region = screen.getByRole('dialog')
     fireEvent.click(within(region).getByRole('button', { name: 'edit' }))
     return region
   }
@@ -300,8 +342,8 @@ describe('edit: your own tag (23)', () => {
   const editTagged = custom => {
     const rows = [{ ...ROWS[0], custom }]
     render(<KeptForToday rows={rows} deck={[]} onToggle={() => {}} scroll userId="u-1" canvas={{ rest: 'nourishment' }} />)
-    fireEvent.click(document.querySelector('[aria-controls="kept-open-a"]'))
-    const region = screen.getByRole('region', { name: 'the whole entry' })
+    fireEvent.click(tileOf('a'))
+    const region = screen.getByRole('dialog')
     fireEvent.click(within(region).getByRole('button', { name: 'edit' }))
     return region
   }
@@ -331,9 +373,9 @@ describe('an opened bloom with a need (22)', () => {
   it('names its need beside the date and time; the today chip toggles only on today', () => {
     const onToggle = vi.fn()
     render(<KeptForToday rows={rows} deck={[]} onlyToday={false} bare scroll userId="u-1" onToggle={onToggle} />)
-    fireEvent.click(document.querySelector('[aria-controls="kept-open-n"]'))
-    const region = screen.getByRole('region', { name: 'the whole entry' })
-    expect(region.firstElementChild.textContent).toMatch(/^dec 14 · \d{1,2}:\d\d[AP]M · movement/i)
+    fireEvent.click(tileOf('n'))
+    const region = screen.getByRole('dialog')
+    expect(metaOf(region)).toMatch(/^dec 14 · \d{1,2}:\d\d[AP]M · movement/i)
     expect(region.textContent).not.toMatch(/inspo/)
     const group = within(region).getByRole('group', { name: 'today' })
     fireEvent.click(within(group).getByRole('button', { name: 'take off today' }))
@@ -342,16 +384,44 @@ describe('an opened bloom with a need (22)', () => {
   })
   it('names your own tag after the need (23)', () => {
     render(<KeptForToday rows={[{ ...rows[0], need_id: 'reflection', custom: 'quotes' }]} deck={[]} onlyToday={false} bare scroll userId="u-1" onToggle={() => {}} />)
-    fireEvent.click(document.querySelector('[aria-controls="kept-open-n"]'))
-    const region = screen.getByRole('region', { name: 'the whole entry' })
-    expect(region.firstElementChild.textContent).toMatch(/^dec 14 · \d{1,2}:\d\d[AP]M · reflection · quotes/i)
+    fireEvent.click(tileOf('n'))
+    const region = screen.getByRole('dialog')
+    expect(metaOf(region)).toMatch(/^dec 14 · \d{1,2}:\d\d[AP]M · reflection · quotes/i)
   })
   it('a plain written line has no today chip', () => {
     const line = [{ ...rows[0], id: 'p', kind: null }]
     render(<KeptForToday rows={line} deck={[]} onlyToday={false} bare scroll userId="u-1" onToggle={() => {}} />)
-    fireEvent.click(document.querySelector('[aria-controls="kept-open-p"]'))
-    const region = screen.getByRole('region', { name: 'the whole entry' })
+    fireEvent.click(tileOf('p'))
+    const region = screen.getByRole('dialog')
     expect(within(region).queryByRole('group', { name: 'today' })).toBeNull()
-    expect(region.firstElementChild.textContent).toMatch(/movement/)
+    expect(metaOf(region)).toMatch(/movement/)
+  })
+})
+
+// A desktop wall is as it was: a bloom opens in place, inside the wall, which
+// splits round it; "fold ↑" puts it back; "view photo" is the lightbox.
+describe('a desktop wall still opens a bloom in place', () => {
+  const deskTile = id => document.querySelector(`[aria-controls="kept-open-${id}"]`)
+  it('the tile names what it expands; the card is a region inside the wall, with "fold ↑"', async () => {
+    const { container } = render(<KeptForToday rows={ROWS} deck={[]} onToggle={() => {}} scroll desk userId="u-1" />)
+    expect(deskTile('a').getAttribute('aria-expanded')).toBe('false')
+    fireEvent.click(deskTile('c'))
+    const region = screen.getByRole('region', { name: 'the link' })
+    expect(container.contains(region)).toBe(true)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(within(region).getByRole('link', { name: 'open link →' })).toBeTruthy()
+    fireEvent.click(within(region).getByRole('button', { name: 'fold ↑' }))
+    expect(screen.queryByRole('region', { name: 'the link' })).toBeNull()
+    expect(container.querySelectorAll('[data-wall]').length).toBe(1)
+    // a card in the middle: the wall splits round it
+    fireEvent.click(deskTile('b'))
+    expect(container.querySelectorAll('[data-wall]').length).toBe(2)
+  })
+  it('a photo keeps "view photo" for the lightbox', () => {
+    const onImage = vi.fn()
+    render(<KeptForToday rows={ROWS} deck={[]} onToggle={() => {}} onImage={onImage} scroll desk userId="u-1" />)
+    fireEvent.click(deskTile('b'))
+    fireEvent.click(within(screen.getByRole('region', { name: 'the photo' })).getByRole('button', { name: 'view photo' }))
+    expect(onImage).toHaveBeenCalledWith('x.jpg')
   })
 })

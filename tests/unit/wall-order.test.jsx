@@ -149,14 +149,15 @@ describe('Today’s wall in the fresh order', () => {
     const tops = placed().map(el => [el.dataset.wallId, parseFloat(el.style.top), parseFloat(el.style.left)])
     expect(tops.find(t => t[0] === 'r3').slice(1)).toEqual([0, 0])
   })
-  it('the order holds through edit mode, and opening and folding a card', () => {
+  it('the order holds through edit mode, and opening and closing a card', () => {
     render(<Wall />)
     expect(cardsShown()).toEqual(expected)
     fireEvent.click(screen.getByRole('button', { name: 'edit' }))
     expect(cardsShown()).toEqual(expected)
     fireEvent.click(screen.getByRole('button', { name: 'done' }))
-    fireEvent.click(document.querySelector('[aria-controls="kept-open-r4"]'))
-    fireEvent.click(within(screen.getByRole('region', { name: 'the whole entry' })).getByRole('button', { name: 'fold ↑' }))
+    fireEvent.click(document.querySelector('[data-wall-id="r4"] button'))
+    expect(cardsShown()).toEqual(expected)
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'close ✕' }))
     expect(cardsShown()).toEqual(expected)
   })
   it('holds after a saved edit, a deletion, and a tab switch (the wall drawn again, same seed)', () => {

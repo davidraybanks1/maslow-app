@@ -29,7 +29,10 @@ function Wall({ onImage = () => {} }) {
   const [edit, setEdit] = useState(false)
   return <KeptForToday rows={ROWS} deck={DECK} onToggle={() => {}} onImage={onImage} scroll userId="u-1" editMode={edit} onEditMode={setEdit} />
 }
-const tile = id => document.querySelector(`[aria-controls="kept-open-${id}"]`)
+const tile = id => document.querySelector(`[data-wall-id="${id}"] button`)
+// (phase 37: on a phone the opened card is the full-screen dialog)
+const openCard = () => screen.queryByRole('dialog')
+const metaOf = card => card.querySelector('[class*="foot"] > span').textContent
 const editBtn = () => screen.getByRole('button', { name: /^(edit|done)$/ })
 const EDIT_OPTIONS = /^(edit|on today|take off today|put on today|delete)$|clear|sharp/
 
@@ -111,7 +114,7 @@ describe('the edit square', () => {
     })
   })
 
-  it('stays where it is in edit mode and with a card opened in place', () => {
+  it('stays where it is in edit mode and with a card open', () => {
     render(<Wall />)
     const where = () => { const b = document.querySelector('[data-edit-square]'); return [b.style.left, b.style.top, b.closest('[data-wall]').dataset.wall] }
     const start = where()
@@ -166,78 +169,82 @@ describe('edit off: an opened card is read-only', () => {
   it('words: what is saved (date, time, the words, the person’s line), no edit options', async () => {
     render(<Wall />)
     fireEvent.click(tile('a'))
-    const region = screen.getByRole('region', { name: 'the whole entry' })
-    expect(region.firstElementChild.textContent).toMatch(/^dec 19 · \d{1,2}:\d\d[AP]M/i)
-    expect(region.firstElementChild.textContent).not.toMatch(/[○△□]|calm/)
-    expect(region.textContent).toContain('slower is not the same as behind.')
-    expect(await within(region).findByText('one quiet hour is enough to start.')).toBeTruthy()
-    noOptions(region)
-    expect(within(region).getByRole('button', { name: 'fold ↑' })).toBeTruthy()
+    const card = openCard()
+    expect(metaOf(card)).toMatch(/^dec 19 · \d{1,2}:\d\d[AP]M/i)
+    expect(metaOf(card)).not.toMatch(/[○△□]|calm/)
+    expect(card.textContent).toContain('slower is not the same as behind.')
+    expect(await within(card).findByText('one quiet hour is enough to start.')).toBeTruthy()
+    noOptions(card)
+    // the one control: "close ✕"
+    expect(within(card).getAllByRole('button').map(b => b.textContent)).toEqual(['close ✕'])
   })
 
-  it('photo: the photo and "view photo", no edit options; "view photo" does not fold', () => {
+  it('photo: the whole photo, no edit options, and no lightbox', () => {
     const onImage = vi.fn()
     render(<Wall onImage={onImage} />)
     fireEvent.click(tile('b'))
-    const region = screen.getByRole('region', { name: 'the photo' })
-    noOptions(region)
-    fireEvent.click(within(region).getByRole('button', { name: 'view photo' }))
-    expect(onImage).toHaveBeenCalledWith('x.jpg')
-    expect(screen.getByRole('region', { name: 'the photo' })).toBeTruthy()
+    const card = openCard()
+    noOptions(card)
+    expect(card.querySelector('figure')).toBeTruthy()
+    expect(within(card).queryByRole('button', { name: 'view photo' })).toBeNull()
+    expect(onImage).not.toHaveBeenCalled()
   })
 
-  it('link: its title, address and "open link →", no edit options; the link does not fold', () => {
+  it('link: its title, its address as the link, no edit options', () => {
     render(<Wall />)
     fireEvent.click(tile('c'))
-    const region = screen.getByRole('region', { name: 'the link' })
-    expect(region.textContent).toContain('a page worth keeping')
-    noOptions(region)
-    fireEvent.click(within(region).getByRole('link', { name: 'open link →' }))
-    expect(screen.getByRole('region', { name: 'the link' })).toBeTruthy()
+    const card = openCard()
+    expect(card.textContent).toContain('a page worth keeping')
+    noOptions(card)
+    expect(within(card).getByRole('link', { name: 'https://example.test/a ↗' })).toBeTruthy()
   })
 
-  it('a tap on the card folds it; so do "fold ↑" and Escape', () => {
+  it('"close ✕" and Escape close it, and focus goes back to its tile', async () => {
     render(<Wall />)
+    tile('a').focus()
     fireEvent.click(tile('a'))
-    fireEvent.click(screen.getByText('slower is not the same as behind.'))
-    expect(screen.queryByRole('region', { name: 'the whole entry' })).toBeNull()
+    expect(document.activeElement.id).toBe('open-card-head')
+    fireEvent.click(screen.getByRole('button', { name: 'close ✕' }))
+    expect(openCard()).toBeNull()
+    expect(document.activeElement).toBe(tile('a'))
     fireEvent.click(tile('a'))
-    fireEvent.click(screen.getByRole('button', { name: 'fold ↑' }))
-    expect(screen.queryByRole('region', { name: 'the whole entry' })).toBeNull()
-    fireEvent.click(tile('a'))
-    fireEvent.keyDown(screen.getByRole('region', { name: 'the whole entry' }), { key: 'Escape' })
-    expect(screen.queryByRole('region', { name: 'the whole entry' })).toBeNull()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(openCard()).toBeNull()
   })
 
-  it('one card open at a time: opening another folds the first', () => {
+  it('one card open at a time: opening another closes the first', () => {
     render(<Wall />)
     fireEvent.click(tile('a'))
     fireEvent.click(tile('c'))
-    expect(screen.queryByRole('region', { name: 'the whole entry' })).toBeNull()
-    expect(screen.getByRole('region', { name: 'the link' })).toBeTruthy()
-    expect(tile('a').getAttribute('aria-expanded')).toBe('false')
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+    expect(openCard().dataset.openCard).toBe('c')
   })
 })
 
 describe('edit on: an opened card has all its edit options', () => {
-  it('the today chip and "edit"; a tap on the card does not fold it', () => {
+  it('the today chip and "edit", at the card’s foot', () => {
     render(<Wall />)
     fireEvent.click(editBtn())
     fireEvent.click(tile('a'))
-    const region = screen.getByRole('region', { name: 'the whole entry' })
-    expect(within(region).getByRole('button', { name: 'edit' })).toBeTruthy()
-    const chips = within(region).getByRole('group', { name: 'today' })
+    const card = openCard()
+    const foot = card.querySelector('[class*="footTools"]')
+    expect(within(foot).getByRole('button', { name: 'edit' })).toBeTruthy()
+    const chips = within(foot).getByRole('group', { name: 'today' })
     expect(within(chips).getByRole('button', { name: 'take off today' })).toBeTruthy()
-    fireEvent.click(screen.getByText('slower is not the same as behind.'))
-    expect(screen.getByRole('region', { name: 'the whole entry' })).toBeTruthy()
   })
 
-  it('edit opens the editor, with delete', () => {
+  it('edit opens the editor in the same card, on the ground, with delete', () => {
     render(<Wall />)
     fireEvent.click(editBtn())
     fireEvent.click(tile('a'))
-    fireEvent.click(within(screen.getByRole('region', { name: 'the whole entry' })).getByRole('button', { name: 'edit' }))
-    expect(screen.getByRole('button', { name: /delete/ })).toBeTruthy()
+    fireEvent.click(within(openCard()).getByRole('button', { name: 'edit' }))
+    const card = openCard()
+    expect(card.parentElement).toBe(document.body)
+    expect(card.className).toMatch(/editing/)
+    expect(card.style.background).toBe('')
+    expect(within(card).getByRole('textbox', { name: 'your words' })).toBeTruthy()
+    expect(within(card).getByRole('button', { name: /delete/ })).toBeTruthy()
+    expect(within(card).getByRole('button', { name: 'close ✕' })).toBeTruthy()
   })
 
   it('turning edit mode on or off keeps an open card open, showing or hiding its options', () => {
@@ -245,22 +252,14 @@ describe('edit on: an opened card has all its edit options', () => {
     fireEvent.click(tile('a'))
     expect(screen.queryByRole('group', { name: 'today' })).toBeNull()
     fireEvent.click(editBtn())
-    expect(screen.getByRole('region', { name: 'the whole entry' })).toBeTruthy()
+    expect(openCard()).toBeTruthy()
     expect(screen.getByRole('group', { name: 'today' })).toBeTruthy()
     // off again while the editor is open: back to the card as saved
-    fireEvent.click(within(screen.getByRole('region', { name: 'the whole entry' })).getByRole('button', { name: 'edit' }))
+    fireEvent.click(within(openCard()).getByRole('button', { name: 'edit' }))
     fireEvent.click(editBtn())
-    const region = screen.getByRole('region', { name: 'the whole entry' })
-    expect(region.textContent).toContain('slower is not the same as behind.')
-    expect(within(region).queryByRole('textbox')).toBeNull()
-    expect(within(region).queryByRole('group')).toBeNull()
-  })
-
-  it('the tiles keep aria-expanded and aria-controls', () => {
-    render(<Wall />)
-    expect(tile('a').getAttribute('aria-expanded')).toBe('false')
-    fireEvent.click(editBtn())
-    expect(tile('a').getAttribute('aria-expanded')).toBe('false')
-    expect(tile('c').getAttribute('aria-controls')).toBe('kept-open-c')
+    const card = openCard()
+    expect(card.textContent).toContain('slower is not the same as behind.')
+    expect(within(card).queryByRole('textbox')).toBeNull()
+    expect(within(card).queryByRole('group')).toBeNull()
   })
 })

@@ -7,6 +7,7 @@ import { weaveAnchors, ANCHOR_WORD } from '../../lib/anchors'
 import { firstWords } from '../../lib/dayLines'
 import { Tile, Label } from '../../components/bloom/index.jsx'
 import KeptOpen from './KeptOpen'
+import OpenCard from './OpenCard'
 import { playRow, warmSounds } from './SoundOpen'
 import * as player from '../../lib/soundPlayer'
 import { overlayText } from '../../lib/overlay'
@@ -15,9 +16,11 @@ import styles from './TodayBloom.module.css'
 
 /* "Kept for today": what the person tagged "today", with the day's anchors
    woven through it. A finite list; it simply ends (no closing line).
-   On Today's wall (scroll) the faces carry only their content, no dot:
-   tapping a card opens it in place across the full width (KeptOpen), and its
-   "● today" chip there takes it off today; an anchor opens full screen. */
+   On Today's wall (scroll) the faces carry only their content, no dot. On a
+   phone a tap opens any card full screen (OpenCard, phase 37), the anchors'
+   card; on a desktop a bloom opens in place across the full width (KeptOpen)
+   and an anchor full screen. The opened card's "on today" chip takes it off
+   today. */
 // For a need's focus: onlyToday false, a title ("kept for movement") and a
 // hint of its own; every row tagged with the need, its dot showing whether it
 // is also on Today.
@@ -87,22 +90,25 @@ export default function KeptForToday({ rows, onToggle, onImage, onOpen, error, d
       anchor={anchorState(it)}
     />
   )
-  // a card opens in place: the grid splits round it, the tiles before it
+  // on a desktop a card opens in place: the grid splits round it, the tiles before it
   // above, the opened card across the full width, the rest placed again below
   // (add lives in the bottom bar and the side panel now. The edit square is
   // listed first, so it is always above an opened card; the packer sets it in
   // the last column of the first row and hands it back after that row's cards)
   const tools = scroll && onEditMode ? [{ type: 'edit', id: 'edit' }] : []
+  // On a phone (phase 37) nothing splits: the card opens full screen over
+  // the wall (OpenCard), which stays exactly as it was underneath.
   const wall = [...tools, ...items]
   const at = openId ? wall.findIndex(it => it.id === openId) : -1
-  const before = at >= 0 ? wall.slice(0, at) : wall
-  const after = at >= 0 ? wall.slice(at + 1) : []
+  const split = desk && at >= 0
+  const before = split ? wall.slice(0, at) : wall
+  const after = split ? wall.slice(at + 1) : []
   const opened = at >= 0 ? wall[at] : null
   const openDom = it => `kept-open-${it.id}`
   const fold = id => {
     setOpenId(null)
     // focus back on the tile it opened from
-    requestAnimationFrame(() => document.querySelector(`[aria-controls="${openDom({ id })}"]`)?.focus({ preventScroll: true }))
+    requestAnimationFrame(() => document.querySelector(`[data-wall-id="${id}"] button`)?.focus({ preventScroll: true }))
   }
   const ratios = useImageRatios(rows)
   // a sound plays from the tap that opens it: its URL is signed ahead; and
@@ -170,8 +176,10 @@ export default function KeptForToday({ rows, onToggle, onImage, onOpen, error, d
                     else player.stop()
                     setOpenId(id)
                   },
-                  expanded: t.item.anchor ? undefined : false,
-                  controls: t.item.anchor ? undefined : openDom(t.item),
+                  // (in place on a desktop: the tile says what it controls; a
+                  // phone's full-screen card is a dialog of its own)
+                  expanded: t.item.anchor || !desk ? undefined : false,
+                  controls: t.item.anchor || !desk ? undefined : openDom(t.item),
                   // an anchor is named as one, read or not (its words, a line's first few)
                   ...(t.item.anchor ? { label: anchorLabel(t.item, anchorsRead.includes(t.item.source.id)) } : {}),
                 })}
@@ -218,10 +226,13 @@ export default function KeptForToday({ rows, onToggle, onImage, onOpen, error, d
       {scroll && wall.length > 0 ? (
         <>
           {grid(before, 'before')}
-          {opened && (
-            <div className={`${styles.openWrap} ${desk ? styles.openWrapDesk : ''}`}>
+          {opened && desk && (
+            <div className={styles.openWrapDesk}>
               <KeptOpen key={opened.id} row={opened.row} id={openDom(opened)} userId={userId} canvas={canvas} onToggle={onToggle} onImage={onImage} onFold={() => fold(opened.id)} editable={editable} asLine={lines && isLine(opened.row)} />
             </div>
+          )}
+          {opened && !desk && (
+            <OpenCard key={opened.id} row={opened.row} id={openDom(opened)} userId={userId} canvas={canvas} onToggle={onToggle} onClose={() => fold(opened.id)} editable={editable} asLine={lines && isLine(opened.row)} />
           )}
           {grid(after, 'after')}
           {items.length === 0 && !bare && (
