@@ -84,7 +84,7 @@ describe('the profile: an anchors tile', () => {
   it('counts the anchors, on the tile and under the name; no notes to self anywhere', () => {
     mount(7)
     const tile = document.querySelector('[data-profile-anchors]')
-    expect(tile.textContent).toBe('anchors7 · in threads')
+    expect(tile.getAttribute('aria-label')).toBe('anchors, 7, open in threads')
     expect(document.body.textContent).toContain('9 needs · 7 anchors')
     expect(document.body.textContent).not.toMatch(/notes? to self/i)
     cleanup()

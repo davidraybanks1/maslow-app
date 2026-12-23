@@ -68,16 +68,14 @@ describe('the writing rooms: the pattern caption', () => {
 
 describe('the delete-account warning', () => {
   const src = readFileSync(resolve(process.cwd(), 'src/components/ProfileMenu.jsx'), 'utf8')
-  const line = src.match(/<p>this permanently deletes[^<]*<\/p>/)?.[0] || ''
+  const line = src.match(/const DELETE_COPY = '([^']*)'/)?.[1] || ''
 
-  it('names everything that goes and says it cannot be undone', () => {
-    for (const w of ['entries', 'photos', 'links', 'rewrites', 'mandala', 'practices', 'check-ins'])
-      expect(line, w).toContain(w)
-    expect(line).toContain('it cannot be undone.')
+  it('names what goes and says it cannot be undone (27a)', () => {
+    expect(line).toBe('this removes your needs, practices, check-ins, lines, blooms and sounds from our servers. it cannot be undone.')
   })
 
-  it('keeps the confirm flow: type DELETE, then the one delete button', () => {
-    expect(src).toContain('type <strong>DELETE</strong> to confirm.')
+  it('keeps the confirm flow: type delete, then the one delete button', () => {
+    expect(src).toContain('type delete to confirm')
     expect(src.match(/delete my account/g)).toHaveLength(1)
   })
 })

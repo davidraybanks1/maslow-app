@@ -138,16 +138,16 @@ describe('the profile menu: "make it yours →" (24b)', () => {
     return ref
   }
 
-  it('is the first row of customize, and goes to /you', async () => {
+  it('is the solid row just above the four cells, and goes to /you', async () => {
     vi.useFakeTimers()
     try {
       const ref = mount()
       act(() => ref.current.open())
-      const label = screen.getByRole('heading', { name: 'customize' })
-      const first = label.nextElementSibling
+      const grid = screen.getByRole('group', { name: 'customize' })
+      const first = grid.previousElementSibling
       expect(first.tagName).toBe('BUTTON')
       expect(first.textContent).toBe('make it yours→')
-      expect(screen.getByRole('button', { name: /^needs/ })).toBeTruthy() // the rest stays
+      expect(within(grid).getByRole('button', { name: /^needs/ })).toBeTruthy() // the rest stays
       fireEvent.click(first)
       act(() => { vi.runAllTimers() })
       expect(screen.getByTestId('where').textContent).toBe('/you|')
@@ -158,6 +158,6 @@ describe('the profile menu: "make it yours →" (24b)', () => {
     const ref = mount()
     act(() => ref.current.open('reminders'))
     expect(screen.getByRole('heading', { name: 'reminders.' })).toBeTruthy()
-    expect(screen.queryByRole('heading', { name: 'customize' })).toBeNull()
+    expect(screen.queryByRole('group', { name: 'customize' })).toBeNull()
   })
 })

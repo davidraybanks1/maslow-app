@@ -67,34 +67,45 @@ Deno.serve(async (req) => {
   )
 
   // ── Step 1: delete storage files ─────────────────────────────────────────
+  // Both buckets keep a person's files flat under their id:
+  //   note-images    {user_id}/{name}        photos (journal and the old notes)
+  //   journal-audio  {user_id}/{uuid}.wav    sounds (uploadSound in src/lib/store.js)
   // List from offset 0 each iteration (never increment offset after removal;
   // removing items shifts subsequent offsets). Cap at 50 pages to avoid an
-  // infinite loop on a pathological bucket.
+  // infinite loop on a pathological bucket. Returns a response on failure,
+  // null once the folder is empty.
   const MAX_PAGES = 50
   const PAGE_SIZE = 100
-  for (let page = 0; page < MAX_PAGES; page++) {
-    const { data: files, error: listErr } = await admin.storage
-      .from('note-images')
-      .list(userId, { limit: PAGE_SIZE, offset: 0 })
+  async function emptyFolder(bucket: string): Promise<Response | null> {
+    for (let page = 0; page < MAX_PAGES; page++) {
+      const { data: files, error: listErr } = await admin.storage
+        .from(bucket)
+        .list(userId, { limit: PAGE_SIZE, offset: 0 })
 
-    if (listErr) {
-      console.error(`delete-account storage list failed uid=${userId}:`, listErr.message)
-      return jsonResponse({ error: 'Failed to list storage files. Please try again.' }, 500, origin)
-    }
-    if (!files || files.length === 0) break
+      if (listErr) {
+        console.error(`delete-account storage list failed bucket=${bucket} uid=${userId}:`, listErr.message)
+        return jsonResponse({ error: 'Failed to list storage files. Please try again.' }, 500, origin)
+      }
+      if (!files || files.length === 0) return null
 
-    const paths = files.map(f => `${userId}/${f.name}`)
-    const { error: removeErr } = await admin.storage.from('note-images').remove(paths)
-    if (removeErr) {
-      console.error(`delete-account storage remove failed uid=${userId}:`, removeErr.message)
-      return jsonResponse({ error: 'Failed to delete storage files. Please try again.' }, 500, origin)
-    }
+      const paths = files.map(f => `${userId}/${f.name}`)
+      const { error: removeErr } = await admin.storage.from(bucket).remove(paths)
+      if (removeErr) {
+        console.error(`delete-account storage remove failed bucket=${bucket} uid=${userId}:`, removeErr.message)
+        return jsonResponse({ error: 'Failed to delete storage files. Please try again.' }, 500, origin)
+      }
 
-    if (page === MAX_PAGES - 1) {
-      // Still files remaining after cap — report rather than silently succeed.
-      console.error(`delete-account storage cap hit uid=${userId}: files may remain`)
-      return jsonResponse({ error: 'Too many storage files to delete in one request. Please try again.' }, 500, origin)
+      if (page === MAX_PAGES - 1) {
+        // Still files remaining after cap — report rather than silently succeed.
+        console.error(`delete-account storage cap hit bucket=${bucket} uid=${userId}: files may remain`)
+        return jsonResponse({ error: 'Too many storage files to delete in one request. Please try again.' }, 500, origin)
+      }
     }
+    return null
+  }
+  for (const bucket of ['note-images', 'journal-audio']) {
+    const failed = await emptyFolder(bucket)
+    if (failed) return failed
   }
 
   // ── Step 2: purge all DB rows in one transaction ──────────────────────────

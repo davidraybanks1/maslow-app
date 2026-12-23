@@ -28,6 +28,16 @@
 }
 .sheetOn { transform: translate(-50%, 0); }
 
+/* variant="flush": the Bloom Scroll look (the profile's sheets) */
+.sheet.flush {
+  background: var(--bloom-ground);
+  color: var(--bloom-ink);
+  border-top: 2px solid var(--bloom-ink);
+  border-radius: 0;
+  font-family: var(--bloom-font);
+  padding: 22px 20px calc(var(--safe-bottom) + 26px);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .scrim, .sheet { transition: none; }
 }

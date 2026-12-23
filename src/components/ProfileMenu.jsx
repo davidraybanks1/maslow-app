@@ -5,10 +5,9 @@ import { supabase } from '../lib/supabase'
 import { isNative, checkNotifPermission, requestNotifPermission } from '../lib/native'
 import { deleteAccount, wipeLocalData, signOutEverywhere } from '../lib/store'
 import { formatTimeOfDay } from '../lib/formatTime'
-import Sheet from './Sheet'
-import { PracticesArt, TagsArt } from './ProfileArt'
-import { AnchorMark } from './bloom/index.jsx'
+import { GRID_SIZE } from '../lib/mandala'
 import { ANCHOR_WORD } from '../lib/anchors'
+import Sheet from './Sheet'
 import styles from './ProfileMenu.module.css'
 import { version as APP_VERSION } from '../../package.json'
 
@@ -25,19 +24,13 @@ const TONES = [
   { key: 'skips', label: 'skips', desc: 'a nudge when one goes quiet' },
   { key: 'plain', label: 'time reminders', desc: 'at the time you set' },
 ]
-// the four modes as lit spheres: light / base / dark
-const SPHERES = [
-  ['#7c9a8b', 'var(--loam-exploration)', '#0f2219'],
-  ['#eef3eb', 'var(--loam-appreciation)', '#869c7d'],
-  ['#feecb6', 'var(--loam-nourishment)', '#c98d07'],
-  ['#fdbba6', 'var(--loam-survival)', '#c63a14'],
-]
-const lit = ([a, b, c]) => `radial-gradient(circle at 34% 26%, ${a} 0%, ${b} 55%, ${c} 100%)`
-const GREEN_SPHERE = lit(SPHERES[0])
 
 const FEEDBACK_EMAIL = 'hello@loamdaybook.com'
 const DAY_START = 360 // 6 am
 const DAY_SPAN = 1020 // 6 am to 11 pm
+// what deleting an account removes, as the sheet says it
+const DELETE_COPY = 'this removes your needs, practices, check-ins, lines, blooms and sounds from our servers. it cannot be undone.'
+const DELETE_WORD = 'delete'
 
 const toMinutes = hhmm => {
   const [h, m] = String(hhmm || '').split(':').map(n => parseInt(n, 10))
@@ -50,9 +43,11 @@ const toHHMM = m => {
 }
 function fmt(m) {
   const v = wrap(m), h = Math.floor(v / 60), mm = v % 60
-  return formatTimeOfDay(`${String(h).padStart(2, '0')}:${String(mm).padStart(2, '0')}`)
+  return formatTimeOfDay(`${String(h).padStart(2, '0')}:${String(mm).padStart(2, '0')}`).toLowerCase()
 }
-const dayPos = m => `${Math.min(100, Math.max(0, ((m - DAY_START) / DAY_SPAN) * 100)).toFixed(1)}%`
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
+// a long name steps down so it fits on one or two lines
+const nameStep = name => (name.length > 18 ? styles.nameS : name.length > 11 ? styles.nameM : '')
 
 function Toggle({ on, onClick, label }) {
   return (
@@ -69,18 +64,15 @@ function Toggle({ on, onClick, label }) {
   )
 }
 
-function Chevron({ dir = 'right' }) {
-  if (dir === 'down') {
-    return <svg width="14" height="8" viewBox="0 0 14 8" aria-hidden="true"><path d="M1 1l6 6 6-6" fill="none" stroke="#8a8273" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
-  }
-  return <svg width="8" height="14" viewBox="0 0 8 14" aria-hidden="true"><path d="M1 1l6 6-6 6" fill="none" stroke="#8a8273" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
-}
-
 // `desk` is set on the desktop. There the profile is not an overlay of its own:
 // it lives in the shell's side panel like every other view, so the avatar only
 // toggles it, the pages it links to open in that same panel, and its contents
 // are portalled into the panel's host element.
 //   desk = { open, host, onToggle, onClose, onGo }
+//
+// Inside it, a short stack of views (no routes): profile, account and
+// reminders, with "← profile" back from the other two, and the small sheets
+// (set a time, sign out, delete account) over them.
 const ProfileMenu = forwardRef(function ProfileMenu({
   desk,
   name, email,
@@ -95,8 +87,8 @@ const ProfileMenu = forwardRef(function ProfileMenu({
   hideTrigger = false,
 }, ref) {
   const [phase, setPhase] = useState(null) // null | 'open' | 'closing'
-  const [page, setPage] = useState('home') // 'home' | 'reminders'
-  const [moreOpen, setMoreOpen] = useState(false)
+  const [page, setPage] = useState('home') // 'home' | 'account' | 'reminders'
+  const [from, setFrom] = useState(null)   // the view the last move left, for focus on the way back
   const [editing, setEditing] = useState(null) // null | slot
   const [confirmSignOut, setConfirmSignOut] = useState(false)
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
@@ -109,6 +101,7 @@ const ProfileMenu = forwardRef(function ProfileMenu({
   const avatarRef = useRef(null)
   const panelRef = useRef(null)
   const bodyRef = useRef(null)
+  const deleteInputRef = useRef(null)
   const closeTimerRef = useRef(null)
 
   const mounted = phase !== null
@@ -152,21 +145,44 @@ const ProfileMenu = forwardRef(function ProfileMenu({
     if (isOpen) panelRef.current?.focus()
   }, [isOpen])
 
+  // Moving between views: into a view, its heading takes focus; back on the
+  // profile, the row that opened the view does.
+  useEffect(() => {
+    const panel = panelRef.current
+    if (!panel || !from) return
+    const target = page === 'home'
+      ? panel.querySelector(`[data-row="${from}"]`)
+      : panel.querySelector('[data-view-head]')
+    target?.focus()
+  }, [page, from])
+
+  // The delete sheet opens with the cursor in its field.
+  useEffect(() => {
+    if (!showDeleteDialog) return
+    const t = setTimeout(() => deleteInputRef.current?.focus(), 30)
+    return () => clearTimeout(t)
+  }, [showDeleteDialog])
+
   function resetView() {
     setPage('home')
-    setMoreOpen(false)
+    setFrom(null)
     setEditing(null)
     setConfirmSignOut(false)
-    setShowDeleteDialog(false)
-    setDeleteTyped('')
-    setDeleteError(null)
+    closeDelete()
   }
+
+  function go(next) {
+    setFrom(page)
+    setPage(next)
+    setEditing(null)
+  }
+  const back = () => go('home')
 
   // page: 'reminders' opens straight on the reminders view ("make it yours")
   function openMenu(page) {
     if (closeTimerRef.current) clearTimeout(closeTimerRef.current)
     resetView()
-    if (page === 'reminders') setPage('reminders')
+    if (page === 'reminders') { setFrom('home'); setPage('reminders') }
     setPhase('open')
   }
 
@@ -196,7 +212,8 @@ const ProfileMenu = forwardRef(function ProfileMenu({
       if (e.key !== 'Escape') return
       if (editing) setEditing(null)
       else if (confirmSignOut) setConfirmSignOut(false)
-      else if (showDeleteDialog) { setShowDeleteDialog(false); setDeleteTyped(''); setDeleteError(null) }
+      else if (showDeleteDialog) closeDelete()
+      else if (page !== 'home') back()
       else close()
     }
     document.addEventListener('keydown', onKey)
@@ -204,13 +221,27 @@ const ProfileMenu = forwardRef(function ProfileMenu({
   })
 
   async function handleSignOut() {
+    setConfirmSignOut(false)
     close()
     await signOutEverywhere()
     navigate('/signin')
   }
 
+  function openDelete() {
+    setDeleteTyped('')
+    setDeleteError(null)
+    setShowDeleteDialog(true)
+  }
+  function closeDelete() {
+    if (deleting) return
+    setShowDeleteDialog(false)
+    setDeleteTyped('')
+    setDeleteError(null)
+  }
+  const deleteReady = deleteTyped.trim().toLowerCase() === DELETE_WORD
+
   async function handleDeleteAccount() {
-    if (deleteTyped !== 'DELETE') return
+    if (!deleteReady || deleting) return
     setDeleting(true)
     setDeleteError(null)
     const { error } = await deleteAccount()
@@ -256,120 +287,130 @@ const ProfileMenu = forwardRef(function ProfileMenu({
   // on the desktop these open in the shell's panel instead of navigating
   const open = (view, path, state) => (desk ? desk.onGo(view) : goTo(path, state))
 
+  // ── the profile ──
+  const cells = [
+    { key: 'needs', n: needCount, of: ` of ${GRID_SIZE}`, sub: 'the nine', onClick: () => open('needs', '/canvas') },
+    { key: 'practices', n: practiceCount, sub: 'by type', onClick: () => open('practices', '/practices') },
+    { key: ANCHOR_WORD, n: anchorCount, sub: 'open in threads', onClick: () => close(() => navigate(`/threads?filter=${ANCHOR_WORD}`)), attrs: { 'data-profile-anchors': '' } },
+    { key: 'tags', n: customTagCount, sub: 'your own', onClick: () => open('tags', '/today', { openTags: true }) },
+  ]
+  const remSummary = on ? `${plural(slotsOn, 'check-in')} · ${plural(tonesOn, 'nudge')} on` : 'off'
+
   const home = (
     <div className={`${styles.view} ${styles.viewIn}`} key="home">
-      <div className={styles.titleRow}>
-        <h2 className={styles.title}>profile.</h2>
-        <button type="button" className={styles.closeBtn} aria-label="close" onClick={() => close()}>
-          <svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path d="M1 1l10 10M11 1L1 11" stroke="#1d1b16" strokeWidth="1.2" strokeLinecap="round" /></svg>
-        </button>
+      <div className={styles.top}>
+        <span className={styles.label}>profile</span>
+        <button type="button" className={styles.textBtn} aria-label="close" onClick={() => close()}>close ✕</button>
       </div>
 
-      <div className={`${styles.card} ${styles.identity}`}>
-        <div className={styles.name}>{displayName}</div>
-        <div className={styles.mono}>
-          {needCount} need{needCount !== 1 ? 's' : ''} · {anchorCount} anchor{anchorCount !== 1 ? 's' : ''}
-        </div>
-      </div>
+      <h2 className={`${styles.name} ${nameStep(displayName)}`}>{displayName}</h2>
+      <p className={`${styles.label} ${styles.counts}`}>{plural(needCount, 'need')} · {plural(anchorCount, 'anchor')}</p>
 
-      <div className={styles.group}>
-      <h3 className={styles.groupLabel}>customize</h3>
-      <button type="button" className={`${styles.card} ${styles.youRow}`} onClick={() => close(() => navigate('/you'))}>
-        <span className={styles.tileLabel}>make it yours</span>
-        <span aria-hidden="true">→</span>
-      </button>
-      <div className={styles.tiles}>
-        <button type="button" className={`${styles.card} ${styles.tile}`} onClick={() => open('needs', '/canvas')}>
-          <div className={styles.spheres} aria-hidden="true">
-            {SPHERES.map((s, i) => <span key={i} className={styles.sphere9} style={{ background: lit(s) }} />)}
-          </div>
-          <div className={styles.tileText}><span className={styles.tileLabel}>needs</span><span className={styles.mono}>{needCount} · modes</span></div>
-        </button>
-        <button type="button" className={`${styles.card} ${styles.tile}`} onClick={() => open('practices', '/practices')}>
-          <PracticesArt />
-          <div className={styles.tileText}><span className={styles.tileLabel}>practices</span><span className={styles.mono}>{practiceCount} · types</span></div>
-        </button>
-        <button type="button" className={`${styles.card} ${styles.tile}`} data-profile-anchors onClick={() => close(() => navigate(`/threads?filter=${ANCHOR_WORD}`))}>
-          <AnchorMark variant="filled" size={34} />
-          <div className={styles.tileText}><span className={styles.tileLabel}>{ANCHOR_WORD}</span><span className={styles.mono}>{anchorCount} · in threads</span></div>
-        </button>
-        <button type="button" className={`${styles.card} ${styles.tile}`} onClick={() => open('tags', '/today', { openTags: true })}>
-          <TagsArt />
-          <div className={styles.tileText}><span className={styles.tileLabel}>tags</span><span className={styles.mono}>{customTagCount} · custom</span></div>
-        </button>
-      </div>
-      </div>
-
-      <button type="button" className={`${styles.card} ${styles.remCard}`} onClick={() => setPage('reminders')}>
-        <div className={styles.remHead}>
-          <div className={styles.remTitleCol}>
-            <span className={styles.remTitle}>reminders</span>
-            <span className={styles.mono}>
-              {on ? `${slotsOn} check-in${slotsOn !== 1 ? 's' : ''} · ${tonesOn} practice nudge${tonesOn !== 1 ? 's' : ''} on` : 'off'}
-            </span>
-          </div>
-          <Chevron />
-        </div>
-        <div className={styles.dayLine}>
-          <div className={styles.dayRule} />
-          <span className={`${styles.dayEnd} ${styles.dayEndL}`}>6:00AM</span>
-          <span className={`${styles.dayEnd} ${styles.dayEndR}`}>11:00PM</span>
-          {SLOTS.map(s => {
-            const d = slotData(s), m = slotMinutes(s), lightOn = on && d.on
-            return (
-              <div key={s} className={styles.dayStop} style={{ left: dayPos(m) }}>
-                <span
-                  className={`${styles.daySphere} ${lightOn ? '' : styles.daySphereOff}`}
-                  style={lightOn ? { background: GREEN_SPHERE } : undefined}
-                />
-                <span className={`${styles.dayTime} ${lightOn ? '' : styles.dayTimeOff}`}>{lightOn ? fmt(m) : 'off'}</span>
-              </div>
-            )
-          })}
-        </div>
+      <button type="button" className={styles.solidRow} onClick={() => close(() => navigate('/you'))}>
+        <span>make it yours</span><span aria-hidden="true">→</span>
       </button>
 
-      <div className={styles.more}>
-        <button type="button" className={styles.moreHead} aria-expanded={moreOpen} onClick={() => setMoreOpen(o => !o)}>
-          <div className={styles.moreText}>
-            <span className={styles.moreTitle}>account, help &amp; about</span>
-            <span className={styles.mono}>{email ? `${email} · ` : ''}version {APP_VERSION}</span>
-          </div>
-          <span className={`${styles.moreChevron} ${moreOpen ? styles.moreChevronOpen : ''}`}><Chevron dir="down" /></span>
-        </button>
-        {moreOpen && (
-          <div className={styles.moreList}>
-            {email && (
-              <div className={styles.moreRow}><span>email address</span><span className={styles.mono}>{email}</span></div>
-            )}
-            <button type="button" className={styles.moreRow} onClick={() => (desk ? desk.onGo('password') : close(() => navigate('/password')))}>change password</button>
-            {resetTour && (
-              <button type="button" className={styles.moreRow} onClick={() => { resetTour(); close() }}>show hints again</button>
-            )}
-            <a className={styles.moreRow} href={`mailto:${FEEDBACK_EMAIL}?subject=The%20Bloom%20Scroll%20feedback`} onClick={() => close()}>suggest something</a>
-            <div className={styles.legalRow}>
-              <a href="https://loamdaybook.com/privacy" target="_blank" rel="noopener noreferrer">privacy</a>
-              <a href="https://loamdaybook.com/terms" target="_blank" rel="noopener noreferrer">terms</a>
-            </div>
-            <p className={styles.careNote}>the bloom scroll is for self-reflection, not medical care. if you’re in crisis, call or text 988 (US).</p>
-          </div>
-        )}
+      <div className={styles.grid} role="group" aria-label="customize">
+        {cells.map(c => (
+          <button
+            key={c.key}
+            type="button"
+            className={styles.cell}
+            aria-label={`${c.key}, ${c.n}${c.of || ''}, ${c.sub}`}
+            onClick={c.onClick}
+            {...c.attrs}
+          >
+            <span className={styles.label}>{c.key}</span>
+            <span className={styles.cellNum}>{c.n}{c.of && <span className={styles.cellOf}>{c.of}</span>}</span>
+            <span className={styles.label}>{c.sub}</span>
+          </button>
+        ))}
       </div>
 
-      <button type="button" className={styles.signOut} onClick={() => setConfirmSignOut(true)}>sign out</button>
-      <button type="button" className={styles.deleteAccountLink} onClick={() => { setShowDeleteDialog(true); setDeleteTyped(''); setDeleteError(null) }}>delete account</button>
+      <button type="button" className={`${styles.row} ${styles.remRow}`} data-row="reminders" onClick={() => go('reminders')}>
+        <span className={styles.rowName}>reminders</span>
+        <span className={styles.label}>{remSummary} →</span>
+      </button>
+      <div className={styles.slots} role="group" aria-label="check-in times">
+        {SLOTS.map(s => {
+          const d = slotData(s), m = slotMinutes(s), lightOn = on && !!d.on
+          return (
+            <button
+              key={s}
+              type="button"
+              className={`${styles.slotCell} ${lightOn ? styles.slotCellOn : ''}`}
+              data-slot={s}
+              data-on={lightOn ? '' : undefined}
+              aria-haspopup="dialog"
+              aria-label={`${s} check-in, ${lightOn ? fmt(m) : 'off'}: set a time`}
+              onClick={() => setEditing(s)}
+            >
+              <span className={styles.label}>{s}</span>
+              <span className={styles.slotTime}>{fmt(m)}</span>
+            </button>
+          )
+        })}
+      </div>
+      <div className={`${styles.label} ${styles.windowLine}`} data-window>
+        <span>window {fmt(DAY_START)}</span><span>{fmt(DAY_START + DAY_SPAN)}</span>
+      </div>
+
+      <button type="button" className={styles.row} data-row="account" onClick={() => go('account')}>
+        <span className={styles.rowName}>account, help &amp; about</span>
+        <span className={styles.label} aria-hidden="true">→</span>
+      </button>
     </div>
   )
 
+  // ── account ──
+  const account = (
+    <div className={`${styles.view} ${styles.viewIn}`} key="account">
+      <button type="button" className={styles.back} onClick={back}>← profile</button>
+      <h2 className={styles.head} data-view-head tabIndex={-1}>account</h2>
+
+      <div className={styles.rows}>
+        {email && (
+          <div className={styles.row} data-account-row="email">
+            <span className={styles.rowName}>email address</span>
+            <span className={`${styles.label} ${styles.rowValue}`}>{email}</span>
+          </div>
+        )}
+        <button type="button" className={styles.row} onClick={() => (desk ? desk.onGo('password') : close(() => navigate('/password')))}>
+          <span className={styles.rowName}>change password</span><span className={styles.label} aria-hidden="true">→</span>
+        </button>
+        {resetTour && (
+          <button type="button" className={styles.row} onClick={() => { resetTour(); close() }}>
+            <span className={styles.rowName}>show hints again</span>
+          </button>
+        )}
+        <a className={styles.row} href={`mailto:${FEEDBACK_EMAIL}?subject=The%20Bloom%20Scroll%20feedback`} onClick={() => close()}>
+          <span className={styles.rowName}>suggest something</span><span className={styles.label} aria-hidden="true">↗</span>
+        </a>
+        <a className={styles.row} href="https://loamdaybook.com/privacy" target="_blank" rel="noopener noreferrer">
+          <span className={styles.rowName}>privacy</span><span className={styles.label} aria-hidden="true">↗</span>
+        </a>
+        <a className={styles.row} href="https://loamdaybook.com/terms" target="_blank" rel="noopener noreferrer">
+          <span className={styles.rowName}>terms</span><span className={styles.label} aria-hidden="true">↗</span>
+        </a>
+        <div className={styles.row} data-account-row="version">
+          <span className={styles.rowName}>version</span>
+          <span className={`${styles.label} ${styles.rowValue}`}>{APP_VERSION}</span>
+        </div>
+      </div>
+
+      <button type="button" className={styles.solid} onClick={() => setConfirmSignOut(true)}>sign out</button>
+      <button type="button" className={styles.plain} onClick={openDelete}>delete account</button>
+      <p className={`${styles.label} ${styles.care}`}>the bloom scroll is for self-reflection, not medical care. if you’re in crisis, call or text 988 (US).</p>
+    </div>
+  )
+
+  // ── reminders ──
   const reminders = (
     <div className={`${styles.view} ${styles.viewIn}`} key="reminders">
       <div className={styles.remPageHead}>
-        <button type="button" className={styles.back} onClick={() => { setPage('home'); setEditing(null) }}>
-          <svg width="7" height="12" viewBox="0 0 8 14" aria-hidden="true"><path d="M7 1L1 7l6 6" fill="none" stroke="#3d392f" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
-          profile
-        </button>
+        <button type="button" className={styles.back} onClick={back}>← profile</button>
         <div className={styles.remPageRow}>
-          <h2 className={styles.title}>reminders.</h2>
+          <h2 className={styles.title} data-view-head tabIndex={-1}>reminders.</h2>
           <Toggle on={on} onClick={handleMasterToggle} label="all reminders" />
         </div>
         {permissionDenied && (
@@ -439,52 +480,50 @@ const ProfileMenu = forwardRef(function ProfileMenu({
     )
   })()
 
-  const confirmEl = confirmSignOut && (
-    <div className={styles.confirmScrim} onClick={() => setConfirmSignOut(false)}>
-      <div className={`${styles.card} ${styles.dialog}`} role="dialog" aria-modal="true" aria-label="sign out" onClick={e => e.stopPropagation()}>
-        <div className={styles.dialogTitle}>sign out of the bloom scroll?</div>
-        <div className={styles.dialogBody}>
-          {email ? `everything stays saved to ${email}. you can sign back in any time.` : 'everything stays saved. you can sign back in any time.'}
-        </div>
-        <div className={styles.dialogBtns}>
-          <button type="button" className={styles.dialogPrimary} onClick={handleSignOut}>sign out</button>
-          <button type="button" className={styles.dialogCancel} onClick={() => setConfirmSignOut(false)}>not now</button>
-        </div>
+  // ── the two confirm sheets ──
+  const signOutSheet = confirmSignOut && (
+    <Sheet variant="flush" label="sign out" onClose={() => setConfirmSignOut(false)}>
+      <div className={styles.sheetBody} data-sheet="sign-out">
+        <span className={styles.label}>sign out</span>
+        <h2 className={styles.sheetHead}>sign out of this phone?</h2>
+        <p className={styles.sheetText}>your scroll stays on your account. sign back in any time and it is all there.</p>
+        <button type="button" className={styles.solid} onClick={handleSignOut}>sign out</button>
+        <button type="button" className={styles.plain} onClick={() => setConfirmSignOut(false)}>not now</button>
       </div>
-    </div>
+    </Sheet>
   )
 
-  const deleteDialogEl = showDeleteDialog && (
-    <div className={styles.confirmScrim} onClick={() => { if (!deleting) { setShowDeleteDialog(false); setDeleteTyped(''); setDeleteError(null) } }}>
-      <div className={`${styles.card} ${styles.dialog} ${styles.deleteDialog}`} role="dialog" aria-modal="true" aria-label="delete account" onClick={e => e.stopPropagation()}>
-        <div className={styles.dialogTitle}>delete your account?</div>
-        <div className={styles.dialogBody}>
-          <p>this permanently deletes your entries, photos, links, rewrites, mandala, practices and check-ins, along with your moods, anchors and any older notes. it cannot be undone.</p>
-          <p className={styles.dialogBodySmall}>type <strong>DELETE</strong> to confirm.</p>
-          <input
-            className={styles.deleteConfirmInput}
-            type="text"
-            value={deleteTyped}
-            onChange={e => setDeleteTyped(e.target.value)}
-            placeholder="DELETE"
-            autoComplete="off"
-            autoCapitalize="characters"
-            disabled={deleting}
-          />
-          {deleteError && <div className={styles.deleteError}>{deleteError}</div>}
-        </div>
-        <div className={styles.dialogBtns}>
-          <button
-            type="button"
-            className={styles.dialogDanger}
-            onClick={handleDeleteAccount}
-            disabled={deleteTyped !== 'DELETE' || deleting}
-          >{deleting ? 'deleting…' : 'delete my account'}</button>
-          <button type="button" className={styles.dialogCancel} onClick={() => { setShowDeleteDialog(false); setDeleteTyped(''); setDeleteError(null) }} disabled={deleting}>cancel</button>
-        </div>
+  const deleteSheet = showDeleteDialog && (
+    <Sheet variant="flush" label="delete account" onClose={closeDelete}>
+      <div className={styles.sheetBody} data-sheet="delete">
+        <span className={styles.label}>delete account</span>
+        <h2 className={styles.sheetHead}>delete everything?</h2>
+        <p className={styles.sheetText}>{DELETE_COPY}</p>
+        <label className={styles.label} htmlFor="profile-delete-confirm">type delete to confirm</label>
+        <input
+          ref={deleteInputRef}
+          id="profile-delete-confirm"
+          className={styles.field}
+          type="text"
+          value={deleteTyped}
+          onChange={e => setDeleteTyped(e.target.value)}
+          onKeyDown={e => { if (e.key === 'Enter') handleDeleteAccount() }}
+          autoComplete="off"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          disabled={deleting}
+        />
+        {deleteError && <p className={styles.error} role="alert">{String(deleteError).toLowerCase()}</p>}
+        <button type="button" className={styles.solid} onClick={handleDeleteAccount} disabled={!deleteReady || deleting}>
+          {deleting ? 'deleting…' : 'delete my account'}
+        </button>
+        <button type="button" className={styles.plain} onClick={closeDelete} disabled={deleting}>keep my account</button>
       </div>
-    </div>
+    </Sheet>
   )
+
+  const view = page === 'account' ? account : page === 'reminders' ? reminders : home
 
   return (
     <div className={styles.wrapper}>
@@ -505,9 +544,7 @@ const ProfileMenu = forwardRef(function ProfileMenu({
 
       {mounted && desk && desk.host && createPortal(
         <div ref={panelRef} tabIndex={-1} role="region" aria-label="profile" className={`${styles.panel} ${styles.panelDesk}`}>
-          <div className={styles.scroll}>
-            {page === 'home' ? home : reminders}
-          </div>
+          <div className={styles.scroll}>{view}</div>
         </div>,
         desk.host
       )}
@@ -522,16 +559,14 @@ const ProfileMenu = forwardRef(function ProfileMenu({
             aria-label="profile"
             className={`${styles.panel} ${phase === 'closing' ? styles.panelClosing : ''}`}
           >
-            <div className={styles.scroll}>
-              {page === 'home' ? home : reminders}
-            </div>
+            <div className={styles.scroll}>{view}</div>
           </div>
         </div>,
         document.body
       )}
-      {/* the two confirm dialogs sit above the menu (phone and desk alike), on
-          the body, so the panel's own transform and scrolling can't hold them */}
-      {mounted && (confirmEl || deleteDialogEl) && createPortal(confirmEl || deleteDialogEl, document.body)}
+      {/* the sheets render on the body (Sheet portals itself), above the
+          panel on a phone and on a desktop alike */}
+      {mounted && (signOutSheet || deleteSheet)}
       {mounted && timeSheet}
     </div>
   )

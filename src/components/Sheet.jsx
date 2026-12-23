@@ -5,7 +5,9 @@ import styles from './Sheet.module.css'
 // Bottom sheet. Rendered into <body> so no transformed ancestor can trap its
 // fixed positioning. Escape and the scrim close it; focus moves in on open and
 // returns to whatever opened it on close.
-export default function Sheet({ label, onClose, children }) {
+//   variant  'flush': the Bloom Scroll look (ground, a 2px ink rule on top),
+//            used by the profile; the default is left as it was
+export default function Sheet({ label, onClose, children, variant }) {
   const [on, setOn] = useState(false)
   const ref = useRef(null)
   const closeRef = useRef(onClose)
@@ -36,7 +38,7 @@ export default function Sheet({ label, onClose, children }) {
         role="dialog"
         aria-modal="true"
         aria-label={label}
-        className={`${styles.sheet} ${on ? styles.sheetOn : ''}`}
+        className={`${styles.sheet} ${variant === 'flush' ? styles.flush : ''} ${on ? styles.sheetOn : ''}`}
         style={{ outline: 'none' }}
       >
         {children}
