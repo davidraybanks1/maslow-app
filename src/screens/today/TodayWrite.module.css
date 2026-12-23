@@ -16,6 +16,7 @@
 .desk .head { scroll-margin-top: 16px; }
 .title { margin: 0; font-weight: 400; }
 .save {
+  min-width: 44px;
   min-height: 44px;
   padding: 12px 16px;
   border: 0;

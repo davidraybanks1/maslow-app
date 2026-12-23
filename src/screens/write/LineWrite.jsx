@@ -12,7 +12,9 @@ import styles from './LineWrite.module.css'
 export const moodWord = (band, feeling) => feeling || (band ? BAND_LABEL[normalizeBand(band)] || band : '')
 
 /* Write a line about your day (/line; design boards 47-49). Full screen: close
-   and "save to today" at the top, the stamp (the time and the part of the
+   and "add" at the top ("adding…" while it saves; not "save to today": the
+   line goes into your day, and onto the wall only if it is tagged on today),
+   the stamp (the time and the part of the
    day), then the field, the cursor already in it. Above the keyboard: the
    tags (on today off: a line already shows in your day) and, only when this
    part of the day has no mood yet, the mood check, which answers Today's
@@ -70,7 +72,7 @@ export default function LineWrite({ state, logMood }) {
     <div className={styles.screen} onKeyDown={onKeyDown}>
       <div className={styles.top}>
         <button type="button" className={styles.close} onClick={close}>✕ close</button>
-        <button type="button" className={styles.save} onClick={save} disabled={!ready}>{saving ? 'saving…' : 'save to today'}</button>
+        <button type="button" className={styles.save} onClick={save} disabled={!ready}>{saving ? 'adding…' : 'add'}</button>
       </div>
       <div className={styles.body}>
         <Label faint as="div" className={styles.stamp}>{stamp}</Label>

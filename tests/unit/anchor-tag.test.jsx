@@ -59,7 +59,7 @@ describe('the anchors tag', () => {
     expect(screen.getByText('shows on today’s wall until you’ve read it')).toBeTruthy()
     fireEvent.change(screen.getByLabelText('write a line about your day'), { target: { value: 'keep this one close.' } })
     fireEvent.click(screen.getByRole('button', { name: 'anchors' }))
-    fireEvent.click(screen.getByRole('button', { name: 'save to today' }))
+    fireEvent.click(screen.getByRole('button', { name: 'add' }))
     await waitFor(() => expect(addLine).toHaveBeenCalled())
     expect(addLine.mock.calls[0][2]).toMatchObject({ entry: 'keep this one close.', anchor: true })
   })

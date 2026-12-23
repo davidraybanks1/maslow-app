@@ -12,7 +12,7 @@ import styles from './TodayWrite.module.css'
    draft, tags, mood and save as the write screen (/line), all from
    useLineWriter, so the words typed here are there when "open full screen"
    opens it, and the other way round.
-   The save button is in the header row, not under the field: with the
+   The button ("add"; "adding…" while it saves) is in the header row, not under the field: with the
    keyboard up, the label, the button and the field are all in view together,
    and anything under the field is behind the keys.
    The field is never focused on its own: opening Today must not raise the
@@ -71,7 +71,7 @@ export default function TodayWrite({ state, logMood, desk = false }) {
     <section className={`${styles.write} ${desk ? styles.desk : ''}`} aria-labelledby="today-write-head" data-today-write="">
       <div ref={headRef} className={styles.head}>
         <Label as="h2" id="today-write-head" className={styles.title}>write</Label>
-        <button type="button" className={styles.save} onClick={save} disabled={!ready}>{saving ? 'saving…' : 'save to today'}</button>
+        <button type="button" className={styles.save} onClick={save} disabled={!ready}>{saving ? 'adding…' : 'add'}</button>
       </div>
       <label className={styles.srOnly} htmlFor="today-write-field">write a line about your day</label>
       <textarea

@@ -71,7 +71,7 @@ function mount({ moods, logMood, entry = '/today' } = {}) {
 }
 const section = () => document.querySelector('[data-today-write]')
 const field = () => screen.getByLabelText('write a line about your day')
-const saveBtn = () => within(section()).getByRole('button', { name: /save to today|saving…/ })
+const saveBtn = () => within(section()).getByRole('button', { name: /^(add|adding…)$/ })
 const pressed = name => within(section()).getByRole('button', { name }).getAttribute('aria-pressed')
 
 describe('write, at the end of Today (31b)', () => {
@@ -163,18 +163,19 @@ describe('write, at the end of Today (31b)', () => {
     expect(addLine.mock.calls[0][2]).toMatchObject({ slot: 'evening', moodBand: 'bad', moodFeeling: 'tired' })
   })
 
-  it('"saving…" while it saves, and no second save', async () => {
+  it('"adding…" while it saves, and no second save; never "save to today" (33a)', async () => {
     let done
     addLine.mockImplementationOnce(() => new Promise(res => { done = res }))
     mount()
     fireEvent.change(field(), { target: { value: 'slowly.' } })
     fireEvent.click(saveBtn())
-    expect(saveBtn().textContent).toBe('saving…')
+    expect(saveBtn().textContent).toBe('adding…')
     expect(saveBtn().disabled).toBe(true)
     fireEvent.click(saveBtn())
     expect(addLine).toHaveBeenCalledTimes(1)
     await act(async () => { done({ data: { id: 'x', kind: null, entry: 'slowly.', date_key: TODAY, created_at: `${TODAY}T10:00:00` }, error: null }) })
-    expect(saveBtn().textContent).toBe('save to today')
+    expect(saveBtn().textContent).toBe('add')
+    expect(document.body.textContent).not.toMatch(/save to today/)
   })
 
   it('a failed save keeps the words and the tags and says so, announced', async () => {
