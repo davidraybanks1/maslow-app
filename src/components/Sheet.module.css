@@ -35,8 +35,75 @@
   border-top: 2px solid var(--bloom-ink);
   border-radius: 0;
   font-family: var(--bloom-font);
-  padding: 22px 20px calc(var(--safe-bottom) + 26px);
+  padding: 16px 22px calc(var(--safe-bottom) + 26px);
 }
+
+/* ── the flush parts, for the sheets' callers ── */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; margin-bottom: 8px; }
+.kicker {
+  font-family: var(--bloom-mono);
+  font-size: var(--bloom-label);
+  letter-spacing: var(--bloom-track-label);
+  color: var(--bloom-ink);
+}
+.closeText {
+  background: none; border: 0; padding: 6px 0 6px 12px; cursor: pointer;
+  font-family: var(--bloom-mono); font-size: var(--bloom-label); letter-spacing: var(--bloom-track-label); color: var(--bloom-ink);
+}
+.head {
+  margin: 0 0 16px;
+  font-family: var(--bloom-font);
+  font-size: 36px;
+  font-weight: 800;
+  letter-spacing: -.06em;
+  line-height: .95;
+  color: var(--bloom-ink);
+  overflow-wrap: anywhere;
+}
+.sub { margin: -8px 0 14px; font-family: var(--bloom-mono); font-size: var(--bloom-label); letter-spacing: var(--bloom-track-label); line-height: 1.45; color: var(--bloom-ink); }
+.note { margin: 10px 0 0; font-family: var(--bloom-mono); font-size: var(--bloom-label); letter-spacing: var(--bloom-track-label); line-height: 1.45; color: var(--bloom-ink); }
+
+/* choice rows: name left, mono hint right; the one that is "here" filled ink */
+.choices { display: flex; flex-direction: column; border-top: var(--bloom-rule-open); }
+.choice {
+  --mc: var(--bloom-ink);
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 10px 10px;
+  background: none; border: 0; border-bottom: var(--bloom-rule-row); border-radius: 0;
+  font-family: var(--bloom-font); font-size: 17px; font-weight: 600; letter-spacing: -.02em; color: var(--bloom-ink);
+  text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; box-sizing: border-box;
+}
+.choice[aria-pressed="true"] { background: var(--bloom-ink); color: var(--bloom-ground); }
+.choice:disabled { opacity: .4; cursor: default; }
+.choiceName { flex: 1; min-width: 0; }
+.hint { font-family: var(--bloom-mono); font-size: var(--bloom-label); font-weight: 400; letter-spacing: var(--bloom-track-label); }
+.swatch { width: 12px; height: 12px; flex: none; background: var(--mc); }
+.choice[aria-pressed="true"] .swatch { outline: 1.5px solid var(--bloom-ground); }
+
+/* buttons: one solid ink, the rest plain words */
+.solid {
+  display: block; width: 100%; min-height: 50px; margin-top: 18px; border: 0; border-radius: 0;
+  background: var(--bloom-ink); color: var(--bloom-ground);
+  font-family: var(--bloom-font); font-size: 16px; font-weight: 700; letter-spacing: -.01em; cursor: pointer;
+}
+.solid:disabled { opacity: .35; cursor: default; }
+.plain {
+  display: block; margin: 12px auto 0; padding: 8px 6px; background: none; border: 0; cursor: pointer;
+  font-family: var(--bloom-font); font-size: 15px; color: var(--bloom-ink);
+}
+.underline {
+  background: none; border: 0; padding: 8px 0; cursor: pointer;
+  font-family: var(--bloom-font); font-size: 15px; color: var(--bloom-ink);
+  text-decoration: underline; text-underline-offset: 3px;
+}
+.field {
+  display: block; width: 100%; min-height: 48px; padding: 0 12px; box-sizing: border-box;
+  border: 1.5px solid var(--bloom-ink); border-radius: 0; background: var(--bloom-field-white); color: var(--bloom-ink);
+  font-family: var(--bloom-font); font-size: 17px;
+}
+.field::placeholder { color: var(--bloom-ink); opacity: .4; }
+.sheet.flush :focus-visible { outline: 2px solid var(--bloom-ink); outline-offset: 2px; }
+.sheet.flush .solid:focus-visible, .sheet.flush .choice[aria-pressed="true"]:focus-visible { outline-offset: 3px; }
+.field:focus { outline: 2px solid var(--bloom-ink); outline-offset: 2px; }
 
 @media (prefers-reduced-motion: reduce) {
   .scrim, .sheet { transition: none; }

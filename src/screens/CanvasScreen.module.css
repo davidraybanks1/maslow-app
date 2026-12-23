@@ -1,171 +1,139 @@
-/* Needs: same shape as Practices. Little copy; the structure says the rest. */
+/* Needs (phase 28): the profile's frame. Ground, ink, mono labels, flush
+   sections opened by a 1.5px ink rule, rows split by hairlines. The mode
+   swatch is the mode's own colour (MODES[mode].color). No red. */
 
-.screen { display: flex; flex-direction: column; min-height: 100%; background: var(--loam-paper); }
+.screen { display: flex; flex-direction: column; min-height: 100%; background: var(--bloom-ground); color: var(--bloom-ink); font-family: var(--bloom-font); }
 
-.header { padding: 20px 16px 0; }
-.eyebrowRow { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
-.link {
-  font-family: var(--loam-font-mono);
-  font-size: var(--loam-label);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--loam-muted);
+.header { padding: 18px 20px 0; }
+.eyebrowRow { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; }
+.link, .closeBtn {
+  font-family: var(--bloom-mono);
+  font-size: var(--bloom-label);
+  letter-spacing: var(--bloom-track-label);
+  color: var(--bloom-ink);
   background: none;
   border: none;
   cursor: pointer;
-  padding: 6px 0;
+  padding: 8px 0;
   -webkit-tap-highlight-color: transparent;
 }
-.link:hover { color: var(--loam-ink); }
-.closeBtn {
-  width: 32px; height: 32px; background: transparent; color: var(--loam-muted);
-  font-family: var(--loam-font-mono); font-size: 13px; line-height: 1; cursor: pointer;
-  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
-  -webkit-tap-highlight-color: transparent;
-  border: none;
+.eyebrowRow .link:first-child { margin-right: auto; }
+.closeBtn { padding: 8px 0 8px 12px; }
+.title {
+  margin: 14px 0 0;
+  font-family: var(--bloom-font);
+  font-size: 58px;
+  font-weight: 800;
+  letter-spacing: -.07em;
+  line-height: .92;
+  color: var(--bloom-ink);
 }
-.closeBtn:hover { background: var(--track); }
-.title { font-family: var(--loam-font-display); font-size: 30px; line-height: 1.1; letter-spacing: -0.01em; color: var(--loam-ink); margin: 0; }
+.sub { margin: 10px 0 0; font-family: var(--bloom-mono); font-size: var(--bloom-label); letter-spacing: var(--bloom-track-label); }
 
-.section { padding: 26px 16px 0; }
+.section { padding: 26px 20px 0; }
 .section:last-of-type { padding-bottom: 40px; }
-.sectionHead { font-family: var(--loam-font-display); font-size: 22px; line-height: 1.15; color: var(--loam-ink); margin: 0; }
-.sectionHeadGap { margin-bottom: 14px; }
+.sectionHead {
+  margin: 0;
+  padding-top: 10px;
+  border-top: var(--bloom-rule-open);
+  font-family: var(--bloom-mono);
+  font-size: var(--bloom-label);
+  font-weight: 400;
+  letter-spacing: var(--bloom-track-label);
+  color: var(--bloom-ink);
+}
+.sectionHeadGap { margin-bottom: 4px; }
 
-/* ── Add a need: the ones not in a mode, and where to drop one to take it out ── */
+/* ── add a need: the ones not in a mode, and where to drop one to take it out ── */
 .library {
-  margin-top: 14px;
-  min-height: 62px;
+  margin-top: 12px;
+  min-height: 56px;
   box-sizing: border-box;
-  padding: 12px;
+  padding: 4px 0;
   display: flex;
   align-items: center;
-  transition: box-shadow 120ms ease, background 120ms ease;
-  border: none;
-  border-bottom: var(--loam-rule-row);
+  transition: background 120ms ease;
 }
-.libraryEmpty { font-family: var(--loam-font-mono); font-size: var(--loam-label); color: var(--loam-muted); padding: 0 4px; }
-.pills { display: flex; flex-wrap: wrap; gap: 8px; }
-.pill {
-  font-family: var(--loam-font-mono); font-size: 13.5px; color: var(--loam-ink);
-  padding: 0 16px; min-height: 40px; border-radius: 999px;
-  background: var(--card); border: 1px solid rgba(0,0,0,.14);
-  cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
-  -webkit-tap-highlight-color: transparent; transition: opacity 120ms ease, transform 80ms ease;
+.libraryEmpty { font-family: var(--bloom-mono); font-size: var(--bloom-label); letter-spacing: var(--bloom-track-label); padding: 0 4px; opacity: .6; }
+.pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.pill, .createPill {
+  font-family: var(--bloom-mono); font-size: 13px; letter-spacing: var(--bloom-track-label); color: var(--bloom-ink);
+  padding: 0 12px; min-height: 38px; border-radius: 0;
+  background: none; border: 1.5px solid var(--bloom-ink);
+  -webkit-tap-highlight-color: transparent;
 }
+.pill { cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: opacity 120ms ease, transform 80ms ease; }
+.createPill { border-style: dashed; cursor: pointer; }
 
-/* ── Your modes: a card per mode, needs as plain rows ── */
-.cards { display: flex; flex-direction: column; gap: 9px; }
+/* ── edit your modes: a block per mode, needs as hairline rows ── */
+.cards { display: flex; flex-direction: column; }
 .card {
-  --mc: var(--ink3);
-  background: none;
-  padding: 14px 0;
-  transition: box-shadow 120ms ease, background 120ms ease;
-  border: none;
-  border-bottom: var(--loam-rule-row);
+  --mc: var(--bloom-ink);
+  margin-top: 14px;
+  border-top: var(--bloom-rule-open);
+  transition: background 120ms ease;
 }
-.cardHead { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--mc); flex-shrink: 0; }
-.modeName { font-family: var(--loam-font-display); font-size: 16px; color: var(--loam-ink); letter-spacing: -0.01em; }
-.count { font-family: var(--loam-font-mono); font-size: var(--loam-label); letter-spacing: 0.1em; color: var(--loam-muted); margin-left: auto; }
+.cardHead { display: flex; align-items: center; gap: 10px; min-height: 48px; }
+.swatch { width: 12px; height: 12px; background: var(--mc); flex-shrink: 0; }
+.modeName { font-size: 19px; font-weight: 800; letter-spacing: -.04em; }
+.count { font-family: var(--bloom-mono); font-size: var(--bloom-label); letter-spacing: var(--bloom-track-label); margin-left: auto; }
 /* a mode holding more needs than its places: the small label, under the header */
-.overCap { font-family: var(--loam-font-mono); font-size: var(--loam-label); letter-spacing: 0.1em; line-height: 1.4; color: var(--loam-muted); margin: 0 0 8px; }
+.overCap { font-family: var(--bloom-mono); font-size: var(--bloom-label); letter-spacing: var(--bloom-track-label); line-height: 1.45; margin: 0 0 8px; }
 
 .rows { display: flex; flex-direction: column; }
 .row {
-  display: flex; align-items: center; width: 100%; min-height: 48px; padding: 0;
-  background: none; border: 0; border-top: 0.5px solid var(--loam-rule);
-  font-family: var(--loam-font-display); font-size: 15px; font-style: italic; color: var(--loam-ink);
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 50px; padding: 0;
+  background: none; border: 0; border-top: var(--bloom-rule-row);
+  font-family: var(--bloom-font); font-size: 17px; font-weight: 600; letter-spacing: -.02em; color: var(--bloom-ink);
   text-align: left; cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent; transition: opacity 120ms ease;
 }
-.row:first-child { border-top: none; }
 .row:active .chipName { opacity: .6; }
 .chipName { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .held { opacity: .3; }
 
-/* six dots: the "this moves" mark */
+/* three short ink lines: the "this moves" mark */
 .grip {
-  width: 10px; height: 16px; flex: none; opacity: .4;
-  background: radial-gradient(circle, var(--loam-ink) 1.3px, transparent 1.6px) 0 0 / 5px 5.33px repeat;
+  width: 16px; height: 9px; flex: none;
+  background:
+    linear-gradient(var(--bloom-ink), var(--bloom-ink)) 0 0 / 100% 1.5px no-repeat,
+    linear-gradient(var(--bloom-ink), var(--bloom-ink)) 0 50% / 100% 1.5px no-repeat,
+    linear-gradient(var(--bloom-ink), var(--bloom-ink)) 0 100% / 100% 1.5px no-repeat;
 }
 
 .addToggle {
-  display: block; width: 100%; text-align: left; background: none; border: none;
-  border-top: 0.5px solid var(--loam-rule);
-  font-family: var(--loam-font-mono); font-size: 12px; color: var(--loam-muted);
-  cursor: pointer; padding: 14px 0 2px; -webkit-tap-highlight-color: transparent;
+  display: block; width: 100%; min-height: 48px; text-align: left; background: none; border: none;
+  border-top: var(--bloom-rule-row);
+  font-family: var(--bloom-mono); font-size: var(--bloom-label); letter-spacing: var(--bloom-track-label); color: var(--bloom-ink);
+  opacity: .55; cursor: pointer; padding: 0; -webkit-tap-highlight-color: transparent;
 }
-.addToggle:first-child { border-top: none; padding-top: 4px; }
-.addToggle:hover { color: var(--loam-ink-2); }
+.addToggle:hover { opacity: .85; }
 
-/* while a need is held over a card or the tray */
-.over { outline: 2px solid var(--mc); outline-offset: -2px; }
-.library.over { outline: 2px solid var(--loam-ink-2); outline-offset: -2px; outline: 2px solid var(--mc); outline-offset: -2px; background: rgba(0,0,0,.03); }
-.overBad { outline: 2px solid var(--loam-leader); outline-offset: -2px; background: rgba(0,0,0,.04); }
+.screen :focus-visible { outline: 2px solid var(--bloom-ink); outline-offset: 2px; }
+
+/* while a need is held over a mode or the tray */
+.over { outline: 2px solid var(--bloom-ink); outline-offset: 2px; }
+.overBad { outline: 2px dashed var(--bloom-ink); outline-offset: 2px; background: var(--bloom-wash); }
 
 /* the thing under your finger */
 .ghost {
   position: fixed; left: 0; top: 0; z-index: 400;
-  display: flex; align-items: center; box-sizing: border-box; padding: 0 0; background: none;
-  font-family: var(--loam-font-mono); font-size: 14px; color: var(--loam-ink);
-  pointer-events: none; will-change: transform; border: none; border-bottom: var(--loam-rule-row);
+  display: flex; align-items: center; box-sizing: border-box; padding: 0 12px;
+  background: var(--bloom-ground); border: 1.5px solid var(--bloom-ink);
+  font-family: var(--bloom-mono); font-size: 13px; color: var(--bloom-ink);
+  pointer-events: none; will-change: transform;
 }
 
 /* bounce-back note */
 .live { position: fixed; left: 0; right: 0; bottom: calc(var(--safe-bottom) + 84px); z-index: 250; display: flex; justify-content: center; pointer-events: none; padding: 0 16px; }
-.notice { max-width: 340px; padding: 11px 16px; background: var(--loam-ink); color: var(--card); font-family: var(--loam-font-mono); font-size: 13px; line-height: 1.45; text-align: center; }
+.notice { max-width: 340px; padding: 11px 16px; background: var(--bloom-ink); color: var(--bloom-ground); font-family: var(--bloom-mono); font-size: 13px; line-height: 1.45; text-align: center; }
 
-/* sheets */
-.sheetTitle { font-family: var(--loam-font-display); font-size: 22px; line-height: 1.15; color: var(--loam-ink); margin: 0 0 16px; }
-.sheetNote { font-family: var(--loam-font-mono); font-size: 13px; line-height: 1.5; color: var(--loam-muted); margin: 0 0 8px; }
-.choices { display: flex; flex-direction: column; gap: 8px; }
-.choice {
-  --mc: var(--ink3);
-  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 0 0; background: var(--loam-paper);
-  font-family: var(--loam-font-mono); font-size: 14px; color: var(--loam-ink); text-align: left;
-  cursor: pointer; -webkit-tap-highlight-color: transparent; border: none; border-bottom: var(--loam-rule-row);
-}
-.choice[aria-pressed="true"] { border-color: var(--loam-ink); }
-.choice:disabled { opacity: .45; cursor: default; }
-.choiceName { flex: 1; }
-.choiceHint { font-size: var(--loam-label); color: var(--loam-muted); }
-.sheetCancel {
-  display: block; width: 100%; margin-top: 14px; min-height: 46px; border-radius: 999px;
-  background: none; border: 1px solid rgba(0,0,0,.16);
-  font-family: var(--loam-font-mono); font-size: 13px; color: var(--loam-ink-2); cursor: pointer;
-}
-
-/* custom needs */
-.createPill {
-  font-family: var(--loam-font-mono); font-size: 13.5px; color: var(--loam-muted);
-  padding: 0 16px; min-height: 40px; border-radius: 999px; background: none;
-  border: 1px dashed rgba(0,0,0,.28); cursor: pointer; -webkit-tap-highlight-color: transparent;
-}
-.createPill:hover { color: var(--loam-ink); border-color: rgba(0,0,0,.5); }
-.ownActions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
-.ownBtn {
-  flex: 1; min-height: 44px; border-radius: 999px; background: none; border: 1px solid rgba(0,0,0,.16);
-  font-family: var(--loam-font-mono); font-size: 13px; color: var(--loam-ink-2); cursor: pointer;
-}
-.ownBtnArmed { border-color: var(--loam-ink); color: var(--loam-ink); }
-.ownHint { flex-basis: 100%; margin: 0; font-family: var(--loam-font-mono); font-size: var(--loam-label); color: var(--loam-muted); }
-.nameInput {
-  display: block; width: 100%; box-sizing: border-box; min-height: 48px; padding: 0 0; background: var(--loam-paper);
-  font-family: var(--loam-font-mono); font-size: 16px; color: var(--loam-ink); border: none; border-bottom: var(--loam-rule-row);
-}
-.nameInput:focus { outline: none; border-color: var(--loam-ink); }
-.nameError { min-height: 20px; margin: 8px 2px 8px; font-family: var(--loam-font-mono); font-size: var(--loam-label); color: var(--loam-ink-2); }
-.primaryBtn {
-  display: block; width: 100%; min-height: 48px; border-radius: 999px; border: none;
-  background: var(--loam-ink); color: var(--card); font-family: var(--loam-font-mono); font-size: 14px; cursor: pointer;
-}
+/* sheets: the flush parts are Sheet.module.css's; these are this page's own */
+.ownActions { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 22px; margin-top: 12px; }
+.ownHint { flex-basis: 100%; margin: 0; }
+.nameError { min-height: 18px; margin: 8px 0 0; font-family: var(--bloom-mono); font-size: var(--bloom-label); letter-spacing: var(--bloom-track-label); color: var(--bloom-ink); }
 .srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-/* the desktop hosts this screen in a 440px side panel at the phone's layout */
-@media (min-width: 99999px) {
-  .header, .section { width: 100%; max-width: 720px; margin-left: auto; margin-right: auto; box-sizing: border-box; }
-}
 @media (prefers-reduced-motion: reduce) {
   .library, .card, .pill, .row { transition: none; }
 }

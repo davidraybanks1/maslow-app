@@ -5,9 +5,13 @@ import styles from './Sheet.module.css'
 // Bottom sheet. Rendered into <body> so no transformed ancestor can trap its
 // fixed positioning. Escape and the scrim close it; focus moves in on open and
 // returns to whatever opened it on close.
-//   variant  'flush': the Bloom Scroll look (ground, a 2px ink rule on top),
-//            used by the profile; the default is left as it was
-export default function Sheet({ label, onClose, children, variant }) {
+//   variant    'flush': the Bloom Scroll look (ground, a 2px ink rule on top),
+//              used by the profile and its pages; the default is left as it was
+//   kicker     flush only: the small mono label on the top row ("move", "tag")
+//   closeText  flush only: a plain close word on the right of that row
+// The flush parts (headline, choice rows, buttons, field) are the classes in
+// Sheet.module.css; a caller imports that module for them.
+export default function Sheet({ label, onClose, children, variant, kicker, closeText }) {
   const [on, setOn] = useState(false)
   const ref = useRef(null)
   const closeRef = useRef(onClose)
@@ -41,6 +45,12 @@ export default function Sheet({ label, onClose, children, variant }) {
         className={`${styles.sheet} ${variant === 'flush' ? styles.flush : ''} ${on ? styles.sheetOn : ''}`}
         style={{ outline: 'none' }}
       >
+        {(kicker || closeText) && (
+          <div className={styles.top}>
+            <span className={styles.kicker}>{kicker}</span>
+            {closeText && <button type="button" className={styles.closeText} onClick={() => closeRef.current()}>{closeText}</button>}
+          </div>
+        )}
         {children}
       </div>
     </>,

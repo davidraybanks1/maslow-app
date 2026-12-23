@@ -6,6 +6,7 @@ import { canPlace } from '../lib/canvasRules'
 import { useNeedDrag } from '../lib/useNeedDrag'
 import Sheet from '../components/Sheet'
 import PanelBack from '../components/PanelBack'
+import sp from '../components/Sheet.module.css'
 import styles from './CanvasScreen.module.css'
 
 // Needs: which mode each need is in right now. Drag a need into a mode, or back
@@ -77,6 +78,9 @@ export default function CanvasScreen({ state, updateCanvas, addCustomNeed, renam
 
   const placedIn = mode => allNeeds().filter(n => canvas[n.id] === mode)
   const library = allNeeds().filter(n => !canvas[n.id])
+  // "8 of 9 places filled": each mode's places, a need past its cap not counted
+  const places = MODE_ORDER.reduce((n, m) => n + MODE_NEED_CAP[m], 0)
+  const filled = MODE_ORDER.reduce((n, m) => n + Math.min(placedIn(m).length, MODE_NEED_CAP[m]), 0)
 
   function handleClose() {
     if (onClose) { onClose(); return }
@@ -114,11 +118,12 @@ export default function CanvasScreen({ state, updateCanvas, addCustomNeed, renam
           <button type="button" className={styles.link} onClick={() => (onPractices ? onPractices() : navigate('/practices', { state: location.state }))}>practices →</button>
           {!backTo && <button type="button" className={styles.closeBtn} onClick={handleClose} aria-label="close needs">✕</button>}
         </div>
-        <h1 className={styles.title}>Needs</h1>
+        <h1 className={styles.title}>needs</h1>
+        <p className={styles.sub} data-places>{filled} of {places} places filled</p>
       </div>
 
       <section className={styles.section} aria-labelledby="add-need-head">
-        <h2 id="add-need-head" className={styles.sectionHead}>Add a need</h2>
+        <h2 id="add-need-head" className={styles.sectionHead}>add a need</h2>
         <div
           data-drop="library"
           aria-label="needs not in a mode"
@@ -135,7 +140,7 @@ export default function CanvasScreen({ state, updateCanvas, addCustomNeed, renam
       </section>
 
       <section className={styles.section} aria-labelledby="modes-head">
-        <h2 id="modes-head" className={`${styles.sectionHead} ${styles.sectionHeadGap}`}>Edit your modes</h2>
+        <h2 id="modes-head" className={`${styles.sectionHead} ${styles.sectionHeadGap}`}>edit your modes</h2>
         <div className={styles.cards}>
           {MODE_ORDER.map(mode => {
             const placed = placedIn(mode)
@@ -150,7 +155,7 @@ export default function CanvasScreen({ state, updateCanvas, addCustomNeed, renam
                 style={{ '--mc': MODES[mode].color }}
               >
                 <div className={styles.cardHead}>
-                  <span className={styles.dot} />
+                  <span className={styles.swatch} aria-hidden="true" />
                   <span className={styles.modeName}>{mode}</span>
                   <span className={styles.count}>{placed.length}/{cap}</span>
                 </div>
@@ -180,9 +185,9 @@ export default function CanvasScreen({ state, updateCanvas, addCustomNeed, renam
       </div>
 
       {moving && (
-        <Sheet label={`move ${needName(moving)}`} onClose={() => { setMoving(null); setConfirmDelete(false) }}>
-          <h2 className={styles.sheetTitle}>Move {needName(moving)}</h2>
-          <div className={styles.choices}>
+        <Sheet variant="flush" kicker="move" label={`move ${needName(moving)}`} onClose={() => { setMoving(null); setConfirmDelete(false) }}>
+          <h2 className={sp.head}>{needName(moving)}</h2>
+          <div className={sp.choices}>
             {MODE_ORDER.map(m => {
               const here = canvas[moving] === m
               const res = canPlace(moving, m, canvas)
@@ -193,53 +198,54 @@ export default function CanvasScreen({ state, updateCanvas, addCustomNeed, renam
                 <button
                   key={m}
                   type="button"
-                  className={styles.choice}
+                  className={sp.choice}
                   style={{ '--mc': MODES[m].color }}
                   aria-pressed={here}
                   disabled={!here && !res.ok}
                   onClick={() => { if (!here) place(moving, m); setMoving(null) }}
                 >
-                  <span className={styles.dot} />
-                  <span className={styles.choiceName}>{m}</span>
-                  <span className={styles.choiceHint}>{hint}</span>
+                  <span className={sp.swatch} />
+                  <span className={sp.choiceName}>{m}</span>
+                  <span className={sp.hint}>{hint}</span>
                 </button>
               )
             })}
             {canvas[moving] && (
               <button
                 type="button"
-                className={styles.choice}
+                className={sp.choice}
                 disabled={!canPlace(moving, null, canvas).ok}
                 onClick={() => { place(moving, null); setMoving(null) }}
               >
-                <span className={styles.choiceName}>remove from modes</span>
-                {!canPlace(moving, null, canvas).ok && <span className={styles.choiceHint}>always on</span>}
+                <span className={sp.choiceName}>remove from modes</span>
+                {!canPlace(moving, null, canvas).ok && <span className={sp.hint}>always on</span>}
               </button>
             )}
           </div>
           {isCustom(moving) && (
             <div className={styles.ownActions}>
-              <button type="button" className={styles.ownBtn} onClick={() => openRename(moving)}>rename</button>
+              <button type="button" className={sp.underline} onClick={() => openRename(moving)}>rename</button>
               <button
                 type="button"
-                className={`${styles.ownBtn} ${confirmDelete ? styles.ownBtnArmed : ''}`}
+                className={sp.underline}
+                data-armed={confirmDelete ? '' : undefined}
                 onClick={() => (confirmDelete ? removeCustom(moving) : setConfirmDelete(true))}
               >{confirmDelete ? 'tap again to delete' : 'delete'}</button>
-              {confirmDelete && <p className={styles.ownHint}>its practices are archived. history is kept.</p>}
+              {confirmDelete && <p className={`${sp.note} ${styles.ownHint}`}>its practices are archived. history is kept.</p>}
             </div>
           )}
-          <button type="button" className={styles.sheetCancel} onClick={() => { setMoving(null); setConfirmDelete(false) }}>cancel</button>
+          <button type="button" className={sp.plain} onClick={() => { setMoving(null); setConfirmDelete(false) }}>cancel</button>
         </Sheet>
       )}
 
       {naming && (
-        <Sheet label={naming.id ? 'rename need' : 'create a need'} onClose={closeNaming}>
-          <h2 className={styles.sheetTitle}>{naming.id ? 'Rename' : 'Create your own'}</h2>
+        <Sheet variant="flush" kicker={naming.id ? 'rename need' : 'create a need'} label={naming.id ? 'rename need' : 'create a need'} onClose={closeNaming}>
+          <h2 className={sp.head}>{naming.id ? 'rename' : 'create your own'}</h2>
           <form onSubmit={submitName}>
             <label htmlFor="own-need-name" className={styles.srOnly}>need name</label>
             <input
               id="own-need-name"
-              className={styles.nameInput}
+              className={sp.field}
               value={draft}
               maxLength={MAX_CUSTOM_NEED_NAME}
               placeholder="e.g. creativity"
@@ -249,38 +255,38 @@ export default function CanvasScreen({ state, updateCanvas, addCustomNeed, renam
               onChange={e => { setDraft(e.target.value); setNameError('') }}
             />
             <p className={styles.nameError} role="alert">{nameError}</p>
-            <button type="submit" className={styles.primaryBtn}>{naming.id ? 'Save' : 'Create'}</button>
+            <button type="submit" className={sp.solid}>{naming.id ? 'save' : 'create'}</button>
           </form>
-          <button type="button" className={styles.sheetCancel} onClick={closeNaming}>not now</button>
+          <button type="button" className={sp.plain} onClick={closeNaming}>not now</button>
         </Sheet>
       )}
 
       {filling && (
-        <Sheet label={`add a need to ${filling}`} onClose={() => setFilling(null)}>
-          <h2 className={styles.sheetTitle}>Add to {filling}</h2>
+        <Sheet variant="flush" kicker="add a need" label={`add a need to ${filling}`} onClose={() => setFilling(null)}>
+          <h2 className={sp.head}>add to {filling}</h2>
           {library.length === 0 ? (
-            <p className={styles.sheetNote}>every need is in a mode.</p>
+            <p className={sp.note}>every need is in a mode.</p>
           ) : (
-            <div className={styles.choices}>
+            <div className={sp.choices}>
               {library.map(n => {
                 const res = canPlace(n.id, filling, canvas)
                 return (
                   <button
                     key={n.id}
                     type="button"
-                    className={styles.choice}
+                    className={sp.choice}
                     style={{ '--mc': MODES[filling].color }}
                     disabled={!res.ok}
                     onClick={() => { place(n.id, filling); setFilling(null) }}
                   >
-                    <span className={styles.choiceName}>{n.name}</span>
-                    {!res.ok && <span className={styles.choiceHint}>not for {filling}</span>}
+                    <span className={sp.choiceName}>{n.name}</span>
+                    {!res.ok && <span className={sp.hint}>not for {filling}</span>}
                   </button>
                 )
               })}
             </div>
           )}
-          <button type="button" className={styles.sheetCancel} onClick={() => setFilling(null)}>cancel</button>
+          <button type="button" className={sp.plain} onClick={() => setFilling(null)}>cancel</button>
         </Sheet>
       )}
 
