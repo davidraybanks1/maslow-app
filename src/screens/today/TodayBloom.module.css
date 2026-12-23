@@ -186,16 +186,12 @@ button.practiceText { cursor: pointer; }
 /* a wall with things on it keeps the room below it that its closing line
    used to take, so the next section does not sit against the last tiles */
 .keptFilled { padding-bottom: 28px; }
-/* Today's wall: one headline under the section's ink rule ("blooms"), in the
-   bold style of "today." and "threads.", and nothing beside it */
-.keptLed { padding-top: 14px; }
-.keptHeadline {
-  margin: 0 0 14px;
-  font: 800 36px/.9 var(--bloom-font);
-  letter-spacing: var(--bloom-track-head);
-  text-transform: lowercase;
-  color: var(--bloom-ink);
-}
+/* Today's wall is led by the shared section header ("blooms": SectionHead),
+   which draws the section's ink rule and the space above it; so the section
+   itself has no rule, and leaves no room under its last tiles (the next
+   header's own 28px does that, the same above every rule) */
+.keptLed, .keptCol .keptLed { padding-top: 0; border-top: 0; }
+.keptLed.keptFilled { padding-bottom: 0; }
 /* the scroll wall (phone): 13px wider than the screen on each side, so the
    tiles run off both edges (98px columns at 390px); clipped at the screen so
    the page never scrolls sideways. Tiles are placed by packWall. */
@@ -345,7 +341,8 @@ button.practiceText { cursor: pointer; }
 
 /* Today on a desktop: the mandala, then kept for today across the whole width */
 .deskDo { max-width: 560px; }
-.keptRow { margin-top: 36px; }
+/* (the space above the wall is its header's: SectionHead) */
+.keptRow { margin-top: 0; }
 @media (min-width: 900px) {
   .progress .pct { font-size: 128px; margin: 6px 0 10px; }
 }

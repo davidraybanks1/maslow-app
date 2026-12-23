@@ -10,6 +10,7 @@ import KeptOpen from './KeptOpen'
 import { playRow, warmSounds } from './SoundOpen'
 import * as player from '../../lib/soundPlayer'
 import { overlayText } from '../../lib/overlay'
+import SectionHead from './SectionHead'
 import styles from './TodayBloom.module.css'
 
 /* "Kept for today": what the person tagged "today", with the day's anchors
@@ -32,8 +33,9 @@ import styles from './TodayBloom.module.css'
 // opened, it offers only what a line can do (KeptOpen asLine). An anchor
 // that is also on today is there once, as the anchor. Not on a need's page
 // or on threads.
-// headline: Today's header, the one word in the bold section style ("blooms")
-// and nothing beside it; without it the heading is the title and its count.
+// headline: Today's header ("blooms"): the section header Today's three
+// sections share (SectionHead: the ink rule, then a small mono label), with
+// nothing beside it; without it the heading is the title and its count.
 // editMode / onEditMode: Today's edit square, black, closing the wall's first
 // row on the right (the first bloom starts it). Off, an opened card
 // is read-only (it shows what is saved, and a tap folds it); on, it opens with
@@ -204,7 +206,7 @@ export default function KeptForToday({ rows, onToggle, onImage, onOpen, error, d
     <section ref={deskCols.ref} className={bare ? '' : `${styles.kept} ${headline ? styles.keptLed : ''} ${items.length > 0 ? styles.keptFilled : ''}`} {...(bare ? {} : { 'aria-labelledby': 'bloom-kept' })}>
       {!bare && <>
       {headline
-        ? <h2 id="bloom-kept" className={styles.keptHeadline}>{headline}</h2>
+        ? <SectionHead id="bloom-kept" desk={desk}>{headline}</SectionHead>
         : (
           <div className={styles.keptHead}>
             <Label id="bloom-kept" as="h2" className={styles.keptTitle}>{title} · {total} {total === 1 ? 'thing' : 'things'}</Label>

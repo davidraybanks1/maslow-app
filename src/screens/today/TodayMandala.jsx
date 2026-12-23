@@ -54,11 +54,13 @@ export function NeedCell({ group, progress, onOpen, size = 'm', current = false 
 
 //   ring          placeNeeds(...): the placed needs, at most nine
 //   progressOf    group => needProgress(...)
-export default function TodayMandala({ ring, progressOf, onOpenNeed, desk = false }) {
+//   labelledBy    the id of the heading that names the grid (Today's "needs"
+//                 header); without it the grid is "your mandala"
+export default function TodayMandala({ ring, progressOf, onOpenNeed, desk = false, labelledBy = null }) {
   const cells = gridCells(ring)
   return (
     <div className={`${styles.wrap} ${desk ? styles.desk : ''}`} data-tour="modes">
-      <div className={styles.grid} role="list" aria-label="your mandala">
+      <div className={styles.grid} role="list" {...(labelledBy ? { 'aria-labelledby': labelledBy } : { 'aria-label': 'your mandala' })}>
         {cells.map((c, i) => {
           if (c.kind === 'empty') return <div key={i} className={`${styles.cell} ${styles.empty}`} aria-hidden="true" />
           return (

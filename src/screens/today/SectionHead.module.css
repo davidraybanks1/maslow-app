@@ -1,0 +1,21 @@
+/* A section's header on Today: needs, blooms, write. 28px of space, the ink
+   rule, then the label's row: 10px, 44px (the height of write's "add", kept
+   when there is nothing on the right), 10px. Ground and ink, mono. No red.
+   Scrolled to (write, when its field is focused), the row stops just under
+   the pinned top bar (about 62px, plus the safe area), which is what leaves
+   the field clear of the keyboard. */
+.head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  box-sizing: content-box;
+  min-height: 44px;
+  margin-top: 28px;
+  padding: 10px 0;
+  border-top: var(--bloom-rule-open);
+  scroll-margin-top: calc(70px + var(--safe-top));
+}
+.flush { margin-top: 0; }
+.desk { scroll-margin-top: 16px; }
+.title { margin: 0; font-weight: 400; color: var(--bloom-ink); }

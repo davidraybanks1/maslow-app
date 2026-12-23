@@ -4,6 +4,7 @@ import { ANCHOR_LINE_NOTE } from '../../lib/anchors'
 import { ON_TODAY_LINE_NOTE } from '../../lib/dayLines'
 import { Chip, Label } from '../../components/bloom/index.jsx'
 import CaptureTags from '../write/CaptureTags'
+import SectionHead from './SectionHead'
 import { useLineWriter } from '../write/useLineWriter'
 import styles from './TodayWrite.module.css'
 
@@ -96,11 +97,15 @@ export default function TodayWrite({ state, logMood, desk = false }) {
   }
 
   return (
-    <section className={`${styles.write} ${desk ? styles.desk : ''}`} aria-labelledby="today-write-head" data-today-write="">
-      <div ref={headRef} className={styles.head}>
-        <Label as="h2" id="today-write-head" className={styles.title}>write</Label>
-        <button type="button" className={styles.save} onClick={save} disabled={!ready}>{saving ? 'adding…' : 'add'}</button>
-      </div>
+    <section className={styles.write} aria-labelledby="today-write-head" data-today-write="">
+      <SectionHead
+        ref={headRef}
+        id="today-write-head"
+        desk={desk}
+        action={<button type="button" className={styles.save} onClick={save} disabled={!ready}>{saving ? 'adding…' : 'add'}</button>}
+      >
+        write
+      </SectionHead>
       <label className={styles.srOnly} htmlFor="today-write-field">write a line about your day</label>
       <textarea
         id="today-write-field"

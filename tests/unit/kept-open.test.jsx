@@ -97,7 +97,11 @@ describe('kept for today: no help text on Today', () => {
       const { container } = render(<KeptForToday rows={ROWS} deck={[]} onToggle={() => {}} scroll desk={desk} userId="u-1" headline="blooms" anchors={anchors} editMode={false} onEditMode={() => {}} />)
       const h2 = screen.getByRole('heading', { level: 2, name: 'blooms' })
       expect(h2.textContent).toBe('blooms')
-      expect(h2.className).toMatch(/keptHeadline/)
+      // 36: the shared section header's small label, not the large headline
+      expect(h2.className).not.toMatch(/keptHeadline/)
+      expect(h2.className).toMatch(/label/)
+      expect(h2.parentElement.hasAttribute('data-section-head')).toBe(true)
+      expect(h2.parentElement.children).toHaveLength(1) // nothing beside it
       expect(container.querySelector('section').getAttribute('aria-labelledby')).toBe(h2.id)
       expect(screen.queryByText(/on today ·/)).toBeNull()
       expect(screen.queryByText(/anchors ·/)).toBeNull()
@@ -106,8 +110,9 @@ describe('kept for today: no help text on Today', () => {
       expect(within(container.querySelector('section')).queryByRole('link')).toBeNull()
       expect(screen.queryByText(/tap a card/)).toBeNull()
       expect(screen.queryByText(/mark anything in threads/)).toBeNull()
-      // the wall follows the headline directly
-      expect(h2.nextElementSibling.querySelector('[data-wall="before"]')).toBeTruthy()
+      // the wall follows the header directly, the edit tile still in it
+      expect(h2.parentElement.nextElementSibling.querySelector('[data-wall="before"]')).toBeTruthy()
+      expect(container.querySelector('[data-wall="before"] [data-edit-square]')).toBeTruthy()
       cleanup()
     }
   })

@@ -1,21 +1,11 @@
 /* Write, at the end of Today: first in the page's last section, with "your
    day" under it. Ground and ink,
    mono labels, an ink-outlined white field. No red. */
-.write { margin-top: 28px; border-top: var(--bloom-rule-open); }
+.write { margin: 0; }
 
-/* the label and the save button, in one row above the field. Focusing the
-   field scrolls this row to just under the pinned top bar (about 62px, plus
-   the safe area), which is what leaves the field clear of the keyboard. */
-.head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 0;
-  scroll-margin-top: calc(70px + var(--safe-top));
-}
-.desk .head { scroll-margin-top: 16px; }
-.title { margin: 0; font-weight: 400; }
+/* the label and the "add" button, in one row above the field: the section's
+   header, shared with "needs" and "blooms" (SectionHead). Focusing the field
+   scrolls that row to just under the pinned top bar. */
 .save {
   min-width: 44px;
   min-height: 44px;

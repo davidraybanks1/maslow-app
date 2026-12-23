@@ -31,6 +31,7 @@ import { BloomDesk, BloomMark, Headline, Label } from '../components/bloom/index
 import Toast from '../components/bloom/Toast'
 import DayLines from './today/DayLines'
 import TodayWrite from './today/TodayWrite'
+import SectionHead from './today/SectionHead'
 import AnchorOpen from './today/AnchorOpen'
 import { useAnchors } from './today/useAnchors'
 import { useTodayClock } from './today/useTodayClock'
@@ -910,6 +911,7 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
       progressOf={progressOf}
       onOpenNeed={openNeed}
       desk={isDesktop}
+      labelledBy="today-needs"
     />
   ) : (
     <>
@@ -965,10 +967,14 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
             <div className={bloomStyles.deskDo}>
               {needView || (
                 <>
-                  <div className={bloomStyles.colHead}>
-                    <Label faint>{hasMandala ? 'do · your mandala' : 'do · practices'}</Label>
-                    <button type="button" className={bloomStyles.textBtn} onClick={() => navigate('/practices', { state: { returnTo: '/today' } })}>edit</button>
-                  </div>
+                  <SectionHead
+                    id="today-needs"
+                    flush
+                    desk
+                    action={<button type="button" className={bloomStyles.textBtn} onClick={() => navigate('/practices', { state: { returnTo: '/today' } })}>edit</button>}
+                  >
+                    needs
+                  </SectionHead>
                   {practiceArea}
                 </>
               )}
@@ -990,6 +996,7 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
           <Headline size="phone" kicker="welcome to" className={bloomStyles.phoneHeadline}>today</Headline>
           {progressBlock}
           {mood}
+          <SectionHead id="today-needs">needs</SectionHead>
           {practiceArea}
           {needView}
           {kept}
