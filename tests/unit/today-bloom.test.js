@@ -40,8 +40,11 @@ describe('kept for today', () => {
     { id: 'j3', kind: 'quote', on_today: true, created_at: '2026-12-02T09:00:00Z', entry: 'three' },
   ]
   const deck = [{ id: 'n1', text: 'Take up space.' }, { id: 'n2', text: '  ' }]
-  it('lists the blooms on today newest first, of any date, then notes to self', () => {
-    expect(keptForToday(rows, deck).map(x => x.id)).toEqual(['j3', 'j1', 'note-n1'])
+  it('lists the blooms on today newest first, of any date; the old notes to self are not on it', () => {
+    expect(keptForToday(rows, deck).map(x => x.id)).toEqual(['j3', 'j1'])
+  })
+  it('leaves out the ids it is told to (the day’s anchors)', () => {
+    expect(keptForToday(rows, null, { without: new Set(['j3']) }).map(x => x.id)).toEqual(['j1'])
   })
   it('a plain written line on today is not a bloom, and is not on the wall', () => {
     const line = { id: 'p1', kind: null, on_today: true, created_at: '2026-12-04T09:00:00Z', entry: 'a line' }
@@ -51,7 +54,7 @@ describe('kept for today', () => {
   })
   it('a need\'s feed lists everything given, kept for today or not', () => {
     expect(keptForToday(rows, [], { onlyToday: false }).map(x => x.id)).toEqual(['j2', 'j3', 'j1'])
-    expect(keptForToday(rows, deck, { onlyToday: false }).map(x => x.id)).toEqual(['j2', 'j3', 'j1', 'note-n1'])
+    expect(keptForToday(rows, deck, { onlyToday: false }).map(x => x.id)).toEqual(['j2', 'j3', 'j1'])
   })
   it('tapping the dot takes a row off today, and back on', () => {
     const off = withOnToday(rows, 'j3', false)

@@ -73,18 +73,37 @@ export function tileMarks(row) {
 }
 
 // "Kept for today": the blooms the person put on today, of any date (newest
-// first), then their notes to self as plain text tiles, so nothing that used
-// to be on Today disappears. A plain written line on today is not a bloom and
-// is not on this wall (isBloom, threads.js).
+// first). A plain written line on today is not a bloom and is not on this
+// wall (isBloom, threads.js). The old notes to self are no longer here
+// (phase 26: they are anchors now); the second argument is ignored.
 // onlyToday false: every row given, as given (a need's focus lists
 // everything tagged with that need; threads lists what it chose).
-export function keptForToday(rows = [], deck = [], { onlyToday = true } = {}) {
-  const kept = rows
+// without: ids left out (the day's anchors, which the wall weaves in itself).
+export function keptForToday(rows = [], _deck = null, { onlyToday = true, without = null } = {}) {
+  return rows
     .filter(r => !onlyToday || (r.on_today && isBloom(r)))
+    .filter(r => !without || !without.has(r.id))
     .sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')))
     .map(r => ({ type: 'journal', id: r.id, row: r }))
-  const notes = deck.filter(c => (c.text || '').trim()).map(c => ({ type: 'note', id: `note-${c.id}`, card: c }))
-  return [...kept, ...notes]
+}
+
+// The kind word for a tile, as an anchor shows it once read.
+export function anchorKindWord(row) {
+  if (row.kind == null) return 'line'
+  const kind = tileKind(row)
+  return kind === 'entry' ? 'words' : kind
+}
+
+// The day's anchors as wall items: a line shows its first words only (it
+// is private until it is opened); source is the row itself.
+export function anchorItems(anchors = [], firstWords) {
+  return anchors.map(r => ({
+    type: 'journal',
+    id: r.id,
+    anchor: true,
+    source: r,
+    row: r.kind == null ? { ...r, kind: 'entry', entry: firstWords(r.entry), marks: null, tile_bg: null } : r,
+  }))
 }
 
 // "add to your scroll" (add, then bloom): four ways in, in the

@@ -1,9 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { shortDate } from '../../lib/bloom'
-import { keptForToday, tileKind, tileText, tileMarks } from '../../lib/todayBloom'
+import { keptForToday, tileKind, tileText, tileMarks, anchorItems, anchorKindWord } from '../../lib/todayBloom'
 import { packWall, noteField, TYPE, shuffleWall } from '../../lib/scrollWall'
 import { useImageRatios } from '../../lib/imageRatio'
-import { Tile, Label } from '../../components/bloom/index.jsx'
+import { weaveAnchors, isReadToday, anchorProgress, ANCHOR_WORD } from '../../lib/anchors'
+import { firstWords } from '../../lib/dayLines'
+import { Tile, Label, AnchorMark } from '../../components/bloom/index.jsx'
 import KeptOpen, { NoteOpen } from './KeptOpen'
 import { playRow, warmSounds } from './SoundOpen'
 import * as player from '../../lib/soundPlayer'
@@ -34,7 +36,12 @@ import styles from './TodayBloom.module.css'
 // order: Today's fresh order, { seed, first } (useWallSeed): the cards in
 // shuffleWall's order, the ones just added first. Without it (threads, a
 // need's focus) the cards keep keptForToday's order.
-export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, onImage, onOpen, error, desk = false, onlyToday = true, title = 'on today', hint, empty, scroll = false, userId, canvas, onNoteSaved, bare = false, openId: shownId, onOpenId, more, editMode = false, onEditMode, order }) {
+// anchors: the day's picked anchors (pickAnchors), woven through the wall
+// (weaveAnchors) after the fresh order; an anchor that is also on today is
+// there once, as an anchor. today: the date key (read today or not).
+// onOpenAnchor(row): any anchor tile opens the anchor card (read or not).
+// practiceMarked: all read marked the practice (the end row says so).
+export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, onImage, onOpen, error, desk = false, onlyToday = true, title = 'on today', hint, empty, scroll = false, userId, canvas, onNoteSaved, bare = false, openId: shownId, onOpenId, more, editMode = false, onEditMode, order, anchors = [], today = null, onOpenAnchor, practiceMarked = false }) {
   const editable = onEditMode ? editMode : true
   const [ownOpenId, setOwnOpenId] = useState(null) // the card opened in place on the wall
   const openId = onOpenId ? shownId : ownOpenId
@@ -45,9 +52,13 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
   const cols = desk ? deskCols.cols : 4
   // (a card's place depends only on the seed and its own id, so taking one
   // away leaves the others' order as it was)
-  const listed = keptForToday(rows, deck, { onlyToday })
-  const items = order ? shuffleWall(listed, order.seed, order.first) : listed
-  const total = listed.length // the blooms shown, and the notes
+  const anchorIds = new Set(anchors.map(r => r.id))
+  const listed = keptForToday(rows, null, { onlyToday, without: anchorIds })
+  const woven = anchorItems(anchors, firstWords)
+  const items = weaveAnchors(order ? shuffleWall(listed, order.seed, order.first) : listed, woven)
+  const total = items.length // the blooms shown, and the anchors
+  const progress = anchorProgress(anchors, today)
+  const anchorState = it => (it.anchor ? { read: isReadToday(it.source, today), kind: anchorKindWord(it.source), line: it.source.kind == null } : undefined)
   const tile = (it, grid = {}) => it.type === 'note' ? (
     <Tile key={it.id} kind="note" text={it.card.text} field={noteField(it.card)} parts={it.card.parts} marks={it.card.marks || undefined} onOpen={onOpenNote} {...grid} />
   ) : (
@@ -68,6 +79,7 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
       todayLabel={it.row.on_today ? 'take off today' : 'put on today'}
       onOpen={onOpen ? () => onOpen(it.row) : it.row.image_url && tileKind(it.row) === 'photo' ? () => onImage?.(it.row.image_url) : undefined}
       {...grid}
+      anchor={anchorState(it)}
     />
   )
   // a card opens in place: the grid splits round it, the tiles before it
@@ -142,16 +154,19 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
                     : own && tileKind(own) === 'sound'
                     ? ['sound', `${Math.round((own.audio_ms || 0) / 1000)} seconds`, (own.entry || '').trim()].filter(Boolean).join(', ')
                     : undefined,
-                  // any card opens here (another one open folds as it does)
-                  onOpen: () => {
+                  // an anchor opens full screen, read or not; any other card
+                  // opens here (another one open folds as it does)
+                  onOpen: t.item.anchor ? () => { player.stop(); setOpenId(null); onOpenAnchor?.(t.item.source) } : () => {
                     // a sound starts here, in the tap (never on load); another
                     // card opening stops the one before
                     if (t.kind === 'sound') playRow(own)
                     else player.stop()
                     setOpenId(id); setOpenField(t.field || null)
                   },
-                  expanded: false,
-                  controls: openDom(t.item),
+                  expanded: t.item.anchor ? undefined : false,
+                  controls: t.item.anchor ? undefined : openDom(t.item),
+                  // an anchor is named as one, read or not (its words, a line's first few)
+                  ...(t.item.anchor ? { label: anchorLabel(t.item, today) } : {}),
                 })}
                 {/* edit mode is on: a quiet dashed frame on every card */}
                 {onEditMode && editMode && <span className={styles.editCue} aria-hidden="true" data-edit-cue="" />}
@@ -185,7 +200,12 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
       {!bare && <>
       <div className={styles.keptHead}>
         <Label id="bloom-kept" as="h2" className={styles.keptTitle}>{title} · {total} {total === 1 ? 'thing' : 'things'}</Label>
-        {more}
+        {progress.total > 0 || more ? (
+          <span className={styles.keptHeadRight}>
+            {progress.total > 0 && <Label faint as="span" data-anchor-count="">{`${ANCHOR_WORD} · ${progress.read} of ${progress.total}`}</Label>}
+            {more}
+          </span>
+        ) : null}
       </div>
       {hint && <p className={styles.keptHint}>{hint}</p>}
       </>}
@@ -212,9 +232,36 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
       ) : (
         <p className={styles.quiet}>{empty || 'nothing on today yet.'}</p>
       )}
-      {items.length > 0 && !bare && <Label faint as="p" className={styles.keptEnd}>{`that’s all ${items.length}.`}</Label>}
+      {items.length > 0 && !bare && (progress.allRead ? (
+        // every anchor read: the end is a black row (and the practice, when
+        // one was marked by it)
+        <div className={styles.keptEndDone} data-anchors-done="">
+          <span className={styles.keptEndWords}>
+            <span className={styles.keptEndLine}>{endLine(items.length - progress.total, progress.total)}</span>
+            {practiceMarked && <span className={styles.keptEndMarked}>reflection · practice marked</span>}
+          </span>
+          <AnchorMark variant="filled" size={30} />
+        </div>
+      ) : <Label faint as="p" className={styles.keptEnd}>{`that’s all ${items.length}.`}</Label>)}
     </section>
   )
+}
+
+// "that's all 5 blooms, and all 4 anchors." (just the anchors when they are all)
+function endLine(blooms, anchors) {
+  const a = `${anchors} ${anchors === 1 ? ANCHOR_WORD.replace(/s$/, '') : ANCHOR_WORD}`
+  return blooms > 0
+    ? `that’s all ${blooms} ${blooms === 1 ? 'bloom' : 'blooms'}, and all ${a}.`
+    : `that’s all ${a}.`
+}
+
+// A screen reader's name for an anchor tile: what it is, read or not, and its
+// words as the tile shows them.
+function anchorLabel(item, today) {
+  const row = item.source
+  const read = isReadToday(row, today)
+  const words = read ? '' : item.row.kind === 'link' ? (row.link_title || '') : (item.row.entry || '').trim()
+  return [`${ANCHOR_WORD.replace(/s$/, '')}, ${anchorKindWord(row)}`, read ? 'read today' : 'not read yet', words].filter(Boolean).join(', ')
 }
 
 // A desktop grid's columns: 6 to 8, by the width it has (about 110px each).

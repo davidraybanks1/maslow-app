@@ -18,8 +18,10 @@ export const ANCHOR_DAILY_MAX = 5
 
 // The practice that is marked when every anchor of the day has been read.
 // "notes to self" is matched too, so a practice made before anchors keeps
-// working; the starter is what a new reflection practice is called.
-export const ANCHOR_PRACTICE_RE = /^(anchors?|notes? to self)$/i
+// working; the starter is what a new reflection practice is called. An
+// optional "read" before either: the starter practices seeded at onboarding
+// (starterContent.js) call it "Read notes to self".
+export const ANCHOR_PRACTICE_RE = /^(read )?(anchors?|notes? to self)$/i
 export const ANCHOR_PRACTICE_STARTER = 'anchors'
 
 // "2026-12-22" for a moment, on the person's own clock: the same key
@@ -74,3 +76,50 @@ export function anchorProgress(picked, todayKey) {
 
 // The practice an all-read day marks, by its label.
 export const isAnchorPractice = label => ANCHOR_PRACTICE_RE.test(String(label || '').trim())
+
+// That practice in the person's own list: not archived, on a need that is in
+// a mode on the canvas. -> { needId, label, id } (id null for the older
+// label-only list), or null when there is none.
+export function findAnchorPractice({ canvas = {}, practicesDB, practices } = {}) {
+  if (practicesDB && practicesDB.length > 0) {
+    const p = practicesDB.find(x => !x.archived_at && canvas?.[x.need_id] && isAnchorPractice(x.label))
+    return p ? { needId: p.need_id, label: p.label, id: p.id } : null
+  }
+  for (const needId of Object.keys(practices || {})) {
+    const label = (practices[needId] || []).find(isAnchorPractice)
+    if (label && canvas?.[needId]) return { needId, label, id: null }
+  }
+  return null
+}
+
+// Whether it is checked in today's checkins.
+export function practiceChecked(checked = [], practice) {
+  if (!practice) return false
+  return (checked || []).some(e => e.need_id === practice.needId && (practice.id && e.practice_id ? e.practice_id === practice.id : e.practice_text === practice.label))
+}
+
+// The wall with the day's anchors spread through it, not grouped: with n
+// anchors and m others, anchor k goes at about round((k + 1)(n + m) / (n + 1))
+// - 1, moved on so no two anchors touch while others remain to go between.
+// The others keep their order.
+export function weaveAnchors(others = [], anchors = []) {
+  const n = anchors.length
+  const m = others.length
+  if (!n) return [...others]
+  const total = n + m
+  const at = new Set()
+  let prev = -1
+  for (let k = 0; k < n; k++) {
+    let p = Math.max(Math.round(((k + 1) * total) / (n + 1)) - 1, prev + 1, 0)
+    // one of the others between, when there are any left to go there
+    if (k > 0 && p === prev + 1 && prev + 2 - k <= m) p = prev + 2
+    p = Math.min(p, m + k) // never past the others there are to go before it
+    at.add(p)
+    prev = p
+  }
+  const out = []
+  let a = 0
+  let o = 0
+  for (let i = 0; i < total; i++) out.push(at.has(i) && a < n ? anchors[a++] : o < m ? others[o++] : anchors[a++])
+  return out
+}

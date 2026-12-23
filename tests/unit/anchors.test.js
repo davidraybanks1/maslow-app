@@ -53,8 +53,8 @@ describe('the word and the numbers', () => {
     expect(A.ANCHOR_PRACTICE_STARTER).toBe('anchors')
   })
   it('matches the practice by its label, old name included', () => {
-    for (const l of ['anchors', 'Anchor', 'notes to self', 'Note to self', '  anchors ']) expect(A.isAnchorPractice(l)).toBe(true)
-    for (const l of ['read my notes to self', 'anchors daily', 'journal', '', null]) expect(A.isAnchorPractice(l)).toBe(false)
+    for (const l of ['anchors', 'Anchor', 'notes to self', 'Note to self', '  anchors ', 'Read notes to self', 'read anchors']) expect(A.isAnchorPractice(l)).toBe(true)
+    for (const l of ['read my notes to self', 'anchors daily', 'journal', 'read', '', null]) expect(A.isAnchorPractice(l)).toBe(false)
   })
 })
 

@@ -114,14 +114,15 @@ describe('Today’s wall in the fresh order', () => {
     const [edit, setEdit] = useState(false)
     return <KeptForToday rows={rows} deck={DECK} onToggle={() => {}} scroll userId="u" editMode={edit} onEditMode={setEdit} order={o} more={<a href="/x">more by need →</a>} />
   }
-  const seeded = ids(shuffleWall([...ROWS.map(r => ({ id: r.id })), { id: 'note-n1' }], 1234))
+  // (the deck's notes are no longer on the wall: phase 26)
+  const seeded = ids(shuffleWall(ROWS.map(r => ({ id: r.id })), 1234))
   // the seed's order as the packer lays it: it may take a card a little early
   // to close a gap (scrollWall's look-ahead), so the order to hold is the one
   // the wall draws
   let expected
   beforeAll(() => { render(<Wall />); expected = cardsShown(); cleanup() })
 
-  it('the cards (rows and notes together) in the seed’s order; edit first', () => {
+  it('the cards in the seed’s order; edit first', () => {
     render(<Wall />)
     expect([...cardsShown()].sort()).toEqual([...seeded].sort())
     expect(cardsShown()[0]).toBe(seeded[0])

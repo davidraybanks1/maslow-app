@@ -7,6 +7,7 @@ import { TYPES, TYPED_STARTERS, poolTag, itemReminderCount } from '../lib/practi
 import PracticeIcon, { TIER_LIT } from '../components/PracticeIcon'
 import PracticeSheet from '../components/PracticeSheet'
 import PanelBack from '../components/PanelBack'
+import { ANCHOR_PRACTICE_STARTER } from '../lib/anchors'
 import styles from './Practices.module.css'
 
 const MAX = 10
@@ -15,7 +16,7 @@ const STARTERS = {
   movement:    ['walk', 'stretch', 'run', 'lift'],
   nutrition:   ['cook a meal', 'full water bottle', 'greens'],
   rest:        ['7 hours', 'nap', 'screens off by 10'],
-  reflection:  ['journal', 'morning minutes', 'read'],
+  reflection:  ['journal', 'morning minutes', 'read', ANCHOR_PRACTICE_STARTER],
   community:   ['thoughtful text', 'call a friend', 'family dinner'],
   beauty:      ['time in nature', 'music', 'make something'],
   play:        ['game night', 'no-screen play', 'something silly'],

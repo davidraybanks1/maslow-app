@@ -31,6 +31,8 @@ import shapeStyles from '../components/shapes/Shapes.module.css'
 import { BloomDesk, BloomMark, Headline, Label } from '../components/bloom/index.jsx'
 import Toast from '../components/bloom/Toast'
 import DayLines from './today/DayLines'
+import AnchorOpen from './today/AnchorOpen'
+import { useAnchors } from './today/useAnchors'
 import BloomNeeds from './today/BloomNeeds'
 import PracticeLayer from './today/PracticeLayer'
 import BloomMood from './today/BloomMood'
@@ -257,30 +259,11 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
     setReviewedTick(t => t + 1)
   }
 
-  // Reviewing the whole deck is a practice: when the last card goes, the
-  // 'notes to self' practice (whatever it is called - read, review...) is
-  // checked once for the day, which fills its bubble and lights the bloom.
-  const autoCheckedFor = useRef(null)
-  useEffect(() => {
-    if (!deckReviewed || autoCheckedFor.current === today) return
-    const matches = label => /notes? to self/i.test(label || '')
-    let practice = null
-    if (state.practicesDB && state.practicesDB.length > 0) {
-      const p = state.practicesDB.find(p => !p.archived_at && matches(p.label) && state.canvas[p.need_id])
-      if (p) practice = { needId: p.need_id, label: p.label, id: p.id }
-    } else {
-      for (const needId of Object.keys(state.practices || {})) {
-        const label = (state.practices[needId] || []).find(matches)
-        if (label && state.canvas[needId]) { practice = { needId, label, id: null }; break }
-      }
-    }
-    if (!practice) return
-    autoCheckedFor.current = today
-    const done = checked.some(e => e.need_id === practice.needId && (practice.id && e.practice_id ? e.practice_id === practice.id : e.practice_text === practice.label))
-    if (done) return
-    checkIn(practice.needId, practice.label, state.canvas[practice.needId], undefined, practice.id)
-    hapticTick()
-  }, [deckReviewed, today])
+  // Anchors (phase 26c): the day's set, woven through the wall; one opens
+  // full screen and counts as read when it closes. When every one is read,
+  // the anchors practice (or an older "notes to self" one) is checked once
+  // for the day: this replaces the swipe deck's "last card reviewed".
+  const anchorDay = useAnchors({ userId: state.userId, today, state, checked, checkIn })
 
   function openManageDeck() {
     setManageDeckOpen(true)
@@ -1087,6 +1070,10 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
       editMode={wallEdit}
       onEditMode={setWallEdit}
       order={wallOrder}
+      anchors={anchorDay.picked}
+      today={today}
+      onOpenAnchor={anchorDay.open}
+      practiceMarked={anchorDay.practiceMarked}
       more={<Link to="/threads?mode=inspo" className={bloomStyles.byNeed}>more by need →</Link>}
     />
   )
@@ -1151,6 +1138,8 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
         action={{ label: 'see it ↓', onClick: scrollToDay }}
         onDone={() => setLineToast(null)}
       />
+      <Toast message={anchorDay.toast} onDone={anchorDay.clearToast} />
+      {anchorDay.openRow && <AnchorOpen row={anchorDay.openRow} today={today} onClose={anchorDay.close} desk={isDesktop} />}
 
       {manageDeckOpen && (
         <ManageDeck

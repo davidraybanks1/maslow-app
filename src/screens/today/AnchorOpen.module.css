@@ -1,0 +1,98 @@
+/* An anchor opened: full screen over the app and its bottom bar, on the
+   tile's own colour (the ground for a line, a photo and a link). */
+.card {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  background: var(--bloom-ground);
+  color: var(--bloom-ink);
+  animation: rise 180ms ease-out;
+}
+.dark { color: var(--bloom-field-white); }
+@keyframes rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .card { animation: none; } }
+
+.top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: calc(14px + var(--safe-top, 0px)) 22px 10px;
+  touch-action: none;
+}
+.label {
+  font: 400 var(--bloom-label)/1.35 var(--bloom-mono);
+  letter-spacing: var(--bloom-track-label);
+  text-transform: lowercase;
+}
+.label:focus { outline: none; }
+.label:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.close {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: 400 var(--bloom-label)/1 var(--bloom-mono);
+  letter-spacing: var(--bloom-track-label);
+  cursor: pointer;
+}
+.close:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+
+.body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 14px;
+  padding: 12px 22px 20px;
+}
+.words {
+  margin: 0;
+  font-family: var(--bloom-font);
+  font-weight: 800;
+  letter-spacing: -.06em;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+/* large for a short line, smaller in steps so a page still fits */
+.type_xl { font-size: 54px; line-height: .98; }
+.type_l { font-size: 42px; line-height: 1; }
+.type_m { font-size: 32px; line-height: 1.04; letter-spacing: -.045em; }
+.type_s { font-size: 24px; line-height: 1.12; letter-spacing: -.03em; }
+.type_xs { font-size: 19px; line-height: 1.25; letter-spacing: -.02em; font-weight: 600; }
+@media (min-width: 900px) {
+  .body { padding: 24px max(22px, calc((100vw - 760px) / 2)) 28px; }
+  .type_xl { font-size: 76px; }
+  .type_l { font-size: 56px; }
+}
+.source { margin: 0; font: 400 var(--bloom-label)/1.4 var(--bloom-mono); letter-spacing: var(--bloom-track-label); opacity: .8; }
+
+.photo { margin: 0; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.photoBox { position: relative; width: 100%; max-height: 62vh; flex: 0 0 auto; }
+.caption { font: 500 17px/1.4 var(--bloom-font); }
+
+.link {
+  align-self: flex-start;
+  font: 400 var(--bloom-label)/1.4 var(--bloom-mono);
+  letter-spacing: var(--bloom-track-label);
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+.link:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+
+/* a sound: its line, and the player; on a dark card the player sits on the
+   ground so its controls read */
+.sound { display: flex; flex-direction: column; gap: 16px; }
+.dark .sound > :last-child { padding: 14px; background: var(--bloom-ground); color: var(--bloom-ink); }
+
+.foot {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 22px calc(18px + var(--safe-bottom, 0px));
+}

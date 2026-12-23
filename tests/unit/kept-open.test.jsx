@@ -124,7 +124,8 @@ describe('kept for today: nothing on a card but its content', () => {
     const faces = [...container.querySelectorAll('[data-wall]')].map(g => g.textContent).join(' ')
     expect(faces).not.toMatch(/dec \d|note to self|\bentry\b|\bphoto\b|\blink\b/i)
     expect(faces).toContain('my own line')
-    expect(faces).toContain('take up space.')
+    // the old notes to self are no longer on the wall (phase 26: anchors)
+    expect(faces).not.toContain('take up space.')
     // no today dot on any face: the opened card's chip is the control
     expect(container.querySelectorAll('[aria-label="take off today"]').length).toBe(0)
     expect(container.querySelectorAll('[class*="dotBtn"]').length).toBe(0)
@@ -135,23 +136,6 @@ describe('kept for today: nothing on a card but its content', () => {
     }
   })
 
-  it('sets a note as type on its field, with its own marks and no label', () => {
-    const deck = [
-      { id: 'n1', text: 'take up space.' },
-      { id: 'n2', text: 'Slower is not the same as behind.', field: 'pink', parts: [{ t: 'Slower', mark: 'underline' }, ' is not the same as behind.'] },
-    ]
-    const { container } = render(<KeptForToday rows={[]} deck={deck} onToggle={() => {}} scroll userId="u-1" />)
-    const tileOf = id => container.querySelector(`[data-wall-id="note-${id}"]`).firstElementChild
-    // the picked field wins; otherwise the id picks one, the same each time
-    expect(tileOf('n2').className).toMatch(/fieldPink/)
-    expect(tileOf('n1').className).toMatch(/field(White|Pink|Blue)/)
-    expect(tileOf('n1').className).toBe(render(<KeptForToday rows={[]} deck={deck} onToggle={() => {}} scroll userId="u-1" />).container.querySelector('[data-wall-id="note-n1"]').firstElementChild.className)
-    // the person's mark, on their own words
-    const mark = tileOf('n2').querySelector('[class*="markUnderline"]')
-    expect(mark?.textContent).toBe('Slower')
-    expect(tileOf('n2').textContent).toBe('Slower is not the same as behind.')
-    expect(container.textContent).not.toMatch(/note to self/i)
-  })
 })
 
 describe('a long entry tile whose words all fit', () => {
@@ -184,16 +168,6 @@ describe('a note whose words don’t all fit its tile', () => {
     expect(region.querySelector('[class*="markUnderline"]').textContent).toBe('Slower')
     fireEvent.click(within(region).getByRole('button', { name: /fold/ }))
     expect(onFold).toHaveBeenCalled()
-  })
-
-  it('takes its colour and shape from the wall', () => {
-    const deck = [{ id: 'n1', text: 'BANKS' }, { id: 'n2', text: 'Take up space.' }]
-    const { container } = render(<KeptForToday rows={[]} deck={deck} onToggle={() => {}} scroll />)
-    for (const id of ['note-n1', 'note-n2']) {
-      const cell = container.querySelector(`[data-wall-id="${id}"]`)
-      expect(['S', 'W', 'T', 'M']).toContain(cell.dataset.shape)
-      expect(cell.querySelector('[class*="field"]')).not.toBeNull()
-    }
   })
 })
 

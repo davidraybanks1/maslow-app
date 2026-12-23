@@ -116,22 +116,11 @@ describe('edit off: an opened card is read-only', () => {
     expect(screen.getByRole('region', { name: 'the link' })).toBeTruthy()
   })
 
-  it('note: its words, no "edit"', () => {
-    render(<Wall />)
-    fireEvent.click(tile('note-n1'))
-    const region = screen.getByRole('region', { name: 'the whole note' })
-    expect(region.textContent).toContain('take up space.')
-    noOptions(region)
-  })
-
   it('a tap on the card folds it; so do "fold ↑" and Escape', () => {
     render(<Wall />)
     fireEvent.click(tile('a'))
     fireEvent.click(screen.getByText('slower is not the same as behind.'))
     expect(screen.queryByRole('region', { name: 'the whole entry' })).toBeNull()
-    fireEvent.click(tile('note-n1'))
-    fireEvent.click(screen.getByRole('region', { name: 'the whole note' }))
-    expect(screen.queryByRole('region', { name: 'the whole note' })).toBeNull()
     fireEvent.click(tile('a'))
     fireEvent.click(screen.getByRole('button', { name: 'fold ↑' }))
     expect(screen.queryByRole('region', { name: 'the whole entry' })).toBeNull()

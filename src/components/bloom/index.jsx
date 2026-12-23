@@ -188,7 +188,27 @@ export function Ruled({ children, strong = false, onClick, className = '', ...re
      className, style  the grid's own placement */
 export { default as ImageWithOverlay } from './ImageWithOverlay'
 
-export function Tile({ kind = 'entry', bg, marks, text, peaks, ms, imageUrl, overlay, meta, onToday, onToggleToday, onOpen, todayLabel, fit, narrow = false, edgeL = false, edgeR = false, dark = false, expanded, controls, bare = false, label, field, parts, whole = false, fitType, onCut, cut = false, className = '', style }) {
+/* ── AnchorMark ────────────────────────────────────────────────────────────
+   The anchor's bloom mark (board 52's "BloomMark"; that name is the
+   wordmark's, below): four circles round a small centre dot, in the colour
+   it sits in (currentColor: ink on a light tile, light on ink).
+     variant  'hollow' (stroke only: an anchor not read yet) | 'filled' (read)
+     size     px */
+export function AnchorMark({ variant = 'hollow', size = 18, className = '' }) {
+  const filled = variant === 'filled'
+  const petal = { r: 4.6, fill: filled ? 'currentColor' : 'none', stroke: 'currentColor', strokeWidth: filled ? 0 : 1.4 }
+  return (
+    <svg className={`${styles.bloomMark} ${className}`} width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-bloom-mark={variant}>
+      <circle cx="12" cy="6.4" {...petal} />
+      <circle cx="17.6" cy="12" {...petal} />
+      <circle cx="12" cy="17.6" {...petal} />
+      <circle cx="6.4" cy="12" {...petal} />
+      <circle cx="12" cy="12" r="1.7" fill="currentColor" />
+    </svg>
+  )
+}
+
+export function Tile({ kind = 'entry', bg, marks, text, peaks, ms, imageUrl, overlay, meta, onToday, onToggleToday, onOpen, todayLabel, fit, narrow = false, edgeL = false, edgeR = false, dark = false, expanded, controls, bare = false, label, field, parts, whole = false, fitType, onCut, cut = false, anchor, className = '', style }) {
   const textRef = useRef(null)
   useFitText(textRef, fitType, onCut, [text, parts, marks?.length ? JSON.stringify(marks) : null])
   const word = kind === 'quote' ? 'quote' : kind === 'note' ? 'note to self' : kind === 'link' ? 'link' : kind === 'sound' ? 'sound' : ''
@@ -203,12 +223,20 @@ export function Tile({ kind = 'entry', bg, marks, text, peaks, ms, imageUrl, ove
   // (a sound is on ink unless the person chose another)
   const bgCls = !type && ((kind === 'entry' || kind === 'quote') ? FIELD_CLASS[bg] : kind === 'sound' ? (FIELD_CLASS[bg] || FIELD_CLASS.ink) : null)
   const cls = [
-    styles.tile, onImage && styles.tilePhoto, kind === 'link' && styles.tileLink, kind === 'sound' && styles.tileSound,
+    styles.tile, onImage && !anchor?.read && styles.tilePhoto, kind === 'link' && styles.tileLink, kind === 'sound' && styles.tileSound,
     fit === 'small' && styles.tileSmall, fit === 'row' && styles.tileRow, long && styles.tileLong, edgeL && styles.tileEdgeL, edgeR && styles.tileEdgeR,
     dark && kind === 'quote' && styles.tileDark, bare && styles.tileBare,
-    type && styles.tileNote, type && String(text || '').trim().length <= 24 && styles.tileNoteShort, fieldCls, bgCls && styles.tileBg, bgCls, fitType && styles.tileFit, cut && styles.tileCut, className,
+    type && styles.tileNote, type && String(text || '').trim().length <= 24 && styles.tileNoteShort, fieldCls, bgCls && styles.tileBg, bgCls, fitType && styles.tileFit, cut && styles.tileCut,
+    anchor && styles.tileAnchor, anchor && narrow && styles.tileAnchorNarrow, anchor?.line && styles.tileLineAnchor, anchor?.read && styles.tileAnchorRead, className,
   ].filter(Boolean).join(' ')
-  const body = (
+  // an anchor read today: its background and its kind, the content gone,
+  // a filled mark at the foot
+  const body = anchor?.read ? (
+    <>
+      <span className={styles.anchorKind}>{anchor.kind}</span>
+      <AnchorMark variant="filled" size={30} className={styles.anchorMarkRead} />
+    </>
+  ) : (
     <>
       {/* the picture with its text and marks, cropped to the tile */}
       {onImage && <ImageWithOverlay src={imageUrl} overlay={overlay} fit="cover" className={styles.tileImg} />}
@@ -237,6 +265,8 @@ export function Tile({ kind = 'entry', bg, marks, text, peaks, ms, imageUrl, ove
       ) : (
         <span className={styles.tileFoot}>{kind === 'link' && text ? text : foot}</span>
       )}
+      {/* an anchor not read yet: a hollow mark in the corner */}
+      {anchor && <AnchorMark variant="hollow" size={18} className={styles.anchorMark} />}
     </>
   )
   return (
