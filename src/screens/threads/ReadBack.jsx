@@ -21,8 +21,9 @@ const HEX = Object.fromEntries(PALETTE.map(p => [p.key, p.hex]))
    of 9 · restless and rest", a dash for each thing, the thing large on a
    white card with its date and tags, then rewrite (the edit form), retag
    (mood, need, your tags) and, for a bloom, "on today" (a toggle); back and
-   next. After the last one: a plain count of what was rewritten and
-   retagged here (nothing scored), and "back to threads".
+   next. After the last one: if something was rewritten or retagged here, a
+   plain count of it (nothing scored) and "back to threads"; if nothing
+   was, it closes like "← stop" (31d).
      ids       the things, in order, as they were when it started
      rows      every row (live: a change made here shows here)
      label     what they are ("restless and rest", "december")
@@ -42,10 +43,21 @@ export default function ReadBack({ ids, rows, label, state, tags = [], onStop })
   const done = at >= n
   const row = done ? null : rows.find(r => r.id === live[at])
 
+  // nothing rewritten or retagged: there is no end to show, it just closes (31d)
+  const unchanged = rewrote.size === 0 && retagged.size === 0
+  const quiet = done && unchanged
+
   useEffect(() => { top.current?.focus({ preventScroll: true }); window.scrollTo?.(0, 0) }, [at])
   useEffect(() => () => player.stop(), [])
+  // the last thing was deleted here, with nothing else changed: close as well
+  useEffect(() => { if (quiet) onStop() }, [quiet]) // only when it turns quiet, not each time onStop is a new function
 
-  function go(i) { player.stop(); setEditing(false); setSheet(null); setTodayError(null); setAt(Math.max(0, Math.min(n, i))) }
+  function go(i) {
+    player.stop()
+    // past the last one with nothing changed: straight back, never the end screen
+    if (i >= n && unchanged) { onStop(); return }
+    setEditing(false); setSheet(null); setTodayError(null); setAt(Math.max(0, Math.min(n, i)))
+  }
   // a bloom on or off today, at once; its need stays. The row here is live:
   // the saved change comes back through maslow:entry-updated.
   async function toggleToday(r) {
@@ -60,6 +72,7 @@ export default function ReadBack({ ids, rows, label, state, tags = [], onStop })
     if (e.key === 'Escape') { e.preventDefault(); onStop() }
   }
 
+  if (quiet) return null
   if (done) {
     return (
       <div className={styles.read} onKeyDown={onKeyDown}>

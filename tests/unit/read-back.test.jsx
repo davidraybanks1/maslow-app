@@ -87,5 +87,55 @@ describe('read it back (15c)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'next →' }))
     fireEvent.click(screen.getByRole('button', { name: 'done →' }))
     expect(screen.getByText('you rewrote 1 and retagged 0.')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'back to threads' })).toBeTruthy()
+  })
+})
+
+describe('read it back ends quietly when nothing was changed (31d)', () => {
+  const noEnd = () => {
+    expect(document.body.textContent).not.toMatch(/you rewrote/)
+    expect(screen.queryByRole('button', { name: 'back to threads' })).toBeNull()
+  }
+
+  it('past the last one with no changes: it stops, with no summary and no "back to threads"', () => {
+    const onStop = vi.fn()
+    mount(onStop)
+    fireEvent.click(screen.getByRole('button', { name: 'next →' }))
+    expect(onStop).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'done →' }))
+    expect(onStop).toHaveBeenCalledTimes(1)
+    noEnd()
+    // it never moved on to an end screen: the last thing is still what is shown
+    expect(screen.getByText('2 of 2 · restless and rest')).toBeTruthy()
+  })
+
+  it('back from the last one still works before it closes', () => {
+    const onStop = vi.fn()
+    mount(onStop)
+    fireEvent.click(screen.getByRole('button', { name: 'next →' }))
+    fireEvent.click(screen.getByRole('button', { name: 'back' }))
+    expect(screen.getByText('1 of 2 · restless and rest')).toBeTruthy()
+    expect(onStop).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'next →' }))
+    fireEvent.click(screen.getByRole('button', { name: 'done →' }))
+    expect(onStop).toHaveBeenCalledTimes(1)
+    noEnd()
+  })
+
+  it('a single thing with no changes closes after that one', () => {
+    const onStop = vi.fn()
+    render(<ReadBack ids={['a']} rows={ROWS} label="rest" state={STATE} onStop={onStop} />)
+    expect(screen.getByText('1 of 1 · rest')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'done →' }))
+    expect(onStop).toHaveBeenCalledTimes(1)
+    noEnd()
+  })
+
+  it('the only thing gone from the rows, nothing changed: it stops and draws no end', async () => {
+    const onStop = vi.fn()
+    const { rerender, container } = render(<ReadBack ids={['a']} rows={ROWS} label="rest" state={STATE} onStop={onStop} />)
+    rerender(<ReadBack ids={['a']} rows={ROWS.slice(1)} label="rest" state={STATE} onStop={onStop} />)
+    await waitFor(() => expect(onStop).toHaveBeenCalled())
+    expect(container.textContent).toBe('')
   })
 })
