@@ -6,6 +6,7 @@ import { tileKind, tileText, anchorKindWord } from '../../lib/todayBloom'
 import { isReadToday, ANCHOR_WORD } from '../../lib/anchors'
 import { ImageWithOverlay, markedText } from '../../components/bloom/index.jsx'
 import { useImageRatios } from '../../lib/imageRatio'
+import OverBody from '../../components/OverBody'
 import SoundOpen from './SoundOpen'
 import { useSheet } from './useSheet'
 import styles from './AnchorOpen.module.css'
@@ -30,7 +31,8 @@ function cardBg(row) {
   return PALETTE.find(p => p.key === key) ? key : null
 }
 
-/* An anchor opened (board 52): full screen over the app, on the tile's own
+/* An anchor opened (board 52): full screen over the app and its bottom bar
+   (drawn into <body>, phase 32b), on the tile's own
    colour. "anchor · quote" and "close ✕" on top; the thing itself large; at
    the foot its kind, date and need, and "close it and it counts as read"
    until it has been read today. Closing is what counts: the ✕, Escape and a
@@ -57,7 +59,10 @@ export default function AnchorOpen({ row, today, onClose, desk = false }) {
   // a photo at its own proportions (a square until they are known)
   const ratios = useImageRatios(kind === 'photo' ? [row] : [])
   const words = (kind === 'entry' || kind === 'quote' || row.kind == null) && text
+  // (into <body>: inside the page's scroll container the bottom bar paints
+  // over it on an iPhone; see OverBody)
   return (
+    <OverBody>
     <div className={`${styles.card} ${dark ? styles.dark : ''}`} style={style} role="dialog" aria-modal="true" aria-labelledby="anchor-open-head" data-anchor-open={row.id}>
       <div className={styles.top} {...pull}>
         <span ref={headRef} tabIndex={-1} id="anchor-open-head" className={styles.label}>{`${ANCHOR_WORD.replace(/s$/, '')} · ${word}`}</span>
@@ -96,5 +101,6 @@ export default function AnchorOpen({ row, today, onClose, desk = false }) {
         {!read && <span className={styles.label}>close it and it counts as read</span>}
       </div>
     </div>
+    </OverBody>
   )
 }

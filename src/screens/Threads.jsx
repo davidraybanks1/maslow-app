@@ -14,6 +14,7 @@ import {
 import { BloomDesk, BloomMark, Chip, Headline, Label } from '../components/bloom/index.jsx'
 import SignedImg from '../components/SignedImg'
 import ManageTags from '../components/ManageTags'
+import OverBody from '../components/OverBody'
 import KeptForToday from './today/KeptForToday'
 import { TagTile, TileGrid } from './threads/TagTiles'
 import ReadBack from './threads/ReadBack'
@@ -469,11 +470,14 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
           onClose={list => { setTagsOpen(false); if (Array.isArray(list)) setCustomTags(list.map(x => x.label)) }}
         />
       )}
+      {/* (into <body>, over the bottom bar: see OverBody) */}
       {image && (
-        <div className={todayStyles.lightboxOverlay} onClick={() => setImage(null)}>
-          <button type="button" className={todayStyles.lightboxClose} onClick={() => setImage(null)} aria-label="close">×</button>
-          <SignedImg src={image} alt="" className={todayStyles.lightboxImage} onClick={e => e.stopPropagation()} />
-        </div>
+        <OverBody>
+          <div className={todayStyles.lightboxOverlay} onClick={() => setImage(null)}>
+            <button type="button" className={todayStyles.lightboxClose} onClick={() => setImage(null)} aria-label="close">×</button>
+            <SignedImg src={image} alt="" className={todayStyles.lightboxImage} onClick={e => e.stopPropagation()} />
+          </div>
+        </OverBody>
       )}
     </div>
   )

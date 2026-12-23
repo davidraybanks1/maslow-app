@@ -13,6 +13,7 @@ import Glyph from '../lib/glyphs'
 import { ProgressRule, Dateline, ProfileBadge, CheckIn, EntryRow, WriteBlock, Greeting, LabelRow, DayLedger } from '../components/loam'
 import JournalQuote from '../components/JournalQuote'
 import ManageTags from '../components/ManageTags'
+import OverBody from '../components/OverBody'
 import NeedsPopup from '../components/NeedsPopup'
 import NeedPills from '../components/NeedPills'
 import PracticeSheet from '../components/PracticeSheet'
@@ -1066,11 +1067,14 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
         />
       )}
 
+      {/* (into <body>, over the bottom bar: see OverBody) */}
       {lightboxImage && (
-        <div className={styles.lightboxOverlay} onClick={() => setLightboxImage(null)}>
-          <button className={styles.lightboxClose} onClick={() => setLightboxImage(null)}>×</button>
-          <SignedImg src={lightboxImage} alt="" className={styles.lightboxImage} onClick={e => e.stopPropagation()} />
-        </div>
+        <OverBody>
+          <div className={styles.lightboxOverlay} onClick={() => setLightboxImage(null)}>
+            <button className={styles.lightboxClose} onClick={() => setLightboxImage(null)}>×</button>
+            <SignedImg src={lightboxImage} alt="" className={styles.lightboxImage} onClick={e => e.stopPropagation()} />
+          </div>
+        </OverBody>
       )}
 
       <PracticeLayer

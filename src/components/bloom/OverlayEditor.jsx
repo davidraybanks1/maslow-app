@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import ImageWithOverlay, { textStyle, MarkShape } from './ImageWithOverlay'
 import { cleanOverlay, cleanMark, rectBetween, stepSize, clamp01, TEXT_STYLES, TEXT_SIZES, TEXT_COLORS, MARK_TYPES, MAX_TEXTS } from '../../lib/overlay'
+import OverBody from '../OverBody'
 import styles from './OverlayEditor.module.css'
 import iwo from './ImageWithOverlay.module.css'
 
@@ -142,6 +143,7 @@ export default function OverlayEditor({ src, kind = 'photo', overlay, tab: start
   const coarse = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches
 
   return (
+    <OverBody>
     <div className={styles.scrim}>
       <div ref={dialog} className={styles.dialog} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} onKeyDown={onKeyDown}>
         <div className={styles.head}>
@@ -244,5 +246,6 @@ export default function OverlayEditor({ src, kind = 'photo', overlay, tab: start
         </div>
       </div>
     </div>
+    </OverBody>
   )
 }

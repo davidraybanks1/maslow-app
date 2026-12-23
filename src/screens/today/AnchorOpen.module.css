@@ -1,5 +1,7 @@
 /* An anchor opened: full screen over the app and its bottom bar, on the
-   tile's own colour (the ground for a line, a photo and a link). */
+   tile's own colour (the ground for a line, a photo and a link). It is drawn
+   into <body> (OverBody): inside the page's scroll container this z-index
+   would not count against the bottom bar on an iPhone. */
 .card {
   position: fixed;
   inset: 0;
@@ -45,6 +47,7 @@
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain; /* its scroll never carries on to the page behind */
   display: flex;
   flex-direction: column;
   justify-content: center;

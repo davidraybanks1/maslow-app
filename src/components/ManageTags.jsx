@@ -1,6 +1,7 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, Fragment } from 'react'
 import { loadCustomTags, createCustomTag, deleteCustomTag, loadCustomTagUsageCounts } from '../lib/store'
 import Sheet from './Sheet'
+import OverBody from './OverBody'
 import sp from './Sheet.module.css'
 import PanelBack from './PanelBack'
 import styles from './ManageTags.module.css'
@@ -60,7 +61,11 @@ export default function ManageTags({ inline = false, backTo, userId, onClose }) 
     if (err) { setTags(previous); setError("couldn't delete. try again.") }
   }
 
+  // full screen (not the desktop's inline panel): drawn into <body>, so it
+  // covers the bottom bar on an iPhone (see OverBody)
+  const Wrap = inline ? Fragment : OverBody
   return (
+    <Wrap>
     <div className={`${styles.overlay} ${inline ? styles.inline : ''} ${closing && !inline ? styles.overlayClosing : ''}`}>
       <div className={styles.inner}>
         <div className={styles.header}>
@@ -135,5 +140,6 @@ export default function ManageTags({ inline = false, backTo, userId, onClose }) 
         </Sheet>
       )}
     </div>
+    </Wrap>
   )
 }

@@ -163,6 +163,36 @@ describe('the anchor card', () => {
     expect(markAnchorRead).toHaveBeenCalledWith('u', 'a', { readAt: null })
     expect(markOf('a')).toBe('filled')
   })
+  // 32b: on an iPhone the page's scroll container is its own layer, so a
+  // fixed card inside it sits under the bottom bar. It is drawn into <body>.
+  it('is a child of <body>, not of the page’s scroll container; closing marks it read and focus goes back to its tile', async () => {
+    anchorRows = [anchor('a')]
+    render(
+      <MemoryRouter initialEntries={['/today']}>
+        <div data-scroll="" data-testid="content"><Day state={STATE} /></div>
+      </MemoryRouter>,
+    )
+    await waitFor(() => expect(document.querySelectorAll('[data-bloom-mark]').length).toBeGreaterThan(0))
+    const content = screen.getByTestId('content')
+    const tileBtn = cell('a').querySelector('button')
+    expect(content.contains(tileBtn)).toBe(true)
+    tileBtn.focus()
+    openTile('a')
+    const dialog = card()
+    expect(dialog.parentElement).toBe(document.body)
+    expect(content.contains(dialog)).toBe(false)
+    expect(dialog.closest('[data-scroll]')).toBeNull()
+    // it is still the dialog it was: modal, named by its head, focus inside
+    expect(dialog.getAttribute('aria-modal')).toBe('true')
+    expect(dialog.getAttribute('aria-labelledby')).toBe('anchor-open-head')
+    expect(dialog.contains(document.activeElement)).toBe(true)
+    await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: 'close ✕' })) })
+    expect(card()).toBeNull()
+    expect(document.body.querySelector('[data-anchor-open]')).toBeNull()
+    expect(markAnchorRead).toHaveBeenCalledTimes(1)
+    expect(markOf('a')).toBe('filled')
+    expect(document.activeElement).toBe(cell('a').querySelector('button'))
+  })
   it('Escape closes it and marks it', async () => {
     anchorRows = [anchor('a')]
     await mountDay()

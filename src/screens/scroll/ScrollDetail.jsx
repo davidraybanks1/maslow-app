@@ -3,6 +3,7 @@ import { shortDate } from '../../lib/bloom'
 import { formatClock } from '../../lib/formatTime'
 import ImageWithOverlay from '../../components/bloom/ImageWithOverlay'
 import { Label } from '../../components/bloom/index.jsx'
+import OverBody from '../../components/OverBody'
 import { useScrollEdit, ScrollEditForm, PictureActions } from './ScrollEditForm'
 import styles from './Scroll.module.css'
 
@@ -29,6 +30,7 @@ export default function ScrollDetail({ row, state, bloom, onSaved, onDeleted, on
   const when = [KIND_WORD[kind], shortDate(row.date_key || row.created_at), row.created_at ? formatClock(row.created_at).toLowerCase() : ''].filter(Boolean).join(' · ')
 
   return (
+    <OverBody>
     <div className={styles.scrim} onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}>
       <div ref={box} className={styles.sheet} role="dialog" aria-modal="true" aria-label={`${KIND_WORD[kind]} from ${shortDate(row.date_key || row.created_at)}`} onKeyDown={onKeyDown}>
         <div className={styles.sheetHead}>
@@ -49,5 +51,6 @@ export default function ScrollDetail({ row, state, bloom, onSaved, onDeleted, on
         <ScrollEditForm edit={edit} canvas={state.canvas} userId={state.userId} withAnchor />
       </div>
     </div>
+    </OverBody>
   )
 }

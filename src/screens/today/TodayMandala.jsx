@@ -3,6 +3,7 @@ import { gridCells } from '../../lib/mandala'
 import { extraPractices, countWord } from '../../lib/todayBloom'
 import { ZONE_SHORT } from '../Onboarding/flow/data'
 import { Label } from '../../components/bloom/index.jsx'
+import OverBody from '../../components/OverBody'
 import { PracticeList } from './BloomNeeds'
 import styles from './TodayMandala.module.css'
 
@@ -170,6 +171,7 @@ export function NeedView({ group, ring, practices, progressOf, lastDoneMap, onSt
   }
 
   return (
+    <OverBody>
     <div className={styles.scrim} onClick={onBack}>
       <div className={styles.sheet} role="dialog" aria-modal="true" aria-label={`${name}: practices`} onClick={e => e.stopPropagation()}>
         <div className={styles.viewTop}>
@@ -185,5 +187,6 @@ export function NeedView({ group, ring, practices, progressOf, lastDoneMap, onSt
         )}
       </div>
     </div>
+    </OverBody>
   )
 }

@@ -4,6 +4,7 @@ import { allNeeds, needName, MODE_MAX_BUBBLES, JOURNAL_TRUNCATE } from '../lib/c
 import { loadJournalEntry, loadDebriefs, loadDebriefTypes, loadAllJournalMeta, loadJournalArchive, updateJournalEntryTags, toggleJournalFavorite, toggleJournalRevisit, loadDayCheckins, loadCustomTags } from '../lib/store'
 import { natureTagStyle, peakTagStyle, ENVIRONMENT_TAG_STYLE, parseDebriefEntry } from '../lib/debriefTypes'
 import JournalQuote from '../components/JournalQuote'
+import OverBody from '../components/OverBody'
 import { supabase } from '../lib/supabase'
 import ThreadTiles from '../components/ThreadTiles'
 import FirstWeekCard from '../components/FirstWeekCard'
@@ -1391,11 +1392,14 @@ export default function Log({ state, syncCheckinDay, profileMenu, profileMenuRef
           )
         })()}
 
+      {/* (into <body>, over the bottom bar: see OverBody) */}
       {lightboxImage && (
-        <div className={ui.lightbox} onClick={() => setLightboxImage(null)}>
-          <button type="button" className={ui.lightboxClose} onClick={() => setLightboxImage(null)} aria-label="close">×</button>
-          <SignedImg src={lightboxImage} alt="" className={ui.lightboxImage} onClick={e => e.stopPropagation()} />
-        </div>
+        <OverBody>
+          <div className={ui.lightbox} onClick={() => setLightboxImage(null)}>
+            <button type="button" className={ui.lightboxClose} onClick={() => setLightboxImage(null)} aria-label="close">×</button>
+            <SignedImg src={lightboxImage} alt="" className={ui.lightboxImage} onClick={e => e.stopPropagation()} />
+          </div>
+        </OverBody>
       )}
       {revisitFor && (
         <RevisitSheet
