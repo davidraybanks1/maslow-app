@@ -179,7 +179,7 @@ describe('tagging and untagging a line written today', () => {
     act(() => { window.dispatchEvent(new CustomEvent('maslow:entry-added', { detail: { entry: line('n1', { on_today: true }), dateKey: TODAY } })) })
     act(() => { window.dispatchEvent(new CustomEvent('maslow:entry-added', { detail: { entry: line('n2'), dateKey: TODAY } })) })
     expect(onWall()).toEqual(['n1'])
-    expect(inDay()).toEqual(['n1', 'n2'])
+    expect(inDay()).toEqual(['n2', 'n1']) // 35: the one just added is first
   })
 
   it('a plain untagged line is never on the wall, whatever its day', async () => {

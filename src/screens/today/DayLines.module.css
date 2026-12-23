@@ -1,38 +1,31 @@
-/* your day: a quiet list of the day's lines under the wall */
+/* your day: the day's lines, whole, under the write block */
 .day { margin-top: 28px; border-top: var(--bloom-rule-open); scroll-margin-top: calc(80px + var(--safe-top)); }
-.head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 10px 0 6px; }
-.headLabel { margin: 0; font-weight: 400; }
+.headLabel { display: block; margin: 0; padding: 10px 0 6px; font-weight: 400; }
 .list { list-style: none; margin: 0; padding: 0; }
-/* a line just written below is brought into view: clear of the pinned top bar
-   and of the bottom bar */
-.item { border-bottom: var(--bloom-rule-row); scroll-margin: calc(78px + var(--safe-top)) 0 calc(96px + var(--safe-bottom)); }
-.row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  min-height: 52px;
-  padding: 10px 0;
+/* (the scroll margins: clear of the pinned top bar and of the bottom bar) */
+.item { padding: 0 0 14px; border-bottom: var(--bloom-rule-row); scroll-margin: calc(78px + var(--safe-top)) 0 calc(96px + var(--safe-bottom)); }
+/* the stamp, and "more" where "open" was */
+.row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.meta { text-transform: none; }
+.more {
+  flex: 0 0 auto;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
   border: 0;
   background: none;
+  font: 400 var(--bloom-label)/1 var(--bloom-mono);
+  letter-spacing: var(--bloom-track-label);
+  text-transform: uppercase;
+  text-decoration: underline;
+  text-align: right;
   color: var(--bloom-ink);
-  text-align: left;
   cursor: pointer;
 }
-.rowText { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.meta { text-transform: none; }
-.words {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  font: 400 16px/1.35 var(--bloom-font);
-}
-.open { flex: 0 0 auto; text-decoration: underline; }
-.row:focus-visible, .action:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset: 2px; }
-.panel { padding: 0 0 14px; }
-.full { margin: 0 0 12px; font: 400 17px/1.5 var(--bloom-font); white-space: pre-wrap; overflow-wrap: anywhere; }
-.chips { display: flex; flex-wrap: wrap; gap: 7px 5px; align-items: center; }
+.more:focus-visible, .action:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset: 2px; }
+/* the whole line, with its line breaks */
+.full { margin: 0; font: 400 17px/1.5 var(--bloom-font); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--bloom-ink); }
+.tags { display: flex; flex-wrap: wrap; gap: 7px 5px; align-items: center; margin-top: 12px; }
 /* a tag the line carries, read only: outlined like a chip, not a control */
 .tag {
   display: inline-flex;
@@ -42,9 +35,11 @@
   border-radius: var(--bloom-radius);
   font: 500 13px/1 var(--bloom-font);
 }
-.actions { display: flex; justify-content: space-between; gap: 12px; margin-top: 14px; }
+/* behind "more": on today, anchors, add to this */
+.panel { display: flex; flex-wrap: wrap; gap: 7px 5px; align-items: center; margin-top: 12px; }
 .action {
   min-height: 36px;
+  margin-left: auto;
   padding: 0;
   border: 0;
   background: none;

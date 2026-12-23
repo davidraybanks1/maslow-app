@@ -22,7 +22,7 @@ vi.mock('../../src/lib/store', () => ({
 }))
 vi.mock('../../src/lib/slots', async orig => ({ ...(await orig()), currentSlot: () => slotNow }))
 
-const { default: TodayWrite } = await import('../../src/screens/today/TodayWrite')
+const { default: TodayWrite, keepBoth } = await import('../../src/screens/today/TodayWrite')
 const { default: DayLines } = await import('../../src/screens/today/DayLines')
 const { default: LineWrite } = await import('../../src/screens/write/LineWrite')
 const { readLineDraft, writeLineDraft } = await import('../../src/lib/dayLines')
@@ -51,8 +51,8 @@ function Page({ moods = [], logMood }) {
     <>
       <span data-testid="todays-mood">{top?.mood || 'none'}</span>
       <button type="button" onClick={() => log('u1', slotNow, 'good', null, TODAY, null)}>today’s own mood ask: good</button>
-      <DayLines userId="u1" dateKey={TODAY} />
       <TodayWrite state={s} logMood={log} />
+      <DayLines userId="u1" dateKey={TODAY} />
       <Link to="/line">add, then write</Link>
     </>
   )
@@ -74,10 +74,11 @@ const saveBtn = () => within(section()).getByRole('button', { name: /^(add|addin
 const pressed = name => within(section()).getByRole('button', { name }).getAttribute('aria-pressed')
 
 describe('write, at the end of Today (31b)', () => {
-  it('is the last thing on the page, after your day, on the phone and on the desktop', () => {
+  it('35: the write block comes first in the page’s last section, your day under it, on the phone and on the desktop', () => {
     const src = readFileSync(join(process.cwd(), 'src/screens/Today.jsx'), 'utf8')
-    const pairs = src.match(/<DayLines userId=\{state\.userId\} dateKey=\{today\} \/>\s*<TodayWrite state=\{state\} logMood=\{logMood\}( desk)? \/>\s*<\/div>/g) || []
+    const pairs = src.match(/<TodayWrite state=\{state\} logMood=\{logMood\}( desk)? \/>\s*<DayLines userId=\{state\.userId\} dateKey=\{today\} \/>\s*<\/div>/g) || []
     expect(pairs).toHaveLength(2)
+    expect(pairs.filter(p => / desk /.test(p))).toHaveLength(1)
   })
 
   it('with no lines yet it is still there: the field empty, save disabled, never focused on its own', async () => {
@@ -86,23 +87,27 @@ describe('write, at the end of Today (31b)', () => {
     expect(document.getElementById('your-day')).toBeNull()
     expect(within(section()).getByRole('heading', { name: 'write' })).toBeTruthy()
     expect(field().value).toBe('')
-    expect(field().getAttribute('placeholder')).toBe('a line about your day')
+    // 35: no placeholder; the field is still named for a screen reader
+    expect(field().hasAttribute('placeholder')).toBe(false)
+    expect(screen.getByRole('textbox', { name: 'write a line about your day' })).toBe(field())
     expect(saveBtn().disabled).toBe(true)
     expect(document.activeElement).not.toBe(field())
     expect(field().hasAttribute('autofocus')).toBe(false)
     expect(within(section()).getByText('tags (optional)')).toBeTruthy()
-    expect(within(section()).getByRole('link', { name: 'open full screen' }).getAttribute('href')).toBe('/line')
+    // 35: no "open full screen" link, and with no lines the write block alone
+    expect(section().querySelector('a')).toBeNull()
+    expect(document.body.textContent).not.toMatch(/open full screen|only you see|your day ·/)
     // lines only: nothing here adds a photo, a link, a sound or a quote
     expect(section().querySelector('input[type="file"]')).toBeNull()
     expect(section().textContent).not.toMatch(/photo|link|sound|quote|bloom/)
   })
 
-  it('with lines, it comes after your day', async () => {
+  it('with lines, it comes before your day (35)', async () => {
     dayRows = [line('a'), line('b')]
     mount()
     await screen.findByRole('heading', { name: 'your day · 2 lines' })
     const day = document.getElementById('your-day')
-    expect(day.compareDocumentPosition(section()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(section().compareDocumentPosition(day) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(document.activeElement).not.toBe(field())
   })
 
@@ -135,13 +140,49 @@ describe('write, at the end of Today (31b)', () => {
     expect(document.activeElement).not.toBe(field())
     expect(readLineDraft('u1')).toBeNull()
     expect(screen.queryByTestId('where')).toBeNull()
-    // the new line is in your day, above, and is brought into view
+    // 35: the new line is first in your day, directly under the write block,
+    // and nothing is scrolled to: no jump down the page
     expect(await screen.findByRole('heading', { name: 'your day · 2 lines' })).toBeTruthy()
     const row = document.querySelector('[data-line-id="new-line"]')
     expect(row.textContent).toContain('walked home the long way.')
-    await waitFor(() => expect(Element.prototype.scrollIntoView).toHaveBeenCalled())
-    expect(Element.prototype.scrollIntoView.mock.instances).toContain(row)
+    expect([...document.querySelectorAll('li[data-line-id]')].map(el => el.dataset.lineId)).toEqual(['new-line', 'a'])
+    expect(section().nextElementSibling).toBe(document.getElementById('your-day'))
+    await act(async () => { await new Promise(r => setTimeout(r, 60)) })
+    expect(Element.prototype.scrollIntoView.mock.instances).not.toContain(row)
     window.removeEventListener('maslow:entry-added', heard)
+  })
+
+  // keepBoth: after an add, scroll only as far as shows the new line, and
+  // never so far that the block's header leaves the top
+  it('after an add: no scroll when the new line is in view; a short one when it is under the fold; never past the header', () => {
+    const box = document.createElement('div')
+    box.style.overflowY = 'auto'
+    const head = document.createElement('div')
+    const li = document.createElement('div')
+    box.append(head, li)
+    document.body.append(box)
+    Object.defineProperty(box, 'scrollHeight', { value: 3000 })
+    Object.defineProperty(box, 'clientHeight', { value: 800 })
+    box.scrollBy = vi.fn()
+    const rect = (el, top, bottom) => { el.getBoundingClientRect = () => ({ top, bottom, height: bottom - top }) }
+    rect(box, 0, 800)
+    // in view: nothing
+    rect(head, 200, 260); rect(li, 420, 500)
+    keepBoth(head, li)
+    expect(box.scrollBy).not.toHaveBeenCalled()
+    // its start 40px under the fold: enough to show it (its 80px), no more
+    rect(li, 840, 920)
+    keepBoth(head, li)
+    expect(box.scrollBy).toHaveBeenLastCalledWith({ top: 120, behavior: 'smooth' })
+    // a very long one: its first 120px only, not its whole length
+    rect(li, 760, 4000)
+    keepBoth(head, li)
+    expect(box.scrollBy).toHaveBeenLastCalledWith({ top: 80, behavior: 'smooth' })
+    // and never further than the header has room to rise
+    rect(head, 30, 90); rect(li, 840, 920)
+    keepBoth(head, li)
+    expect(box.scrollBy).toHaveBeenLastCalledWith({ top: 30, behavior: 'smooth' })
+    box.remove()
   })
 
   it('the first line of the day brings your day into being', async () => {
@@ -214,11 +255,15 @@ describe('one draft, shared with /line', () => {
     expect(readLineDraft('u1')).toMatchObject({ text: 'half a thought', anchor: true, continuesId: null })
   })
 
-  it('Today to /line: "open full screen" opens it with the words and tags, even inside the 400ms', async () => {
+  // 35: the "open full screen" link is gone; the write screen is reached from
+  // the add cell, and leaving the field keeps the words at once
+  it('Today to /line (add, then write): it opens with the words and tags, even inside the 400ms', async () => {
     mount()
+    field().focus()
     fireEvent.change(field(), { target: { value: 'started on today' } })
     fireEvent.click(within(section()).getByRole('button', { name: 'on today' }))
-    fireEvent.click(within(section()).getByRole('link', { name: 'open full screen' }))
+    fireEvent.blur(field())
+    fireEvent.click(screen.getByRole('link', { name: 'add, then write' }))
     expect(screen.getByTestId('where').textContent).toBe('/line')
     expect(field().value).toBe('started on today')
     expect(screen.getByRole('button', { name: 'on today' }).getAttribute('aria-pressed')).toBe('true')

@@ -1,5 +1,4 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
-import { Link } from 'react-router-dom'
 import { BANDS, BAND_LABEL } from '../../lib/frequency'
 import { ANCHOR_LINE_NOTE } from '../../lib/anchors'
 import { ON_TODAY_LINE_NOTE } from '../../lib/dayLines'
@@ -8,18 +7,47 @@ import CaptureTags from '../write/CaptureTags'
 import { useLineWriter } from '../write/useLineWriter'
 import styles from './TodayWrite.module.css'
 
-/* Write, at the end of Today: a field to type a line into right there, under
-   "your day". Lines only (no photo, link, sound or quote): the same line,
-   draft, tags, mood and save as the write screen (/line), all from
-   useLineWriter, so the words typed here are there when "open full screen"
-   opens it, and the other way round.
+// The nearest thing above el that scrolls (the page's own scroll container).
+function scrollerOf(el) {
+  for (let p = el?.parentElement; p; p = p.parentElement) {
+    const o = getComputedStyle(p).overflowY
+    if ((o === 'auto' || o === 'scroll') && p.scrollHeight > p.clientHeight) return p
+  }
+  return null
+}
+
+// After an add: the new line is right under the write block. If its start is
+// below the fold, scroll down only as far as shows it (the stamp and a few
+// lines of it), and never so far that the block's header row leaves the top.
+// Usually this is nothing at all: no jump down the page.
+export function keepBoth(head, line) {
+  const box = scrollerOf(head)
+  if (!box || !line) return
+  const px = v => parseFloat(v) || 0
+  const view = box.getBoundingClientRect()
+  const l = line.getBoundingClientRect()
+  const h = head.getBoundingClientRect()
+  const floor = view.bottom - px(getComputedStyle(line).scrollMarginBottom)
+  const ceil = view.top + px(getComputedStyle(head).scrollMarginTop)
+  const want = Math.min(l.bottom, l.top + 120) - floor
+  const room = h.top - ceil
+  const by = Math.min(want, room)
+  if (by > 0) box.scrollBy({ top: by, behavior: 'smooth' })
+}
+
+/* Write, at the end of Today: a field to type a line into right there, first
+   in Today's last section, over "your day" (phase 35), so nobody scrolls past
+   what they wrote to write more. Lines only (no photo, link, sound or
+   quote): the same line, draft, tags, mood and save as the write screen
+   (/line, reached from the add cell), all from useLineWriter, so the words
+   typed here are there when that opens, and the other way round.
    The button ("add"; "adding…" while it saves) is in the header row, not under the field: with the
    keyboard up, the label, the button and the field are all in view together,
    and anything under the field is behind the keys.
    The field is never focused on its own: opening Today must not raise the
    keyboard. After a save the field empties and loses focus (the keyboard
-   goes down), and the new line, now in "your day" just above, is brought
-   into view. Nothing is suggested or filled in.
+   goes down), and the new line is first in "your day", directly under this
+   block; both stay in view (keepBoth). Nothing is suggested or filled in.
      desk  the desktop column: no keyboard to make room for */
 export default function TodayWrite({ state, logMood, desk = false }) {
   const fieldRef = useRef(null)
@@ -31,11 +59,10 @@ export default function TodayWrite({ state, logMood, desk = false }) {
     inPlace: true,
     onSaved: row => {
       fieldRef.current?.blur()
-      // "your day" adds the row from the saved event; once it is drawn, bring
-      // it into view (its scroll margins keep it clear of the top bar and the
-      // bottom bar)
+      // "your day" adds the row from the saved event; once it is drawn, see
+      // that it and this block are both in view
       const show = () => {
-        try { document.querySelector(`[data-line-id="${row.id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }) } catch { /* gone */ }
+        try { keepBoth(headRef.current, document.querySelector(`[data-line-id="${row.id}"]`)) } catch { /* gone */ }
       }
       requestAnimationFrame(() => requestAnimationFrame(show))
     },
@@ -82,7 +109,6 @@ export default function TodayWrite({ state, logMood, desk = false }) {
         value={text}
         rows={3}
         maxLength={20000}
-        placeholder="a line about your day"
         onChange={e => setText(e.target.value)}
         onFocus={onFocus}
         // leaving the field keeps the words at once (the write screen reads
@@ -117,7 +143,6 @@ export default function TodayWrite({ state, logMood, desk = false }) {
           </div>
         </div>
       )}
-      <Link to="/line" className={styles.full} onClick={keepDraft}>open full screen</Link>
     </section>
   )
 }

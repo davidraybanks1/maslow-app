@@ -974,8 +974,8 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
               )}
             </div>
             <div className={bloomStyles.keptRow}>{kept}</div>
-            <DayLines userId={state.userId} dateKey={today} />
             <TodayWrite state={state} logMood={logMood} desk />
+            <DayLines userId={state.userId} dateKey={today} />
           </div>
         </BloomDesk>
       ) : (
@@ -993,8 +993,8 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
           {practiceArea}
           {needView}
           {kept}
-          <DayLines userId={state.userId} dateKey={today} />
           <TodayWrite state={state} logMood={logMood} />
+          <DayLines userId={state.userId} dateKey={today} />
         </div>
       )}
 
