@@ -3,7 +3,7 @@ import { shortDate } from '../../lib/bloom'
 import { keptForToday, isLine, tileKind, tileText, tileMarks, anchorItems, anchorKindWord } from '../../lib/todayBloom'
 import { packWall, TYPE, shuffleWall } from '../../lib/scrollWall'
 import { useImageRatios } from '../../lib/imageRatio'
-import { weaveAnchors, isReadToday, ANCHOR_WORD } from '../../lib/anchors'
+import { weaveAnchors, ANCHOR_WORD } from '../../lib/anchors'
 import { firstWords } from '../../lib/dayLines'
 import { Tile, Label } from '../../components/bloom/index.jsx'
 import KeptOpen from './KeptOpen'
@@ -44,9 +44,11 @@ import styles from './TodayBloom.module.css'
 // need's focus) the cards keep keptForToday's order.
 // anchors: the day's picked anchors (pickAnchors), woven through the wall
 // (weaveAnchors) after the fresh order; an anchor that is also on today is
-// there once, as an anchor. today: the date key (read today or not).
+// there once, as an anchor. anchorsRead: the ids read this visit (useAnchors'
+// visitRead), which is what decides how an anchor tile looks; one read
+// earlier today shows its words again on a fresh open.
 // onOpenAnchor(row): any anchor tile opens the anchor card (read or not).
-export default function KeptForToday({ rows, onToggle, onImage, onOpen, error, desk = false, onlyToday = true, title = 'on today', hint, empty, scroll = false, userId, canvas, bare = false, openId: shownId, onOpenId, headline, lines = false, editMode = false, onEditMode, order, anchors = [], today = null, onOpenAnchor }) {
+export default function KeptForToday({ rows, onToggle, onImage, onOpen, error, desk = false, onlyToday = true, title = 'on today', hint, empty, scroll = false, userId, canvas, bare = false, openId: shownId, onOpenId, headline, lines = false, editMode = false, onEditMode, order, anchors = [], anchorsRead = [], onOpenAnchor }) {
   const editable = onEditMode ? editMode : true
   const [ownOpenId, setOwnOpenId] = useState(null) // the card opened in place on the wall
   const openId = onOpenId ? shownId : ownOpenId
@@ -61,7 +63,7 @@ export default function KeptForToday({ rows, onToggle, onImage, onOpen, error, d
   const woven = anchorItems(anchors, firstWords)
   const items = weaveAnchors(order ? shuffleWall(listed, order.seed, order.first) : listed, woven)
   const total = items.length // the blooms shown, and the anchors
-  const anchorState = it => (it.anchor ? { read: isReadToday(it.source, today), kind: anchorKindWord(it.source), line: it.source.kind == null } : undefined)
+  const anchorState = it => (it.anchor ? { read: anchorsRead.includes(it.source.id), kind: anchorKindWord(it.source), line: it.source.kind == null } : undefined)
   const tile = (it, grid = {}) => (
     <Tile
       key={it.id}
@@ -169,7 +171,7 @@ export default function KeptForToday({ rows, onToggle, onImage, onOpen, error, d
                   expanded: t.item.anchor ? undefined : false,
                   controls: t.item.anchor ? undefined : openDom(t.item),
                   // an anchor is named as one, read or not (its words, a line's first few)
-                  ...(t.item.anchor ? { label: anchorLabel(t.item, today) } : {}),
+                  ...(t.item.anchor ? { label: anchorLabel(t.item, anchorsRead.includes(t.item.source.id)) } : {}),
                 })}
                 {/* edit mode is on: a quiet dashed frame on every card */}
                 {onEditMode && editMode && <span className={styles.editCue} aria-hidden="true" data-edit-cue="" />}
@@ -235,13 +237,12 @@ export default function KeptForToday({ rows, onToggle, onImage, onOpen, error, d
   )
 }
 
-// A screen reader's name for an anchor tile: what it is, read or not, and its
-// words as the tile shows them.
-function anchorLabel(item, today) {
+// A screen reader's name for an anchor tile: what it is, read this visit or
+// not, and its words as the tile shows them.
+function anchorLabel(item, read) {
   const row = item.source
-  const read = isReadToday(row, today)
   const words = read ? '' : item.row.kind === 'link' ? (row.link_title || '') : (item.row.entry || '').trim()
-  return [`${ANCHOR_WORD.replace(/s$/, '')}, ${anchorKindWord(row)}`, read ? 'read today' : 'not read yet', words].filter(Boolean).join(', ')
+  return [`${ANCHOR_WORD.replace(/s$/, '')}, ${anchorKindWord(row)}`, read ? 'read' : 'not read yet', words].filter(Boolean).join(', ')
 }
 
 // A desktop grid's columns: 6 to 8, by the width it has (about 110px each).

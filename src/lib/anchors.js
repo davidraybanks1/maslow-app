@@ -1,17 +1,22 @@
 // Anchors (phase 26, design board 52): any line or bloom can carry one more
 // tag, anchor. On Today up to five of them are woven through the wall; one
-// is read by opening it and closing it again. A read counts for the day it
-// happened on (anchor_read_at, a timestamp), so the set starts over by itself
-// at midnight: nothing is cleared, nothing counts up, nothing pings.
+// is read by opening it and closing it again. The first read of a day is
+// kept (anchor_read_at, a timestamp): it holds the day's set and marks the
+// practice, and starts over by itself at midnight: nothing is cleared,
+// nothing counts up, nothing pings. How a tile looks is another matter
+// (phase 34): every anchor shows its words again each time the app is
+// opened, read earlier today or not; that is "read this visit", held in
+// memory beside the wall's seed (wallSeed.js), never stored.
 // Pure: no store, no supabase.
 
 // The word for the tag everywhere it is shown. A working name: change it here.
 export const ANCHOR_WORD = 'anchors'
 
-// The small line under the tag: in a capture sheet, and under the write
-// screen's tag row.
-export const ANCHOR_SHEET_NOTE = 'read it again in today’s review'
-export const ANCHOR_LINE_NOTE = 'shows on today’s wall until you’ve read it'
+// The small line under the tag: in a capture sheet, under the write screen's
+// tag row, and in the retag sheet. One note, under both names.
+export const ANCHOR_NOTE = 'shows on today each time you open the app'
+export const ANCHOR_SHEET_NOTE = ANCHOR_NOTE
+export const ANCHOR_LINE_NOTE = ANCHOR_NOTE
 
 // At most this many anchors on a day's wall.
 export const ANCHOR_DAILY_MAX = 5
@@ -56,10 +61,11 @@ function unseenFirst(a, b) {
   return (time(a.created_at) ?? 0) - (time(b.created_at) ?? 0)
 }
 
-// The day's set: every anchor already read today first (so a tile never
-// leaves the wall once it is read), then unread ones, unseen longest first,
-// until max. Stable through the day: reading one moves it into the first
-// group and leaves the rest where they were.
+// The day's set: every anchor already read today first (so the same anchors
+// stay on the wall all day, and come back on each fresh open), then ones not
+// read today, unseen longest first, until max. Stable through the day:
+// reading one moves it into the first group and leaves the rest where they
+// were.
 export function pickAnchors(rows, todayKey, { max = ANCHOR_DAILY_MAX } = {}) {
   const all = (rows || []).filter(isAnchor)
   const read = all.filter(r => isReadToday(r, todayKey)).sort(unseenFirst)

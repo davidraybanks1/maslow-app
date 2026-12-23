@@ -7,7 +7,7 @@ import { NOTE_LIBRARY, NOTES_NEEDED, NOTES_MAX } from '../data'
 
 const STEP = 316 + 12 // card width + gap
 
-const BODY = 'These are the phrases, quotes, or mantras that center you for the day. They show on today until you’ve read them. You need three to get started.'
+const BODY = 'These are the phrases, quotes, or mantras that center you for the day. They show on today each time you open it. You need three to get started.'
 
 // The last step before the app: pick notes from ours (a scrolling carousel of
 // the app's own note cards) and/or write your own. Three get you in; the deck

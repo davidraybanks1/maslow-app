@@ -94,7 +94,7 @@ describe('kept for today: no help text on Today', () => {
   it('Today (32a): one h2, "blooms", that names the section; no count, no anchors progress, no link, no hint', () => {
     const anchors = [{ id: 'z', kind: 'entry', entry: 'an anchor.', is_anchor: true, anchor_read_at: null, created_at: '2026-12-10T07:40:00Z' }]
     for (const desk of [false, true]) {
-      const { container } = render(<KeptForToday rows={ROWS} deck={[]} onToggle={() => {}} scroll desk={desk} userId="u-1" headline="blooms" anchors={anchors} today="2026-12-20" editMode={false} onEditMode={() => {}} />)
+      const { container } = render(<KeptForToday rows={ROWS} deck={[]} onToggle={() => {}} scroll desk={desk} userId="u-1" headline="blooms" anchors={anchors} editMode={false} onEditMode={() => {}} />)
       const h2 = screen.getByRole('heading', { level: 2, name: 'blooms' })
       expect(h2.textContent).toBe('blooms')
       expect(h2.className).toMatch(/keptHeadline/)

@@ -38,17 +38,17 @@ describe('the anchors tag', () => {
   it('is not in the tag row unless asked for: nothing else changed', () => {
     const { container } = render(<CaptureTags onToday needId={null} set={() => {}} />)
     expect(chipNames(container)).toEqual(['on today', '+ need', '+ your tag'])
-    expect(screen.queryByText(/today’s review/)).toBeNull()
+    expect(screen.queryByText(/each time you open/)).toBeNull()
   })
 
   it('comes first in a capture’s tags, with its line, and saves on the bloom', () => {
     let draft = { ...emptyDraft(), text: 'take up space.' }
     const set = p => { draft = { ...draft, ...p } }
-    const { container, rerender } = render(<CaptureTags onToday={false} needId={null} set={set} withAnchor anchor={draft.anchor} anchorNote="read it again in today’s review" />)
+    const { container, rerender } = render(<CaptureTags onToday={false} needId={null} set={set} withAnchor anchor={draft.anchor} anchorNote="shows on today each time you open the app" />)
     expect(chipNames(container)[0]).toBe('anchors')
-    expect(screen.getByText('read it again in today’s review')).toBeTruthy()
+    expect(screen.getByText('shows on today each time you open the app')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'anchors' }))
-    rerender(<CaptureTags onToday={false} needId={null} set={set} withAnchor anchor={draft.anchor} anchorNote="read it again in today’s review" />)
+    rerender(<CaptureTags onToday={false} needId={null} set={set} withAnchor anchor={draft.anchor} anchorNote="shows on today each time you open the app" />)
     expect(screen.getByRole('button', { name: 'anchors' }).getAttribute('aria-pressed')).toBe('true')
     expect(capturePayload(draft).anchor).toBe(true)
   })
@@ -56,7 +56,7 @@ describe('the anchors tag', () => {
   it('shows and saves on the write screen', async () => {
     render(<MemoryRouter initialEntries={['/today', '/line']} initialIndex={1}><LineWrite state={{ userId: 'u1', canvas: {}, moods: [] }} logMood={() => Promise.resolve({})} /></MemoryRouter>)
     // 33b: each note shows only while its own chip is on
-    const ANCHOR_NOTE = 'shows on today’s wall until you’ve read it'
+    const ANCHOR_NOTE = 'shows on today each time you open the app'
     const TODAY_NOTE = 'also shows in your blooms on today, until you take it off'
     expect(screen.queryByText(ANCHOR_NOTE)).toBeNull()
     expect(screen.queryByText(TODAY_NOTE)).toBeNull()
@@ -82,7 +82,7 @@ describe('the anchors tag', () => {
     const sw = within(dialog).getAllByRole('switch')[0]
     expect(sw.textContent).toBe('anchors')
     expect(sw.getAttribute('aria-checked')).toBe('true')
-    expect(within(dialog).getByText('read it again in today’s review')).toBeTruthy()
+    expect(within(dialog).getByText('shows on today each time you open the app')).toBeTruthy()
     const heard = vi.fn()
     window.addEventListener('maslow:entry-updated', heard)
     fireEvent.click(sw)

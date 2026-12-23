@@ -13,14 +13,20 @@ import { useSyncExternalStore } from 'react'
    Both fire on a phone; the first "away" starts the clock and the first
    "back" ends it, so the pair counts once.
    Cards added this session (maslow:entry-added, on today) show first, newest
-   first, until the next new seed. */
+   first, until the next new seed.
+   The same boundary is one visit for the anchors (phase 34): the ids of the
+   anchors read this visit are kept beside the seed (read, with the day they
+   were read on, readDay) and go with it, so every anchor shows its words
+   again on each fresh open. A new day empties them too, whatever the seed:
+   readThisVisit only counts reads made on the day it is asked about. */
 
 export const AWAY_MS = 10 * 60 * 1000
 
 // A seed keeper; pure apart from now() and random(), so it can be tested.
 export function createWallSeed({ now = () => Date.now(), random = () => Math.random() } = {}) {
   const fresh = () => Math.floor(random() * 4294967296) >>> 0
-  let state = { seed: fresh(), first: [] }
+  const opened = () => ({ seed: fresh(), first: [], read: [], readDay: null })
+  let state = opened()
   let leftAt = null
   const subs = new Set()
   const set = next => { state = next; subs.forEach(f => f()) }
@@ -31,11 +37,23 @@ export function createWallSeed({ now = () => Date.now(), random = () => Math.ran
       if (leftAt == null) return
       const gone = now() - leftAt
       leftAt = null
-      if (gone >= AWAY_MS) set({ seed: fresh(), first: [] })
+      if (gone >= AWAY_MS) set(opened())
     },
     added(id) {
       if (!id || state.first[0] === id) return
       set({ ...state, first: [id, ...state.first.filter(x => x !== id)] })
+    },
+    // an anchor read this visit, on the day `day` (a date key)
+    read(id, day) {
+      if (!id || !day) return
+      const kept = state.readDay === day ? state.read : []
+      if (state.readDay === day && kept.includes(id)) return
+      set({ ...state, read: [...kept, id], readDay: day })
+    },
+    // taken back (its write failed)
+    unread(id) {
+      if (!state.read.includes(id)) return
+      set({ ...state, read: state.read.filter(x => x !== id) })
     },
     subscribe(f) { subs.add(f); return () => { subs.delete(f) } },
   }
@@ -55,7 +73,12 @@ if (typeof window !== 'undefined') {
   })
 }
 
-// { seed, first } for this render; a new one only when the seed keeper changes.
+// The ids of the anchors read this visit, on the day `day`: none of another
+// day's count.
+export const readThisVisit = (state, day) => (state && day && state.readDay === day ? state.read : [])
+
+// { seed, first, read, readDay } for this render; a new one only when the
+// seed keeper changes.
 export function useWallSeed(keeper = wallSeed) {
   return useSyncExternalStore(keeper.subscribe, keeper.get, keeper.get)
 }

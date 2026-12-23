@@ -309,7 +309,7 @@ button.tileOpen { cursor: pointer; }
 .tile.tileAnchorNarrow .tileText { padding-right: 6px; }
 /* a line kept as an anchor: white, bordered, its first words only */
 .tileLineAnchor { background: var(--bloom-field-white); box-shadow: inset 0 0 0 1px var(--bloom-hair-strong); }
-/* read today: the tile's own background and its kind, the content gone, a
+/* read this visit: the tile's own background and its kind, the content gone, a
    filled mark at the foot */
 .tile.tileAnchorRead .tileOpen { flex-direction: column; justify-content: space-between; align-items: stretch; }
 .anchorKind {

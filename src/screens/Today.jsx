@@ -934,7 +934,7 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
       onEditMode={setWallEdit}
       order={wallOrder}
       anchors={anchorDay.picked}
-      today={today}
+      anchorsRead={anchorDay.visitRead}
       onOpenAnchor={anchorDay.open}
       headline="blooms"
       lines
@@ -1004,7 +1004,7 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
         onDone={() => setLineToast(null)}
       />
       <Toast message={anchorDay.toast} onDone={anchorDay.clearToast} />
-      {anchorDay.openRow && <AnchorOpen row={anchorDay.openRow} today={today} onClose={anchorDay.close} desk={isDesktop} />}
+      {anchorDay.openRow && <AnchorOpen row={anchorDay.openRow} read={anchorDay.visitRead.includes(anchorDay.openRow.id)} onClose={anchorDay.close} desk={isDesktop} />}
 
       {manageTagsOpen && (
         <ManageTags

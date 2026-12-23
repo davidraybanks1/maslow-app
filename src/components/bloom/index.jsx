@@ -229,7 +229,7 @@ export function Tile({ kind = 'entry', bg, marks, text, peaks, ms, imageUrl, ove
     type && styles.tileNote, type && String(text || '').trim().length <= 24 && styles.tileNoteShort, fieldCls, bgCls && styles.tileBg, bgCls, fitType && styles.tileFit, cut && styles.tileCut,
     anchor && styles.tileAnchor, anchor && narrow && styles.tileAnchorNarrow, anchor?.line && styles.tileLineAnchor, anchor?.read && styles.tileAnchorRead, className,
   ].filter(Boolean).join(' ')
-  // an anchor read today: its background and its kind, the content gone,
+  // an anchor read this visit: its background and its kind, the content gone,
   // a filled mark at the foot
   const body = anchor?.read ? (
     <>

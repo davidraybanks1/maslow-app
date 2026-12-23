@@ -3,7 +3,7 @@ import { needName } from '../../lib/constants'
 import { normalizeUrl } from '../../lib/capture'
 import { PALETTE, shownBg, onDark } from '../../lib/wordsStyle'
 import { tileKind, tileText, anchorKindWord } from '../../lib/todayBloom'
-import { isReadToday, ANCHOR_WORD } from '../../lib/anchors'
+import { ANCHOR_WORD } from '../../lib/anchors'
 import { ImageWithOverlay, markedText } from '../../components/bloom/index.jsx'
 import { useImageRatios } from '../../lib/imageRatio'
 import OverBody from '../../components/OverBody'
@@ -35,21 +35,21 @@ function cardBg(row) {
    (drawn into <body>, phase 32b), on the tile's own
    colour. "anchor · quote" and "close ✕" on top; the thing itself large; at
    the foot its kind, date and need, and "close it and it counts as read"
-   until it has been read today. Closing is what counts: the ✕, Escape and a
+   while it is unread this visit (one read earlier today shows it again on
+   the next fresh open). Closing is what counts: the ✕, Escape and a
    swipe down call onClose (Today marks it read; the hardware back does the
    same through the route). Focus moves to the card's top on open and back
    to the tile on close.
      row      the anchor (any kind; a line too)
-     today    the date key
+     read     read this visit already (useAnchors' visitRead)
      onClose  () => void */
-export default function AnchorOpen({ row, today, onClose, desk = false }) {
+export default function AnchorOpen({ row, read = false, onClose, desk = false }) {
   const { headRef, drag, pull } = useSheet({ onClose, desk })
   const kind = tileKind(row)
   const word = anchorKindWord(row)
   const bg = cardBg(row)
   const dark = bg && onDark(bg)
   const text = row.kind == null ? (row.entry || '').trim() : tileText(row)
-  const read = isReadToday(row, today)
   const href = kind === 'link' ? normalizeUrl(row.link_url) : null
   const foot = [word, shortDate(row.date_key || row.created_at), row.need_id ? needName(row.need_id) : ''].filter(Boolean).join(' · ')
   const style = {

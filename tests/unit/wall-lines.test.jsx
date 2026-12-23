@@ -60,7 +60,7 @@ function Page({ withEdit = false, edit = false }) {
   return (
     <>
       <span data-testid="day">{today}</span>
-      <KeptForToday rows={keptRows} onToggle={toggleKept} error={keptError} scroll userId="u1" canvas={{}} headline="blooms" lines anchors={a.picked} today={today} onOpenAnchor={a.open} {...(withEdit ? { editMode: edit, onEditMode: () => {} } : {})} />
+      <KeptForToday rows={keptRows} onToggle={toggleKept} error={keptError} scroll userId="u1" canvas={{}} headline="blooms" lines anchors={a.picked} anchorsRead={a.visitRead} onOpenAnchor={a.open} {...(withEdit ? { editMode: edit, onEditMode: () => {} } : {})} />
       <DayLines userId="u1" dateKey={today} />
     </>
   )

@@ -297,7 +297,7 @@ describe('the mood ask in the section', () => {
 
 describe('the notes under the section’s tags (33b)', () => {
   const TODAY_NOTE = 'also shows in your blooms on today, until you take it off'
-  const ANCHOR_NOTE = 'shows on today’s wall until you’ve read it'
+  const ANCHOR_NOTE = 'shows on today each time you open the app'
   const note = text => within(section()).queryByText(text)
   it('each shows only while its own chip is on', () => {
     mount()
