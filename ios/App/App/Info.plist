@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>Loam</string>
+	<string>Bloom Scroll</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -48,8 +48,10 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSCameraUsageDescription</key>
-	<string>Loam uses the camera only when you choose to take a photo to attach to a note to yourself.</string>
+	<string>Bloom Scroll uses the camera only when you choose to take a photo for your scroll.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Bloom Scroll uses the microphone only while you record a sound for your scroll.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Loam uses your photos only when you choose one to attach to a note to yourself.</string>
+	<string>Bloom Scroll uses your photos only when you choose one to add to your scroll.</string>
 </dict>
 </plist>

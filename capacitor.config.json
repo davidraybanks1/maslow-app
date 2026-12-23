@@ -1,6 +1,6 @@
 {
   "appId": "com.mymaslow.ios",
-  "appName": "Loam",
+  "appName": "Bloom Scroll",
   "webDir": "dist",
   "ios": {
     "contentInset": "never",
