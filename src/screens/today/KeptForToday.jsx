@@ -5,7 +5,7 @@ import { packWall, TYPE, shuffleWall } from '../../lib/scrollWall'
 import { useImageRatios } from '../../lib/imageRatio'
 import { weaveAnchors, isReadToday, anchorProgress, ANCHOR_WORD } from '../../lib/anchors'
 import { firstWords } from '../../lib/dayLines'
-import { Tile, Label, AnchorMark } from '../../components/bloom/index.jsx'
+import { Tile, Label } from '../../components/bloom/index.jsx'
 import KeptOpen from './KeptOpen'
 import { playRow, warmSounds } from './SoundOpen'
 import * as player from '../../lib/soundPlayer'
@@ -13,7 +13,7 @@ import { overlayText } from '../../lib/overlay'
 import styles from './TodayBloom.module.css'
 
 /* "Kept for today": what the person tagged "today", with the day's anchors
-   woven through it. A finite list: it ends with "that's all n."
+   woven through it. A finite list; it simply ends (no closing line).
    On Today's wall (scroll) the faces carry only their content, no dot:
    tapping a card opens it in place across the full width (KeptOpen), and its
    "● today" chip there takes it off today; an anchor opens full screen. */
@@ -24,7 +24,7 @@ import styles from './TodayBloom.module.css'
 // text as tall as its words, running off the screen's edges: 4 columns on a
 // phone (both edges); on a desktop 6 to 8 by the room there is, running off
 // the right edge only. Otherwise the plain two-column grid.
-// bare: the wall alone (threads): no heading, hint or end line.
+// bare: the wall alone (threads): no heading or hint.
 // openId / onOpenId: which card is open, when the screen keeps it (so one
 // card is open across several walls); otherwise the wall keeps its own.
 // more: a link at the right of the heading (Today's "more by need →").
@@ -39,8 +39,7 @@ import styles from './TodayBloom.module.css'
 // (weaveAnchors) after the fresh order; an anchor that is also on today is
 // there once, as an anchor. today: the date key (read today or not).
 // onOpenAnchor(row): any anchor tile opens the anchor card (read or not).
-// practiceMarked: all read marked the practice (the end row says so).
-export default function KeptForToday({ rows, onToggle, onImage, onOpen, error, desk = false, onlyToday = true, title = 'on today', hint, empty, scroll = false, userId, canvas, bare = false, openId: shownId, onOpenId, more, editMode = false, onEditMode, order, anchors = [], today = null, onOpenAnchor, practiceMarked = false }) {
+export default function KeptForToday({ rows, onToggle, onImage, onOpen, error, desk = false, onlyToday = true, title = 'on today', hint, empty, scroll = false, userId, canvas, bare = false, openId: shownId, onOpenId, more, editMode = false, onEditMode, order, anchors = [], today = null, onOpenAnchor }) {
   const editable = onEditMode ? editMode : true
   const [ownOpenId, setOwnOpenId] = useState(null) // the card opened in place on the wall
   const openId = onOpenId ? shownId : ownOpenId
@@ -191,7 +190,7 @@ export default function KeptForToday({ rows, onToggle, onImage, onOpen, error, d
   })
   // a hint only when the screen gives one (a need's focus); Today has none
   return (
-    <section ref={deskCols.ref} className={bare ? '' : styles.kept} {...(bare ? {} : { 'aria-labelledby': 'bloom-kept' })}>
+    <section ref={deskCols.ref} className={bare ? '' : `${styles.kept} ${items.length > 0 ? styles.keptFilled : ''}`} {...(bare ? {} : { 'aria-labelledby': 'bloom-kept' })}>
       {!bare && <>
       <div className={styles.keptHead}>
         <Label id="bloom-kept" as="h2" className={styles.keptTitle}>{title} · {total} {total === 1 ? 'thing' : 'things'}</Label>
@@ -225,27 +224,8 @@ export default function KeptForToday({ rows, onToggle, onImage, onOpen, error, d
       ) : (
         <p className={styles.quiet}>{empty || 'nothing on today yet.'}</p>
       )}
-      {items.length > 0 && !bare && (progress.allRead ? (
-        // every anchor read: the end is a black row (and the practice, when
-        // one was marked by it)
-        <div className={styles.keptEndDone} data-anchors-done="">
-          <span className={styles.keptEndWords}>
-            <span className={styles.keptEndLine}>{endLine(items.length - progress.total, progress.total)}</span>
-            {practiceMarked && <span className={styles.keptEndMarked}>reflection · practice marked</span>}
-          </span>
-          <AnchorMark variant="filled" size={30} />
-        </div>
-      ) : <Label faint as="p" className={styles.keptEnd}>{`that’s all ${items.length}.`}</Label>)}
     </section>
   )
-}
-
-// "that's all 5 blooms, and all 4 anchors." (just the anchors when they are all)
-function endLine(blooms, anchors) {
-  const a = `${anchors} ${anchors === 1 ? ANCHOR_WORD.replace(/s$/, '') : ANCHOR_WORD}`
-  return blooms > 0
-    ? `that’s all ${blooms} ${blooms === 1 ? 'bloom' : 'blooms'}, and all ${a}.`
-    : `that’s all ${a}.`
 }
 
 // A screen reader's name for an anchor tile: what it is, read or not, and its

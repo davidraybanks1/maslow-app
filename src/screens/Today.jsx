@@ -981,7 +981,6 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
       anchors={anchorDay.picked}
       today={today}
       onOpenAnchor={anchorDay.open}
-      practiceMarked={anchorDay.practiceMarked}
       more={<Link to="/threads?mode=inspo" className={bloomStyles.byNeed}>more by need →</Link>}
     />
   )

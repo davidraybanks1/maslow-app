@@ -183,25 +183,13 @@ button.practiceText { cursor: pointer; }
   border-top: var(--bloom-rule-open);
   border-left: var(--bloom-rule-grid);
 }
-.keptEnd { margin: 12px 0 0; text-align: center; text-transform: none; }
+/* a wall with things on it keeps the room below it that its closing line
+   used to take, so the next section does not sit against the last tiles */
+.keptFilled { padding-bottom: 28px; }
 /* the count and "more by need" wrap under the title when there is no room */
 .keptHead:has(.keptHeadRight) { flex-wrap: wrap; row-gap: 4px; }
 .keptHeadRight { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px 14px; margin-left: auto; min-width: 0; }
 .keptHeadRight [data-anchor-count] { text-transform: none; white-space: nowrap; }
-/* every anchor read: the end of the wall is a black row */
-.keptEndDone {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 16px;
-  margin: 12px 0 0;
-  padding: 16px;
-  background: var(--bloom-ink);
-  color: var(--bloom-ground);
-}
-.keptEndWords { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.keptEndLine { font: 600 16px/1.25 var(--bloom-font); letter-spacing: -.01em; }
-.keptEndMarked { font: 400 var(--bloom-label)/1.3 var(--bloom-mono); letter-spacing: var(--bloom-track-label); opacity: .75; }
 /* the scroll wall (phone): 13px wider than the screen on each side, so the
    tiles run off both edges (98px columns at 390px); clipped at the screen so
    the page never scrolls sideways. Tiles are placed by packWall. */

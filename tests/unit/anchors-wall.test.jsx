@@ -106,21 +106,25 @@ describe('anchors on the wall', () => {
     wall({})
     expect(screen.queryByText(/anchors ·/)).toBeNull()
   })
-  it('the end: plain while some are unread; a black row when all are read, with the practice when marked', () => {
+  it('the wall has no end text (31a): not while some are unread, and no black row when all are read', () => {
     const read = { anchor_read_at: READ_NOW }
+    const noEnd = () => {
+      expect(document.body.textContent).not.toMatch(/that’s all|practice marked/)
+      expect(document.querySelector('[data-anchors-done]')).toBeNull()
+    }
     wall({ anchors: [anchor('a', read), anchor('b')] })
-    expect(screen.getByText('that’s all 5.')).toBeTruthy()
-    expect(document.querySelector('[data-anchors-done]')).toBeNull()
+    noEnd()
+    expect(screen.getByText('anchors · 1 of 2')).toBeTruthy()
     cleanup()
-    wall({ anchors: [anchor('a', read), anchor('b', read)], practiceMarked: true })
-    const row = document.querySelector('[data-anchors-done]')
-    expect(row.textContent).toContain('that’s all 3 blooms, and all 2 anchors.')
-    expect(row.textContent).toContain('reflection · practice marked')
-    expect(row.querySelector('[data-bloom-mark="filled"]')).not.toBeNull()
-    expect(screen.queryByText('that’s all 5.')).toBeNull()
+    wall({ anchors: [anchor('a', read), anchor('b', read)] })
+    noEnd()
+    // the header still counts them, and read anchors still show the filled mark
+    expect(screen.getByText('anchors · 2 of 2')).toBeTruthy()
+    expect(markOf('a')).toBe('filled')
+    expect(markOf('b')).toBe('filled')
     cleanup()
-    wall({ anchors: [anchor('a', read)], practiceMarked: false })
-    expect(document.querySelector('[data-anchors-done]').textContent).toBe('that’s all 3 blooms, and all 1 anchor.')
+    wall({})
+    noEnd()
   })
 })
 
@@ -129,7 +133,8 @@ function Day({ state, checked = [], checkIn = () => {} }) {
   const a = useAnchors({ userId: 'u', today: TODAY, state, checked, checkIn })
   return (
     <>
-      <KeptForToday rows={[bloom('b1')]} onToggle={() => {}} scroll userId="u" today={TODAY} anchors={a.picked} onOpenAnchor={a.open} practiceMarked={a.practiceMarked} />
+      <KeptForToday rows={[bloom('b1')]} onToggle={() => {}} scroll userId="u" today={TODAY} anchors={a.picked} onOpenAnchor={a.open} />
+      <span data-testid="marked">{String(a.practiceMarked)}</span>
       {a.openRow && <AnchorOpen row={a.openRow} today={TODAY} onClose={a.close} />}
       <Toast message={a.toast} onDone={a.clearToast} />
     </>
@@ -216,26 +221,30 @@ describe('the practice', () => {
     await waitFor(() => expect(checkIn).toHaveBeenCalledTimes(1))
     expect(checkIn).toHaveBeenCalledWith('reflection', 'Read notes to self', 'appreciation', undefined, 'p1')
     expect(hapticTick).toHaveBeenCalledTimes(1)
-    await waitFor(() => expect(document.querySelector('[data-anchors-done]').textContent).toContain('reflection · practice marked'))
+    // marked, and the wall says nothing about it
+    await waitFor(() => expect(screen.getByTestId('marked').textContent).toBe('true'))
+    expect(document.querySelector('[data-anchors-done]')).toBeNull()
+    expect(document.body.textContent).not.toMatch(/that’s all|practice marked/)
+    expect(markOf('b')).toBe('filled')
     openTile('b')
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'close ✕' })) })
     expect(checkIn).toHaveBeenCalledTimes(1)
   })
-  it('already checked before the reading: not checked again, and the row does not claim it', async () => {
+  it('already checked before the reading: not checked again, and not claimed as marked by it', async () => {
     anchorRows = [anchor('a', { anchor_read_at: READ_NOW })]
     const checkIn = vi.fn()
     await mountDay({ checkIn, checked: [{ need_id: 'reflection', practice_id: 'p1' }] })
+    await waitFor(() => expect(markOf('a')).toBe('filled'))
     expect(checkIn).not.toHaveBeenCalled()
-    const row = document.querySelector('[data-anchors-done]')
-    expect(row.textContent).not.toContain('practice marked')
+    expect(screen.getByTestId('marked').textContent).toBe('false')
   })
   it('with no practice that matches, nothing is marked and nothing asks', async () => {
     anchorRows = [anchor('a', { anchor_read_at: READ_NOW })]
     const checkIn = vi.fn()
     render(<MemoryRouter initialEntries={['/today']}><Day state={{ canvas: { reflection: 'appreciation' }, practicesDB: [{ id: 'p2', need_id: 'reflection', label: 'journal', archived_at: null }] }} checkIn={checkIn} /></MemoryRouter>)
-    await waitFor(() => expect(document.querySelector('[data-anchors-done]')).not.toBeNull())
+    await waitFor(() => expect(markOf('a')).toBe('filled'))
     expect(checkIn).not.toHaveBeenCalled()
     expect(hapticTick).not.toHaveBeenCalled()
-    expect(document.querySelector('[data-anchors-done]').textContent).not.toContain('practice')
+    expect(screen.getByTestId('marked').textContent).toBe('false')
   })
 })
