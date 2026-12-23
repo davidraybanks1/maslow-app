@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { loadCustomTags, createCustomTag, deleteCustomTag, loadCustomTagUsageCounts } from '../lib/store'
 import Sheet from './Sheet'
+import sp from './Sheet.module.css'
 import PanelBack from './PanelBack'
 import styles from './ManageTags.module.css'
 
@@ -63,27 +64,23 @@ export default function ManageTags({ inline = false, backTo, userId, onClose }) 
     <div className={`${styles.overlay} ${inline ? styles.inline : ''} ${closing && !inline ? styles.overlayClosing : ''}`}>
       <div className={styles.inner}>
         <div className={styles.header}>
-          {backTo ? (
-            <div className={styles.headerStack}>
-              <PanelBack label={backTo} onClick={handleClose} />
-              <h1 className={styles.title}>Tags</h1>
-            </div>
-          ) : (
-            <>
-              <h1 className={styles.title}>Tags</h1>
-              <button type="button" className={styles.closeBtn} onClick={handleClose} aria-label="close tags">✕</button>
-            </>
-          )}
+          <div className={styles.topRow}>
+            {backTo ? <PanelBack label={backTo} onClick={handleClose} /> : <span />}
+            {!backTo && <button type="button" className={styles.closeBtn} onClick={handleClose} aria-label="close tags">✕</button>}
+          </div>
+          <h1 className={styles.title}>tags</h1>
+          <p className={styles.sub} data-tag-count>{loaded ? `${tags.length} of your own · on lines and blooms` : ''}</p>
         </div>
 
         <div className={styles.body}>
           <section className={styles.section} aria-labelledby="add-tag-head">
-            <h2 id="add-tag-head" className={styles.sectionHead}>Add a tag</h2>
+            <h2 id="add-tag-head" className={styles.sectionHead}>add a tag</h2>
             <form className={styles.addRow} onSubmit={handleAdd}>
               <label htmlFor="new-tag" className={styles.srOnly}>new tag</label>
               <input
                 id="new-tag"
-                className={`${styles.input} ${error ? styles.inputError : ''}`}
+                className={`${sp.field} ${styles.input}`}
+                aria-invalid={error ? true : undefined}
                 type="text"
                 placeholder="e.g. kids, work, travel"
                 value={draft}
@@ -93,13 +90,13 @@ export default function ManageTags({ inline = false, backTo, userId, onClose }) 
                 autoCorrect="off"
                 spellCheck={false}
               />
-              <button type="submit" className={styles.addBtn} disabled={!draft.trim()}>Add</button>
+              <button type="submit" className={styles.addBtn} disabled={!draft.trim()}>add</button>
             </form>
             <p className={styles.error} role="alert">{error}</p>
           </section>
 
           <section className={styles.section} aria-labelledby="your-tags-head">
-            <h2 id="your-tags-head" className={styles.sectionHead}>Your tags</h2>
+            <h2 id="your-tags-head" className={styles.sectionHead}>your tags</h2>
             {loaded && tags.length === 0
               ? <p className={styles.empty}>none yet.</p>
               : (
@@ -124,16 +121,17 @@ export default function ManageTags({ inline = false, backTo, userId, onClose }) 
       </div>
 
       {tag && (
-        <Sheet label={`tag ${tag.label}`} onClose={closeSheet}>
-          <h2 className={styles.sheetTitle}>{tag.label}</h2>
-          <p className={styles.sheetNote}>on {count} {count === 1 ? 'entry' : 'entries'}</p>
+        <Sheet variant="flush" kicker="tag" label={`tag ${tag.label}`} onClose={closeSheet}>
+          <h2 className={sp.head}>{tag.label}</h2>
+          <p className={sp.sub} data-tag-uses>on {count} {count === 1 ? 'entry' : 'entries'}</p>
           <button
             type="button"
-            className={`${styles.ghostBtn} ${confirmDelete ? styles.ghostBtnArmed : ''}`}
+            className={sp.solid}
+            data-armed={confirmDelete || undefined}
             onClick={handleDelete}
           >{confirmDelete ? 'tap again to delete' : 'delete'}</button>
-          {confirmDelete && <p className={styles.sheetNote}>entries keep it. it just won't be offered again.</p>}
-          <button type="button" className={styles.ghostBtn} onClick={closeSheet}>not now</button>
+          {confirmDelete && <p className={sp.note}>entries keep it. it just won't be offered again.</p>}
+          <button type="button" className={sp.plain} onClick={closeSheet}>not now</button>
         </Sheet>
       )}
     </div>

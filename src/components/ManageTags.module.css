@@ -1,8 +1,9 @@
-/* Tags: same lean shape as Practices and Needs. */
+/* Tags in the Bloom Scroll look (phase 28c): the profile's frame, a big
+   headline, sections opened by an ink rule, flat chips like the needs page. */
 
 .overlay {
-  position: fixed; inset: 0; z-index: 200; background: var(--loam-paper);
-  display: flex; flex-direction: column; padding-top: var(--safe-top);
+  position: fixed; inset: 0; z-index: 200; background: var(--bloom-ground); color: var(--bloom-ink);
+  display: flex; flex-direction: column; padding-top: var(--safe-top); font-family: var(--bloom-font);
   animation: slideUp var(--motion-overlay-in) ease-out;
 }
 .overlayClosing { animation: slideDown var(--motion-overlay-out) ease-in forwards; }
@@ -11,69 +12,49 @@
 
 .inner { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 
-.header { display: flex; align-items: center; justify-content: space-between; padding: 20px 16px 0; flex-shrink: 0; }
-.headerStack { display: flex; flex-direction: column; gap: 6px; }
-.title { font-family: var(--loam-font-display); font-size: 30px; line-height: 1.1; letter-spacing: -0.01em; color: var(--loam-ink); margin: 0; }
+.header { padding: 20px 22px 0; flex-shrink: 0; }
+.topRow { display: flex; align-items: center; justify-content: space-between; min-height: 32px; }
 .closeBtn {
-  width: 32px; height: 32px; background: transparent; color: var(--loam-muted);
-  font-family: var(--loam-font-mono); font-size: 13px; line-height: 1; cursor: pointer;
-  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
-  -webkit-tap-highlight-color: transparent;
-  border: none;
+  width: 32px; height: 32px; background: transparent; color: var(--bloom-ink); border: none; cursor: pointer;
+  font-family: var(--bloom-mono); font-size: 13px; line-height: 1;
+  display: flex; align-items: center; justify-content: flex-end; flex-shrink: 0; -webkit-tap-highlight-color: transparent;
 }
-.closeBtn:hover { background: var(--track); }
+.title { margin: 18px 0 0; font-family: var(--bloom-font); font-size: 58px; font-weight: 800; letter-spacing: -.07em; line-height: .9; color: var(--bloom-ink); }
+.sub { min-height: 1.4em; margin: 12px 0 0; font-family: var(--bloom-mono); font-size: var(--bloom-label); letter-spacing: var(--bloom-track-label); color: var(--bloom-ink); }
 
-.body { flex: 1; overflow-y: auto; padding: 0 16px 48px; -webkit-overflow-scrolling: touch; }
+.body { flex: 1; overflow-y: auto; padding: 0 22px 48px; -webkit-overflow-scrolling: touch; }
 .body::-webkit-scrollbar { display: none; }
 
-.section { padding-top: 26px; }
-.sectionHead { font-family: var(--loam-font-display); font-size: 22px; line-height: 1.15; color: var(--loam-ink); margin: 0 0 14px; }
-.sectionHeadRow { display: flex; align-items: baseline; justify-content: space-between; }
-.count { font-family: var(--loam-font-mono); font-size: var(--loam-label); color: var(--loam-muted); }
+.section { margin-top: 28px; padding-top: 14px; border-top: var(--bloom-rule-open); }
+.sectionHead { margin: 0 0 14px; font-family: var(--bloom-mono); font-size: var(--bloom-label); font-weight: 400; letter-spacing: var(--bloom-track-label); color: var(--bloom-ink); }
 
+/* the add row: an ink field and one solid button */
 .addRow { display: flex; gap: 8px; }
-.input {
-  flex: 1; min-width: 0; min-height: 48px; padding: 0 0; box-sizing: border-box;
-  background: none;
-  font-family: var(--loam-font-mono); font-size: 16px; color: var(--loam-ink); border: none; border-bottom: var(--loam-rule-row);
-}
-.input:focus { outline: none; border-color: var(--loam-ink); }
-.inputError { border-color: var(--destructive); }
+.input { flex: 1; min-width: 0; width: auto; }
 .addBtn {
-  min-height: 48px; padding: 0 22px; border-radius: 999px; border: none; background: var(--loam-ink); color: var(--card);
-  font-family: var(--loam-font-mono); font-size: 14px; cursor: pointer;
+  min-height: 48px; padding: 0 22px; border: 0; border-radius: 0; cursor: pointer;
+  background: var(--bloom-ink); color: var(--bloom-ground);
+  font-family: var(--bloom-font); font-size: 16px; font-weight: 700; letter-spacing: -.01em;
 }
 .addBtn:disabled { opacity: .35; cursor: default; }
-.error { min-height: 20px; margin: 8px 2px 0; font-family: var(--loam-font-mono); font-size: var(--loam-label); color: var(--destructive); }
+.error { min-height: 20px; margin: 8px 0 0; font-family: var(--bloom-mono); font-size: var(--bloom-label); letter-spacing: var(--bloom-track-label); color: var(--bloom-ink); }
 
+/* your tags: flat ink-outlined chips with the count, as on the needs page */
 .pills { display: flex; flex-wrap: wrap; gap: 8px; }
 .pill {
-  display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: 999px;
-  background: var(--card); border: 1px solid rgba(0,0,0,.14); cursor: pointer;
-  font-family: var(--loam-font-mono); font-size: 13.5px; color: var(--loam-ink);
+  display: inline-flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 12px; box-sizing: border-box;
+  background: none; border: 1.5px solid var(--bloom-ink); border-radius: 0; cursor: pointer;
+  font-family: var(--bloom-mono); font-size: 13px; letter-spacing: var(--bloom-track-label); color: var(--bloom-ink);
   -webkit-tap-highlight-color: transparent;
 }
-.pill:hover { border-color: rgba(0,0,0,.4); }
-.pillCount { font-size: var(--loam-label); color: var(--loam-muted); }
-.empty { margin: 0; font-family: var(--loam-font-mono); font-size: var(--loam-label); color: var(--loam-muted); }
+.pill:active { background: var(--bloom-wash); }
+.pillCount { font-size: var(--bloom-label); opacity: .6; }
+.empty { margin: 0; font-family: var(--bloom-mono); font-size: var(--bloom-label); letter-spacing: var(--bloom-track-label); color: var(--bloom-ink); opacity: .6; }
 
-/* sheet */
-.sheetTitle { font-family: var(--loam-font-display); font-size: 22px; line-height: 1.15; color: var(--loam-ink); margin: 0 0 6px; }
-.sheetNote { margin: 8px 0 0; font-family: var(--loam-font-mono); font-size: 13px; line-height: 1.5; color: var(--loam-muted); }
-.ghostBtn {
-  display: block; width: 100%; min-height: 46px; margin-top: 14px; border-radius: 999px; background: none;
-  border: 1px solid rgba(0,0,0,.16); font-family: var(--loam-font-mono); font-size: 13px; color: var(--loam-ink-2); cursor: pointer;
-}
-.ghostBtnArmed { border-color: var(--loam-ink); color: var(--loam-ink); }
+.overlay :focus-visible { outline: 2px solid var(--bloom-ink); outline-offset: 2px; }
 .srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-/* the desktop hosts this in the side panel at the phone's layout */
-@media (min-width: 99999px) {
-  .inner { width: 100%; max-width: 1280px; padding: 0 32px; box-sizing: border-box; }
-  .header, .body { max-width: var(--page-measure); padding-left: 0; padding-right: 0; }
-  .title { font-size: 42px; }
-}
-/* hosted in a panel instead of covering the window */
+/* hosted in a panel instead of covering the window (the desktop side panel, at the phone's layout) */
 .inline { position: relative; inset: auto; z-index: auto; min-height: 100%; padding-top: 0; animation: none; }
 @media (prefers-reduced-motion: reduce) {
   .overlay, .overlayClosing { animation: none; }
