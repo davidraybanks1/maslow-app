@@ -16,10 +16,13 @@
    (WebKit). */
 .phone { padding: 30px 22px calc(140px + var(--safe-bottom)); }
 /* The top bar stays put while Today scrolls under it (it reaches up under the
-   safe area, so nothing shows above it). */
+   safe area, so nothing shows above it). Its scroll container (.content in
+   App.module.css) is padded by the top inset, and sticky is measured from
+   inside that padding: top must take the inset back off, or the bar pins one
+   inset below the top of the screen and covers the headline. */
 .phoneTop {
   position: sticky;
-  top: 0;
+  top: calc(-1 * var(--safe-top));
   z-index: 20;
   display: flex;
   justify-content: space-between;
