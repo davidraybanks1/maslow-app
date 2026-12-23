@@ -9,6 +9,7 @@ import { hasOverlay } from '../../lib/overlay'
 import { shownBg, storedBg, storedMarks, marksForTrimmed } from '../../lib/wordsStyle'
 import { noteField } from '../../lib/scrollWall'
 import { SOUND_LINE_MAX } from '../../lib/capture'
+import { ANCHOR_WORD } from '../../lib/anchors'
 import { Chip, Label } from '../../components/bloom/index.jsx'
 import { BgRow } from '../../components/bloom/WordsStyle'
 import MarkWords from '../../components/bloom/MarkWords'
@@ -35,6 +36,7 @@ export function useScrollEdit(row, { bloom, onSaved, onDeleted, onClose }) {
   // the two tags, independent: a need (or none) and on today
   const [needId, setNeedId] = useState(row.need_id || '')
   const [onToday, setOnToday] = useState(!!row.on_today)
+  const [anchor, setAnchor] = useState(!!row.anchor) // the anchor tag; taking it off leaves anchor_read_at alone
   const [custom, setCustom] = useState(row.custom || '') // your own tag's label, '' for none
   const [overlay, setOverlay] = useState(row.overlay || null)
   const [showOriginal, setShowOriginal] = useState(false)
@@ -58,6 +60,7 @@ export function useScrollEdit(row, { bloom, onSaved, onDeleted, onClose }) {
       text,
       needId,
       custom,
+      anchor,
       ...(kind === 'link' || kind === 'quote' ? { linkTitle } : {}),
       ...(bloom ? { overlay } : {}),
       ...(bloom && isBloom(row) ? { onToday } : {}),
@@ -87,7 +90,7 @@ export function useScrollEdit(row, { bloom, onSaved, onDeleted, onClose }) {
 
   return {
     row, kind, bloom, onClose,
-    text, setText, linkTitle, setLinkTitle, needId, setNeedId, onToday, setOnToday, custom, setCustom,
+    text, setText, linkTitle, setLinkTitle, needId, setNeedId, onToday, setOnToday, anchor, setAnchor, custom, setCustom,
     overlay, setOverlay, showOriginal, setShowOriginal, editing, setEditing,
     words, sound, bgKey, setBgKey, marks, setMarks, marking, setMarking,
     busy, error, confirmDelete, blank, save, remove,
@@ -112,7 +115,8 @@ export function PictureActions({ edit }) {
 // The fields, then delete, cancel and save. canvas: the person's needs (for
 // the need chips); userId: for their own tags. idPrefix keeps the group
 // labels' ids apart on one page.
-export function ScrollEditForm({ edit, canvas, userId = null, idPrefix = 'detail' }) {
+// withAnchor: offer the anchor tag (any line or bloom), first of the tags.
+export function ScrollEditForm({ edit, canvas, userId = null, idPrefix = 'detail', withAnchor = false }) {
   const { row, kind, bloom } = edit
   const needs = allNeeds().filter(n => canvas?.[n.id] || n.id === row.need_id)
   const own = useOwnTags(userId)
@@ -158,6 +162,14 @@ export function ScrollEditForm({ edit, canvas, userId = null, idPrefix = 'detail
 
       {/* the two tags, independent: on today (a bloom only: a plain line
           never shows on Today's wall), and a need or none */}
+      {withAnchor && (
+        <div className={styles.field}>
+          <Label faint as="span" id={`${idPrefix}-anchor`}>{ANCHOR_WORD}</Label>
+          <div role="group" aria-labelledby={`${idPrefix}-anchor`}>
+            <Chip small on={edit.anchor} onClick={() => edit.setAnchor(v => !v)}>{ANCHOR_WORD}</Chip>
+          </div>
+        </div>
+      )}
       {bloom && isBloom(row) && (
         <div className={styles.field}>
           <Label faint as="span" id={`${idPrefix}-today`}>today</Label>

@@ -7,6 +7,7 @@ import { BANDS, BAND_LABEL, moodForSlot, normalizeBand } from '../../lib/frequen
 import { readLineDraft, writeLineDraft, timeLabel } from '../../lib/dayLines'
 import { Chip, Label } from '../../components/bloom/index.jsx'
 import CaptureTags from './CaptureTags'
+import { ANCHOR_LINE_NOTE } from '../../lib/anchors'
 import styles from './LineWrite.module.css'
 
 // the stamped mood's word: its feeling if it has one, else its band's
@@ -38,7 +39,7 @@ export default function LineWrite({ state, logMood }) {
     return d && (!continuing || d.continuesId === continuing.id) ? d : null
   })
   const [text, setText] = useState(initial?.text || '')
-  const [tags, setTags] = useState({ onToday: !!initial?.onToday, needId: initial?.needId || null, custom: initial?.custom || null })
+  const [tags, setTags] = useState({ onToday: !!initial?.onToday, anchor: !!initial?.anchor, needId: initial?.needId || null, custom: initial?.custom || null })
   const continuesId = continuing?.id || initial?.continuesId || null
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
@@ -71,7 +72,7 @@ export default function LineWrite({ state, logMood }) {
   useEffect(() => {
     const t = setTimeout(() => writeLineDraft(userId, { ...draftRef.current, at: initial?.at }), 400)
     return () => clearTimeout(t)
-  }, [text, tags.onToday, tags.needId, tags.custom, continuesId])
+  }, [text, tags.onToday, tags.anchor, tags.needId, tags.custom, continuesId])
 
   const needs = allNeeds().filter(n => state.canvas?.[n.id])
   const ready = !!text.trim() && !saving
@@ -94,6 +95,7 @@ export default function LineWrite({ state, logMood }) {
       needId: tags.needId,
       custom: tags.custom,
       onToday: tags.onToday,
+      anchor: tags.anchor,
       continuesId,
     })
     setSaving(false)
@@ -152,6 +154,9 @@ export default function LineWrite({ state, logMood }) {
           needs={needs}
           userId={userId}
           set={p => setTags(t => ({ ...t, ...p }))}
+          withAnchor
+          anchor={tags.anchor}
+          anchorNote={ANCHOR_LINE_NOTE}
         />
         {askMood && (
           <div className={styles.mood}>

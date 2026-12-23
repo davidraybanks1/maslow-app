@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { loadDayLines, loadKeptLines, setJournalOnToday } from '../../lib/store'
+import { loadDayLines, loadKeptLines, setJournalOnToday, setJournalAnchor } from '../../lib/store'
+import { ANCHOR_WORD } from '../../lib/anchors'
 import { firstWords, timeLabel, continuesLabel } from '../../lib/dayLines'
 import { shortDate } from '../../lib/bloom'
 import { needName } from '../../lib/constants'
@@ -60,15 +61,18 @@ export default function DayLines({ userId, dateKey }) {
   const all = [...kept, ...today]
   if (!all.length) return null
 
-  async function toggleToday(row) {
-    const next = !row.on_today
-    const set = on => p => p.map(r => (r.id === row.id ? { ...r, on_today: on } : r))
+  // a tag flipped in place: shown at once, put back if the write fails
+  async function toggle(row, field, write) {
+    const next = !row[field]
+    const set = on => p => p.map(r => (r.id === row.id ? { ...r, [field]: on } : r))
     setError(null)
     setToday(set(next)); setKept(set(next))
-    const { error: e } = await setJournalOnToday(row.id, next)
+    const { error: e } = await write(next)
     if (e) { setToday(set(!next)); setKept(set(!next)); setError('couldn’t change that. try again.'); return }
-    window.dispatchEvent(new CustomEvent('maslow:entry-updated', { detail: { entry: { ...row, on_today: next } } }))
+    window.dispatchEvent(new CustomEvent('maslow:entry-updated', { detail: { entry: { ...row, [field]: next } } }))
   }
+  const toggleToday = row => toggle(row, 'on_today', on => setJournalOnToday(row.id, on))
+  const toggleAnchor = row => toggle(row, 'anchor', on => setJournalAnchor(userId, row.id, on))
 
   function addTo(row) {
     navigate('/line', { state: { continues: { id: row.id, entry: row.entry, created_at: row.created_at, mood_band: row.mood_band || null, mood_feeling: row.mood_feeling || null } } })
@@ -97,6 +101,7 @@ export default function DayLines({ userId, dateKey }) {
               {r.need_id && <span className={styles.tag}>{needName(r.need_id)}</span>}
               {r.custom && <span className={styles.tag}>{r.custom}</span>}
               <Chip small on={!!r.on_today} onClick={() => toggleToday(r)}>on today</Chip>
+              <Chip small on={!!r.anchor} onClick={() => toggleAnchor(r)}>{ANCHOR_WORD}</Chip>
             </div>
             <div className={styles.actions}>
               <button type="button" className={styles.action} onClick={() => addTo(r)}>add to this ↓</button>

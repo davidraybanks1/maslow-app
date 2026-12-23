@@ -9,6 +9,7 @@ import { BgRow, WordsPreview } from '../../components/bloom/WordsStyle'
 import MarkWords from '../../components/bloom/MarkWords'
 import { Label } from '../../components/bloom/index.jsx'
 import CaptureTags from './CaptureTags'
+import { ANCHOR_SHEET_NOTE } from '../../lib/anchors'
 import styles from './WordsSheet.module.css'
 
 const DRAFT_KEY = 'bloom_words_draft'
@@ -155,7 +156,7 @@ export default function WordsSheet({ state, preset = null, onClose, desk = false
         </div>
         <button type="button" className={styles.markBtn} onClick={() => setMarking(true)} disabled={!draft.text.trim()}>mark words</button>
 
-        <CaptureTags onToday={tags.onToday} needId={tags.needId} custom={tags.custom} needs={needs} userId={state.userId} set={p => setTags(t => ({ ...t, ...p }))} />
+        <CaptureTags onToday={tags.onToday} needId={tags.needId} custom={tags.custom} needs={needs} userId={state.userId} set={p => setTags(t => ({ ...t, ...p }))} withAnchor anchor={tags.anchor} anchorNote={ANCHOR_SHEET_NOTE} />
 
         {error && <p className={styles.error} role="alert">{error}</p>}
         <button type="button" className={styles.keep} onClick={keep} disabled={!ready || saving}>{saving ? 'keeping…' : 'keep it'}</button>

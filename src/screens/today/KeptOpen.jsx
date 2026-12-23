@@ -192,7 +192,7 @@ function KeptEdit({ row, canvas, userId, onDone }) {
           <PictureActions edit={edit} />
         </div>
       )}
-      <ScrollEditForm edit={edit} canvas={canvas} userId={userId} idPrefix={`kept-${row.id}`} />
+      <ScrollEditForm edit={edit} canvas={canvas} userId={userId} idPrefix={`kept-${row.id}`} withAnchor />
     </div>
   )
 }

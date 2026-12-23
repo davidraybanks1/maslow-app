@@ -91,7 +91,7 @@ describe('the line draft (this device only)', () => {
   it('writes, reads and clears; blank text is no draft', () => {
     expect(readLineDraft('u1')).toBeNull()
     writeLineDraft('u1', { text: 'half a thought', onToday: true, needId: 'rest', custom: 'walks', continuesId: 'l0', at: '2026-12-22T13:58:00Z' })
-    expect(readLineDraft('u1')).toEqual({ text: 'half a thought', onToday: true, needId: 'rest', custom: 'walks', continuesId: 'l0', at: '2026-12-22T13:58:00Z' })
+    expect(readLineDraft('u1')).toEqual({ text: 'half a thought', onToday: true, anchor: false, needId: 'rest', custom: 'walks', continuesId: 'l0', at: '2026-12-22T13:58:00Z' })
     expect(readLineDraft('u2')).toBeNull() // per person
     writeLineDraft('u1', { text: '   ' })
     expect(readLineDraft('u1')).toBeNull()

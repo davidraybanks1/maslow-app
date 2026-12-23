@@ -46,7 +46,7 @@ export default function ScrollDetail({ row, state, bloom, onSaved, onDeleted, on
         )}
         {row.quoted_text && <blockquote className={styles.sheetQuote}>{row.quoted_text}</blockquote>}
 
-        <ScrollEditForm edit={edit} canvas={state.canvas} userId={state.userId} />
+        <ScrollEditForm edit={edit} canvas={state.canvas} userId={state.userId} withAnchor />
       </div>
     </div>
   )

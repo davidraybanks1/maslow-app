@@ -2,7 +2,9 @@ import { useState } from 'react'
 import { allNeeds, needName } from '../../lib/constants'
 import { FEELINGS } from '../../lib/frequency'
 import { MOODS, tagOf } from '../../lib/threads'
-import { updateJournalEntryTags } from '../../lib/store'
+import { updateJournalEntryTags, setJournalAnchor } from '../../lib/store'
+import { ANCHOR_WORD, ANCHOR_SHEET_NOTE } from '../../lib/anchors'
+import ws from '../write/WordsSheet.module.css'
 import { Chip, Label } from '../../components/bloom/index.jsx'
 import ThreadSheet from './ThreadSheet'
 import styles from './Threads.module.css'
@@ -14,7 +16,8 @@ const BAND = Object.fromEntries(Object.entries(FEELINGS).flatMap(([band, list]) 
    (the mandala's, and the one it has) and one of the person's own tags.
    Saved with updateJournalEntryTags, only what changed; a mood keeps its
    band. onClose(changed). */
-export default function RetagSheet({ row, canvas, tags = [], onClose }) {
+export default function RetagSheet({ row, canvas, tags = [], userId = null, withAnchor = false, onClose }) {
+  const [anchor, setAnchor] = useState(!!row.anchor) // withAnchor: the anchor tag, a switch first
   const [mood, setMood] = useState(tagOf(row, 'mood'))
   const [need, setNeed] = useState(row.need_id || null)
   const [tag, setTag] = useState(tagOf(row, 'tag'))
@@ -28,13 +31,17 @@ export default function RetagSheet({ row, canvas, tags = [], onClose }) {
     if (mood !== tagOf(row, 'mood')) { changes.moodFeeling = mood; changes.moodBand = mood ? BAND[mood] : null }
     if (need !== (row.need_id || null)) changes.needId = need
     if (tag !== tagOf(row, 'tag')) changes.customLabel = tag
-    if (!Object.keys(changes).length) { onClose(false); return }
+    const anchorChanged = withAnchor && anchor !== !!row.anchor
+    if (!Object.keys(changes).length && !anchorChanged) { onClose(false); return }
     setBusy(true); setError(null)
-    const { error: e } = await updateJournalEntryTags(row.id, changes)
+    const { error: e } = Object.keys(changes).length ? await updateJournalEntryTags(row.id, changes) : { error: null }
+    // the anchor tag on its own; anchor_read_at stays as it is
+    const { error: ae } = !e && anchorChanged ? await setJournalAnchor(userId, row.id, anchor) : { error: null }
     setBusy(false)
-    if (e) { setError('couldn’t save that. try again.'); return }
+    if (e || ae) { setError('couldn’t save that. try again.'); return }
     const next = {
       ...row,
+      ...(anchorChanged ? { anchor } : {}),
       ...(changes.moodFeeling !== undefined ? { mood_feeling: changes.moodFeeling, mood_band: changes.moodBand } : {}),
       ...(changes.needId !== undefined ? { need_id: changes.needId } : {}),
       ...(changes.customLabel !== undefined ? { custom: changes.customLabel } : {}),
@@ -55,6 +62,15 @@ export default function RetagSheet({ row, canvas, tags = [], onClose }) {
 
   return (
     <ThreadSheet title="retag" onClose={() => onClose(false)}>
+      {withAnchor && (
+        <div className={styles.retagGroup}>
+          <button type="button" role="switch" aria-checked={anchor} aria-describedby="retag-anchor-note" className={ws.switchRow} onClick={() => setAnchor(a => !a)}>
+            <span className={ws.switchName}>{ANCHOR_WORD}</span>
+            <span className={`${ws.switch} ${anchor ? ws.switchOn : ''}`} aria-hidden="true"><span className={ws.knob} /></span>
+          </button>
+          <Label faint as="p" id="retag-anchor-note" className={styles.retagNote}>{ANCHOR_SHEET_NOTE}</Label>
+        </div>
+      )}
       {group('mood', MOODS, mood, setMood)}
       {group('need', needs.map(n => n.id), need, setNeed, needName)}
       {own.length > 0

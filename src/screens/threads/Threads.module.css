@@ -159,6 +159,8 @@ button.tile:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset:
 .sheetTitle { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
 .sheetWord { margin: 0; font: 800 34px/.95 var(--bloom-font); letter-spacing: -.06em; }
 .retagGroup { padding: 10px 0; border-top: var(--bloom-rule-row); }
+.retagGroup [role="switch"] { width: 100%; border-top: 0; }
+.retagNote { margin: 2px 0 0; text-transform: none; }
 .chipRow { display: flex; flex-wrap: wrap; gap: 7px 5px; margin-top: 6px; }
 .sheetFoot { display: flex; justify-content: flex-end; padding-top: 14px; border-top: var(--bloom-rule-row); margin-top: 10px; }
 .sectionRow { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }

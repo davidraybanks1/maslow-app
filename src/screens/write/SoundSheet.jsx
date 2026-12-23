@@ -13,6 +13,7 @@ import { BgRow } from '../../components/bloom/WordsStyle'
 import { PALETTE, onDark } from '../../lib/wordsStyle'
 import { Label } from '../../components/bloom/index.jsx'
 import CaptureTags from './CaptureTags'
+import { ANCHOR_SHEET_NOTE } from '../../lib/anchors'
 import ws from './WordsSheet.module.css'
 import styles from './SoundSheet.module.css'
 
@@ -426,7 +427,7 @@ function Keep({ state, preset, clip, onRedo, onClose }) {
         <Label faint as="div">background</Label>
         <BgRow value={bg} onChange={setBg} label="background" />
       </div>
-      <CaptureTags onToday={tags.onToday} needId={tags.needId} custom={tags.custom} needs={needs} userId={state.userId} set={p => setTags(t => ({ ...t, ...p }))} />
+      <CaptureTags onToday={tags.onToday} needId={tags.needId} custom={tags.custom} needs={needs} userId={state.userId} set={p => setTags(t => ({ ...t, ...p }))} withAnchor anchor={tags.anchor} anchorNote={ANCHOR_SHEET_NOTE} />
       {failed && <p className={ws.error} role="alert">couldn’t keep that. your sound is still here.</p>}
       <button type="button" className={ws.keep} onClick={keep} disabled={saving}>{saving ? 'keeping…' : failed ? 'try again' : 'keep it'}</button>
     </Shell>

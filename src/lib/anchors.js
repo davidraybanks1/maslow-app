@@ -8,6 +8,11 @@
 // The word for the tag everywhere it is shown. A working name: change it here.
 export const ANCHOR_WORD = 'anchors'
 
+// The small line under the tag: in a capture sheet, and under the write
+// screen's tag row.
+export const ANCHOR_SHEET_NOTE = 'read it again in today’s review'
+export const ANCHOR_LINE_NOTE = 'shows on today’s wall until you’ve read it'
+
 // At most this many anchors on a day's wall.
 export const ANCHOR_DAILY_MAX = 5
 

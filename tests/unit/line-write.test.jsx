@@ -86,7 +86,7 @@ describe('the write screen (/line, 25b)', () => {
     fireEvent.change(field(), { target: { value: '  a quiet morning.  ' } })
     fireEvent.click(screen.getByRole('button', { name: 'save to today' }))
     await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/today|new-line'))
-    expect(addLine).toHaveBeenCalledWith('u1', '2026-12-22', { entry: 'a quiet morning.', slot: 'midday', moodBand: null, moodFeeling: null, needId: null, custom: null, onToday: false, continuesId: null })
+    expect(addLine).toHaveBeenCalledWith('u1', '2026-12-22', { entry: 'a quiet morning.', slot: 'midday', moodBand: null, moodFeeling: null, needId: null, custom: null, onToday: false, anchor: false, continuesId: null })
     expect(heard).toHaveBeenCalled()
     expect(readLineDraft('u1')).toBeNull()
     window.removeEventListener('maslow:entry-added', heard)

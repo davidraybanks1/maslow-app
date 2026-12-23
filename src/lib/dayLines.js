@@ -55,6 +55,7 @@ export function readLineDraft(userId) {
     return {
       text: d.text,
       onToday: !!d.onToday,
+      anchor: !!d.anchor,
       needId: typeof d.needId === 'string' && d.needId ? d.needId : null,
       custom: typeof d.custom === 'string' && d.custom.trim() ? d.custom : null,
       continuesId: typeof d.continuesId === 'string' && d.continuesId ? d.continuesId : null,

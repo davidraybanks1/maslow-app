@@ -114,7 +114,7 @@ export default function ReadBack({ ids, rows, label, state, tags = [], onStop })
       )}
 
       {sheet === 'retag' && (
-        <RetagSheet row={row} canvas={state.canvas} tags={tags} onClose={changed => { if (changed) setRetagged(s => new Set(s).add(row.id)); setSheet(null) }} />
+        <RetagSheet row={row} canvas={state.canvas} tags={tags} userId={state.userId} withAnchor onClose={changed => { if (changed) setRetagged(s => new Set(s).add(row.id)); setSheet(null) }} />
       )}
       {todayError && <Label as="p" role="alert">{todayError}</Label>}
     </div>
@@ -172,7 +172,7 @@ function ReadEdit({ row, canvas, userId, onDone }) {
         </div>
       )}
       <PictureActions edit={edit} />
-      <ScrollEditForm edit={edit} canvas={canvas} userId={userId} idPrefix={`read-${row.id}`} />
+      <ScrollEditForm edit={edit} canvas={canvas} userId={userId} idPrefix={`read-${row.id}`} withAnchor />
     </div>
   )
 }
