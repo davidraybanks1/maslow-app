@@ -92,17 +92,18 @@ export function capturePayload(draft, { moodBand = null, moodFeeling = null } = 
 
 // The tags, independent: on today, a need, and the person's own tag (its
 // label as chosen from their tags, written as it is).
-function tagsTo(row, { onToday, needId, custom } = {}) {
+function tagsTo(row, { onToday, needId, custom, anchor } = {}) {
   if (onToday) row.on_today = true
   if (needId) row.need_id = needId
   if (typeof custom === 'string' && custom.trim()) row.custom = custom
+  if (anchor) row.anchor = true // written only when set (migration 20261223000001)
 }
 // A sound (phase 14): its stored clip (path, length, waveform) and the
 // person's own optional line (120 characters), tagged like everything else.
 // Its background defaults to ink and is written only when it isn't.
 // -> the journal row, or null without a clip.
 export const SOUND_LINE_MAX = 120
-export function soundPayload({ audioPath, ms, peaks, line = '', tileBg, needId, onToday, custom } = {}) {
+export function soundPayload({ audioPath, ms, peaks, line = '', tileBg, needId, onToday, custom, anchor } = {}) {
   if (!audioPath || !(ms > 0)) return null
   const row = {
     kind: 'sound',
@@ -113,7 +114,7 @@ export function soundPayload({ audioPath, ms, peaks, line = '', tileBg, needId, 
   }
   const bg = storedBg('sound', tileBg)
   if (bg) row.tile_bg = bg
-  tagsTo(row, { onToday, needId, custom })
+  tagsTo(row, { onToday, needId, custom, anchor })
   return row
 }
 
@@ -122,7 +123,7 @@ const pixels = n => Number.isInteger(n) && n > 0 && n < 100000
 
 // A draft with nothing in it.
 export function emptyDraft() {
-  return { kind: 'entry', text: '', needId: null, onToday: false, custom: null, imageUrl: null, imageW: null, imageH: null, linkUrl: '', linkTitle: '', source: '', overlay: null }
+  return { kind: 'entry', text: '', needId: null, onToday: false, anchor: false, custom: null, imageUrl: null, imageW: null, imageH: null, linkUrl: '', linkTitle: '', source: '', overlay: null }
 }
 
 // Read back a saved draft, keeping only what a draft may hold (keys it no
@@ -137,6 +138,7 @@ export function restoreDraft(raw) {
     text: typeof raw.text === 'string' ? raw.text : '',
     needId: typeof raw.needId === 'string' ? raw.needId : typeof raw.inspoNeed === 'string' ? raw.inspoNeed : null,
     onToday: !!raw.onToday,
+    anchor: !!raw.anchor,
     custom: typeof raw.custom === 'string' && raw.custom.trim() ? raw.custom : null,
     imageUrl: typeof raw.imageUrl === 'string' ? raw.imageUrl : null,
     imageW: typeof raw.imageUrl === 'string' && pixels(raw.imageW) ? raw.imageW : null,

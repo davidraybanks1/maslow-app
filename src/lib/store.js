@@ -5,6 +5,7 @@ import { STARTER_PRACTICES, STARTER_NOTES } from './starterContent.js'
 import { TIME_RE, setCustomNeeds, MAX_CUSTOM_NEEDS, MAX_CUSTOM_NEED_NAME, allNeeds } from './constants'
 import { sanitizeConfig } from './practiceTypes'
 import { cleanTagLabel, OWN_TAG_MAX } from './threads'
+import { localDateKey, isReadToday } from './anchors'
 import * as Sentry from '@sentry/capacitor'
 
 const STORAGE_KEY = 'maslow_state'
@@ -947,8 +948,7 @@ export function useAppState(onSignIn) {
 }
 
 export function todayKey() {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  return localDateKey(new Date())
 }
 
 export function weekKey(date = new Date()) {
@@ -979,16 +979,36 @@ export async function loadJournalEntries(userId, dateKey) {
 }
 
 // A written line's row (kind null), as the writing page has always saved it.
-function journalRow(userId, dateKey, { entry, slot, needId, state, custom, imageUrl, quotedText, quotedDate, moodBand, moodFeeling, shape }) {
-  return { user_id: userId, date_key: dateKey, entry, slot: slot || null, need_id: needId || null, state: state || null, custom: custom || null, image_url: imageUrl || null, quoted_text: quotedText || null, quoted_date: quotedDate || null, mood_band: moodBand || null, mood_feeling: moodFeeling || null, shape: shape || null }
+// anchor (migration 20261223000001) is written only when set, so a row
+// without it saves before the migration has been run.
+function journalRow(userId, dateKey, { entry, slot, needId, state, custom, imageUrl, quotedText, quotedDate, moodBand, moodFeeling, shape, anchor }) {
+  const row = { user_id: userId, date_key: dateKey, entry, slot: slot || null, need_id: needId || null, state: state || null, custom: custom || null, image_url: imageUrl || null, quoted_text: quotedText || null, quoted_date: quotedDate || null, mood_band: moodBand || null, mood_feeling: moodFeeling || null, shape: shape || null }
+  if (anchor) row.anchor = true
+  return row
+}
+
+// Insert a journal row; when it fails because one of the newer columns it
+// names isn't there yet, insert it again without that group (each at most
+// once), so the row itself is never lost: an anchor saves as a plain row.
+async function insertFallback(row, groups, insert) {
+  let r = { ...row }
+  let res = await insert(r)
+  for (let tries = 0; res.error && tries < groups.length; tries++) {
+    const g = groups.find(names => names.some(n => n in r) && missingColumn(res.error, names))
+    if (!g) break
+    r = { ...r }
+    for (const n of g) delete r[n]
+    res = await insert(r)
+  }
+  return res
 }
 
 export async function addJournalEntry(userId, dateKey, fields) {
-  const { data, error } = await supabase
+  const { data, error } = await insertFallback(journalRow(userId, dateKey, fields), [ANCHOR_NAMES], r => supabase
     .from('journal')
-    .insert(journalRow(userId, dateKey, fields))
+    .insert(r)
     .select('id, entry, slot, need_id, state, custom, image_url, favorite, revisit, quoted_text, quoted_date, created_at, mood_band, mood_feeling, shape, revisit_question, revisit_marked_at')
-    .single()
+    .single())
   if (error) logSupabaseError('addJournalEntry', error)
   return { data, error }
 }
@@ -1001,25 +1021,24 @@ export async function addJournalEntry(userId, dateKey, fields) {
 // 20261222000001; until it has been run the line is saved without it, as a
 // plain line.
 const CONTINUES = ['continues_id']
-export async function addLine(userId, dateKey, { entry, slot, moodBand, moodFeeling, needId, custom, onToday, continuesId }) {
-  const row = journalRow(userId, dateKey, { entry, slot, moodBand, moodFeeling, needId, custom })
+export async function addLine(userId, dateKey, { entry, slot, moodBand, moodFeeling, needId, custom, onToday, continuesId, anchor }) {
+  const row = journalRow(userId, dateKey, { entry, slot, moodBand, moodFeeling, needId, custom, anchor })
   if (onToday) row.on_today = true
   if (continuesId) row.continues_id = continuesId
-  const insert = r => supabase.from('journal').insert(r).select('*').single()
-  let { data, error } = await insert(row)
-  if (error && row.continues_id && missingColumn(error, CONTINUES)) {
-    const plain = { ...row }
-    delete plain.continues_id
-    ;({ data, error } = await insert(plain))
-  }
+  const { data, error } = await insertFallback(row, [CONTINUES, ANCHOR_NAMES], r => supabase.from('journal').insert(r).select('*').single())
   if (error) logSupabaseError('addLine', error)
   return { data, error }
 }
 
-// The day's lines (kind null), oldest first; continues_id when the column is
-// there. [] when the request fails.
+// The day's lines (kind null), oldest first; continues_id and the anchor
+// columns when they are there. [] when the request fails.
 const LINE_COLS = 'id, date_key, entry, slot, need_id, custom, created_at, mood_band, mood_feeling, kind, on_today'
 const CONTINUES_GROUP = { cols: 'continues_id', names: CONTINUES }
+// An anchor (migration 20261223000001): the tag and when it was last read.
+// Asked for first like the other newer groups; until the migration has been
+// run every row reads as not an anchor.
+const ANCHOR_NAMES = ['anchor', 'anchor_read_at']
+const ANCHOR_GROUP = { cols: 'anchor, anchor_read_at', names: ANCHOR_NAMES }
 export async function loadDayLines(userId, dateKey) {
   if (!userId || !dateKey) return []
   const run = cols => supabase
@@ -1029,7 +1048,7 @@ export async function loadDayLines(userId, dateKey) {
     .eq('date_key', dateKey)
     .is('kind', null)
     .order('created_at', { ascending: true })
-  const { data, error } = await selectOptional(run, LINE_COLS, [CONTINUES_GROUP])
+  const { data, error } = await selectOptional(run, LINE_COLS, [CONTINUES_GROUP, ANCHOR_GROUP])
   if (error) { logSupabaseError('loadDayLines', error); return [] }
   return data || []
 }
@@ -1047,7 +1066,7 @@ export async function loadKeptLines(userId, dateKey, limit = 20) {
     .lt('date_key', dateKey)
     .order('created_at', { ascending: false })
     .limit(limit)
-  const { data, error } = await selectOptional(run, LINE_COLS, [CONTINUES_GROUP])
+  const { data, error } = await selectOptional(run, LINE_COLS, [CONTINUES_GROUP, ANCHOR_GROUP])
   if (error) { logSupabaseError('loadKeptLines', error); return [] }
   return data || []
 }
@@ -1174,7 +1193,7 @@ export async function loadKeptForToday(userId) {
     .limit(200)
   // the newer columns are asked for first; any not there yet are dropped
   // (before migration 20261219000001 that is the sizes too)
-  const { data, error } = await selectOptional(kept, KEPT_COLS, [SIZE_GROUP, STYLE_GROUP, SOUND_GROUP])
+  const { data, error } = await selectOptional(kept, KEPT_COLS, [SIZE_GROUP, STYLE_GROUP, SOUND_GROUP, ANCHOR_GROUP])
   if (error) { console.warn('[loadKeptForToday] not available yet', error.message); return [] }
   return data || []
 }
@@ -1205,7 +1224,7 @@ export async function loadScroll(userId) {
     .select(cols)
     .eq('user_id', userId)
     .order('created_at', { ascending: false })
-  const full = await selectOptional(scroll, `${SCROLL_BASE}, kind, on_today, link_url, link_title, overlay`, [STYLE_GROUP, SOUND_GROUP])
+  const full = await selectOptional(scroll, `${SCROLL_BASE}, kind, on_today, link_url, link_title, overlay`, [STYLE_GROUP, SOUND_GROUP, ANCHOR_GROUP])
   if (!full.error) return { rows: full.data || [], bloom: true }
   const base = await supabase
     .from('journal')
@@ -1222,8 +1241,12 @@ export async function loadScroll(userId) {
 // clears it.
 // custom: the person's own tag, as its label (journal.custom).
 // tileBg and marks: the words' own style, written only when given.
-export async function updateScrollItem(id, { text, linkTitle, needId, onToday, custom, overlay, tileBg, marks }) {
+// anchor: the anchor tag (migration 20261223000001); until the migration
+// has been run the rest of the edit is saved without it. Taking the tag off
+// leaves anchor_read_at as it is.
+export async function updateScrollItem(id, { text, linkTitle, needId, onToday, custom, overlay, tileBg, marks, anchor }) {
   const updates = {}
+  if (anchor !== undefined)    updates.anchor     = !!anchor
   if (custom !== undefined)    updates.custom     = custom
   if (tileBg !== undefined)    updates.tile_bg    = tileBg
   if (marks !== undefined)     updates.marks      = marks
@@ -1233,7 +1256,12 @@ export async function updateScrollItem(id, { text, linkTitle, needId, onToday, c
   if (needId !== undefined)    updates.need_id    = needId
   if (onToday !== undefined)   updates.on_today   = !!onToday
   if (!Object.keys(updates).length) return { error: null }
-  const { error } = await supabase.from('journal').update(updates).eq('id', id)
+  let { error } = await supabase.from('journal').update(updates).eq('id', id)
+  if (error && 'anchor' in updates && missingColumn(error, ANCHOR_NAMES)) {
+    const rest = { ...updates }
+    delete rest.anchor
+    ;({ error } = Object.keys(rest).length ? await supabase.from('journal').update(rest).eq('id', id) : { error })
+  }
   if (error) logSupabaseError('updateScrollItem', error)
   return { error }
 }
@@ -1251,18 +1279,9 @@ export async function addCapture(userId, dateKey, slot, row) {
     .insert({ user_id: userId, date_key: dateKey, slot: slot || null, ...r })
     .select('*')
     .single()
-  let r = { ...row }
-  let { data, error } = await insert(r)
   // a newer column not there yet: kept without it (the words plain, the
-  // photo unsized), each group at most once
-  const groups = [STYLE_NAMES, ['image_w', 'image_h']]
-  for (let tries = 0; error && tries < groups.length; tries++) {
-    const g = groups.find(names => names.some(n => n in r) && missingColumn(error, names))
-    if (!g) break
-    r = { ...r }
-    for (const n of g) delete r[n]
-    ;({ data, error } = await insert(r))
-  }
+  // photo unsized, an anchor a plain bloom), each group at most once
+  const { data, error } = await insertFallback(row, [STYLE_NAMES, ['image_w', 'image_h'], ANCHOR_NAMES], insert)
   if (error) logSupabaseError('addCapture', error)
   return { data, error }
 }
@@ -1334,6 +1353,54 @@ export async function loadRewriteFor(userId, itemId) {
 export async function setJournalOnToday(id, on) {
   const { error } = await supabase.from('journal').update({ on_today: !!on }).eq('id', id)
   if (error) logSupabaseError('setJournalOnToday', error)
+  return { error }
+}
+
+// ── Bloom Scroll: anchors (migration 20261223000001) ────────────────────────
+// Every anchor the person has, any kind, newest first, with what a tile and
+// the open card need. [] when the request fails, and before the migration
+// has been run (no row is an anchor then).
+export async function loadAnchors(userId) {
+  if (!userId) return []
+  const run = cols => supabase
+    .from('journal')
+    .select(cols)
+    .eq('user_id', userId)
+    .eq('anchor', true)
+    .order('created_at', { ascending: false })
+  const { data, error } = await selectOptional(run, `${KEPT_COLS}, anchor, anchor_read_at`, [SIZE_GROUP, STYLE_GROUP, SOUND_GROUP])
+  if (error) {
+    if (!missingColumn(error, ANCHOR_NAMES)) logSupabaseError('loadAnchors', error)
+    return []
+  }
+  return data || []
+}
+
+// An anchor was opened and closed: read now. Nothing is written when it was
+// already read today, whether the caller knows (readAt) or not: the update
+// only touches a row last read before today began on this clock.
+export async function markAnchorRead(userId, id, { readAt } = {}) {
+  const now = new Date()
+  if (isReadToday({ anchor_read_at: readAt }, localDateKey(now))) return { error: null, readAt, changed: false }
+  const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString()
+  const at = now.toISOString()
+  const { data, error } = await supabase
+    .from('journal')
+    .update({ anchor_read_at: at })
+    .eq('id', id)
+    .eq('user_id', userId)
+    .or(`anchor_read_at.is.null,anchor_read_at.lt."${dayStart}"`)
+    .select('id')
+  if (error) { logSupabaseError('markAnchorRead', error); return { error, readAt, changed: false } }
+  const changed = (data || []).length > 0
+  return { error: null, readAt: changed ? at : readAt, changed }
+}
+
+// Tag a journal row an anchor or take the tag off. Only anchor changes:
+// anchor_read_at is left as it is either way.
+export async function setJournalAnchor(userId, id, on) {
+  const { error } = await supabase.from('journal').update({ anchor: !!on }).eq('id', id).eq('user_id', userId)
+  if (error) logSupabaseError('setJournalAnchor', error)
   return { error }
 }
 
