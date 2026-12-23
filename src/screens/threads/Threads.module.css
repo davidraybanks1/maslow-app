@@ -162,6 +162,8 @@ button.tile:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset:
 .retagGroup [role="switch"] { width: 100%; border-top: 0; }
 .retagNote { margin: 2px 0 0; text-transform: none; }
 .chipRow { display: flex; flex-wrap: wrap; gap: 7px 5px; margin-top: 6px; }
+/* under the all / anchors chips: "7 anchors · 4 show in today's review" */
+.anchorsLine { display: block; margin: 8px 0 0; }
 .sheetFoot { display: flex; justify-content: flex-end; padding-top: 14px; border-top: var(--bloom-rule-row); margin-top: 10px; }
 .sectionRow { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .sectionRow .sectionHead { margin-bottom: 7px; }

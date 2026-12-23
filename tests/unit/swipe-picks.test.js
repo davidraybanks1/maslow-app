@@ -346,7 +346,7 @@ describe('text cards keep the spaces beside a marked phrase', () => {
 
   it('keeps one space, not two, when both sides already carry one', () => {
     const card = { id: 't', kind: 'text', field: 'white', parts: ['tired is ', { t: ' not the ', mark: 'underline' }, ' same.'] }
-    expect(plain(renderToStaticMarkup(createElement(TextCard, { card }))).replace(/note to self/i, '').trim()).toBe('tired is not the same.')
+    expect(plain(renderToStaticMarkup(createElement(TextCard, { card }))).replace(/^anchor/i, '').trim()).toBe('tired is not the same.')
   })
 })
 

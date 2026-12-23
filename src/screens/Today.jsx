@@ -1,8 +1,8 @@
-import { useState, useEffect, useLayoutEffect, useRef, cloneElement } from 'react'
+import { useState, useEffect, useRef, cloneElement } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { allNeeds, needName, MODES, MODE_ORDER, MODE_MAX_BUBBLES, MODE_WEIGHTS, JOURNAL_TRUNCATE } from '../lib/constants'
 import { currentSlot, precedingSlots, slotAt, SLOTS, SLOT_NOUN, SLOT_GREETING } from '../lib/slots'
-import { todayKey, loadJournalEntries, deleteJournalEntry, loadNoteDeck, loadCustomTags, addJournalEntry, uploadNoteImage, loadRevisitQueue, loadKeptForToday, setJournalOnToday, loadMandala } from '../lib/store'
+import { todayKey, loadJournalEntries, deleteJournalEntry, loadCustomTags, addJournalEntry, uploadNoteImage, loadRevisitQueue, loadKeptForToday, setJournalOnToday, loadMandala } from '../lib/store'
 import { createDataStats } from '../lib/dataStats'
 import { formatClock as formatEntryTime } from '../lib/formatTime'
 import { hapticTick, isNative, pendingNotifSlot, pendingNotifPractice } from '../lib/native'
@@ -10,10 +10,8 @@ import { normalizeBand, moodForSlot, BAND_LABEL, THREADS, THREAD_COPY, FREQUENCY
 import { useIsDesktop } from '../lib/useIsDesktop'
 import FrequencyCard, { MOOD_PIP_COLOR } from '../components/FrequencyCard'
 import Glyph from '../lib/glyphs'
-import { ProgressRule, Dateline, ProfileBadge, CheckIn, EntryRow, WriteBlock, Greeting, PullQuote, NoteFolio, LabelRow, DayLedger } from '../components/loam'
-import NoteStack from '../components/NoteStack'
+import { ProgressRule, Dateline, ProfileBadge, CheckIn, EntryRow, WriteBlock, Greeting, LabelRow, DayLedger } from '../components/loam'
 import JournalQuote from '../components/JournalQuote'
-import ManageDeck from '../components/ManageDeck'
 import ManageTags from '../components/ManageTags'
 import NeedsPopup from '../components/NeedsPopup'
 import NeedPills from '../components/NeedPills'
@@ -77,17 +75,7 @@ function parseJournalEntry(text, timestampClass) {
   )
 }
 
-/* Notes to self you have swiped past this session. Kept outside the
-   component so a trip to another tab does not bring them back; cleared when
-   the app is reopened, so every day starts with the full deck. */
-const reviewedNotes = { ids: new Set(), token: 0 }
-function clearReviewedNotes() { reviewedNotes.ids = new Set(); reviewedNotes.token++ }
-if (typeof document !== 'undefined') {
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') clearReviewedNotes() })
-  window.addEventListener('pageshow', clearReviewedNotes)
-}
-
-export default function Today({ state, addPractice, checkIn, removeCheckin, clearPracticeCheckins, incrementCheckinCount, setCheckinDetail, updatePractice, updateRemindersEnabled, logMood, onActiveDeckChanged, onCustomTagsChanged, profileMenu, profileMenuRef }) {
+export default function Today({ state, addPractice, checkIn, removeCheckin, clearPracticeCheckins, incrementCheckinCount, setCheckinDetail, updatePractice, updateRemindersEnabled, logMood, onCustomTagsChanged, profileMenu, profileMenuRef }) {
   const navigate = useNavigate()
   const location = useLocation()
   const isDesktop = useIsDesktop()
@@ -165,15 +153,7 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
   )
   const dateLabel = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
 
-  const [noteDeck, setNoteDeck] = useState(() => state.noteDeck || [])
-  const [deckLoaded, setDeckLoaded] = useState(state.noteDeck != null && state.noteDeck !== undefined)
-  const [activeCardIndex, setActiveCardIndex] = useState(0)
-  const [deckHeight, setDeckHeight] = useState(undefined)
-  const deckWrapperRef = useRef(null)
-  const cardRefs = useRef([])
-
   const [lightboxImage, setLightboxImage] = useState(null)
-  const [manageDeckOpen, setManageDeckOpen] = useState(false)
   const [manageTagsOpen, setManageTagsOpen] = useState(false)
   const [customTags, setCustomTags] = useState([])
   const [profileReturnTo, setProfileReturnTo] = useState(null)
@@ -188,12 +168,9 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
   // /today route while Today is already mounted — without it the state change is
   // invisible because useEffect([]) only runs on initial mount.
   useEffect(() => {
-    const { openDeck, openTags, fromProfile, returnTo } = location.state || {}
+    const { openTags, fromProfile, returnTo } = location.state || {}
     if (fromProfile && returnTo) setProfileReturnTo(returnTo)
-    if (openDeck) {
-      openManageDeck()
-      navigate(location.pathname, { replace: true, state: {} })
-    } else if (openTags) {
+    if (openTags) {
       setManageTagsOpen(true)
       navigate(location.pathname, { replace: true, state: {} })
     }
@@ -212,73 +189,11 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
     try { document.getElementById('your-day')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) } catch { /* gone */ }
   }
 
-  function loadDeck() {
-    if (!state.userId) { console.error('[loadDeck] called without userId — session may be invalid'); return }
-    loadNoteDeck(state.userId).then(deck => { setNoteDeck(deck); onActiveDeckChanged?.(deck) })
-  }
-
-  // Sync local deck state whenever restoreFromSupabase pushes a fresh noteDeck
-  useEffect(() => {
-    setNoteDeck(state.noteDeck || [])
-    setDeckLoaded(true)
-  }, [state.noteDeck])
-
-  useLayoutEffect(() => {
-    const heights = cardRefs.current.filter(Boolean).map(el => el.offsetHeight)
-    if (heights.length) setDeckHeight(Math.max(...heights))
-  }, [noteDeck])
-
-  // Cards swiped past drop out of the rail; a re-render is forced when the
-  // session memory is cleared (the app coming back to the foreground).
-  const [, setReviewedTick] = useState(0)
-  useEffect(() => {
-    const onShow = () => setReviewedTick(t => t + 1)
-    document.addEventListener('visibilitychange', onShow)
-    window.addEventListener('pageshow', onShow)
-    return () => { document.removeEventListener('visibilitychange', onShow); window.removeEventListener('pageshow', onShow) }
-  }, [])
-  const visibleDeck = noteDeck.filter(c => !reviewedNotes.ids.has(c.id))
-  const deckReviewed = noteDeck.length > 0 && visibleDeck.length === 0
-
-  // Desktop only: the rail is a plain horizontal scroller, nothing leaves it.
-  function handleDeckScroll() {
-    const wrapper = deckWrapperRef.current
-    if (!wrapper || wrapper.clientWidth === 0) return
-    setActiveCardIndex(Math.round(wrapper.scrollLeft / wrapper.clientWidth))
-  }
-
-  // Mobile: a note that slides off (NoteStack handles the drag and the motion
-  // itself) is reviewed for the rest of the session. deckReviewed goes true at
-  // once, so the practice is checked on the commit; when the slide is animated
-  // the section stays mounted until NoteStack has closed it.
-  const [deckClosing, setDeckClosing] = useState(false)
-  const deckCloseRef = useRef(null)
-  function handleNoteDismissed(id, animated) {
-    reviewedNotes.ids.add(id)
-    if (animated && noteDeck.every(c => reviewedNotes.ids.has(c.id))) setDeckClosing(true)
-    setReviewedTick(t => t + 1)
-  }
-
   // Anchors (phase 26c): the day's set, woven through the wall; one opens
   // full screen and counts as read when it closes. When every one is read,
   // the anchors practice (or an older "notes to self" one) is checked once
   // for the day: this replaces the swipe deck's "last card reviewed".
   const anchorDay = useAnchors({ userId: state.userId, today, state, checked, checkIn })
-
-  function openManageDeck() {
-    setManageDeckOpen(true)
-  }
-
-  function advanceDeckCard(dir) {
-    if (!noteDeck.length) return
-    const next = (activeCardIndex + dir + noteDeck.length) % noteDeck.length
-    setActiveCardIndex(next)
-    const wrapper = deckWrapperRef.current
-    if (wrapper) {
-      const unit = isDesktop ? wrapper.clientWidth : 294
-      wrapper.scrollTo({ left: next * unit, behavior: 'smooth' })
-    }
-  }
 
   const [journalEntries, setJournalEntries] = useState([])
 
@@ -1053,20 +968,13 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
   const kept = (
     <KeptForToday
       rows={keptRows}
-      deck={noteDeck}
       onToggle={toggleKept}
-      onOpenNote={openManageDeck}
       onImage={setLightboxImage}
       error={keptError}
       desk={isDesktop}
       scroll
       userId={state.userId}
       canvas={state.canvas}
-      onNoteSaved={card => setNoteDeck(d => {
-        const next = d.map(c => (c.id === card.id ? card : c))
-        onActiveDeckChanged?.(next)
-        return next
-      })}
       editMode={wallEdit}
       onEditMode={setWallEdit}
       order={wallOrder}
@@ -1140,21 +1048,6 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
       />
       <Toast message={anchorDay.toast} onDone={anchorDay.clearToast} />
       {anchorDay.openRow && <AnchorOpen row={anchorDay.openRow} today={today} onClose={anchorDay.close} desk={isDesktop} />}
-
-      {manageDeckOpen && (
-        <ManageDeck
-          userId={state.userId}
-          onClose={() => {
-            setManageDeckOpen(false)
-            loadDeck()
-            if (profileReturnTo) {
-              navigate(profileReturnTo, { state: { openProfile: true } })
-              setProfileReturnTo(null)
-            }
-          }}
-          onDeckChanged={deck => { setNoteDeck(deck); onActiveDeckChanged?.(deck) }}
-        />
-      )}
 
       {manageTagsOpen && (
         <ManageTags

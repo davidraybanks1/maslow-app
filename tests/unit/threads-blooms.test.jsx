@@ -20,7 +20,7 @@ vi.mock('../../src/lib/store', () => ({
   loadRewriteFor: vi.fn(() => Promise.resolve(null)),
   updateScrollItem: vi.fn(() => Promise.resolve({ error: null })),
   deleteJournalEntry: vi.fn(() => Promise.resolve({ error: null })),
-  updateNoteDeckCard: vi.fn(),
+  todayKey: () => '2026-12-22',
   updateJournalEntryTags: vi.fn(() => Promise.resolve({ error: null })),
   signedNoteImageUrl: vi.fn(() => Promise.resolve(null)),
   signedSoundUrl: vi.fn(() => Promise.resolve(null)),
@@ -115,5 +115,77 @@ describe('threads: blooms by your own tag (23)', () => {
     // tapped again: every tag
     fireEvent.click(within(screen.getByRole('group', { name: 'your tags' })).getByRole('button', { name: 'quotes' }))
     expect(shown()).toEqual(['b1', 'b2'])
+  })
+})
+
+describe('threads: the anchors chip (26d)', () => {
+  // seven anchors (two blooms, a line, and four more lines) so that today's
+  // review (five at most) is smaller than the whole set
+  const extra = Array.from({ length: 4 }, (_, i) => ({ id: `a${i}`, kind: null, entry: `anchor line ${i}.`, anchor: true, need_id: null, created_at: `2026-12-1${i}T08:00:00Z`, date_key: `2026-12-1${i}` }))
+  const ANCHORED = [
+    { ...ROWS[0], anchor: true }, // b1: rest, on today
+    ROWS[1],
+    { ...ROWS[2], anchor: true, anchor_read_at: '2026-12-22T08:00:00' }, // b3: read today
+    ROWS[3],
+    { ...ROWS[4], anchor: true }, // l1: a line
+    ROWS[5],
+    ...extra,
+  ]
+  const chips = () => screen.getByRole('group', { name: 'show' })
+
+  it('comes after "all"; picked, it lists the blooms tagged an anchor, with the count line', async () => {
+    scroll.rows = ANCHORED
+    mount()
+    await screen.findByText('4 blooms')
+    expect(within(chips()).getAllByRole('button').map(b => b.textContent)).toEqual(['all', 'anchors'])
+    expect(within(chips()).getByRole('button', { name: 'all' }).getAttribute('aria-pressed')).toBe('true')
+    expect(document.querySelector('[data-anchors-line]')).toBeNull()
+    fireEvent.click(within(chips()).getByRole('button', { name: 'anchors' }))
+    expect(within(chips()).getByRole('button', { name: 'anchors' }).getAttribute('aria-pressed')).toBe('true')
+    expect(shown()).toEqual(['b1', 'b3'])
+    expect(document.querySelector('[data-anchors-line]').textContent).toBe('7 anchors · 5 show in today’s review')
+    expect(screen.getByText('anchors · 2 blooms')).toBeTruthy()
+    // "all" again: every bloom
+    fireEvent.click(within(chips()).getByRole('button', { name: 'all' }))
+    expect(shown()).toEqual(['b1', 'b2', 'b3', 'b4'])
+    expect(document.querySelector('[data-anchors-line]')).toBeNull()
+  })
+
+  it('composes with a need and with your own tag, as the need tiles do', async () => {
+    scroll.rows = ANCHORED.map(r => (r.id === 'b2' ? { ...r, anchor: true, custom: 'walks' } : r))
+    mount()
+    await screen.findByText('4 blooms')
+    fireEvent.click(within(chips()).getByRole('button', { name: 'anchors' }))
+    const mandala = screen.getByRole('group', { name: 'your mandala' })
+    // the need tiles count only anchors now: rest has b1 and b2
+    fireEvent.click(within(mandala).getByRole('button', { name: 'rest, 2 blooms' }))
+    expect(shown()).toEqual(['b1', 'b2'])
+    fireEvent.click(within(screen.getByRole('group', { name: 'your tags' })).getByRole('button', { name: 'walks' }))
+    expect(shown()).toEqual(['b2'])
+  })
+
+  it('in everything it lists the lines tagged an anchor too, and no today mark on any tile', async () => {
+    scroll.rows = ANCHORED
+    mount('/threads?mode=full')
+    await screen.findByRole('group', { name: 'show' })
+    fireEvent.click(within(chips()).getByRole('button', { name: 'anchors' }))
+    expect(shown()).toEqual(['a0', 'a1', 'a2', 'a3', 'b1', 'b3', 'l1'])
+    const faces = [...document.querySelectorAll('[data-wall]')].map(g => g.textContent).join(' ')
+    expect(faces).not.toMatch(/today/i)
+  })
+
+  it('?filter=anchors (the profile tile) opens on the chip', async () => {
+    scroll.rows = ANCHORED
+    mount('/threads?mode=inspo&filter=anchors')
+    await screen.findByText('7 anchors · 5 show in today’s review')
+    expect(within(chips()).getByRole('button', { name: 'anchors' }).getAttribute('aria-pressed')).toBe('true')
+    expect(shown()).toEqual(['b1', 'b3'])
+  })
+
+  it('no anchors: the chip shows a quiet line, nothing else', async () => {
+    mount('/threads?mode=inspo&filter=anchors')
+    expect(await screen.findByText(/no anchors here/)).toBeTruthy()
+    expect(document.querySelector('[data-anchors-line]').textContent).toBe('0 anchors · 0 show in today’s review')
+    expect(shown()).toEqual([])
   })
 })

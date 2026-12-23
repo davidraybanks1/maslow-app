@@ -3,8 +3,8 @@ import { cardText } from './swipeDeck'
 import styles from './TextCard.module.css'
 import { markedWords } from '../../../components/bloom/markedWords'
 
-/* A note to self as a card in the onboarding deck (kind: 'text'): a small
-   "note to self" label, the words in the headline face with their marks, and
+/* A short phrase as a card in the onboarding deck (kind: 'text'): a small
+   "anchor" label, the words in the headline face with their marks, and
    the need it points to. Text, not an image: none of the photo overlay model.
      thumb   the follow-up's small square: just the field and the words
      quiet   hide the small label (the swipe stamp sits where it is) */
@@ -17,8 +17,8 @@ export default function TextCard({ card, thumb = false, quiet = false, className
   const field = ['white', 'pink', 'blue'].includes(card.field) ? card.field : 'white'
   const { words, chips } = markedWords(card.parts, styles)
   return (
-    <div className={`${styles.card} ${styles[field]} ${thumb ? styles.thumb : ''} ${className}`} role="img" aria-label={`note to self: ${cardText(card).toLowerCase()}`}>
-      <span className={styles.label} aria-hidden="true" style={quiet ? { visibility: 'hidden' } : undefined}>note to self</span>
+    <div className={`${styles.card} ${styles[field]} ${thumb ? styles.thumb : ''} ${className}`} role="img" aria-label={`anchor: ${cardText(card).toLowerCase()}`}>
+      <span className={styles.label} aria-hidden="true" style={quiet ? { visibility: 'hidden' } : undefined}>anchor</span>
       <div className={`${styles.text} ${styles[lengthOf(card)]}`} aria-hidden="true">
         {words}
         {chips}

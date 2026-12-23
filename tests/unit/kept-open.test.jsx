@@ -3,14 +3,12 @@ import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-li
 
 const updateScrollItem = vi.fn(() => Promise.resolve({ error: null }))
 const deleteJournalEntry = vi.fn(() => Promise.resolve({ error: null }))
-const updateNoteDeckCard = vi.fn((id, { text }) => Promise.resolve({ data: { id, text }, error: null }))
 vi.mock('../../src/lib/store', () => ({
   loadCustomTags: vi.fn(() => Promise.resolve([{ id: 't1', label: 'quotes' }, { id: 't2', label: 'walks' }])),
   addOwnTag: vi.fn(),
   loadRewriteFor: vi.fn(() => Promise.resolve({ id: 'rw', one_line: 'one quiet hour is enough to start.' })),
   updateScrollItem: (...a) => updateScrollItem(...a),
   deleteJournalEntry: (...a) => deleteJournalEntry(...a),
-  updateNoteDeckCard: (...a) => updateNoteDeckCard(...a),
   signedNoteImageUrl: vi.fn(() => Promise.resolve(null)),
 }))
 
@@ -158,16 +156,10 @@ describe('a note whose words don’t all fit its tile', () => {
     expect(container.textContent).not.toMatch(/read more|note to self/)
   })
 
-  it('opens in place: its whole text in large type on its field, and fold', async () => {
-    const { NoteOpen } = await import('../../src/screens/today/KeptOpen')
-    const onFold = vi.fn()
-    render(<NoteOpen card={{ id: 'n', text: 'Slower is not the same as behind.', parts: [{ t: 'Slower', mark: 'underline' }, ' is not the same as behind.'] }} field="blue" id="kept-open-n" onFold={onFold} />)
-    const region = screen.getByRole('region', { name: 'the whole note' })
-    expect(region.className).toMatch(/noteOpenBlue/)
-    expect(region.textContent).toMatch(/Slower is not the same as behind\./)
-    expect(region.querySelector('[class*="markUnderline"]').textContent).toBe('Slower')
-    fireEvent.click(within(region).getByRole('button', { name: /fold/ }))
-    expect(onFold).toHaveBeenCalled()
+  it('the old note card is gone from KeptOpen (26d: notes to self became anchors)', async () => {
+    const mod = await import('../../src/screens/today/KeptOpen')
+    expect(mod.NoteOpen).toBeUndefined()
+    expect(mod.NoteEdit).toBeUndefined()
   })
 })
 
@@ -258,20 +250,6 @@ describe('edit, on the opened card', () => {
     expect(deleteJournalEntry).not.toHaveBeenCalled()
     fireEvent.click(within(region).getByRole('button', { name: 'delete for good?' }))
     await waitFor(() => expect(deleteJournalEntry).toHaveBeenCalledWith('a', undefined, undefined))
-  })
-
-  it('a note edits its text alone, and hands the saved note back', async () => {
-    const onSaved = vi.fn()
-    const { NoteOpen } = await import('../../src/screens/today/KeptOpen')
-    render(<NoteOpen card={{ id: 'n', text: 'take up space.' }} field="pink" id="kept-open-n" userId="u-1" onSaved={onSaved} onFold={() => {}} />)
-    const region = screen.getByRole('region', { name: 'the whole note' })
-    fireEvent.click(within(region).getByRole('button', { name: 'edit' }))
-    expect(within(region).queryByRole('group')).toBeNull() // no colour, no marks
-    fireEvent.change(within(region).getByRole('textbox'), { target: { value: 'take up more space.' } })
-    fireEvent.click(within(region).getByRole('button', { name: 'save' }))
-    await waitFor(() => expect(updateNoteDeckCard).toHaveBeenCalledWith('n', expect.objectContaining({ text: 'take up more space.', previousText: 'take up space.', userId: 'u-1' })))
-    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({ id: 'n', text: 'take up more space.' })))
-    await waitFor(() => expect(within(region).queryByRole('textbox')).toBeNull())
   })
 })
 

@@ -2,13 +2,11 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react'
 
 const updateScrollItem = vi.fn(() => Promise.resolve({ error: null }))
-const updateNoteDeckCard = vi.fn((id, { text }) => Promise.resolve({ data: { id, text }, error: null }))
 vi.mock('../../src/lib/store', () => ({
   loadCustomTags: vi.fn(() => Promise.resolve([])),
   addOwnTag: vi.fn(),
   loadRewriteFor: vi.fn(() => Promise.resolve(null)),
   updateScrollItem: (...a) => updateScrollItem(...a),
-  updateNoteDeckCard: (...a) => updateNoteDeckCard(...a),
   deleteJournalEntry: vi.fn(() => Promise.resolve({ error: null })),
   signedNoteImageUrl: vi.fn(() => Promise.resolve(null)),
 }))
@@ -19,9 +17,9 @@ const { scrollChanges, applyChanges } = await import('../../src/lib/scroll')
 const { tileMarks } = await import('../../src/lib/todayBloom')
 const { Tile } = await import('../../src/components/bloom/index.jsx')
 const { default: MarkWords } = await import('../../src/components/bloom/MarkWords')
-const { default: KeptOpen, NoteOpen } = await import('../../src/screens/today/KeptOpen')
+const { default: KeptOpen } = await import('../../src/screens/today/KeptOpen')
 
-afterEach(() => { cleanup(); updateScrollItem.mockClear(); updateNoteDeckCard.mockClear() })
+afterEach(() => { cleanup(); updateScrollItem.mockClear() })
 
 const TEXT = 'Everything you want is on the other side of discomfort.'
 const at = (text, words) => { const i = text.indexOf(words); return { s: i, e: i + words.length } }
@@ -194,41 +192,6 @@ describe('edit saves the background and marks', () => {
     expect(screen.queryByRole('button', { name: 'mark words' })).toBeNull()
   })
 
-  it('a note saves its background and marks, and shows them opened', async () => {
-    const onSaved = vi.fn()
-    const card = { id: 'n', text: 'Take up space.' }
-    render(<NoteOpen card={card} field="pink" id="kept-open-n" userId="u-1" onSaved={onSaved} onFold={() => {}} />)
-    const region = screen.getByRole('region', { name: 'the whole note' })
-    fireEvent.click(within(region).getByRole('button', { name: 'edit' }))
-    expect(within(region).getByRole('radio', { name: 'pink' }).getAttribute('aria-checked')).toBe('true')
-    fireEvent.click(within(region).getByRole('radio', { name: 'green' }))
-    fireEvent.click(within(region).getByRole('button', { name: 'mark words' }))
-    const w = document.querySelector('[data-w="0"]')
-    fireEvent.pointerDown(w, { pointerId: 1, button: 0, pointerType: 'touch' })
-    fireEvent.pointerUp(w, { pointerId: 1 })
-    fireEvent.click(screen.getByRole('button', { name: 'underline' }))
-    fireEvent.click(screen.getByRole('button', { name: 'done' }))
-    fireEvent.click(within(region).getByRole('button', { name: 'save' }))
-    const m = [{ s: 0, e: 4, k: 'underline', t: 'Take' }]
-    await waitFor(() => expect(updateNoteDeckCard).toHaveBeenCalledWith('n', expect.objectContaining({ text: 'Take up space.', tileBg: 'green', marks: m })))
-    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({ tile_bg: 'green', marks: m })))
-    cleanup()
-    render(<NoteOpen card={{ ...card, tile_bg: 'green', marks: m }} field="green" id="kept-open-n" onFold={() => {}} />)
-    const opened = screen.getByRole('region', { name: 'the whole note' })
-    expect(opened.className).toMatch(/noteOpenGreen/)
-    expect(opened.querySelector('[data-mark="underline"]').textContent).toBe('Take')
-  })
-
-  it('a note left as it was saves nothing', async () => {
-    const card = { id: 'n', text: 'Take up space.' }
-    const onFold = vi.fn()
-    render(<NoteOpen card={card} field="pink" id="kept-open-n" userId="u-1" onFold={onFold} />)
-    fireEvent.click(screen.getByRole('button', { name: 'edit' }))
-    fireEvent.click(screen.getByRole('radio', { name: 'pink' }))
-    fireEvent.click(screen.getByRole('button', { name: 'save' }))
-    await waitFor(() => expect(screen.queryByRole('textbox')).toBeNull())
-    expect(updateNoteDeckCard).not.toHaveBeenCalled()
-  })
 })
 
 describe('the mark bar never covers words (13d)', () => {
@@ -324,8 +287,8 @@ describe('a box on the first word is drawn whole (13e)', () => {
     expect(open.length).toBeGreaterThan(0)
     for (const r of open) expect(r.body, r.sel).not.toMatch(/overflow(-[xy])?\s*:\s*(hidden|clip)/)
     const t = 'Slower is not the same as behind.'
-    const card = { id: 'n', text: t, tile_bg: 'pink', marks: [{ ...at(t, 'Slower'), k: 'box', t: 'Slower' }] }
-    render(<NoteOpen card={card} field="pink" id="kept-open-n" onFold={() => {}} />)
+    const row = { id: 'n', kind: 'entry', entry: t, tile_bg: 'pink', marks: [{ ...at(t, 'Slower'), k: 'box', t: 'Slower' }] }
+    render(<KeptOpen row={row} id="kept-open-n" userId="u-1" canvas={{}} onToggle={() => {}} onFold={() => {}} />)
     const region = document.getElementById('kept-open-n')
     expect(region.querySelector('[data-mark="box"]').textContent).toBe('Slower')
   })

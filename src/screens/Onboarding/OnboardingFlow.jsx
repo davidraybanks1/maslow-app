@@ -28,7 +28,7 @@ const OLD_SS_KEY = 'maslow_onboarding_v1' // the retired diagnostic flow's saved
 const EXIT_MS = 160
 
 // The first-run flow: the welcome splash, a short hook, sorting the needs
-// into modes, a glimpse of the almanac, then picking notes to self, and
+// into modes, a glimpse of the almanac, then picking anchors, and
 // finally the account step, which saves everything.
 //
 // Sorting starts with the picture deck (swipeStart -> swipe -> swipeResult),
@@ -36,8 +36,8 @@ const EXIT_MS = 160
 // exactly as the sorter's continue does, "change something" opens the sorter
 // filled in with it, and "pick my needs from a list" opens the sorter empty.
 //
-// Saved: the canvas (needs in modes) with its starter practices, the notes to
-// self, and (if the deck was used) the swipes, in users.onboarding_picks.
+// Saved: the canvas (needs in modes) with its starter practices, the anchors
+// (quote blooms tagged an anchor), and (if the deck was used) the swipes, in users.onboarding_picks.
 export default function OnboardingFlow({ updateCanvas, completeOnboarding }) {
   const navigate = useNavigate()
   const [step, setStep] = useState('welcome')
@@ -135,7 +135,6 @@ export default function OnboardingFlow({ updateCanvas, completeOnboarding }) {
       seeded?.practices || null,
       userId ? { userId, name: who?.name || '', email: who?.email } : undefined,
       seeded?.practicesDB || null,
-      seeded?.noteDeck || null,
     )
     navigate(dest)
   }

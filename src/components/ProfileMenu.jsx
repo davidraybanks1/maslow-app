@@ -6,7 +6,9 @@ import { isNative, checkNotifPermission, requestNotifPermission } from '../lib/n
 import { deleteAccount, wipeLocalData, signOutEverywhere } from '../lib/store'
 import { formatTimeOfDay } from '../lib/formatTime'
 import Sheet from './Sheet'
-import { PracticesArt, NotesArt, TagsArt } from './ProfileArt'
+import { PracticesArt, TagsArt } from './ProfileArt'
+import { AnchorMark } from './bloom/index.jsx'
+import { ANCHOR_WORD } from '../lib/anchors'
 import styles from './ProfileMenu.module.css'
 import { version as APP_VERSION } from '../../package.json'
 
@@ -87,7 +89,7 @@ const ProfileMenu = forwardRef(function ProfileMenu({
   notifTypes, updateNotifType,
   needCount = 0,
   practiceCount = 0,
-  noteDeckCount = 0,
+  anchorCount = 0,
   customTagCount = 0,
   resetTour,
   hideTrigger = false,
@@ -125,7 +127,7 @@ const ProfileMenu = forwardRef(function ProfileMenu({
     if (deskOpen) { resetView(); setPhase('open') } else { setPhase(null); resetView() }
   }, [deskOpen])
 
-  // Re-open the profile when returning from a profile sub-page (needs / notes / tags).
+  // Re-open the profile when returning from a profile sub-page (needs / tags).
   // The navigate state { openProfile: true } is set by the sub-page's ✕ button.
   useEffect(() => {
     if (!location.state?.openProfile) return
@@ -266,7 +268,7 @@ const ProfileMenu = forwardRef(function ProfileMenu({
       <div className={`${styles.card} ${styles.identity}`}>
         <div className={styles.name}>{displayName}</div>
         <div className={styles.mono}>
-          {needCount} need{needCount !== 1 ? 's' : ''} · {noteDeckCount} note{noteDeckCount !== 1 ? 's' : ''} to self
+          {needCount} need{needCount !== 1 ? 's' : ''} · {anchorCount} anchor{anchorCount !== 1 ? 's' : ''}
         </div>
       </div>
 
@@ -287,9 +289,9 @@ const ProfileMenu = forwardRef(function ProfileMenu({
           <PracticesArt />
           <div className={styles.tileText}><span className={styles.tileLabel}>practices</span><span className={styles.mono}>{practiceCount} · types</span></div>
         </button>
-        <button type="button" className={`${styles.card} ${styles.tile}`} onClick={() => open('notes', '/today', { openDeck: true })}>
-          <NotesArt />
-          <div className={styles.tileText}><span className={styles.tileLabel}>notes to self</span><span className={styles.mono}>{noteDeckCount} · on today</span></div>
+        <button type="button" className={`${styles.card} ${styles.tile}`} data-profile-anchors onClick={() => close(() => navigate(`/threads?filter=${ANCHOR_WORD}`))}>
+          <AnchorMark variant="filled" size={34} />
+          <div className={styles.tileText}><span className={styles.tileLabel}>{ANCHOR_WORD}</span><span className={styles.mono}>{anchorCount} · in threads</span></div>
         </button>
         <button type="button" className={`${styles.card} ${styles.tile}`} onClick={() => open('tags', '/today', { openTags: true })}>
           <TagsArt />
@@ -457,7 +459,7 @@ const ProfileMenu = forwardRef(function ProfileMenu({
       <div className={`${styles.card} ${styles.dialog} ${styles.deleteDialog}`} role="dialog" aria-modal="true" aria-label="delete account" onClick={e => e.stopPropagation()}>
         <div className={styles.dialogTitle}>delete your account?</div>
         <div className={styles.dialogBody}>
-          <p>this permanently deletes your entries, photos, links, rewrites, mandala, practices and check-ins, along with your moods and notes to self. it cannot be undone.</p>
+          <p>this permanently deletes your entries, photos, links, rewrites, mandala, practices and check-ins, along with your moods, anchors and any older notes. it cannot be undone.</p>
           <p className={styles.dialogBodySmall}>type <strong>DELETE</strong> to confirm.</p>
           <input
             className={styles.deleteConfirmInput}

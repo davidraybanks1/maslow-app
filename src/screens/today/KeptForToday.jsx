@@ -1,23 +1,22 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { shortDate } from '../../lib/bloom'
 import { keptForToday, tileKind, tileText, tileMarks, anchorItems, anchorKindWord } from '../../lib/todayBloom'
-import { packWall, noteField, TYPE, shuffleWall } from '../../lib/scrollWall'
+import { packWall, TYPE, shuffleWall } from '../../lib/scrollWall'
 import { useImageRatios } from '../../lib/imageRatio'
 import { weaveAnchors, isReadToday, anchorProgress, ANCHOR_WORD } from '../../lib/anchors'
 import { firstWords } from '../../lib/dayLines'
 import { Tile, Label, AnchorMark } from '../../components/bloom/index.jsx'
-import KeptOpen, { NoteOpen } from './KeptOpen'
+import KeptOpen from './KeptOpen'
 import { playRow, warmSounds } from './SoundOpen'
 import * as player from '../../lib/soundPlayer'
 import { overlayText } from '../../lib/overlay'
 import styles from './TodayBloom.module.css'
 
-/* "Kept for today": what the person tagged "today", then their notes to self
-   as plain tiles (so nothing that used to be on Today goes missing). A finite
-   list: it ends with "that's all n."
+/* "Kept for today": what the person tagged "today", with the day's anchors
+   woven through it. A finite list: it ends with "that's all n."
    On Today's wall (scroll) the faces carry only their content, no dot:
-   tapping any card opens it in place across the full width (KeptOpen /
-   NoteOpen), and its "● today" chip there takes it off today. */
+   tapping a card opens it in place across the full width (KeptOpen), and its
+   "● today" chip there takes it off today; an anchor opens full screen. */
 // For a need's focus: onlyToday false, a title ("kept for movement") and a
 // hint of its own; every row tagged with the need, its dot showing whether it
 // is also on Today.
@@ -41,12 +40,11 @@ import styles from './TodayBloom.module.css'
 // there once, as an anchor. today: the date key (read today or not).
 // onOpenAnchor(row): any anchor tile opens the anchor card (read or not).
 // practiceMarked: all read marked the practice (the end row says so).
-export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, onImage, onOpen, error, desk = false, onlyToday = true, title = 'on today', hint, empty, scroll = false, userId, canvas, onNoteSaved, bare = false, openId: shownId, onOpenId, more, editMode = false, onEditMode, order, anchors = [], today = null, onOpenAnchor, practiceMarked = false }) {
+export default function KeptForToday({ rows, onToggle, onImage, onOpen, error, desk = false, onlyToday = true, title = 'on today', hint, empty, scroll = false, userId, canvas, bare = false, openId: shownId, onOpenId, more, editMode = false, onEditMode, order, anchors = [], today = null, onOpenAnchor, practiceMarked = false }) {
   const editable = onEditMode ? editMode : true
   const [ownOpenId, setOwnOpenId] = useState(null) // the card opened in place on the wall
   const openId = onOpenId ? shownId : ownOpenId
   const setOpenId = onOpenId || setOwnOpenId
-  const [openField, setOpenField] = useState(null) // an opened note's field, as on its tile
   const [cut, setCut] = useState({}) // id -> its words don't all fit its tile
   const deskCols = useDeskCols(scroll && desk)
   const cols = desk ? deskCols.cols : 4
@@ -59,9 +57,7 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
   const total = items.length // the blooms shown, and the anchors
   const progress = anchorProgress(anchors, today)
   const anchorState = it => (it.anchor ? { read: isReadToday(it.source, today), kind: anchorKindWord(it.source), line: it.source.kind == null } : undefined)
-  const tile = (it, grid = {}) => it.type === 'note' ? (
-    <Tile key={it.id} kind="note" text={it.card.text} field={noteField(it.card)} parts={it.card.parts} marks={it.card.marks || undefined} onOpen={onOpenNote} {...grid} />
-  ) : (
+  const tile = (it, grid = {}) => (
     <Tile
       key={it.id}
       kind={tileKind(it.row)}
@@ -126,9 +122,9 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
               </button>
             )
             const long = t.kind === 'long'
-            const own = t.item.type !== 'note' ? t.item.row : null
+            const own = t.item.row
             const id = t.item.id
-            // a note, short entry or quote: its words at the largest size that
+            // a short entry or quote: its words at the largest size that
             // fits its shape; if they don't all fit, it opens in place
             const fitType = TYPE[t.kind]?.[t.shape]
             return (
@@ -138,7 +134,6 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
                   style: { width: '100%', height: '100%' },
                   fit: long ? 'long' : t.w === 1 ? 'small' : undefined,
                   whole: long && !!whole[id],
-                  ...(t.kind === 'note' ? { field: t.field } : {}),
                   fitType,
                   cut: !!fitType && !!cut[id],
                   onCut: fitType ? v => setCut(c => (!!c[id] === v ? c : { ...c, [id]: v })) : undefined,
@@ -161,7 +156,7 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
                     // card opening stops the one before
                     if (t.kind === 'sound') playRow(own)
                     else player.stop()
-                    setOpenId(id); setOpenField(t.field || null)
+                    setOpenId(id)
                   },
                   expanded: t.item.anchor ? undefined : false,
                   controls: t.item.anchor ? undefined : openDom(t.item),
@@ -215,9 +210,7 @@ export default function KeptForToday({ rows, deck = [], onToggle, onOpenNote, on
           {grid(before, 'before')}
           {opened && (
             <div className={`${styles.openWrap} ${desk ? styles.openWrapDesk : ''}`}>
-              {opened.type === 'note'
-                ? <NoteOpen key={opened.id} card={opened.card} field={openField || noteField(opened.card)} id={openDom(opened)} userId={userId} onSaved={onNoteSaved} onFold={() => fold(opened.id)} editable={editable} />
-                : <KeptOpen key={opened.id} row={opened.row} id={openDom(opened)} userId={userId} canvas={canvas} onToggle={onToggle} onImage={onImage} onFold={() => fold(opened.id)} editable={editable} />}
+              <KeptOpen key={opened.id} row={opened.row} id={openDom(opened)} userId={userId} canvas={canvas} onToggle={onToggle} onImage={onImage} onFold={() => fold(opened.id)} editable={editable} />
             </div>
           )}
           {grid(after, 'after')}

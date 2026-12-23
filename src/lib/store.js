@@ -5,7 +5,7 @@ import { STARTER_PRACTICES, STARTER_NOTES } from './starterContent.js'
 import { TIME_RE, setCustomNeeds, MAX_CUSTOM_NEEDS, MAX_CUSTOM_NEED_NAME, allNeeds } from './constants'
 import { sanitizeConfig } from './practiceTypes'
 import { cleanTagLabel, OWN_TAG_MAX } from './threads'
-import { localDateKey, isReadToday } from './anchors'
+import { localDateKey, isReadToday, ANCHOR_DAILY_MAX } from './anchors'
 import * as Sentry from '@sentry/capacitor'
 
 const STORAGE_KEY = 'maslow_state'
@@ -79,7 +79,7 @@ function migrateState(saved) {
     if (!saved.checkins || typeof saved.checkins !== 'object') saved.checkins = {}
     if (!saved.practices || typeof saved.practices !== 'object') saved.practices = {}
     if (!saved.practicesDB) saved.practicesDB = []
-    if (!saved.noteDeck) saved.noteDeck = []
+    delete saved.noteDeck // notes to self, kept by builds before anchors
     if (saved.onboardedAt === undefined) saved.onboardedAt = null
     if (saved.remindersEnabled === undefined) saved.remindersEnabled = null
     if (saved.notifPrimedAt === undefined) saved.notifPrimedAt = null
@@ -138,7 +138,6 @@ export function initialState() {
     practicesDB: [],
     checkins: {},
     moods: [],
-    noteDeck: [],
     profile: { name: '' },
     email: '',
     remindersEnabled: null,
@@ -201,10 +200,9 @@ async function restoreFromSupabase(userId, email) {
     // days and "what changed" compared last month against an empty one for
     // the same reason. At ~10 rows a day this is ~200KB for a 100-day user;
     // when it isn't, the fix is to page the almanac's history, not to cut it.
-    const [checkins, moods, noteDeck, { data: practicesRows, error: practicesErr }] = await Promise.all([
+    const [checkins, moods, { data: practicesRows, error: practicesErr }] = await Promise.all([
       fetchCheckins(user.id),
       fetchMoods(user.id),
-      loadNoteDeck(user.id, { strict: true }),
       supabase.from('practices').select(PRACTICE_COLS).eq('user_id', user.id).order('created_at'),
     ])
     if (practicesErr) throw practicesErr
@@ -233,7 +231,6 @@ async function restoreFromSupabase(userId, email) {
       practicesDB: practicesRows || [],
       checkins: checkinsMap,
       moods,
-      noteDeck: noteDeck || [],
       profile: { name: user.name || '' },
       email: email,
       onboardedAt: user.onboarded_at || null,
@@ -761,7 +758,7 @@ export function useAppState(onSignIn) {
     return { error }
   }
 
-  function completeOnboarding(canvas, practices, profile, seededRows, seededNotes) {
+  function completeOnboarding(canvas, practices, profile, seededRows) {
     const { userId, email, ...profileData } = profile || {}
     setState(prev => ({
       ...prev,
@@ -770,7 +767,6 @@ export function useAppState(onSignIn) {
       canvas: canvas || prev.canvas,
       practices: practices || prev.practices,
       practicesDB: seededRows || prev.practicesDB,
-      noteDeck: seededNotes || prev.noteDeck,
       // Only update profile if caller actually passed profile fields beyond userId.
       profile: Object.keys(profileData).length > 0 ? profileData : prev.profile,
       userId: userId || prev.userId,
@@ -871,10 +867,6 @@ export function useAppState(onSignIn) {
     })
   }
 
-  function updateNoteDeck(deck) {
-    setState(prev => ({ ...prev, noteDeck: deck }))
-  }
-
   function syncCheckinDay(date, dayCheckins) {
     const newCheckins = { ...checkinsRef.current, [date]: dayCheckins }
     checkinsRef.current = newCheckins
@@ -944,7 +936,7 @@ export function useAppState(onSignIn) {
     })
   }
 
-  return { state, authLoading, updateCanvas, replaceCanvas, addCustomNeed, renameCustomNeed, deleteCustomNeed, addPractice, renamePractice, updatePractice, archivePractice, removePractice, setPracticeReminder, stampReminderOffered, incrementOffersDeclined, checkIn, removeCheckin, clearPracticeCheckins, incrementCheckinCount, setCheckinDetail, logMood, completeOnboarding, updateRemindersEnabled, updateMoodReminder, updateNotifType, markNotifPrimed, markTourSeen, resetTour, updateNoteDeck, syncCheckinDay }
+  return { state, authLoading, updateCanvas, replaceCanvas, addCustomNeed, renameCustomNeed, deleteCustomNeed, addPractice, renamePractice, updatePractice, archivePractice, removePractice, setPracticeReminder, stampReminderOffered, incrementOffersDeclined, checkIn, removeCheckin, clearPracticeCheckins, incrementCheckinCount, setCheckinDetail, logMood, completeOnboarding, updateRemindersEnabled, updateMoodReminder, updateNotifType, markNotifPrimed, markTourSeen, resetTour, syncCheckinDay }
 }
 
 export function todayKey() {
@@ -1551,152 +1543,15 @@ export async function saveJournalEntry(userId, dateKey, entry) {
   return addJournalEntry(userId, dateKey, { entry, slot: null, needId: null, state: null })
 }
 
-// Loads active (archived_at null) note_deck cards ordered for the swipe deck.
-// Lazily migrates a legacy note_to_self value if no rows exist yet.
-export async function loadNoteDeck(userId, { strict = false } = {}) {
-  const { data, error: deckErr } = await supabase
-    .from('note_deck')
-    .select('*')
-    .eq('user_id', userId)
-    .is('archived_at', null)
-    .order('position', { ascending: true })
+// The note_deck table (notes to self, before anchors) is no longer read or
+// written by the app. Its rows stay where they are for older builds, and
+// deleteAccount still removes a person's rows with the rest of their data.
 
-  // strict (used by the full restore): a failed read must not look like an empty deck
-  if (deckErr && strict) throw deckErr
-  if (data && data.length > 0) return data
-
-  const { data: user } = await supabase.from('users').select('note_to_self').eq('id', userId).single()
-  if (!user?.note_to_self) return []
-
-  const { data: inserted, error } = await supabase
-    .from('note_deck')
-    .insert({ user_id: userId, text: user.note_to_self, position: 0 })
-    .select()
-  if (error) { logSupabaseError('loadNoteDeck (legacy migration)', error); return [] }
-  return inserted || []
-}
-
-// Loads archived (library) note_deck cards, newest first.
-export async function loadNoteLibrary(userId) {
-  const { data } = await supabase
-    .from('note_deck')
-    .select('*')
-    .eq('user_id', userId)
-    .not('archived_at', 'is', null)
-    .order('archived_at', { ascending: false })
-  return data || []
-}
-
-// Saves a brand-new note directly to the library (archived_at = now).
-export async function addNoteToLibrary(userId, { text, imageUrl }) {
-  const { data, error } = await supabase
-    .from('note_deck')
-    .insert({ user_id: userId, text, image_url: imageUrl || null, position: 0, archived_at: new Date().toISOString() })
-    .select()
-    .single()
-  if (error) logSupabaseError('addNoteToLibrary', error)
-  return { data, error }
-}
-
-// Moves a deck card into the library by setting archived_at.
-export async function archiveNoteDeckCard(id) {
-  const { error } = await supabase
-    .from('note_deck')
-    .update({ archived_at: new Date().toISOString() })
-    .eq('id', id)
-  if (error) logSupabaseError('archiveNoteDeckCard', error)
-  return { error }
-}
-
-// Restores a library card to the deck end; DB trigger rejects if deck already has 5 active.
-export async function restoreNoteDeckCard(userId, id) {
-  const { data: existing } = await supabase
-    .from('note_deck')
-    .select('position')
-    .eq('user_id', userId)
-    .is('archived_at', null)
-    .order('position', { ascending: false })
-    .limit(1)
-  const nextPosition = existing?.[0] ? existing[0].position + 1 : 0
-  const { error } = await supabase
-    .from('note_deck')
-    .update({ archived_at: null, position: nextPosition })
-    .eq('id', id)
-  if (error) logSupabaseError('restoreNoteDeckCard', error)
-  return { error }
-}
-
-export async function addNoteDeckCard(userId, { text, imageUrl }) {
-  const { data: existing } = await supabase
-    .from('note_deck')
-    .select('position')
-    .eq('user_id', userId)
-    .order('position', { ascending: false })
-    .limit(1)
-  const nextPosition = existing && existing[0] ? existing[0].position + 1 : 0
-
-  const { data, error } = await supabase
-    .from('note_deck')
-    .insert({ user_id: userId, text, image_url: imageUrl || null, position: nextPosition })
-    .select()
-    .single()
-  if (error) logSupabaseError('addNoteDeckCard', error)
-  return { data, error }
-}
-
-async function appendNoteHistory(userId, text) {
-  const trimmed = text?.trim()
-  if (!trimmed || !userId) return
-  const { error } = await supabase.rpc('append_note_history', {
-    p_text: trimmed,
-    p_date: new Date().toLocaleDateString('en-CA'),
-  })
-  if (error) logSupabaseError('appendNoteHistory', error)
-}
-
-// tileBg and marks: the note's own style, written only when given.
-export async function updateNoteDeckCard(id, { text, imageUrl, userId, previousText, tileBg, marks }) {
-  if (userId && previousText?.trim() && previousText.trim() !== text?.trim()) {
-    await appendNoteHistory(userId, previousText)
-  }
-  const { data, error } = await supabase
-    .from('note_deck')
-    .update({ text, image_url: imageUrl || null, ...(tileBg !== undefined ? { tile_bg: tileBg } : {}), ...(marks !== undefined ? { marks } : {}) })
-    .eq('id', id)
-    .select()
-    .single()
-  if (error) logSupabaseError('updateNoteDeckCard', error)
-  return { data, error }
-}
-
+// A stored photo (journal or the old notes), removed best effort.
 function removeStorageImage(imageUrl) {
   if (!imageUrl) return
   const marker = SIGN_MARKERS.find(m => imageUrl.includes(m))
   if (marker) supabase.storage.from('note-images').remove([decodeURIComponent(imageUrl.split(marker)[1].split('?')[0])])
-}
-
-export async function deleteNoteDeckCard(id, userId, text, imageUrl) {
-  // delete the row first: the deck keeps at least three notes, so this can be refused,
-  // and the photo and the history entry must only go once the note really has
-  const { error } = await supabase.from('note_deck').delete().eq('id', id)
-  if (error) { logSupabaseError('deleteNoteDeckCard', error); return { error } }
-  await appendNoteHistory(userId, text)
-  removeStorageImage(imageUrl)
-  return { error: null }
-}
-
-export async function reorderNoteDeck(cards) {
-  const positions = cards.map((card, i) => ({ id: card.id, position: i }))
-  const { error } = await supabase.rpc('reorder_note_deck', { p_positions: positions })
-  if (error) {
-    logSupabaseError('reorderNoteDeck', error)
-    throw error
-  }
-}
-
-export async function loadNoteHistory(userId) {
-  const { data } = await supabase.from('users').select('note_history').eq('id', userId).single()
-  return data?.note_history || []
 }
 
 const IMAGE_EXT_BY_TYPE = {
@@ -1840,7 +1695,7 @@ export async function deleteDebriefType(userId, { category, name }) {
 }
 
 // `overrides` swaps a need's starter practices; `notes` (an array of strings)
-// swaps the starter notes to self. At most five go in: the deck caps active cards.
+// swaps the starter anchors. At most five go in, a day's review.
 export async function seedStarterContent(userId, canvasObj, overrides = {}, notes = null) {
   async function doSeed() {
     // Practices: idempotency guard is separate from notes guard
@@ -1890,22 +1745,25 @@ export async function seedStarterContent(userId, canvasObj, overrides = {}, note
       }
     }
 
-    // Notes: checked separately so a prior failed note insert can be retried
-    let noteDeck = null
-    const { data: existingNotes } = await supabase
-      .from('note_deck').select('id').eq('user_id', userId).limit(1)
-    if (!existingNotes || existingNotes.length === 0) {
-      const chosen = (notes || []).map(t => (t || '').trim()).filter(Boolean).slice(0, 5)
-      const noteRows = (chosen.length > 0 ? chosen : STARTER_NOTES).map((text, position) => ({
-        user_id: userId, text, position, archived_at: null,
-      }))
-      const { data: insertedNotes, error: nErr } = await supabase
-        .from('note_deck').insert(noteRows).select('*')
-      if (nErr) logSupabaseError('seedStarterContent:note_deck', nErr)
-      else noteDeck = insertedNotes || []
+    // Anchors: the notes chosen in onboarding (or the starter ones) kept as
+    // quote blooms tagged an anchor, through the same insert a bloom takes.
+    // Only into an empty journal, so a second run adds nothing. Until the
+    // anchors migration is applied they save as plain quote blooms.
+    let anchors = []
+    const { data: existingEntries, error: eErr } = await supabase
+      .from('journal').select('id').eq('user_id', userId).limit(1)
+    if (!eErr && (!existingEntries || existingEntries.length === 0)) {
+      const chosen = (notes || []).map(t => (t || '').trim()).filter(Boolean).slice(0, ANCHOR_DAILY_MAX)
+      const texts = chosen.length > 0 ? chosen : STARTER_NOTES
+      const dateKey = todayKey()
+      const saved = await Promise.all(texts.map(entry => addCapture(userId, dateKey, null, { kind: 'quote', entry, anchor: true })))
+      anchors = saved.map(r => r.data).filter(Boolean)
+      for (const entry of anchors) {
+        window.dispatchEvent(new CustomEvent('maslow:entry-added', { detail: { entry, dateKey } }))
+      }
     }
 
-    return { practices, practicesDB, noteDeck }
+    return { practices, practicesDB, anchors }
   }
 
   try {

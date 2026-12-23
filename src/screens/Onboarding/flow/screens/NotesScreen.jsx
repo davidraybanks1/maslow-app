@@ -7,7 +7,7 @@ import { NOTE_LIBRARY, NOTES_NEEDED, NOTES_MAX } from '../data'
 
 const STEP = 316 + 12 // card width + gap
 
-const BODY = 'These are the phrases, quotes, or mantras that center you for the day. You need three to get started.'
+const BODY = 'These are the phrases, quotes, or mantras that center you for the day. They show on today until you’ve read them. You need three to get started.'
 
 // The last step before the app: pick notes from ours (a scrolling carousel of
 // the app's own note cards) and/or write your own. Three get you in; the deck
@@ -59,7 +59,7 @@ export default function NotesScreen({ notes, onChange, onDone }) {
     <ScreenLayout cta={{ label: 'continue', disabled: total < NOTES_NEEDED, onClick: onDone }}>
       <div className={`${styles.cardStage} ${styles.introStage} ${styles.notesStage}`}>
         <div className={styles.conceptLabel}>Last step</div>
-        <div className={styles.conceptTitle} style={{ fontSize: 30 }}>Notes to self</div>
+        <div className={styles.conceptTitle} style={{ fontSize: 30 }}>Anchors</div>
         <div className={styles.hookBody}>
           {splitSentences(BODY).map(s => <span key={s} className={styles.sent}>{s}</span>)}
         </div>

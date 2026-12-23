@@ -2,7 +2,7 @@ import styles from './AppHeader.module.css'
 import Wordmark from './Wordmark'
 import ProfileMenu from './ProfileMenu'
 
-export default function AppHeader({ slot, name, email, remindersEnabled, updateRemindersEnabled, moodReminders, updateMoodReminder, notifTypes, updateNotifType, needCount, practiceCount, noteDeckCount, customTagCount, resetTour }) {
+export default function AppHeader({ slot, name, email, remindersEnabled, updateRemindersEnabled, moodReminders, updateMoodReminder, notifTypes, updateNotifType, needCount, practiceCount, anchorCount, customTagCount, resetTour }) {
   return (
     <header className={styles.header}>
       <div className={styles.left}>
@@ -17,7 +17,7 @@ export default function AppHeader({ slot, name, email, remindersEnabled, updateR
           notifTypes={notifTypes} updateNotifType={updateNotifType}
           needCount={needCount}
           practiceCount={practiceCount}
-          noteDeckCount={noteDeckCount}
+          anchorCount={anchorCount}
           customTagCount={customTagCount}
           resetTour={resetTour}
         />

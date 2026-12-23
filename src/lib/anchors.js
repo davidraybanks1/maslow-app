@@ -19,8 +19,9 @@ export const ANCHOR_DAILY_MAX = 5
 // The practice that is marked when every anchor of the day has been read.
 // "notes to self" is matched too, so a practice made before anchors keeps
 // working; the starter is what a new reflection practice is called. An
-// optional "read" before either: the starter practices seeded at onboarding
-// (starterContent.js) call it "Read notes to self".
+// optional "read" before either: the starter practice seeded at onboarding
+// (starterContent.js) is "Read anchors"; accounts seeded before were given
+// "Read notes to self".
 export const ANCHOR_PRACTICE_RE = /^(read )?(anchors?|notes? to self)$/i
 export const ANCHOR_PRACTICE_STARTER = 'anchors'
 

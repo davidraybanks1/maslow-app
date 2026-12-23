@@ -166,21 +166,6 @@
      its own spacing (the panel's 14px gap starts again at the needs) */
   .dayHead { display: flex; flex-direction: column; }
 
-  /* note to self: the phone's pull quote and folio, 12px above the check-in */
-  .note { margin-bottom: 12px; }
-  .noteThumb { width: 100%; max-height: 84px; object-fit: cover; display: block; margin-top: 4px; }
-  .noteAdd {
-    align-self: flex-start;
-    background: none;
-    border: 0;
-    padding: 0;
-    font-family: var(--loam-font-mono);
-    font-size: 13px;
-    color: var(--ink3);   /* the phone's (.noteAddBtn) */
-    cursor: pointer;
-  }
-  .noteAdd:hover { color: var(--loam-ink); }
-
   /* vibrations: ask, then settle to one line */
   .vibCard {
     /* TODO: Stage 2 loam var(--card) → paper; use local lift until full token sweep */

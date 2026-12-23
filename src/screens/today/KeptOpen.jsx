@@ -4,13 +4,13 @@ import { formatClock } from '../../lib/formatTime'
 import { needName } from '../../lib/constants'
 import { tileKind, tileMarks } from '../../lib/todayBloom'
 import { isBloom } from '../../lib/threads'
-import { loadRewriteFor, updateNoteDeckCard } from '../../lib/store'
+import { loadRewriteFor } from '../../lib/store'
 import { overlayText } from '../../lib/overlay'
 import { knownRatio } from '../../lib/imageRatio'
 import { isBg, onDark } from '../../lib/wordsStyle'
 import ImageWithOverlay from '../../components/bloom/ImageWithOverlay'
-import { Chip, Label, noteWords, markedText } from '../../components/bloom/index.jsx'
-import { useScrollEdit, ScrollEditForm, PictureActions, useNoteEdit, NoteEditForm } from '../scroll/ScrollEditForm'
+import { Chip, Label, markedText } from '../../components/bloom/index.jsx'
+import { useScrollEdit, ScrollEditForm, PictureActions } from '../scroll/ScrollEditForm'
 import SoundOpen from './SoundOpen'
 import styles from './TodayBloom.module.css'
 
@@ -193,70 +193,6 @@ function KeptEdit({ row, canvas, userId, onDone }) {
         </div>
       )}
       <ScrollEditForm edit={edit} canvas={canvas} userId={userId} idPrefix={`kept-${row.id}`} withAnchor />
-    </div>
-  )
-}
-
-/* A note to self opened in place: the whole note in large type on its own
-   field, with its marks, and "fold ↑". "edit" turns its words into a field,
-   with its background and "mark words". A note has no date.
-     field   'white' | 'pink' | 'blue', as on its tile
-     onSaved (card) => void, the note as saved
-     editable  false: read-only, no "edit"; a tap folds it (as KeptOpen) */
-export function NoteOpen({ card, field, id, userId, onSaved, onFold, editable = true }) {
-  const [editing, setEditing] = useState(false)
-  const foldRef = useRef(null)
-  const editRef = useRef(null)
-  const was = useRef(false)
-  useEffect(() => { foldRef.current?.focus({ preventScroll: true }) }, [])
-  useEffect(() => { if (!editable) setEditing(false) }, [editable])
-  useEffect(() => {
-    if (was.current && !editing && editable) editRef.current?.focus({ preventScroll: true })
-    was.current = editing
-  }, [editing, editable])
-  function onKeyDown(e) {
-    if (e.key !== 'Escape') return
-    e.stopPropagation()
-    if (editing) setEditing(false)
-    else onFold()
-  }
-  return (
-    <div className={`${styles.open} ${styles.noteOpen} ${editable && editing ? '' : fieldClass(field)} ${editable ? '' : styles.openRead}`} id={id} role="region" aria-label="the whole note" onKeyDown={onKeyDown} onClick={editable ? undefined : e => tapToFold(e, onFold)}>
-      <div className={styles.openHead}>
-        <span />
-        <span className={styles.openHeadActions}>
-          {editable && !editing && <button ref={editRef} type="button" className={styles.fold} onClick={() => setEditing(true)}>edit</button>}
-          <button ref={foldRef} type="button" className={styles.fold} aria-expanded="true" aria-controls={id} onClick={onFold}>fold ↑</button>
-        </span>
-      </div>
-      {editable && editing
-        ? <NoteEdit card={card} field={field} userId={userId} onSaved={onSaved} onDone={() => setEditing(false)} />
-        : <p className={styles.noteOpenText}>{noteWords(card.text || '', card.parts, card.marks)}</p>}
-    </div>
-  )
-}
-
-function NoteEdit({ card, field, userId, onSaved, onDone }) {
-  const edit = useNoteEdit(card, {
-    field,
-    onClose: onDone,
-    onSave: async ({ text, tileBg, marks }) => {
-      const { data, error } = await updateNoteDeckCard(card.id, { text, imageUrl: card.image_url, userId, previousText: card.text, tileBg, marks })
-      if (!error) {
-        onSaved?.({
-          ...card, ...(data || {}), text, parts: undefined,
-          ...(tileBg !== undefined ? { tile_bg: tileBg } : {}),
-          ...(marks !== undefined ? { marks } : {}),
-        })
-      }
-      return { error }
-    },
-  })
-  const box = useRef(null)
-  useEffect(() => { box.current?.querySelector('textarea')?.focus({ preventScroll: true }) }, [])
-  return (
-    <div ref={box} className={styles.openEdit} onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); edit.save() } }}>
-      <NoteEditForm edit={edit} idPrefix={`note-${card.id}`} />
     </div>
   )
 }

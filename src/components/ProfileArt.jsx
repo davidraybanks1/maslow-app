@@ -15,19 +15,6 @@ export function PracticesArt() {
   )
 }
 
-// A little stack of note cards, fanned, the front one with two lines of text.
-export function NotesArt() {
-  return (
-    <svg width="54" height="34" viewBox="0 0 54 34" aria-hidden="true" focusable="false" style={{ display: 'block' }}>
-      <rect x="15" y="3" width="28" height="28" rx="6" fill="var(--loam-appreciation)" transform="rotate(10 29 17)" />
-      <rect x="9" y="3" width="28" height="28" rx="6" fill="var(--loam-nourishment)" transform="rotate(-6 23 17)" />
-      <rect x="2" y="3" width="28" height="28" rx="6" fill="#fff" stroke="#1d1b16" strokeOpacity=".18" />
-      <rect x="7.5" y="11" width="17" height="3" rx="1.5" fill="#1d1b16" fillOpacity=".75" />
-      <rect x="7.5" y="18" width="11" height="3" rx="1.5" fill="#1d1b16" fillOpacity=".3" />
-    </svg>
-  )
-}
-
 // Two tags: one shiny black, one lit yellow behind it, each with a string hole.
 export function TagsArt() {
   const gid = `tg-${useId().replace(/:/g, '')}`

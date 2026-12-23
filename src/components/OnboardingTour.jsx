@@ -14,11 +14,6 @@ const ALL_STEPS = [
     ],
   },
   {
-    target: 'note',
-    ring: true,
-    body: ['Swipe through your notes to self to check off your first Reflection practice.'],
-  },
-  {
     target: 'modes',
     ring: true,
     place: 'above',       // the card stays above: the mode opens downward and must not move it

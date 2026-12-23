@@ -4,6 +4,7 @@ import { HeaderSlotContext } from './lib/headerSlot'
 import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation, useNavigationType } from 'react-router-dom'
 import { useAppState, loadCustomTags } from './lib/store'
 import { useIsDesktop } from './lib/useIsDesktop'
+import { useAnchorCount } from './lib/useAnchorCount'
 import { useTypingFocus, useKeyboardInset } from './lib/keyboard'
 import { hideSplash, scheduleReminders, isNative, checkNotifPermission, pendingNotifSlot, pendingNotifPractice, isItemReminderId, MOOD_SLOTS } from './lib/native'
 import { checklistTicksToday } from './lib/practiceTypes'
@@ -136,7 +137,7 @@ function AppInner() {
     if (to) navigate(to)
   }
 
-  const { state, authLoading, updateCanvas, replaceCanvas, addCustomNeed, renameCustomNeed, deleteCustomNeed, addPractice, renamePractice, updatePractice, archivePractice, removePractice, setPracticeReminder, stampReminderOffered, incrementOffersDeclined, checkIn, removeCheckin, clearPracticeCheckins, incrementCheckinCount, setCheckinDetail, logMood, completeOnboarding, updateRemindersEnabled, updateMoodReminder, updateNotifType, markNotifPrimed, markTourSeen, resetTour, updateNoteDeck, syncCheckinDay } = useAppState(
+  const { state, authLoading, updateCanvas, replaceCanvas, addCustomNeed, renameCustomNeed, deleteCustomNeed, addPractice, renamePractice, updatePractice, archivePractice, removePractice, setPracticeReminder, stampReminderOffered, incrementOffersDeclined, checkIn, removeCheckin, clearPracticeCheckins, incrementCheckinCount, setCheckinDetail, logMood, completeOnboarding, updateRemindersEnabled, updateMoodReminder, updateNotifType, markNotifPrimed, markTourSeen, resetTour, syncCheckinDay } = useAppState(
     () => onSignInRef.current?.()
   )
 
@@ -177,6 +178,7 @@ function AppInner() {
     if (!state.userId) return
     loadCustomTags(state.userId).then(tags => setCustomTagCount(tags.length))
   }, [state.userId])
+  const anchorCount = useAnchorCount(state.userId) // the profile's anchors tile
 
   // Dismiss once the ritual timer elapses. A cached session is enough to enter
   // the app — we never make a returning user wait on the auth round-trip.
@@ -300,7 +302,7 @@ function AppInner() {
       notifTypes={state.notifTypes} updateNotifType={updateNotifType}
       needCount={needCount}
       practiceCount={practiceCount}
-      noteDeckCount={(state.noteDeck || []).length}
+      anchorCount={anchorCount}
       customTagCount={customTagCount}
       resetTour={resetTour}
     />
@@ -309,18 +311,18 @@ function AppInner() {
   return (
     <HeaderSlotContext.Provider value={setHeaderSlot}>
     <div className={styles.shell} style={{ '--kb': kbInset + 'px' }} {...(state.onboarded && { 'data-tabbar': '' })} {...(headerSlot && { 'data-appheader': '' })}>
-      {state.onboarded && isDesktop && !isBloomPath(location.pathname) && <DeskShell state={state} actions={{ updateCanvas, addCustomNeed, renameCustomNeed, deleteCustomNeed, checkIn, clearPracticeCheckins, incrementCheckinCount, setCheckinDetail, logMood, syncCheckinDay, addPractice, updatePractice, archivePractice, setPracticeReminder, stampReminderOffered, incrementOffersDeclined, completeOnboarding, updateNoteDeck, setCustomTagCount }} name={state.profile.name} email={state.email} remindersEnabled={state.remindersEnabled} updateRemindersEnabled={updateRemindersEnabled} moodReminders={state.moodReminders} updateMoodReminder={updateMoodReminder} notifTypes={state.notifTypes} updateNotifType={updateNotifType} needCount={needCount} practiceCount={practiceCount} noteDeckCount={(state.noteDeck || []).length} customTagCount={customTagCount} resetTour={resetTour} />}
+      {state.onboarded && isDesktop && !isBloomPath(location.pathname) && <DeskShell state={state} actions={{ updateCanvas, addCustomNeed, renameCustomNeed, deleteCustomNeed, checkIn, clearPracticeCheckins, incrementCheckinCount, setCheckinDetail, logMood, syncCheckinDay, addPractice, updatePractice, archivePractice, setPracticeReminder, stampReminderOffered, incrementOffersDeclined, completeOnboarding, setCustomTagCount }} name={state.profile.name} email={state.email} remindersEnabled={state.remindersEnabled} updateRemindersEnabled={updateRemindersEnabled} moodReminders={state.moodReminders} updateMoodReminder={updateMoodReminder} notifTypes={state.notifTypes} updateNotifType={updateNotifType} needCount={needCount} practiceCount={practiceCount} anchorCount={anchorCount} customTagCount={customTagCount} resetTour={resetTour} />}
       <div className={styles.column}>
       {state.onboarded && headerSlot && (
         <div className={styles.appHeader}>
-          <AppHeader slot={headerSlot} name={state.profile.name} email={state.email} remindersEnabled={state.remindersEnabled} updateRemindersEnabled={updateRemindersEnabled} moodReminders={state.moodReminders} updateMoodReminder={updateMoodReminder} notifTypes={state.notifTypes} updateNotifType={updateNotifType} needCount={needCount} practiceCount={practiceCount} noteDeckCount={(state.noteDeck || []).length} customTagCount={customTagCount} resetTour={resetTour} />
+          <AppHeader slot={headerSlot} name={state.profile.name} email={state.email} remindersEnabled={state.remindersEnabled} updateRemindersEnabled={updateRemindersEnabled} moodReminders={state.moodReminders} updateMoodReminder={updateMoodReminder} notifTypes={state.notifTypes} updateNotifType={updateNotifType} needCount={needCount} practiceCount={practiceCount} anchorCount={anchorCount} customTagCount={customTagCount} resetTour={resetTour} />
         </div>
       )}
       <div className={styles.content} ref={contentRef} data-scroll {...(isBloomPath(location.pathname) && { 'data-bloom': '' })}>
         <Routes>
           <Route path="/" element={<RootRedirect onboarded={state.onboarded} />} />
           <Route path="/onboarding" element={state.onboarded ? <Navigate to="/today" replace /> : <OnboardingFlow updateCanvas={updateCanvas} completeOnboarding={completeOnboarding} />} />
-          <Route path="/today" element={<Protected onboarded={state.onboarded} userId={state.userId}><Today state={state} addPractice={addPractice} updateRemindersEnabled={updateRemindersEnabled} checkIn={checkIn} removeCheckin={removeCheckin} clearPracticeCheckins={clearPracticeCheckins} incrementCheckinCount={incrementCheckinCount} setCheckinDetail={setCheckinDetail} updatePractice={updatePractice} logMood={logMood} onActiveDeckChanged={updateNoteDeck} onCustomTagsChanged={setCustomTagCount} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
+          <Route path="/today" element={<Protected onboarded={state.onboarded} userId={state.userId}><Today state={state} addPractice={addPractice} updateRemindersEnabled={updateRemindersEnabled} checkIn={checkIn} removeCheckin={removeCheckin} clearPracticeCheckins={clearPracticeCheckins} incrementCheckinCount={incrementCheckinCount} setCheckinDetail={setCheckinDetail} updatePractice={updatePractice} logMood={logMood} onCustomTagsChanged={setCustomTagCount} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
           <Route path="/capture" element={<Protected onboarded={state.onboarded} userId={state.userId}>{['photo', 'link'].includes(location.state?.preset?.kind)
             ? (isDesktop ? <BloomWrite state={state} variant="page" preset={location.state.preset} /> : <BloomWrite state={state} variant="sheet" preset={location.state.preset} onClose={() => navigate('/today')} />)
             : <WordsSheet state={state} preset={{ kind: 'words', onToday: false, needId: null, ...location.state?.preset }} desk={isDesktop} onClose={() => navigate('/today')} />}</Protected>} />

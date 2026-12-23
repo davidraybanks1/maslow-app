@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { todayKey, loadNoteDeck } from '../lib/store'
+import { todayKey } from '../lib/store'
 import { currentSlot, precedingSlots, slotAt, SLOTS, SLOT_GREETING } from '../lib/slots'
 import { normalizeBand } from '../lib/frequency'
 import { zonesFor } from '../lib/dayProgress'
@@ -9,14 +9,12 @@ import { usePracticeActions } from '../lib/usePracticeActions'
 import { useDeskChrome } from '../lib/deskChrome'
 import Wordmark from './Wordmark'
 import ProfileMenu from './ProfileMenu'
-import SignedImg from './SignedImg'
 import StretchSheet from './StretchSheet'
 import TimerTakeover from './TimerTakeover'
 import NeedsSection from './NeedsSection'
-import { CheckIn, Dateline, Greeting, ProgressRule, PullQuote, NoteFolio, DayLedger } from './loam'
+import { CheckIn, Dateline, Greeting, ProgressRule, DayLedger } from './loam'
 import { DayToggle } from './DaypartTabs'
 import dpStyles from './DaypartTabs.module.css'
-import ManageDeck from './ManageDeck'
 import ManageTags from './ManageTags'
 import Data from '../screens/Data'
 import Log from '../screens/Log'
@@ -31,7 +29,7 @@ import styles from './DeskShell.module.css'
    around the app, and a side panel that opens beside it. Today, data and drafts
    all open in that panel (at the phone's layout, so everything on the phone is
    here too). Practices opens from a link inside the today panel. The profile and
-   everything it links to (needs, practices, notes, tags, password) open in the
+   everything it links to (needs, practices, tags, password) open in the
    same panel, so nothing but the writing page ever takes the whole window.
 
    On a wide window the panel docks and the page moves over to make room; on a
@@ -46,49 +44,8 @@ const NAV = [
   ['drafts', <g key="a"><rect x="4.5" y="2.5" width="10" height="12" rx="2" /><path d="M3 5.5v8.2a1.8 1.8 0 001.8 1.8H12 M7.5 6.5h4M7.5 9h4" /></g>],
 ]
 
-/* ── notes to self: the phone's pull quote ───────────────────────────────────
-   One note at a time, in the phone's treatment: the gold quote mark, the note
-   in italic, and under it the folio (n/N →, edit). → moves to the next note,
-   wrapping round, rather than dismissing it as a swipe does on the phone.
-   Moving through the whole deck counts as the "notes to self" practice, as it
-   does on the phone, so the ids you have looked at are kept for the session. */
-const reviewedNotes = new Set()
-
-function NoteLine({ cards, onSeen, onEdit }) {
-  const [idx, setIdx] = useState(0)
-  const n = cards.length
-  const i = n ? Math.min(idx, n - 1) : 0
-  const card = cards[i]
-
-  function go(step) {
-    const next = (i + step + n) % n
-    onSeen([cards[i].id, cards[next].id])
-    setIdx(next)
-  }
-
-  if (!card) {
-    return (
-      <section className={styles.note} aria-label="note to self">
-        <PullQuote noTopRule>
-          <button type="button" className={styles.noteAdd} onClick={onEdit}>+ add a note to self</button>
-        </PullQuote>
-        <NoteFolio />
-      </section>
-    )
-  }
-
-  return (
-    <section className={styles.note} aria-label="note to self">
-      <PullQuote noTopRule text={card.text}>
-        {card.image_url && <SignedImg src={card.image_url} alt="" className={styles.noteThumb} />}
-      </PullQuote>
-      <NoteFolio index={i + 1} total={n} onNext={n > 1 ? () => go(1) : undefined} onEdit={onEdit} />
-    </section>
-  )
-}
-
-/* ── today: a note, how you are, today's practices ────────────────────────── */
-function TodayView({ state, actions, onEditNotes, onOpenPractices, onGoNeeds }) {
+/* ── today: how you are, today's practices ────────────────────────────────── */
+function TodayView({ state, actions, onOpenPractices, onGoNeeds }) {
   const [today, setToday] = useState(() => todayKey())
   const [slot, setSlot] = useState(() => currentSlot())
   useEffect(() => {
@@ -158,32 +115,6 @@ function TodayView({ state, actions, onEditNotes, onOpenPractices, onGoNeeds }) 
   const canLookBack = ledgerItems.some(d => d.band) || earlier.length > 0
   const closeLedgerCard = () => { setOpenRetroSlot(null); setDayOpen(false) }
 
-  const cards = state.noteDeck || []
-  const [, setReviewTick] = useState(0)
-
-  // Reading the whole deck is a practice: the 'notes to self' one is checked
-  // for the day once every note has been looked at.
-  const deckReviewed = cards.length > 0 && cards.every(c => reviewedNotes.has(c.id))
-  const autoChecked = useRef(null)
-  useEffect(() => {
-    if (!deckReviewed || autoChecked.current === today) return
-    const matches = label => /notes? to self/i.test(label || '')
-    let hit = null
-    if (state.practicesDB && state.practicesDB.length > 0) {
-      const p = state.practicesDB.find(p => !p.archived_at && matches(p.label) && state.canvas?.[p.need_id])
-      if (p) hit = { needId: p.need_id, label: p.label, id: p.id }
-    } else {
-      for (const needId of Object.keys(state.practices || {})) {
-        const label = (state.practices[needId] || []).find(matches)
-        if (label && state.canvas?.[needId]) { hit = { needId, label, id: null }; break }
-      }
-    }
-    if (!hit) return
-    autoChecked.current = today
-    const done = checked.some(e => e.need_id === hit.needId && (hit.id && e.practice_id ? e.practice_id === hit.id : e.practice_text === hit.label))
-    if (!done) actions.checkIn?.(hit.needId, hit.label, state.canvas[hit.needId], undefined, hit.id)
-  }, [deckReviewed, today])
-
   const shown = zones.filter(z => z.rows.length > 0 || z.target > 0)
   const anyRows = zones.some(z => z.rows.length > 0)
   const doneTotal = zones.reduce((n, z) => n + z.done, 0)
@@ -203,17 +134,11 @@ function TodayView({ state, actions, onEditNotes, onOpenPractices, onGoNeeds }) 
   return (
     <div className={styles.view}>
       {/* the phone's head of the day, flush as it is there: date, greeting, the
-          day's rule, the note, then how you are with the day's ledger */}
+          day's rule, then how you are with the day's ledger */}
       <div className={styles.dayHead}>
         <Dateline onboardedAt={state.onboardedAt} />
         <Greeting word={SLOT_GREETING[slot]} />
         <ProgressRule tour={null} pct={dayPct} />
-
-        <NoteLine
-          cards={cards}
-          onSeen={ids => { ids.forEach(id => reviewedNotes.add(id)); setReviewTick(t => t + 1) }}
-          onEdit={onEditNotes}
-        />
 
         <CheckIn
           band={band}
@@ -302,10 +227,10 @@ function useWide(px) {
 
 const PASSING = new Set(['/today', '/data', '/log', '/drafts', '/practices', '/canvas'])
 // views that carry their own close / back control
-const SELF_CLOSING = new Set(['profile', 'practices', 'needs', 'notes', 'tags', 'password'])
+const SELF_CLOSING = new Set(['profile', 'practices', 'needs', 'tags', 'password'])
 
 /* ── the frame ────────────────────────────────────────────────────────────── */
-export default function DeskShell({ state, actions, name, email, remindersEnabled, updateRemindersEnabled, moodReminders, updateMoodReminder, notifTypes, updateNotifType, needCount, practiceCount, noteDeckCount, customTagCount, resetTour }) {
+export default function DeskShell({ state, actions, name, email, remindersEnabled, updateRemindersEnabled, moodReminders, updateMoodReminder, notifTypes, updateNotifType, needCount, practiceCount, anchorCount, customTagCount, resetTour }) {
   const location = useLocation()
   const navigate = useNavigate()
   const { focus, quiet, panel, setPanel } = useDeskChrome()
@@ -364,8 +289,8 @@ export default function DeskShell({ state, actions, name, email, remindersEnable
     if (key === 'today') { setPanel(null); navigate('/today'); return }
     show(panel === key ? null : key)
   }
-  // practices, needs and notes belong to today unless the profile sent you there
-  const current = ['practices', 'needs', 'notes'].includes(panel) ? (back === 'profile' ? null : 'today') : panel
+  // practices and needs belong to today unless the profile sent you there
+  const current = ['practices', 'needs'].includes(panel) ? (back === 'profile' ? null : 'today') : panel
 
   const profile = (
     <ProfileMenu
@@ -381,12 +306,10 @@ export default function DeskShell({ state, actions, name, email, remindersEnable
       moodReminders={moodReminders} updateMoodReminder={updateMoodReminder}
       notifTypes={notifTypes} updateNotifType={updateNotifType}
       needCount={needCount} practiceCount={practiceCount}
-      noteDeckCount={noteDeckCount} customTagCount={customTagCount}
+      anchorCount={anchorCount} customTagCount={customTagCount}
       resetTour={resetTour}
     />
   )
-
-  const refreshDeck = deck => actions.updateNoteDeck?.(deck)
 
   return (
     <>
@@ -441,7 +364,6 @@ export default function DeskShell({ state, actions, name, email, remindersEnable
             {panel === 'today' && (
               <TodayView
                 state={state} actions={actions}
-                onEditNotes={() => goPanel('notes', 'today')}
                 onOpenPractices={() => goPanel('practices', 'today')}
                 onGoNeeds={() => goPanel('needs', 'today')}
               />
@@ -478,20 +400,6 @@ export default function DeskShell({ state, actions, name, email, remindersEnable
                   onClose={() => leave('today')}
                   onPractices={() => setPanel('practices')}
                   backTo={back === 'profile' ? 'profile' : undefined}
-                />
-              </div>
-            )}
-            {panel === 'notes' && (
-              <div className={styles.screenHost}>
-                <ManageDeck
-                  inline
-                  userId={state.userId}
-                  backTo={back === 'profile' ? 'profile' : undefined}
-                  onClose={() => {
-                    if (state.userId) loadNoteDeck(state.userId).then(refreshDeck)
-                    leave('today')
-                  }}
-                  onDeckChanged={refreshDeck}
                 />
               </div>
             )}

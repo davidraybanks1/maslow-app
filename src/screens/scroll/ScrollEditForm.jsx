@@ -6,8 +6,7 @@ import { scrollChanges, applyChanges } from '../../lib/scroll'
 import { updateScrollItem, deleteJournalEntry } from '../../lib/store'
 import OverlayEditor from '../../components/bloom/OverlayEditor'
 import { hasOverlay } from '../../lib/overlay'
-import { shownBg, storedBg, storedMarks, marksForTrimmed } from '../../lib/wordsStyle'
-import { noteField } from '../../lib/scrollWall'
+import { shownBg, storedBg } from '../../lib/wordsStyle'
 import { SOUND_LINE_MAX } from '../../lib/capture'
 import { ANCHOR_WORD } from '../../lib/anchors'
 import { Chip, Label } from '../../components/bloom/index.jsx'
@@ -225,53 +224,5 @@ function WordsStyleFields({ edit, idPrefix }) {
       <button type="button" className={styles.markWords} onClick={() => edit.setMarking(true)} disabled={!edit.text.trim()}>mark words</button>
       {edit.marking && <MarkWords text={edit.text} marks={edit.marks} bg={edit.bgKey} onDone={m => { edit.setMarks(m); edit.setMarking(false) }} />}
     </div>
-  )
-}
-
-// A note to self, edited in place: its words, its background and its marks.
-// field: the field it shows now. onSave({ text, tileBg?, marks? }) ->
-// Promise<{ error }>; tileBg and marks only when they changed.
-export function useNoteEdit(card, { onSave, onClose, field }) {
-  const shown = field || noteField(card)
-  const [text, setText] = useState(card.text || '')
-  const [bgKey, setBgKey] = useState(shown)
-  const [marks, setMarks] = useState(() => card.marks || [])
-  const [marking, setMarking] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState(null)
-  async function save() {
-    if (busy || !text.trim()) return
-    const t = text.trim()
-    const tileBg = bgKey !== (card.tile_bg || shown) ? bgKey : undefined
-    const next = storedMarks(t, marksForTrimmed(text, marks))
-    const prev = card.marks?.length ? card.marks : null
-    const marksChange = JSON.stringify(next) !== JSON.stringify(prev) ? next : undefined
-    if (t === (card.text || '').trim() && tileBg === undefined && marksChange === undefined) { onClose(); return }
-    setBusy(true); setError(null)
-    const { error: e } = await onSave({ text: t, tileBg, marks: marksChange })
-    setBusy(false)
-    if (e) { setError('couldn’t save that. try again.'); return }
-    onClose()
-  }
-  return { text, setText, bgKey, setBgKey, marks, setMarks, marking, setMarking, busy, error, save, onClose }
-}
-
-export function NoteEditForm({ edit, idPrefix = 'note' }) {
-  return (
-    <>
-      <label className={styles.field}>
-        <Label faint as="span">your note</Label>
-        <textarea className={styles.textarea} value={edit.text} rows={4} maxLength={2000} onChange={e => edit.setText(e.target.value)} />
-      </label>
-      <WordsStyleFields edit={edit} idPrefix={idPrefix} />
-      {edit.error && <p className={styles.error} role="alert">{edit.error}</p>}
-      <div className={styles.sheetFoot}>
-        <span />
-        <span className={styles.sheetActions}>
-          <button type="button" className={styles.secondary} onClick={edit.onClose}>cancel</button>
-          <button type="button" className={styles.primary} onClick={edit.save} disabled={edit.busy || !edit.text.trim()}>{edit.busy ? 'saving…' : 'save'}</button>
-        </span>
-      </div>
-    </>
   )
 }

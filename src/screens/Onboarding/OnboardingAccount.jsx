@@ -7,11 +7,12 @@ import styles from './OnboardingAccount.module.css'
 
 // The last screen of onboarding: create the account, then save what the flow
 // gathered: the needs sorted into modes (the canvas), starter practices, and
-// the notes to self. Someone who already has an account signs in on /signin.
+// the anchors. Someone who already has an account signs in on /signin.
 //   recommendation  { universal: {needId: mode}, personal: {needId: mode} }
 //   practicesDraft  per-need practice overrides ({} keeps the starter set)
 //   onboardingPicks the picture deck's swipes (picksPayload), or null; saved to users.onboarding_picks
-//   notes           the person's notes to self (array of strings; falls back to the starter three when empty)
+//   notes           the person's anchors (array of strings; falls back to the starter three when empty),
+//                   saved as quote blooms tagged an anchor
 //   onDone(destination, userId, canvasObj, seeded)
 
 const MODE_ORDER = ['exploration', 'appreciation', 'nourishment', 'survival']

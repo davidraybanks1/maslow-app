@@ -2,7 +2,8 @@ import { cloneElement, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { allNeeds, needName } from '../lib/constants'
 import { monthsOf, monthName, scrollDays, dayLabel } from '../lib/scroll'
-import { loadScroll, loadCustomTags, setJournalOnToday } from '../lib/store'
+import { loadScroll, loadCustomTags, setJournalOnToday, todayKey } from '../lib/store'
+import { ANCHOR_WORD, isAnchor, pickAnchors } from '../lib/anchors'
 import { withOnToday } from '../lib/todayBloom'
 import { useIsDesktop } from '../lib/useIsDesktop'
 import {
@@ -24,6 +25,10 @@ const SUB = 'the conversations you’ve been having with yourself.'
 const PAGE = 40
 const things = n => `${n} ${n === 1 ? 'thing' : 'things'}`
 const blooms = n => `${n} ${n === 1 ? 'bloom' : 'blooms'}`
+const anchorsLine = (n, m) => `${n} ${n === 1 ? 'anchor' : 'anchors'} · ${m} show${m === 1 ? 's' : ''} in today’s review`
+const noAnchors = 'no anchors here. tag a line or a bloom an anchor and it shows here.'
+// ?filter=anchors (the profile's anchors tile) opens on the anchors chip
+const askedAnchors = search => new URLSearchParams(search).get('filter') === ANCHOR_WORD
 
 /* Threads (phase 15, was the scroll): everything the person captured, in two
    modes named by a colour edge and one tab, with a link to the other: shown
@@ -48,6 +53,9 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
     if (asked === 'inspo' || asked === 'full') setMode(asked)
   }, [location.search])
   useEffect(() => { rememberMode(mode) }, [mode])
+  // the anchors chip: only rows tagged an anchor, under whatever else is picked
+  const [anchorsOnly, setAnchorsOnly] = useState(() => askedAnchors(location.search))
+  useEffect(() => { if (askedAnchors(location.search)) setAnchorsOnly(true) }, [location.search])
   function switchMode() {
     const next = mode === 'full' ? 'inspo' : 'full'
     setMode(next); setOpenId(null)
@@ -109,14 +117,19 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
     window.dispatchEvent(new CustomEvent('maslow:entry-updated', { detail: { entry: { ...row, on_today: next } } }))
   }
 
-  const index = useMemo(() => tagIndex(rows, { needs: allNeeds(), customTags }), [rows, customTags])
+  // the anchors chip narrows everything below it, as a need chip does
+  const anchorRows = useMemo(() => rows.filter(isAnchor), [rows])
+  const shownRows = anchorsOnly ? anchorRows : rows
+  const inReview = useMemo(() => pickAnchors(anchorRows, todayKey()).length, [anchorRows])
+
+  const index = useMemo(() => tagIndex(shownRows, { needs: allNeeds(), customTags }), [shownRows, customTags])
   const nameOf = (type, key) => (type === 'need' ? needName(key) : key)
   const picked = pickCount(picks) > 0
-  const result = useMemo(() => filterRows(rows, picks), [rows, picks])
+  const result = useMemo(() => filterRows(shownRows, picks), [shownRows, picks])
 
-  const months = useMemo(() => monthsOf(rows), [rows])
+  const months = useMemo(() => monthsOf(shownRows), [shownRows])
   const current = month && months.includes(month) ? month : months[0] || null
-  const days = scrollDays(rows, { month: current })
+  const days = scrollDays(shownRows, { month: current })
   const monthCount = days.reduce((n, d) => n + d.rows.length, 0)
   const older = months[months.indexOf(current) + 1] || null
   const newer = months.indexOf(current) > 0 ? months[months.indexOf(current) - 1] : null
@@ -190,7 +203,7 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
           {shown.map(x => {
             const nm = x.name || nameOf(type, x.key)
             const on = isPicked(picks, type, x.key)
-            const off = wouldEmpty(rows, picks, type, x.key)
+            const off = wouldEmpty(shownRows, picks, type, x.key)
             return (
               <TagTile
                 key={x.key}
@@ -262,8 +275,8 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
         {error && <p className={styles.error} role="alert">{error}</p>}
         {!loaded ? (
           <p className={styles.quiet}>loading…</p>
-        ) : rows.length === 0 ? (
-          <p className={styles.quiet}>nothing here yet. what you write, and what you keep, lands here.</p>
+        ) : shownRows.length === 0 ? (
+          <p className={styles.quiet}>{anchorsOnly ? noAnchors : 'nothing here yet. what you write, and what you keep, lands here.'}</p>
         ) : picked ? (
           <>
             <div className={t.wallHead}>
@@ -316,7 +329,7 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
   // wherever they appear: no today mark on them.
   // (the mode's stored value is still 'inspo', and inspoPick its pick)
   const mandala = allNeeds().filter(n => state.canvas?.[n.id])
-  const bloomRows = filterRows(rows.filter(isBloom))
+  const bloomRows = filterRows(shownRows.filter(isBloom))
   const onTodayRows = bloomRows.filter(r => r.on_today)
   const forNeed = id => bloomRows.filter(r => r.need_id === id)
   const byNeedRows = inspoPick === 'today' ? onTodayRows : inspoPick ? forNeed(inspoPick) : bloomRows
@@ -326,7 +339,7 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
   const tagPick = bloomTags.some(x => x.label === bloomTag) ? bloomTag : null
   const pickedRows = withOwnTag(byNeedRows, tagPick)
   const pickedName = [
-    inspoPick ? (inspoPick === 'today' ? 'on today' : needName(inspoPick)) : (tagPick ? '' : 'all blooms'),
+    inspoPick ? (inspoPick === 'today' ? 'on today' : needName(inspoPick)) : (tagPick ? '' : anchorsOnly ? ANCHOR_WORD : 'all blooms'),
     tagPick || '',
   ].filter(Boolean).join(' · ')
   const tagRow = bloomTags.length > 0 && (
@@ -350,6 +363,8 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
     })
   const bloomsView = !loaded ? (
     <p className={styles.quiet}>loading…</p>
+  ) : anchorsOnly && bloomRows.length === 0 ? (
+    <p className={styles.quiet}>{noAnchors}</p>
   ) : bloomRows.length === 0 ? (
     <>
       <div className={t.card}>
@@ -399,8 +414,21 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
     <ReadBack ids={reading.ids} rows={rows} label={reading.label} state={state} tags={customTags} onStop={stopReading} />
   )
 
+  // all, or only anchors: the first filter, above the rest
+  const showAnchors = on => { setAnchorsOnly(on); setLimit(PAGE); setOpenId(null) }
+  const anchorChips = (
+    <div className={t.section}>
+      <div className={t.chipRow} role="group" aria-label="show">
+        <Chip small on={!anchorsOnly} onClick={() => showAnchors(false)}>all</Chip>
+        <Chip small on={anchorsOnly} onClick={() => showAnchors(!anchorsOnly)} data-anchors-chip>{ANCHOR_WORD}</Chip>
+      </div>
+      {anchorsOnly && loaded && <Label faint as="p" className={t.anchorsLine} data-anchors-line>{anchorsLine(anchorRows.length, inReview)}</Label>}
+    </div>
+  )
+
   const body = read || (
     <>
+      {anchorChips}
       {mode === 'full' ? full : bloomsView}
       <Link to="/log" className={styles.oldLink}>the old drafts page, with the calendar</Link>
     </>

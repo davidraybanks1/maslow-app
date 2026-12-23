@@ -169,36 +169,6 @@
   color: var(--loam-muted);
   text-transform: uppercase;
 }
-/* lines up with the quote text: gutter + mark width + the quote's gap */
-.noteFolioNext {
-  font: inherit;
-  letter-spacing: inherit;
-  color: inherit;
-  background: none;
-  border: none;
-  padding: 14px 14px;
-  margin: -14px 0 -14px -4px;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-.noteFolio {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 var(--loam-gutter) 16px calc(var(--loam-gutter) + 38px);
-}
-/* keeps the row one line tall when there is no count (empty deck) */
-.noteFolioCount { min-height: 16px; }
-.noteFolioEdit {
-  font-family: var(--loam-font-mono);
-  font-size: var(--loam-label);
-  color: var(--loam-muted);
-  background: none;
-  border: none;
-  padding: 8px 0 8px 12px;
-  cursor: pointer;
-}
-
 /* ── Greeting ─────────────────────────────────────────────── */
 .greeting {
   padding: 18px var(--loam-gutter) 6px;
