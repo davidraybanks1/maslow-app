@@ -28,11 +28,11 @@ describe('a need cell', () => {
   })
   it('says how many are needed today', () => {
     render(<NeedCell group={beauty} progress={{ done: 2, total: 3, extra: 0, complete: false }} onOpen={() => {}} />)
-    expect(screen.getByRole('button', { name: 'beauty, passion, 2 of 3 needed today' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'beauty, exploration, 2 of 3 needed today' })).toBeTruthy()
   })
   it('inverts when met', () => {
     render(<NeedCell group={nine[7]} progress={{ done: 1, total: 1, extra: 0, complete: true }} onOpen={() => {}} />)
-    const b = screen.getByRole('button', { name: 'rest, survive, 1 of 1 needed today, met' })
+    const b = screen.getByRole('button', { name: 'rest, survival, 1 of 1 needed today, met' })
     expect(b.className).toMatch(/done/)
   })
   it('is not inverted partway', () => {
@@ -42,7 +42,7 @@ describe('a need cell', () => {
   it('shows checks past the number as "+n"', () => {
     render(<NeedCell group={nine[7]} progress={{ done: 1, total: 1, extra: 2, complete: true }} onOpen={() => {}} />)
     expect(screen.getByText('1/1 +2')).toBeTruthy()
-    expect(screen.getByRole('button').getAttribute('aria-label')).toBe('rest, survive, 1 of 1 needed today, met, 2 more')
+    expect(screen.getByRole('button').getAttribute('aria-label')).toBe('rest, survival, 1 of 1 needed today, met, 2 more')
     expect(countText({ done: 3, total: 3, extra: 1 })).toBe('3/3 +1')
     expect(countText({ done: 0, total: 2, extra: 0 })).toBe('0/2')
   })

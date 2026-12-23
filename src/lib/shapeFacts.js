@@ -4,7 +4,7 @@
 // Everything here is computed on the device from data the person already has
 // in the app (check-ins, moods). None of it is sent anywhere, and nothing here
 // reads what they wrote in an entry.
-import { needName, MODE_ORDER } from './constants'
+import { needName, MODE_ORDER, modeWord } from './constants'
 import { normalizeBand, BAND_LABEL, FEELINGS } from './frequency'
 import { buildLadder } from './ladder'
 import { buildInsights } from './insights'
@@ -193,7 +193,7 @@ function quietFacts(state, today) {
   for (const st of list.slice(0, 8)) {
     if (!st.quiet) continue
     out.push({ id: `streak-${st.kind}-${st.name}-q`, label: 'QUIET LATELY', kind: 'down', dotMode: st.mode || null,
-      text: `"${st.name}" has been quiet for ${st.days} days` })
+      text: `"${st.kind === 'mode' ? modeWord(st.name) : st.name}" has been quiet for ${st.days} days` })
   }
   return out
 }

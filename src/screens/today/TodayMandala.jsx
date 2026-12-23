@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { gridCells } from '../../lib/mandala'
 import { extraPractices, countWord } from '../../lib/todayBloom'
-import { ZONE_SHORT } from '../Onboarding/flow/data'
+import { modeWord } from '../../lib/constants'
 import { Label } from '../../components/bloom/index.jsx'
 import OverBody from '../../components/OverBody'
 import { PracticeList } from './BloomNeeds'
@@ -12,8 +12,6 @@ import styles from './TodayMandala.module.css'
    mode's number. The nine places are the whole mandala. Tapping a need opens its check-off view
    (NeedView): the same practice rows, panels and undo line as everywhere else
    (PracticeList and usePracticeActions). */
-
-const modeWord = mode => ZONE_SHORT[mode] || mode || ''
 
 // One segment per required check (the mode's 1, 2 or 3), filled as they are
 // checked; never one per practice, so a long list is not a long day.

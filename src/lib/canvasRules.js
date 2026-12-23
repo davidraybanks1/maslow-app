@@ -1,4 +1,4 @@
-import { allNeeds, needName, MODE_NEED_CAP, UNIVERSAL_NEEDS } from './constants'
+import { allNeeds, needName, MODE_NEED_CAP, UNIVERSAL_NEEDS, modeWord } from './constants'
 
 // What the needs page lets a need do. The store enforces the same two limits
 // (movement, nutrition and rest can't leave the canvas; rest can't sit above
@@ -25,12 +25,12 @@ export function canPlace(needId, target, canvas) {
   }
 
   if (needId === 'rest' && ABOVE_NOURISHMENT.includes(target)) {
-    return { ok: false, reason: 'rest stays in nourishment or survival.' }
+    return { ok: false, reason: `rest stays in ${modeWord('nourishment')} or ${modeWord('survival')}.` }
   }
 
   const cap = MODE_NEED_CAP[target]
   if (countIn(canvas, target, needId) >= cap) {
-    return { ok: false, reason: `${target} is full. move one out first.` }
+    return { ok: false, reason: `${modeWord(target)} is full. move one out first.` }
   }
   return { ok: true }
 }

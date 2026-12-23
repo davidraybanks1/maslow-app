@@ -356,7 +356,7 @@ describe('your first mandala (the result screen)', () => {
     const html = renderToStaticMarkup(createElement(SwipeResult, { group: groupPicks([]), total: 36, onLooksRight: () => {}, onChange: () => {} }))
     expect(html).not.toMatch(/to be written|>me</)
     expect((html.match(/role="listitem"/g) || []).length).toBe(4)
-    expect(html).toContain('reflection, movement, nutrition and rest are always on the mandala: reflection in “function”; movement, nutrition and rest in “survive”.')
+    expect(html).toContain('reflection, movement, nutrition and rest are always on the mandala: reflection in “function”; movement, nutrition and rest in “survival”.')
   })
   it('has no bench line, and promises nothing about the needs with no place', async () => {
     const { SwipeResult } = await import('../../src/screens/Onboarding/flow/screens/SwipeScreens')

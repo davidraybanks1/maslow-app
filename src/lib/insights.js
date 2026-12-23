@@ -29,6 +29,7 @@ export const MIN_DAYS = 14
 export const NOTE = 'a pattern, not a cause'
 
 import { walkLadder, oneIn } from './ladder'
+import { modeWord } from './constants'
 
 const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0)
 const SLOTS = [['morning', 'mornings'], ['midday', 'middays'], ['evening', 'evenings']]
@@ -66,7 +67,8 @@ function findings(ladder) {
   walkLadder(ladder || [], node => {
     if (node.tier !== 'significant') return
     // "on days you did something for movement" / "on days you did a walk"
-    const did = node.kind === 'practice' ? `did ${node.name}` : `did something for ${node.name}`
+    // (a mode's node is named by its key: said as the mode's word)
+    const did = node.kind === 'practice' ? `did ${node.name}` : `did something for ${node.kind === 'mode' ? modeWord(node.name) : node.name}`
     out.push({
       id: `finding-${node.kind}-${node.name}`,
       kind: 'finding',

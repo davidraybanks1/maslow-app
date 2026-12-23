@@ -1,12 +1,11 @@
 import { cloneElement, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { needName, MODE_ORDER } from '../../lib/constants'
+import { needName, MODE_ORDER, modeWord } from '../../lib/constants'
 import { BAND_LABEL } from '../../lib/frequency'
 import { buildLadder } from '../../lib/ladder'
 import { buildInsights, NOTE } from '../../lib/insights'
 import { buildRange, needGrid, dayFeelings, movers, leanNote, checkedDays } from '../../lib/dataBloom'
 import { useIsDesktop } from '../../lib/useIsDesktop'
-import { ZONE_SHORT } from '../Onboarding/flow/data'
 import { BloomDesk, BloomMark, Headline, Label } from '../../components/bloom/index.jsx'
 import { fitHeadline } from '../mandala/MandalaFocus'
 import styles from './DataBloom.module.css'
@@ -114,7 +113,7 @@ export default function DataBloom({ state, profileMenu, profileMenuRef }) {
           <div key={row.need.id} className={styles.gridRow} style={cols} role="row">
             <span className={styles.needCell} role="rowheader">
               <span className={styles.needName}>{row.need.name}</span>
-              {!month && <Label faint className={styles.needMode}>{ZONE_SHORT[row.mode] || row.mode}</Label>}
+              {!month && <Label faint className={styles.needMode}>{modeWord(row.mode)}</Label>}
             </span>
             {row.cells.map(c => (
               <span key={c.dateKey} role="cell" className={styles.sqCell}>

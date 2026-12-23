@@ -186,7 +186,7 @@ export default function SortScreen({ onProgress, onDone, initial }) {
                             <span className={styles.sortOptLabel}>{zone.label}</span>
                             {notHere && (
                               <span className={styles.sortOptWhy}>
-                                {need.id === 'rest' && zone.key !== 'unassigned' ? 'rest tops out at routine' : 'not available for this need'}
+                                {need.id === 'rest' && zone.key !== 'unassigned' ? `rest tops out at ${ZONE_SHORT.nourishment}` : 'not available for this need'}
                               </span>
                             )}
                           </span>

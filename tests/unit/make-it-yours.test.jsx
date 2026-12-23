@@ -58,9 +58,10 @@ describe('make it yours (/you, 24b)', () => {
     show()
     const cells = within(screen.getByRole('list', { name: 'my mandala' })).getAllByRole('listitem')
     expect(cells).toHaveLength(9)
-    expect(cells[4].getAttribute('aria-label')).toBe('beauty, passion, 3 a day')
+    expect(cells[4].getAttribute('aria-label')).toBe('beauty, exploration, 3 a day')
     expect(screen.getByRole('listitem', { name: 'play, joy, 2 a day' })).toBeTruthy()
-    expect(screen.getByRole('listitem', { name: 'movement, survive, 1 a day' })).toBeTruthy()
+    expect(screen.getByRole('listitem', { name: 'money, function, 1 a day' })).toBeTruthy()
+    expect(screen.getByRole('listitem', { name: 'movement, survival, 1 a day' })).toBeTruthy()
     // a fourth survive need has no place
     expect(screen.queryByRole('listitem', { name: /^information,/ })).toBeNull()
     expect(screen.queryByText(/middle|an old line/)).toBeNull()
@@ -68,9 +69,9 @@ describe('make it yours (/you, 24b)', () => {
 
   it('the line counts the modes from the needs placed', () => {
     show()
-    expect(screen.getByText('nine needs: 1 passion, 2 joy, 3 function, 3 survive.')).toBeTruthy()
+    expect(screen.getByText('nine needs: 1 exploration, 2 joy, 3 function, 3 survival.')).toBeTruthy()
     const g = mode => ({ mode })
-    expect(mandalaLine([g('exploration'), g('survival'), g('survival')])).toBe('three needs: 1 passion, 2 survive.')
+    expect(mandalaLine([g('exploration'), g('survival'), g('survival')])).toBe('three needs: 1 exploration, 2 survival.')
     expect(mandalaLine([])).toBe('no needs.')
   })
 

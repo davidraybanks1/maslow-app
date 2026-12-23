@@ -1,6 +1,6 @@
 import styles from '../Flow.module.css'
 import ScreenLayout from '../ScreenLayout'
-import { MODE_KEYS, NEED_BY_ID } from '../data'
+import { MODE_KEYS, NEED_BY_ID, ZONE_SHORT } from '../data'
 
 // "Nice." — where everything landed, grouped by mode. The copy is simply
 // there; the cards arrive one after another.
@@ -23,7 +23,7 @@ export default function RecapScreen({ placed, onNext }) {
               <div key={key} className={`${styles.doneGroup} ${styles.arrive}`} style={{ '--i': i }}>
                 <div className={styles.doneGroupHead}>
                   <span className={styles.doneGroupDot} style={{ background: `var(--${key})` }} />
-                  <span className={styles.doneGroupLabel}>{key}</span>
+                  <span className={styles.doneGroupLabel}>{ZONE_SHORT[key]}</span>
                   <span className={styles.doneGroupCount}>{items.length}</span>
                 </div>
                 <div className={`${styles.chips} ${styles.doneChips}`}>

@@ -2,8 +2,7 @@ import { cloneElement } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { needsWithPractices, needTarget } from '../lib/todayBloom'
 import { placeNeeds, gridCells, GRID_SIZE } from '../lib/mandala'
-import { MODE_ORDER } from '../lib/constants'
-import { ZONE_SHORT } from './Onboarding/flow/data'
+import { MODE_ORDER, modeWord } from '../lib/constants'
 import { useIsDesktop } from '../lib/useIsDesktop'
 import { BloomDesk, BloomMark, Headline, Label } from '../components/bloom/index.jsx'
 import styles from './MakeItYours.module.css'
@@ -11,12 +10,12 @@ import styles from './MakeItYours.module.css'
 const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve']
 const inWords = n => WORDS[n] || String(n)
 
-// "nine needs: 1 passion, 2 joy, 3 function, 3 survive." from the needs
-// placed on the mandala, by mode (passion, joy, function, survive); a mode
+// "nine needs: 1 exploration, 2 joy, 3 function, 3 survival." from the needs
+// placed on the mandala, by mode (in the modes' words, MODE_WORDS); a mode
 // with none is left out
 export function mandalaLine(ring = []) {
   const parts = MODE_ORDER
-    .map(mode => [ring.filter(g => g.mode === mode).length, ZONE_SHORT[mode] || mode])
+    .map(mode => [ring.filter(g => g.mode === mode).length, modeWord(mode)])
     .filter(([n]) => n > 0)
     .map(([n, word]) => `${n} ${word}`)
   const head = `${inWords(ring.length)} need${ring.length === 1 ? '' : 's'}`
@@ -50,7 +49,7 @@ export default function MakeItYours({ state, profileMenu, profileMenuRef }) {
       {cells.map((c, i) => {
         if (c.kind === 'empty') return <div key={i} className={`${styles.cell} ${styles.empty}`} aria-hidden="true" />
         const g = c.group
-        const word = ZONE_SHORT[g.mode] || g.mode
+        const word = modeWord(g.mode)
         const perDay = `${needTarget(g)} a day`
         return (
           <button

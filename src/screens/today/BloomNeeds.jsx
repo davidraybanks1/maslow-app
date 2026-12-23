@@ -2,14 +2,12 @@ import { useState } from 'react'
 import { isSplit, isTally } from '../../lib/practiceTypes'
 import { practiceKey } from '../../lib/usePracticeActions'
 import { formatClock } from '../../lib/formatTime'
-import { ZONE_BY_KEY } from '../Onboarding/flow/data'
+import { modeWord } from '../../lib/constants'
 import { PracticePanel } from '../../components/PracticeRow'
 import { BloomChecklistPanel, BloomRitualPanel } from './BloomPanels'
 import { TickBar, Tick, Go, Label } from '../../components/bloom/index.jsx'
 import styles from './TodayBloom.module.css'
 
-// "i need it to function": the sorter's own words for a mode, as a label
-const modePhrase = mode => (ZONE_BY_KEY[mode]?.label || '').replace(/[.。]$/, '').toLowerCase()
 
 const relative = days => (days == null ? '' : days <= 0 ? 'today' : days === 1 ? 'yesterday' : `${days}d ago`)
 
@@ -66,7 +64,7 @@ export default function BloomNeeds({ groups, practices, lastDoneMap, openNeedId,
               onClick={() => onOpenNeed(open ? null : g.need.id)}
             >
               <span className={styles.needTitle}>
-                {open && <Label faint className={styles.needMode}>{modePhrase(g.mode)}</Label>}
+                {open && <Label faint className={styles.needMode}>{modeWord(g.mode)}</Label>}
                 <span className={open ? styles.needNameOpen : styles.needName}>{g.need.name}</span>
               </span>
               <span className={styles.needCount}>

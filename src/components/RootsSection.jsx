@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { buildLadder, openSecondDoor, walkLadder, oneIn } from '../lib/ladder'
-import { MODE_ORDER } from '../lib/constants'
+import { MODE_ORDER, modeWord } from '../lib/constants'
 import { useChartCapture } from '../lib/useChartCapture'
 import { SectionTitle, WordTabs } from './loam'
 import styles from './RootsSection.module.css'
@@ -103,7 +103,7 @@ function samples(e) {
 /* mode names run along the surface, staggered low / high so neighbours never
    touch; a name near an edge is pulled in so it stays on the page */
 const modeLabX = (m, W) => {
-  const half = m.name.length * CW * 1.1 / 2 + 2
+  const half = modeWord(m.name).length * CW * 1.1 / 2 + 2
   return Math.max(-PAD + half, Math.min(W + PAD - half, m.x)).toFixed(1)
 }
 
@@ -176,7 +176,7 @@ function placeLabels(geo, W, shows) {
 
   // the mode names count as labels already placed
   geo.modes.forEach((m, i) => {
-    const cx = Number(modeLabX(m, W)), half = m.name.length * CW * 1.1 / 2, base = SURF - (i % 2 ? 27 : 11)
+    const cx = Number(modeLabX(m, W)), half = modeWord(m.name).length * CW * 1.1 / 2, base = SURF - (i % 2 ? 27 : 11)
     placed.push({ x0: cx - half, x1: cx + half, y0: base - 12, y1: base + 4 })
   })
   const inPage = bx => bx.x0 >= -PAD + 2 && bx.x1 <= W + PAD - 2 && bx.y0 >= 0
@@ -342,7 +342,7 @@ export default function RootsSection({ canvas, checkins, moods, practicesDB, gho
             <g key={m.name} onClick={() => setPicked(m.ref)} style={{ cursor: 'pointer' }}>
               <path d={`M${m.x} ${SURF} L${m.x} ${m.y1}`} fill="none" stroke={MODE_TEXT[m.name] || 'var(--loam-ink)'} strokeOpacity={STRENGTH[m.tier]} strokeWidth={WEIGHT[m.tier]} strokeLinecap="round" />
               <circle cx={m.x} cy={SURF} r="5.2" fill={MODE_FILL[m.name] || 'var(--loam-ink)'} />
-              <text className={styles.modeLab} x={modeLabX(m, W)} y={SURF - (i % 2 ? 27 : 11)} textAnchor="middle">{m.name}</text>
+              <text className={styles.modeLab} x={modeLabX(m, W)} y={SURF - (i % 2 ? 27 : 11)} textAnchor="middle">{modeWord(m.name)}</text>
             </g>
           ))}
 

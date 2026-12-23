@@ -10,6 +10,19 @@ export const MODES = {
 
 export const MODE_ORDER = ['exploration', 'appreciation', 'nourishment', 'survival']
 
+// What a person reads for each mode (phase 38a): the one set of words, used
+// everywhere a mode's name is shown or spoken. The keys on the left are the
+// code's and the database's (the canvas, checkins.mode) and never change;
+// only these words are ever on screen.
+export const MODE_WORDS = {
+  exploration:  'exploration',
+  appreciation: 'joy',
+  nourishment:  'function',
+  survival:     'survival',
+}
+// a mode's word ('' for no mode; an unknown key is shown as it is)
+export const modeWord = mode => MODE_WORDS[mode] || mode || ''
+
 export const NEEDS = [
   { id: 'movement',    name: 'movement',    ring: 'universal' },
   { id: 'nutrition',   name: 'nutrition',   ring: 'universal' },

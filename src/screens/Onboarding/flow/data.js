@@ -1,7 +1,7 @@
 // Content and rules for the onboarding flow. Copy is final: edit it here, not
 // in the screens.
 
-import { UNIVERSAL_NEEDS } from '../../../lib/constants'
+import { UNIVERSAL_NEEDS, MODE_WORDS } from '../../../lib/constants'
 
 // The 11 needs the onboarding sort deals, in order. (information and touch live
 // in the app's need library but are left out of onboarding on purpose.) `mandatory` needs can never
@@ -37,11 +37,10 @@ export const ZONES = [
 export const ZONE_BY_KEY = Object.fromEntries(ZONES.map(z => [z.key, z]))
 
 // The sort list's short tag for each bucket, shown beside a sorted need.
+// The four modes take the app's one set of words (MODE_WORDS, phase 38a);
+// only "doesn't matter" is the sorter's own.
 export const ZONE_SHORT = {
-  exploration:  'passion',
-  appreciation: 'joy',
-  nourishment:  'function',
-  survival:     'survive',
+  ...MODE_WORDS,
   unassigned:   'doesn’t matter',
 }
 

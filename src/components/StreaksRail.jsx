@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { buildStreaks, STREAK_KINDS } from '../lib/streaks'
 import { GlyphShape, GLYPH_BOX, GLYPH_RADIAL } from '../lib/glyphs'
 import { BAND_LABEL } from '../lib/frequency'
-import { needName } from '../lib/constants'
+import { needName, modeWord } from '../lib/constants'
 import { LabelRow, WordTabs } from './loam'
 import styles from './StreaksRail.module.css'
 
@@ -61,8 +61,10 @@ export function Meter({ streak }) {
 }
 
 function phrase(s) {
-  if (s.quiet) return <>days without {s.name}</>
-  const word = s.kind === 'frequency' ? BAND_LABEL[s.name] ?? s.name : s.kind === 'need' ? needName(s.name) : s.name
+  // (a mode's streak is named by its key: shown as the mode's word)
+  const shown = s.kind === 'mode' ? modeWord(s.name) : s.name
+  if (s.quiet) return <>days without {shown}</>
+  const word = s.kind === 'frequency' ? BAND_LABEL[s.name] ?? s.name : s.kind === 'need' ? needName(s.name) : shown
   return <>days of <em>{word}</em></>
 }
 

@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, useRef, cloneElement } from 'react'
-import { allNeeds, MODE_ORDER } from '../lib/constants'
+import { allNeeds, MODE_ORDER, modeWord } from '../lib/constants'
 import { createDataStats } from '../lib/dataStats'
 import { normalizeBand, BAND_LABEL } from '../lib/frequency'
 import { useIsDesktop } from '../lib/useIsDesktop'
@@ -668,7 +668,7 @@ function AllNumbersSection({ range, canvas, checkins, days }) {
                 </div>
               ))}
               <div className={styles.numsSubtotal}>
-                <span>{mode}</span>
+                <span>{modeWord(mode)}</span>
                 <span>{modePct}% · pace {MODE_THRESHOLDS[mode]}</span>
               </div>
             </div>

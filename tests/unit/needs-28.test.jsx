@@ -37,7 +37,9 @@ function show({ canvas = CANVAS, customNeeds = [], ...fns } = {}) {
   )
   return props
 }
-const mode = m => screen.getByRole('group', { name: m })
+// a mode's block, by its key in code; it is named by its word (38a)
+const WORD = { exploration: 'exploration', appreciation: 'joy', nourishment: 'function', survival: 'survival' }
+const mode = m => screen.getByRole('group', { name: WORD[m] })
 const rows = m => [...mode(m).querySelectorAll('[data-need]')].map(b => b.dataset.need)
 
 describe('the needs page', () => {
@@ -47,6 +49,8 @@ describe('the needs page', () => {
     expect(document.querySelector('[data-places]').textContent).toBe('8 of 9 places filled')
     expect(screen.getByRole('heading', { name: 'add a need' })).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'edit your modes' })).toBeTruthy()
+    // 38a: the four blocks read exploration, joy, function, survival
+    expect(screen.getAllByRole('group').map(g => g.querySelector('[class*="modeName"]')?.textContent).filter(Boolean)).toEqual(['exploration', 'joy', 'function', 'survival'])
     expect(within(mode('exploration')).getByText('1/1')).toBeTruthy()
     expect(within(mode('appreciation')).getByText('1/2')).toBeTruthy()
     expect(rows('nourishment').sort()).toEqual(['dwelling', 'money', 'reflection'])
@@ -79,11 +83,11 @@ describe('the move sheet', () => {
     const sheet = screen.getByRole('dialog', { name: 'move play' })
     expect(sheet.textContent).toMatch(/^move/)
     expect(within(sheet).getByRole('heading', { name: 'play' })).toBeTruthy()
-    const choices = within(sheet).getAllByRole('button').filter(b => /exploration|appreciation|nourishment|survival|remove/.test(b.textContent))
+    const choices = within(sheet).getAllByRole('button').filter(b => /exploration|joy|function|survival|remove/.test(b.textContent))
     expect(choices.map(b => [b.textContent, b.disabled, b.getAttribute('aria-pressed')])).toEqual([
       ['explorationfull', true, 'false'],
-      ['appreciationhere', false, 'true'],
-      ['nourishmentfull', true, 'false'],
+      ['joyhere', false, 'true'],
+      ['functionfull', true, 'false'],
       ['survivalfull', true, 'false'],
       ['remove from modes', false, null],
     ])
@@ -97,7 +101,10 @@ describe('the move sheet', () => {
     fireEvent.click(within(mode('survival')).getByRole('button', { name: /rest/ }))
     const sheet = screen.getByRole('dialog', { name: 'move rest' })
     expect(within(sheet).getByRole('button', { name: /^exploration/ }).textContent).toBe('explorationnot for rest')
-    expect(within(sheet).getByRole('button', { name: /^appreciation/ }).textContent).toBe('appreciationnot for rest')
+    expect(within(sheet).getByRole('button', { name: /^joy/ }).textContent).toBe('joynot for rest')
+    // 38a: the four words, in order, and none of the old ones
+    expect([...sheet.querySelectorAll('[class*="choiceName"]')].slice(0, 4).map(el => el.textContent)).toEqual(['exploration', 'joy', 'function', 'survival'])
+    expect(sheet.textContent).not.toMatch(/appreciation|nourishment|passion|survive\b/)
     const remove = within(sheet).getByRole('button', { name: /remove from modes/ })
     expect(remove.disabled).toBe(true)
     expect(remove.textContent).toBe('remove from modesalways on')
@@ -204,11 +211,11 @@ describe('the add sheet', () => {
   it('lists the library, dimming what cannot go there with "not for {mode}"', () => {
     const { updateCanvas } = show({ canvas: { ...CANVAS, rest: undefined, nutrition: 'survival', movement: 'survival', information: 'survival' } })
     fireEvent.click(within(mode('appreciation')).getByRole('button', { name: '+ add need' }))
-    const sheet = screen.getByRole('dialog', { name: 'add a need to appreciation' })
-    expect(within(sheet).getByRole('heading', { name: 'add to appreciation' })).toBeTruthy()
+    const sheet = screen.getByRole('dialog', { name: 'add a need to joy' })
+    expect(within(sheet).getByRole('heading', { name: 'add to joy' })).toBeTruthy()
     const rest = within(sheet).getByRole('button', { name: /^rest/ })
     expect(rest.disabled).toBe(true)
-    expect(rest.textContent).toBe('restnot for appreciation')
+    expect(rest.textContent).toBe('restnot for joy')
     fireEvent.click(within(sheet).getByRole('button', { name: 'community' }))
     expect(updateCanvas).toHaveBeenCalledWith('community', 'appreciation')
   })
@@ -219,7 +226,7 @@ describe('the add sheet', () => {
     // appreciation has room (1/2) and the library is empty
     show({ canvas: all })
     fireEvent.click(within(mode('appreciation')).getByRole('button', { name: '+ add need' }))
-    expect(screen.getByRole('dialog', { name: 'add a need to appreciation' }).textContent).toContain('every need is in a mode.')
+    expect(screen.getByRole('dialog', { name: 'add a need to joy' }).textContent).toContain('every need is in a mode.')
   })
 })
 

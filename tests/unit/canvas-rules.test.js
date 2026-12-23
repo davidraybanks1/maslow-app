@@ -17,7 +17,9 @@ describe('canPlace', () => {
   it('bounces a drop on a full mode with a reason', () => {
     const r = canPlace('play', 'appreciation', canvas)
     expect(r.ok).toBe(false)
-    expect(r.reason).toMatch(/appreciation is full/)
+    // (38a: the mode's word, not its key)
+    expect(r.reason).toBe('joy is full. move one out first.')
+    expect(canPlace('rest', 'exploration', canvas).reason).toBe('rest stays in function or survival.')
   })
   it('lets a need swap within a mode that only looks full because of itself', () => {
     expect(canPlace('reflection', 'appreciation', canvas).ok).toBe(true)

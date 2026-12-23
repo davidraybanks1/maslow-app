@@ -6,7 +6,7 @@ import { needsWithPractices, practicePercent, withOnToday } from '../../lib/toda
 import { needWeek } from '../../lib/mandala'
 import { usePracticeActions } from '../../lib/usePracticeActions'
 import { useIsDesktop } from '../../lib/useIsDesktop'
-import { ZONE_BY_KEY } from '../Onboarding/flow/data'
+import { modeWord } from '../../lib/constants'
 import { BloomDesk, BloomMark, Headline, Label, Segments } from '../../components/bloom/index.jsx'
 import { PracticeList } from '../today/BloomNeeds'
 import KeptForToday from '../today/KeptForToday'
@@ -20,7 +20,6 @@ import styles from './Mandala.module.css'
 // (Schibsted 800 at -.055em runs about .62em a letter; the dots take ~1.6 more).
 export const fitHeadline = (text, width, max) => Math.max(40, Math.min(max, Math.floor(width / ((String(text).length + 1.6) * 0.62))))
 
-const modePhrase = mode => (ZONE_BY_KEY[mode]?.label || '').replace(/[.。]$/, '').toLowerCase()
 
 /* A need's focus: Today narrowed to one need. Its percent and segments, this
    week's seven days, its practices (the same rows and panels as Today), and
@@ -91,7 +90,7 @@ export default function MandalaFocus({ state, checkIn, clearPracticeCheckins, in
     window.dispatchEvent(new CustomEvent('maslow:entry-updated', { detail: { entry: { ...row, on_today: next } } }))
   }
 
-  const back = <Link to={backTo} className={styles.backLine}>{fromToday ? '‹ today' : '‹ your mandala'} · {modePhrase(group.mode)}</Link>
+  const back = <Link to={backTo} className={styles.backLine}>{fromToday ? '‹ today' : '‹ your mandala'} · {modeWord(group.mode)}</Link>
   const progress = (
     <div className={today.progress}>
       <Label faint as="div">practices checked today</Label>

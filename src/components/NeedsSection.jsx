@@ -1,5 +1,5 @@
 import { Fragment, useMemo, useEffect, useRef, useState } from 'react'
-import { allNeeds, MODES, MODE_ORDER, MODE_MAX_BUBBLES } from '../lib/constants'
+import { allNeeds, MODES, MODE_ORDER, MODE_MAX_BUBBLES, modeWord } from '../lib/constants'
 import { isSplit } from '../lib/practiceTypes'
 import { practiceKey } from '../lib/usePracticeActions'
 import { PracticePanel } from './PracticeRow'
@@ -240,7 +240,7 @@ export default function NeedsSection({
         <div key={mode} className={styles.cat} data-tour={mode === tourMode ? 'modes' : undefined}>
           <ChapterRow
             numeral={NUMERAL[mode]}
-            name={mode}
+            name={modeWord(mode)}
             met={metCount}
             total={needs.length}
             color={MODE_TEXT[mode]}

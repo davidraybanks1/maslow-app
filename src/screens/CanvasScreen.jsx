@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate, useLocation } from 'react-router-dom'
-import { allNeeds, needName, MODE_ORDER, MODES, MODE_NEED_CAP, MAX_CUSTOM_NEEDS, MAX_CUSTOM_NEED_NAME } from '../lib/constants'
+import { allNeeds, needName, MODE_ORDER, MODES, MODE_NEED_CAP, modeWord, MAX_CUSTOM_NEEDS, MAX_CUSTOM_NEED_NAME } from '../lib/constants'
 import { canPlace } from '../lib/canvasRules'
 import { useNeedDrag } from '../lib/useNeedDrag'
 import Sheet from '../components/Sheet'
@@ -150,13 +150,13 @@ export default function CanvasScreen({ state, updateCanvas, addCustomNeed, renam
                 key={mode}
                 data-drop={mode}
                 role="group"
-                aria-label={mode}
+                aria-label={modeWord(mode)}
                 className={`${styles.card} ${zoneClass(mode)}`}
                 style={{ '--mc': MODES[mode].color }}
               >
                 <div className={styles.cardHead}>
                   <span className={styles.swatch} aria-hidden="true" />
-                  <span className={styles.modeName}>{mode}</span>
+                  <span className={styles.modeName}>{modeWord(mode)}</span>
                   <span className={styles.count}>{placed.length}/{cap}</span>
                 </div>
                 {/* more than the mode's places (from before the cap changed):
@@ -205,7 +205,7 @@ export default function CanvasScreen({ state, updateCanvas, addCustomNeed, renam
                   onClick={() => { if (!here) place(moving, m); setMoving(null) }}
                 >
                   <span className={sp.swatch} />
-                  <span className={sp.choiceName}>{m}</span>
+                  <span className={sp.choiceName}>{modeWord(m)}</span>
                   <span className={sp.hint}>{hint}</span>
                 </button>
               )
@@ -262,8 +262,8 @@ export default function CanvasScreen({ state, updateCanvas, addCustomNeed, renam
       )}
 
       {filling && (
-        <Sheet variant="flush" kicker="add a need" label={`add a need to ${filling}`} onClose={() => setFilling(null)}>
-          <h2 className={sp.head}>add to {filling}</h2>
+        <Sheet variant="flush" kicker="add a need" label={`add a need to ${modeWord(filling)}`} onClose={() => setFilling(null)}>
+          <h2 className={sp.head}>add to {modeWord(filling)}</h2>
           {library.length === 0 ? (
             <p className={sp.note}>every need is in a mode.</p>
           ) : (
@@ -280,7 +280,7 @@ export default function CanvasScreen({ state, updateCanvas, addCustomNeed, renam
                     onClick={() => { place(n.id, filling); setFilling(null) }}
                   >
                     <span className={sp.choiceName}>{n.name}</span>
-                    {!res.ok && <span className={sp.hint}>not for {filling}</span>}
+                    {!res.ok && <span className={sp.hint}>not for {modeWord(filling)}</span>}
                   </button>
                 )
               })}
