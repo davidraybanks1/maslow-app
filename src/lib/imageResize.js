@@ -1,8 +1,11 @@
-// Shrink a photo on the device before it is uploaded: longest side at most
-// 2000px, JPEG at about 0.85. A photo already that small is sent as it is, and
-// so is anything the browser cannot draw (a HEIC on a desktop browser, say) or
-// that comes out no smaller. The original on the device is never touched. The
-// 5 MB cap in uploadNoteImage stays as the safety net.
+// Redraw a photo on the device before it is uploaded: longest side at most
+// 2000px, JPEG at about 0.85. Every photo the browser can draw is redrawn,
+// whatever its size, because the redrawn copy carries no EXIF and no location;
+// the copy is used even when it is the larger file. (A PNG that needs no
+// shrinking stays a PNG, so a screenshot's text is not smudged.) Only a GIF, or
+// a file the browser cannot decode (a HEIC on a desktop browser, say), goes up
+// as it is. The original on the device is never touched. The 5 MB cap in
+// uploadNoteImage stays as the safety net.
 
 export const MAX_SIDE = 2000
 export const JPEG_QUALITY = 0.85
@@ -33,20 +36,28 @@ export async function shrinkImage(file, { max = MAX_SIDE, quality = JPEG_QUALITY
   try { bitmap = await createImageBitmap(file) } catch { return file }
   try {
     const { width, height, scale } = fitWithin(bitmap.width, bitmap.height, max)
-    if (scale === 1) return file
+    if (!width || !height) return file
     const canvas = document.createElement('canvas')
     canvas.width = width
     canvas.height = height
     const ctx = canvas.getContext('2d')
     if (!ctx) return file
-    // a screenshot's transparent edges come out white, not black
-    ctx.fillStyle = '#ffffff'
-    ctx.fillRect(0, 0, width, height)
+    // a PNG that needs no shrinking is redrawn as a PNG (lossless, its
+    // transparency kept); everything else becomes a JPEG
+    const asPng = scale === 1 && /^image\/png$/i.test(file.type || '')
+    if (!asPng) {
+      // a screenshot's transparent edges come out white, not black
+      ctx.fillStyle = '#ffffff'
+      ctx.fillRect(0, 0, width, height)
+    }
     ctx.drawImage(bitmap, 0, 0, width, height)
-    const blob = await new Promise(res => canvas.toBlob(res, 'image/jpeg', quality))
-    if (!blob || blob.size >= file.size) return file
-    const name = (file.name || 'photo').replace(/\.[^.]+$/, '') + '.jpg'
-    return new File([blob], name, { type: 'image/jpeg', lastModified: Date.now() })
+    const type = asPng ? 'image/png' : 'image/jpeg'
+    const blob = await new Promise(res => canvas.toBlob(res, type, asPng ? undefined : quality))
+    if (!blob) return file
+    // the redrawn copy always replaces the original, even when it is larger:
+    // the original is the one that still carries EXIF and location
+    const name = (file.name || 'photo').replace(/\.[^.]+$/, '') + (asPng ? '.png' : '.jpg')
+    return new File([blob], name, { type, lastModified: Date.now() })
   } finally {
     bitmap.close?.()
   }

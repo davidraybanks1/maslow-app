@@ -1481,12 +1481,17 @@ export async function loadCustomTagUsageCounts(userId) {
 // audioPath: a sound's stored clip, removed too (best effort: the row is
 // what matters, and a file left behind is only the person's own)
 export async function deleteJournalEntry(id, imageUrl, audioPath) {
-  const { error } = await supabase
+  // the deleted row comes back with source_note_id: a row copied from the old
+  // notes shares its photo file with the note older builds still show
+  const { data, error } = await supabase
     .from('journal')
     .delete()
     .eq('id', id)
+    .select('source_note_id')
   if (error) { logSupabaseError('deleteJournalEntry', error); return { error } }
-  removeStorageImage(imageUrl)
+  // the photo goes only when the row is known to be gone and was not such a copy
+  const gone = Array.isArray(data) ? data : []
+  if (gone.length > 0 && !gone.some(r => r.source_note_id)) removeStorageImage(imageUrl)
   if (audioPath) {
     try {
       const r = supabase.storage.from(AUDIO_BUCKET).remove([audioPath])
@@ -1562,9 +1567,9 @@ const IMAGE_EXTS = new Set(['jpg', 'jpeg', 'png', 'webp', 'gif', 'heic'])
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024
 
 export async function uploadNoteImage(userId, original) {
-  // Shrunk on the device first (longest side 2000px, JPEG ~0.85; a small photo
-  // is sent as it is). Then only real images, and not enormous ones: the 5 MB
-  // cap stays as the safety net. The bucket enforces the same limits.
+  // Redrawn on the device first (longest side 2000px), which also drops the
+  // photo's EXIF and location. Then only real images, and not enormous ones:
+  // the 5 MB cap stays as the safety net. The bucket enforces the same limits.
   const file = await shrinkImage(original)
   const nameExt = (file.name?.split('.').pop() || '').toLowerCase()
   const ext = IMAGE_EXT_BY_TYPE[file.type] || (IMAGE_EXTS.has(nameExt) ? nameExt : null)
@@ -1830,17 +1835,36 @@ export async function cancelAllNotifications() {
   } catch {}
 }
 
-// Everything on this device that belongs to the signed-in person, short of the
-// auth session itself (which signOut removes).
-export async function clearLocalSession() {
+// The only keys sign-out leaves on this device: flags about the device itself
+// that say nothing about a person. Everything else is removed, so a key added
+// later is cleared by default. (This was once a list of keys to remove, and the
+// bloom_* drafts were never added to it: the next person to sign in on the
+// phone saw the last person's words.) If you are unsure whether a key is
+// personal, leave it off this list.
+export const SIGN_OUT_KEEP_KEYS = [
+  'notifPrimedOnDevice', // the notification explainer has been shown on this phone
+]
+// supabase-js owns its session keys and signOut removes them itself; touching
+// them here could cut across a sign-out that is still in flight.
+const AUTH_KEY_PREFIX = 'sb-'
+
+function clearStorageArea(area) {
   try {
-    localStorage.removeItem('maslow_state')
-    localStorage.removeItem('loam.practiceProgress.v1')
-    localStorage.removeItem('loam_composer_draft')
-    localStorage.removeItem('loam_write_draft')
-    for (const k of Object.keys(localStorage)) if (k.startsWith('loam_draft_')) localStorage.removeItem(k)
-    for (const k of Object.keys(localStorage)) if (k.startsWith('guidanceDismissed_')) localStorage.removeItem(k)
-  } catch {}
+    const s = area()
+    if (!s) return
+    for (const k of Object.keys(s)) {
+      if (SIGN_OUT_KEEP_KEYS.includes(k) || k.startsWith(AUTH_KEY_PREFIX)) continue
+      s.removeItem(k)
+    }
+  } catch { /* storage unavailable: nothing was kept there either */ }
+}
+
+// Everything on this device that belongs to the signed-in person, short of the
+// auth session itself (which signOut removes): cached state, every draft
+// (theirs by key or not), today's progress, and their scheduled reminders.
+export async function clearLocalSession() {
+  clearStorageArea(() => globalThis.localStorage)
+  clearStorageArea(() => globalThis.sessionStorage)
   await cancelAllNotifications()
 }
 

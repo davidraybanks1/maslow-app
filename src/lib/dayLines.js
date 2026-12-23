@@ -40,7 +40,7 @@ export function continuesLabel(row, rows = []) {
 }
 
 // ── the draft ──
-// { text, onToday, needId, custom, continuesId, at }, one per person on this
+// { text, onToday, anchor, needId, custom, continuesId, at }, one per person on this
 // device. A draft with blank text is no draft. No storage: no draft, and
 // nothing throws.
 const draftKey = userId => `bloom.lineDraft.${userId || 'anon'}`
@@ -72,6 +72,7 @@ export function writeLineDraft(userId, draft) {
     s.setItem(draftKey(userId), JSON.stringify({
       text: draft.text,
       onToday: !!draft.onToday,
+      anchor: !!draft.anchor,
       needId: draft.needId || null,
       custom: draft.custom || null,
       continuesId: draft.continuesId || null,
