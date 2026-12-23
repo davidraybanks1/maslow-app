@@ -97,6 +97,160 @@ describe('one card for every kind, drawn into <body>', () => {
   })
 })
 
+// 37b: a tap anywhere on the card closes it; a control, a drag, a long
+// press, a scroll or a selection does not; nor anything in edit mode.
+describe('a tap closes the card', () => {
+  const LINE = { id: 'l1', kind: null, entry: 'slower is not the same as behind.', on_today: true, anchor: false, created_at: '2026-12-21T21:00:00', date_key: '2026-12-21' }
+  const Wall = ({ edit = false, onToggle = () => {} }) => (
+    <MemoryRouter>
+      <KeptForToday rows={[...ROWS, LINE]} onToggle={onToggle} onlyToday={false} scroll lines userId="u" canvas={{ rest: 'nourishment' }} editMode={edit} onEditMode={() => {}} />
+    </MemoryRouter>
+  )
+  // a touch as the browser reports it: down, perhaps moves, up, then its click
+  const touch = (el, { from = [120, 400], moves = [], to = from, held = 0 } = {}) => {
+    fireEvent.pointerDown(el, { pointerId: 1, pointerType: 'touch', clientX: from[0], clientY: from[1] })
+    for (const [x, y] of moves) fireEvent.pointerMove(el, { pointerId: 1, pointerType: 'touch', clientX: x, clientY: y })
+    if (held) vi.advanceTimersByTime(held)
+    fireEvent.pointerUp(el, { pointerId: 1, pointerType: 'touch', clientX: to[0], clientY: to[1] })
+    fireEvent.click(el, { clientX: to[0], clientY: to[1] })
+  }
+  const open = id => { tileOf(id).focus(); fireEvent.click(tileOf(id)); return card() }
+
+  it('on the words, the photo, the foot or empty space: it closes, and focus is back on its tile', async () => {
+    render(<Wall />)
+    for (const [id, pick] of [['b1', c => within(c).getByText('rest is part of the work.')], ['b2', c => c.querySelector('figure')], ['b3', c => c.lastElementChild], ['b4', c => c.children[1]], ['b5', c => c], ['l1', c => within(c).getByText(LINE.entry)]]) {
+      const c = open(id)
+      expect(c.dataset.openCard).toBe(id)
+      touch(pick(c))
+      expect(card()).toBeNull()
+      await waitFor(() => expect(document.activeElement).toBe(tileOf(id)))
+    }
+  })
+
+  it('a few points of wobble is still a tap', () => {
+    render(<Wall />)
+    touch(open('b1').children[1], { from: [120, 400], moves: [[123, 403]], to: [124, 404] })
+    expect(card()).toBeNull()
+  })
+
+  it('on the link, the play control, the waveform, a chip or "add to this": it stays open', () => {
+    const onToggle = vi.fn()
+    render(<Wall onToggle={onToggle} />)
+    let c = open('b4')
+    within(c).getByRole('link').addEventListener('click', e => e.preventDefault())
+    touch(within(c).getByRole('link'))
+    expect(card()).toBeTruthy()
+    fireEvent.click(within(c).getByRole('button', { name: 'close ✕' }))
+    c = open('b5')
+    touch(within(c).getByRole('button', { name: /^(play|pause)$/ }))
+    touch(within(c).getByRole('slider', { name: 'the sound' }))
+    touch(within(c).getByRole('button', { name: 'loop' }))
+    expect(card().dataset.openCard).toBe('b5')
+    fireEvent.click(within(c).getByRole('button', { name: 'close ✕' }))
+    c = open('l1')
+    touch(within(c).getByRole('button', { name: 'take off today' }))
+    expect(onToggle).toHaveBeenCalledTimes(1)
+    touch(within(c).getByRole('button', { name: 'anchors' }))
+    expect(card().dataset.openCard).toBe('l1')
+    // ("add to this" leaves for the write screen: its tap is its own too)
+    expect(within(c).getByRole('button', { name: 'add to this ↓' }).matches('button')).toBe(true)
+  })
+
+  it('a drag, a drag out and back, a long press, and a scroll of the text do not close it', () => {
+    vi.useFakeTimers()
+    try {
+      render(<Wall />)
+      const c = open('b1')
+      const body = c.children[1]
+      touch(body, { from: [120, 400], moves: [[120, 380]], to: [120, 360] })
+      expect(card()).toBeTruthy()
+      touch(body, { from: [120, 400], moves: [[120, 340], [120, 400]], to: [120, 400] })
+      expect(card()).toBeTruthy()
+      touch(body, { held: 700 })
+      expect(card()).toBeTruthy()
+      // the text scrolled under the finger
+      fireEvent.pointerDown(body, { pointerId: 1, clientX: 120, clientY: 400 })
+      body.scrollTop = 60
+      fireEvent.scroll(body)
+      fireEvent.pointerUp(body, { pointerId: 1, clientX: 120, clientY: 400 })
+      fireEvent.click(body, { clientX: 120, clientY: 400 })
+      expect(card()).toBeTruthy()
+      // a touch that stops a scroll still moving
+      touch(body)
+      expect(card()).toBeTruthy()
+      // the browser took the touch for a scroll
+      fireEvent.pointerDown(body, { pointerId: 1, clientX: 120, clientY: 400 })
+      fireEvent.pointerCancel(body, { pointerId: 1 })
+      fireEvent.click(body, { clientX: 120, clientY: 400 })
+      expect(card()).toBeTruthy()
+      // and once it is still, a clean tap closes it
+      vi.advanceTimersByTime(400)
+      touch(body)
+      expect(card()).toBeNull()
+    } finally { vi.useRealTimers() }
+  })
+
+  it('a tap that ends a text selection does not close it', () => {
+    render(<Wall />)
+    const c = open('b1')
+    const p = within(c).getByText('rest is part of the work.')
+    const range = document.createRange()
+    range.selectNodeContents(p)
+    window.getSelection().removeAllRanges()
+    window.getSelection().addRange(range)
+    touch(p)
+    expect(card()).toBeTruthy()
+    window.getSelection().removeAllRanges()
+    touch(p)
+    expect(card()).toBeNull()
+  })
+
+  it('edit mode: a tap on empty space, or in a field, does not close it; "close ✕" and Escape do', () => {
+    render(<Wall edit />)
+    let c = open('b1')
+    expect(within(c).getByRole('button', { name: 'edit' })).toBeTruthy()
+    touch(c.children[1])
+    touch(within(c).getByText('rest is part of the work.'))
+    touch(c.lastElementChild)
+    expect(card()).toBeTruthy()
+    fireEvent.click(within(c).getByRole('button', { name: 'edit' }))
+    c = card()
+    touch(within(c).getByRole('textbox', { name: 'your words' }))
+    touch(c.children[1])
+    touch(within(c).getByRole('button', { name: 'no need' }))
+    expect(card()).toBeTruthy()
+    expect(within(card()).getByRole('textbox', { name: 'your words' })).toBeTruthy()
+    // the options' own cancel goes back to the card; "close ✕" closes it
+    fireEvent.click(within(c).getByRole('button', { name: 'cancel' }))
+    expect(within(card()).queryByRole('textbox')).toBeNull()
+    fireEvent.click(within(card()).getByRole('button', { name: 'close ✕' }))
+    expect(card()).toBeNull()
+    open('b1')
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(card()).toBeNull()
+  })
+
+  it('a line’s card closes on a tap in edit mode too: it has no editor to lose', () => {
+    render(<Wall edit />)
+    const c = open('l1')
+    expect(within(c).queryByRole('button', { name: 'edit' })).toBeNull()
+    touch(within(c).getByText(LINE.entry))
+    expect(card()).toBeNull()
+  })
+
+  it('"close ✕" is on every card, a real button a keyboard reaches; a read-only bloom gets no instruction line', () => {
+    render(<Wall />)
+    for (const id of ['b1', 'b2', 'b3', 'b4', 'b5', 'l1']) {
+      const c = open(id)
+      const close = within(c).getByRole('button', { name: 'close ✕' })
+      expect(close.tagName).toBe('BUTTON')
+      expect(c.textContent).not.toMatch(/tap to close|counts as read/)
+      fireEvent.click(close)
+      expect(card()).toBeNull()
+    }
+  })
+})
+
 describe('threads keeps its own record of the open card', () => {
   const mount = () => render(<MemoryRouter initialEntries={['/threads?mode=inspo']}><Threads state={STATE} profileMenu={<div />} /></MemoryRouter>)
 

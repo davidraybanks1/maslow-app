@@ -173,7 +173,7 @@ describe('the anchor card', () => {
     expect(within(dialog).getByText('anchor · quote')).toBeTruthy()
     expect(dialog.textContent).toContain('“the words of a”')
     expect(dialog.textContent).toContain('quote · dec 4 · reflection')
-    expect(dialog.textContent).toContain('close it and it counts as read')
+    expect(dialog.textContent).toContain('tap to close, and it counts as read')
     expect(document.activeElement.id).toBe('open-card-head')
     await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: 'close ✕' })) })
     expect(card()).toBeNull()
@@ -219,6 +219,43 @@ describe('the anchor card', () => {
     expect(card()).toBeNull()
     expect(markAnchorRead).toHaveBeenCalledTimes(1)
   })
+  // 37b: a tap anywhere on the card closes it, and counts exactly as the
+  // control does: read for this visit, and in the row the first time today
+  it('a tap on the card closes it and marks it read: this visit, and once in the row', async () => {
+    anchorRows = [anchor('a'), anchor('b')]
+    await mountDay()
+    openTile('a')
+    const words = within(card()).getByText(/the words of a/)
+    fireEvent.pointerDown(words, { pointerId: 1, pointerType: 'touch', clientX: 120, clientY: 400 })
+    fireEvent.pointerUp(words, { pointerId: 1, pointerType: 'touch', clientX: 121, clientY: 401 })
+    await act(async () => { fireEvent.click(words, { clientX: 121, clientY: 401 }) })
+    expect(card()).toBeNull()
+    expect(markAnchorRead).toHaveBeenCalledTimes(1)
+    expect(markAnchorRead).toHaveBeenCalledWith('u', 'a', { readAt: null })
+    expect(markOf('a')).toBe('filled')
+    expect(readThisVisit(keeper.get(), TODAY)).toEqual(['a'])
+    expect(markOf('b')).toBe('hollow')
+    // again this visit: it opens without the line, a tap closes it, nothing is written
+    openTile('a')
+    expect(card().textContent).not.toContain('counts as read')
+    await act(async () => { fireEvent.click(card().lastElementChild) })
+    expect(card()).toBeNull()
+    expect(markAnchorRead).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(document.activeElement).toBe(cell('a').querySelector('button')))
+  })
+  it('a drag across the card does not close it or mark it', async () => {
+    anchorRows = [anchor('a')]
+    await mountDay()
+    openTile('a')
+    const words = within(card()).getByText(/the words of a/)
+    fireEvent.pointerDown(words, { pointerId: 1, pointerType: 'touch', clientX: 120, clientY: 400 })
+    fireEvent.pointerMove(words, { pointerId: 1, pointerType: 'touch', clientX: 120, clientY: 340 })
+    fireEvent.pointerUp(words, { pointerId: 1, pointerType: 'touch', clientX: 120, clientY: 340 })
+    await act(async () => { fireEvent.click(words, { clientX: 120, clientY: 340 }) })
+    expect(card()).toBeTruthy()
+    expect(markAnchorRead).not.toHaveBeenCalled()
+    expect(markOf('a')).toBe('hollow')
+  })
   it('a swipe down on its top closes it and marks it', async () => {
     anchorRows = [anchor('a')]
     await mountDay()
@@ -235,13 +272,13 @@ describe('the anchor card', () => {
     await mountDay()
     expect(markOf('a')).toBe('hollow')
     openTile('a')
-    expect(card().textContent).toContain('close it and it counts as read')
+    expect(card().textContent).toContain('tap to close, and it counts as read')
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'close ✕' })) })
     expect(markAnchorRead).not.toHaveBeenCalled()
     expect(markOf('a')).toBe('filled')
     // read this visit: the card opens still, without the line
     openTile('a')
-    expect(card().textContent).not.toContain('close it and it counts as read')
+    expect(card().textContent).not.toContain('tap to close, and it counts as read')
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'close ✕' })) })
     expect(markAnchorRead).not.toHaveBeenCalled()
     expect(markOf('a')).toBe('filled')

@@ -27,6 +27,42 @@ export function openTypeStep(text) {
   return 'xs'
 }
 
+// What does its own job on the card, so a tap on it never closes the card: a
+// link, the player and the waveform, a chip, "add to this", "close ✕", and
+// any field or button of the editor.
+const CONTROL = 'button, a, input, textarea, select, label, audio, video, [role="slider"], [role="button"], [role="radio"], [contenteditable], [tabindex]:not([tabindex="-1"])'
+const TAP_MOVE = 10 // px: further than this between down and up is a drag
+const TAP_MS = 500 // longer than this held is a long press
+const STILL_MS = 250 // a touch this soon after the text scrolled is stopping the scroll
+
+/* A clean tap on the card (phase 37b). The browser's click, checked against
+   the touch that made it: not on a control, the finger did not travel (not
+   at any point: out and back is a drag), it was not held, the text did not
+   scroll under it or just before it, and no text is selected. A scroll the
+   browser takes over cancels the pointer and sends no click at all. A click
+   with no pointer before it (a screen reader's activation) counts.
+     -> { handlers for the card, onBodyScroll for its scrolling body } */
+function useTapToClose({ on, bodyRef, onClose }) {
+  const down = useRef(null)
+  const scrolledAt = useRef(0)
+  const far = (e, d) => Math.hypot(e.clientX - d.x, e.clientY - d.y) > TAP_MOVE
+  const handlers = {
+    onPointerDown: e => { down.current = { x: e.clientX, y: e.clientY, t: Date.now(), top: bodyRef.current?.scrollTop || 0, moved: false, off: Date.now() - scrolledAt.current < STILL_MS } },
+    onPointerMove: e => { const d = down.current; if (d && !d.moved && far(e, d)) d.moved = true },
+    onPointerCancel: () => { if (down.current) down.current.off = true },
+    onClick: e => {
+      const d = down.current
+      down.current = null
+      if (!on || e.defaultPrevented || e.target.closest?.(CONTROL)) return
+      if (d && (d.off || d.moved || far(e, d) || Date.now() - d.t > TAP_MS || (bodyRef.current?.scrollTop || 0) !== d.top)) return
+      const sel = typeof window !== 'undefined' && window.getSelection?.()
+      if (sel && !sel.isCollapsed && e.currentTarget.contains(sel.anchorNode)) return
+      onClose()
+    },
+  }
+  return { handlers, onBodyScroll: () => { scrolledAt.current = Date.now() } }
+}
+
 // The card's background: the tile's own colour (a line, a photo and a link
 // on the ground).
 function cardBg(row) {
@@ -42,15 +78,19 @@ function cardBg(row) {
    it is and "close ✕"; the thing itself large (words and quotes with the
    person's marks, a photo whole with its words, a link's title and address,
    a sound's waveform and player, a line whole); at the foot one or two mono
-   lines. "close ✕", Escape and a swipe down on the top call onClose. Focus
-   moves to the card's top on open and back to what opened it on close.
+   lines. A tap anywhere on it but a control closes it (useTapToClose; not
+   with the edit options showing); so do "close ✕" (which stays for a
+   keyboard and a screen reader), Escape and a swipe down on the top: all
+   call onClose. Focus moves to the card's top on open and back to what
+   opened it on close.
      row       the row (any kind; a line too)
      onClose   () => void
    An anchor (Today's day set):
      anchor    it is one: "anchor · quote" on top, and at the foot its kind,
-               date and need, and the line about reading while it is unread
-               this visit. Closing is what counts as read: Today marks it
-               when the card goes (useAnchors).
+               date and need, and "tap to close, and it counts as read"
+               while it is unread this visit. Closing is what counts as
+               read, however it closed: Today marks it when the card goes
+               (useAnchors).
      read      read this visit already (useAnchors' visitRead)
    A bloom or a tagged line (KeptForToday, a need's page):
      the kind and its date on top; at the foot its date, time, need and tag,
@@ -109,13 +149,18 @@ export default function OpenCard({ row, onClose, desk = false, anchor = false, r
   const ratios = useImageRatios(kind === 'photo' ? [row] : [])
   const words = (kind === 'entry' || kind === 'quote' || isLine) && text
   const own = (row.entry || '').trim()
-  const tools = !anchor && (asLine || (editable && isBloom(row) && onToggle) || editable)
+  const tools = !anchor && (asLine || editable)
+  // a tap closes it, except with the bloom's edit options showing: someone
+  // in the middle of changing something must not lose it to a stray touch
+  const bodyRef = useRef(null)
+  const tap = useTapToClose({ on: !editable, bodyRef, onClose })
   // (into <body>: inside the page's scroll container the bottom bar paints
   // over it on an iPhone; see OverBody)
   return (
     <OverBody>
     <div
-      className={`${styles.card} ${dark ? styles.dark : ''} ${editing ? styles.editing : ''}`}
+      className={`${styles.card} ${dark ? styles.dark : ''} ${editing ? styles.editing : ''} ${editable ? '' : styles.taps}`}
+      {...tap.handlers}
       style={style}
       id={id}
       role="dialog"
@@ -135,7 +180,7 @@ export default function OpenCard({ row, onClose, desk = false, anchor = false, r
         </div>
       ) : (
         <>
-          <div className={styles.body}>
+          <div ref={bodyRef} className={styles.body} onScroll={tap.onBodyScroll}>
             {kind === 'entry' && !isLine && row.quoted_text && <blockquote className={styles.quoted}>{row.quoted_text}</blockquote>}
             {words && (
               <p className={`${styles.words} ${styles[`type_${openTypeStep(text)}`]}`}>
@@ -174,7 +219,7 @@ export default function OpenCard({ row, onClose, desk = false, anchor = false, r
           </div>
           <div className={`${styles.foot} ${tools ? styles.footTools : ''}`}>
             <span className={styles.label}>{foot}</span>
-            {anchor && !read && <span className={styles.label}>close it and it counts as read</span>}
+            {anchor && !read && <span className={styles.label}>tap to close, and it counts as read</span>}
             {asLine && <LineActions row={row} userId={userId} onToggle={onToggle} />}
             {editable && (
               <div className={styles.tools}>
