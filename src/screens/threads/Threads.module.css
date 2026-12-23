@@ -120,7 +120,6 @@ button.tile:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset:
   .showBar { position: sticky; left: auto; right: auto; bottom: 20px; max-width: 400px; margin-top: 16px; }
 }
 
-.end { margin: 26px 0 0; }
 
 /* ── read it back ── */
 .read { padding-top: 14px; }
@@ -142,7 +141,7 @@ button.tile:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset:
 .readEdit { margin-top: 8px; }
 .readActions { display: flex; flex-wrap: wrap; gap: 7px 5px; padding-top: 16px; }
 .readNav { display: flex; justify-content: space-between; align-items: center; padding-top: 12px; }
-.readEnd { margin-top: 26px; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.readEnd { margin-top: 26px; display: flex; flex-direction: column; align-items: flex-start; gap: 22px; }
 .readEndLine { margin: 0; font: 800 34px/.95 var(--bloom-font); letter-spacing: -.06em; }
 .solid {
   padding: 13px 16px;

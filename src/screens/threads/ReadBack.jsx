@@ -21,9 +21,8 @@ const HEX = Object.fromEntries(PALETTE.map(p => [p.key, p.hex]))
    of 9 · restless and rest", a dash for each thing, the thing large on a
    white card with its date and tags, then rewrite (the edit form), retag
    (mood, need, your tags) and, for a bloom, "on today" (a toggle); back and
-   next. After the last one: "that's all 9 of restless and rest", a plain
-   count of what was rewritten and retagged here (nothing scored), and "back
-   to threads".
+   next. After the last one: a plain count of what was rewritten and
+   retagged here (nothing scored), and "back to threads".
      ids       the things, in order, as they were when it started
      rows      every row (live: a change made here shows here)
      label     what they are ("restless and rest", "december")
@@ -68,8 +67,7 @@ export default function ReadBack({ ids, rows, label, state, tags = [], onStop })
           <button ref={top} type="button" className={styles.link} onClick={onStop}>← stop</button>
         </div>
         <div className={styles.readEnd}>
-          <p className={styles.readEndLine}>that’s all {n} of {label}.</p>
-          <Label faint as="p">you rewrote {rewrote.size} and retagged {retagged.size}.</Label>
+          <p className={styles.readEndLine}>you rewrote {rewrote.size} and retagged {retagged.size}.</p>
           <button type="button" className={styles.solid} onClick={onStop}>back to threads</button>
         </div>
       </div>

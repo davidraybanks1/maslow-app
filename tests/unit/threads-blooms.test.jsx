@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, cleanup, fireEvent, within } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent, within, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 
 // the person's scroll: blooms of each kind, and plain written lines
@@ -78,6 +78,28 @@ describe('threads: blooms (22)', () => {
     expect(screen.getByText('everything')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'switch to blooms' })).toBeTruthy()
     expect(localStorage.getItem('bloom.threads.mode')).toBe('full')
+  })
+})
+
+describe('threads: no "that’s all" at the end of a wall (31c)', () => {
+  it('the end of a month: only its count and the way to other months', async () => {
+    mount('/threads')
+    const foot = await waitFor(() => { const el = document.querySelector('[data-month-end]'); expect(el).not.toBeNull(); return el })
+    expect(foot.textContent).toContain('6 things · only yours')
+    expect(document.body.textContent).not.toMatch(/that’s all/)
+  })
+
+  it('a picked tag’s wall: every tile shown, and nothing said after them', async () => {
+    mount('/threads')
+    await waitFor(() => expect(document.querySelector('[data-month-end]')).not.toBeNull())
+    const rest = screen.getAllByRole('button').find(b => /^rest, need/.test(b.getAttribute('aria-label') || '') || /^rest\b/.test(b.getAttribute('aria-label') || ''))
+    fireEvent.click(rest)
+    fireEvent.click(screen.getByRole('button', { name: /^show 3 things/ }))
+    expect(shown()).toEqual(['b1', 'b2', 'l1'])
+    expect(screen.getByRole('button', { name: 'read it back · 3' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'show more' })).toBeNull()
+    expect(document.querySelector('[data-month-end]')).toBeNull()
+    expect(document.body.textContent).not.toMatch(/that’s all/)
   })
 })
 

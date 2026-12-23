@@ -39,8 +39,8 @@ const askedAnchors = search => new URLSearchParams(search).get('filter') === ANC
    within one; a tile that would leave nothing fades. "show n things" folds
    the picker into the picks, and the wall below shows what carries them,
    newest first, 40 at a time. With nothing picked the wall is everything, a
-   month at a time, by day, ending "that's all of {month}." Only theirs, and
-   finite. Tapping a tile opens it in place (KeptOpen: its words, need,
+   month at a time, by day, ending with the month's count and the way to
+   the months either side. Only theirs, and finite. Tapping a tile opens it in place (KeptOpen: its words, need,
    today, edit, delete). */
 export default function Threads({ state, profileMenu, profileMenuRef }) {
   const isDesktop = useIsDesktop()
@@ -287,7 +287,6 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
             {result.length > limit && (
               <button type="button" className={t.more} onClick={() => setLimit(n => n + PAGE)}>show more</button>
             )}
-            {result.length <= limit && <p className={`${styles.endLine} ${t.end}`}>{`that’s all ${result.length}.`}</p>}
           </>
         ) : (
           <>
@@ -307,13 +306,10 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
               </section>
             ))}
             {current && (
-              <div className={styles.end}>
-                <p className={styles.endLine}>that’s all of {name}.</p>
-                <span className={styles.endNav}>
-                  <Label faint>{things(monthCount)} · only yours</Label>
-                  {newer && <button type="button" className={styles.monthBtn} onClick={() => { setMonth(newer); setOpenId(null) }}>← {monthName(newer)}</button>}
-                  {older && <button type="button" className={styles.monthBtn} onClick={() => { setMonth(older); setOpenId(null) }}>{monthName(older)} →</button>}
-                </span>
+              <div className={styles.endNav} data-month-end="">
+                <Label faint>{things(monthCount)} · only yours</Label>
+                {newer && <button type="button" className={styles.monthBtn} onClick={() => { setMonth(newer); setOpenId(null) }}>← {monthName(newer)}</button>}
+                {older && <button type="button" className={styles.monthBtn} onClick={() => { setMonth(older); setOpenId(null) }}>{monthName(older)} →</button>}
               </div>
             )}
           </>
