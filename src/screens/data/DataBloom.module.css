@@ -1,80 +1,189 @@
-/* Data, "what's working" (design/bloom-scroll/screens/desktop-data.html,
-   phone-data.html). Ink squares, hairlines; nothing graded. */
-.root { min-height: 100%; background: var(--bloom-ground); color: var(--bloom-ink); font: 400 16px/1.5 var(--bloom-font); }
-.phone { padding: 30px 22px 56px; }
+/* Data, "what's doing" (phase 39). Thin and quiet: hairlines, 5px lines, 9px
+   squares, no boxes round numbers. Ground and ink. Red (--bloom-signal) marks
+   a good check-in and the line under a percent that counts them, and nothing
+   else. No gold, blue, green or pink. Type never under 12px. */
+.root {
+  --data-fine: rgba(12, 12, 16, .3); /* a fine check-in */
+  min-height: 100%;
+  background: var(--bloom-ground);
+  color: var(--bloom-ink);
+  font: 400 16px/1.5 var(--bloom-font);
+}
+.phone { padding: 30px 22px 40px; overflow-x: clip; }
 /* the pinned top bar, shared by the six screens that have it */
 .phoneTop { composes: bar from '../../components/bloom/PhoneTop.module.css'; }
 .phoneTopRight { display: flex; align-items: center; gap: 12px; }
 .phoneHeadline { margin: 18px 0 0; line-height: .82; }
 .deskHeadline { margin-top: 56px; line-height: .8; }
 .main { max-width: 860px; }
+.deskDate { margin: 0 0 14px; }
 .account { width: 30px; height: 30px; display: grid; place-items: center; border: 1px solid var(--bloom-ink); border-radius: var(--bloom-radius); background: none; font: 500 var(--bloom-label)/1 var(--bloom-mono); color: var(--bloom-ink); cursor: pointer; }
-.topLine { margin: 14px 0 0; }
-.main .topLine { margin-top: 0; }
+.kept { margin: 12px 0 0; }
+.lower { text-transform: none; }
+.quiet { margin: 16px 0; font: 500 15px/1.35 var(--bloom-font); opacity: .65; }
+.foot { margin: 12px 0 0; }
+.last { margin: 36px 0 0; }
 
-/* the window */
-.window { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
-.toggle { display: flex; gap: 16px; }
-.toggle button, .stepper button {
-  padding: 4px 0; border: 0; background: none;
-  font: 400 var(--bloom-label)/1.3 var(--bloom-mono); letter-spacing: var(--bloom-track-label); text-transform: uppercase;
-  color: var(--bloom-ink); opacity: .55; cursor: pointer;
+/* ── the switch ── week and month as Today's small chips, inside 44px hit
+   areas; the arrows are 44px too. */
+.switch { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 8px; margin-top: 6px; }
+.periods { display: flex; gap: 6px; }
+.period, .step { min-width: 44px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--bloom-ink); cursor: pointer; }
+.period { display: flex; align-items: center; }
+.chip {
+  display: block;
+  padding: 8px 10px;
+  box-shadow: inset 0 0 0 1px rgba(12, 12, 16, .4);
+  font: 500 13px/1 var(--bloom-font);
 }
-.toggle .toggleOn { opacity: 1; box-shadow: 0 2px 0 var(--bloom-ink); }
-.stepper { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-top: var(--bloom-rule-row); border-bottom: var(--bloom-rule-row); }
-.stepper button:disabled { opacity: .2; cursor: default; }
-.sideNote { margin: 14px 0 0; text-transform: none; }
+.chipOn { background: var(--bloom-ink); color: var(--bloom-ground); box-shadow: none; }
+.stepper { display: flex; align-items: center; gap: 2px; margin-right: -14px; }
+.step { font: 400 16px/1 var(--bloom-font); }
+.step:disabled { opacity: .25; cursor: default; }
 
-/* sections */
-.block { margin-top: 28px; padding-top: 10px; border-top: var(--bloom-rule-open); }
-.obs { margin-top: 22px; padding-top: 10px; border-top: var(--bloom-rule-open); }
-.sectionHead { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 12px; }
-.h2 { margin: 0; font-weight: 400; }
-.next { padding: 4px 0; border: 0; background: none; font: 400 var(--bloom-label)/1.3 var(--bloom-mono); letter-spacing: var(--bloom-track-label); text-transform: uppercase; color: var(--bloom-ink); cursor: pointer; }
-.stat { margin: 0; font: 800 76px/.85 var(--bloom-font); letter-spacing: -.06em; }
-.obsText { margin: 10px 0 0; font: 500 20px/1.25 var(--bloom-font); letter-spacing: -.02em; max-width: 560px; }
-.basis { margin: 10px 0 0; text-transform: none; }
-.quiet { margin: 8px 0; font: 500 15px/1.35 var(--bloom-font); opacity: .65; }
-.firstWeek { margin: 0 0 8px; font: 600 22px/1.2 var(--bloom-font); letter-spacing: -.02em; }
+/* ── "practices and moods" ── */
+.say { margin: 4px 0 14px; font: 800 26px/1 var(--bloom-font); letter-spacing: var(--bloom-track-head); text-wrap: balance; max-width: 16em; }
+.whole { white-space: nowrap; }
+.chartTop, .chartKey { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.chartKey { margin-top: 8px; }
+.dashes { display: inline-block; width: 26px; margin-right: 4px; vertical-align: middle; border-top: 1px dotted var(--bloom-ink); }
+/* one surface: sideways picks a day, up and down scrolls the page */
+.chart {
+  position: relative;
+  display: grid;
+  margin-top: 6px;
+  touch-action: pan-y;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.chart:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset: 4px; }
+.col { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.up { position: relative; width: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
+.line { display: block; flex: none; width: 5px; background: var(--bloom-ink); }
+.chartWeek .line { width: 8px; }
+.toCome { display: block; width: 3px; height: 3px; background: var(--data-fine); }
+.tick { position: absolute; top: 0; left: 50%; width: 1px; height: 10px; background: var(--bloom-ink); }
+.num { margin-bottom: 4px; font: 400 var(--bloom-label)/1 var(--bloom-mono); }
+.down { display: flex; flex-direction: column; align-items: center; gap: 2px; padding-top: 8px; box-sizing: content-box; }
+.mark { display: block; flex: none; box-sizing: border-box; width: 5px; height: 15px; }
+.chartWeek .mark { width: 8px; }
+.mark_good { background: var(--bloom-signal); }
+.mark_mid { background: var(--data-fine); }
+.mark_bad { border: 1.2px solid var(--bloom-ink); }
+.fullLine { position: absolute; left: 0; right: 0; height: 0; border-top: 1px dotted var(--bloom-ink); pointer-events: none; }
+.axis { display: grid; margin-top: 6px; font: 400 var(--bloom-label)/1 var(--bloom-mono); }
+.axisNum { justify-self: center; width: 0; display: flex; justify-content: center; white-space: nowrap; opacity: .65; }
+.axisFirst { justify-self: start; justify-content: flex-start; }
+.axisLast { justify-self: end; justify-content: flex-end; }
+.axisDay { justify-self: center; padding: 5px 4px; white-space: nowrap; opacity: .65; }
+.axisOn { background: var(--bloom-ink); color: var(--bloom-ground); opacity: 1; }
+.key { display: flex; gap: 12px; }
+.key > *, .nineKey > * { display: inline-flex; align-items: center; gap: 6px; }
+.key .mark { width: 4px; height: 12px; }
 
-/* the grid */
-.grid { overflow-x: auto; }
-.gridRow { display: grid; align-items: center; column-gap: 4px; padding: 6px 0; border-bottom: 1px solid var(--bloom-hair-soft); min-width: 0; }
-.dayHead { text-align: center; }
-.countHead, .count { text-align: right; }
-.needCell { display: flex; flex-direction: column; min-width: 0; }
-.needName { font: 600 16px/1.1 var(--bloom-font); letter-spacing: -.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.needMode { text-transform: lowercase; }
-.sqCell { display: flex; justify-content: center; }
-.sq { display: block; width: 100%; max-width: 20px; aspect-ratio: 1; box-sizing: border-box; border: 1px solid var(--bloom-ink); }
-.sqOn { background: var(--bloom-ink); }
-.sqFuture { border-style: dashed; opacity: .4; }
-.gridMonth .gridRow { column-gap: 2px; }
-.gridMonth .sq { max-width: 12px; }
-.feltRow { border-bottom: 0; }
-.felt { font: 500 12px/1.1 var(--bloom-font); text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.feltLine { margin: 10px 0 0; text-transform: none; }
+/* the chosen day, between two hairlines */
+.dayRow {
+  width: 100%;
+  min-height: 56px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 10px 0;
+  border: 0;
+  border-top: var(--bloom-rule-row);
+  border-bottom: var(--bloom-rule-row);
+  background: none;
+  color: var(--bloom-ink);
+  font: inherit;
+  text-align: left;
+}
+button.dayRow { cursor: pointer; }
+.dayText { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.dayTitle { font: 600 15px/1.2 var(--bloom-font); letter-spacing: -.02em; }
 
-/* what changed */
-.mover { display: grid; grid-template-columns: 1fr auto auto; gap: 16px; align-items: baseline; padding: 10px 0; border-bottom: var(--bloom-rule-row); }
-.moverName { font: 600 19px/1.1 var(--bloom-font); letter-spacing: -.02em; }
-.moverDelta { min-width: 48px; text-align: right; }
-.lean { margin-top: 14px; padding: 10px 12px; border-left: 2px solid var(--bloom-ink); background: var(--bloom-wash); }
-.lean p { margin: 0; font: 500 15px/1.35 var(--bloom-font); }
-.leanLink { display: inline-block; margin-top: 6px; font: 400 var(--bloom-label)/1.3 var(--bloom-mono); letter-spacing: var(--bloom-track-label); text-transform: uppercase; color: var(--bloom-ink); }
+/* ── numbers ── 46px over a 4px line; no box */
+.stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; margin-top: 18px; }
+.stat { display: flex; flex-direction: column; min-width: 0; }
+.statNum { font: 800 46px/1 var(--bloom-font); letter-spacing: var(--bloom-track-head); }
+.statBar { display: block; height: 4px; margin: 6px 0 8px; background: var(--bloom-hair-soft); }
+.statBar > i { display: block; height: 100%; background: var(--bloom-ink); }
+.statBar > .statRed { background: var(--bloom-signal); }
+.statLabel { font: 400 13px/1.3 var(--bloom-font); }
+.stat > :last-child:not(.statLabel) { margin-top: 4px; }
 
-/* all the numbers */
-.fold { padding: 4px 0; border: 0; background: none; font: 600 16px/1.2 var(--bloom-font); color: var(--bloom-ink); cursor: pointer; }
-.numbers { margin-top: 10px; }
-.numbersNote { margin: 0 0 8px; text-transform: none; }
-.numRow { display: grid; grid-template-columns: 1fr 100px 130px; gap: 10px; padding: 8px 0; border-bottom: var(--bloom-rule-row); font: 500 15px/1.2 var(--bloom-font); }
-.numRow > :not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
-.numHead { border-bottom: var(--bloom-rule-open); }
+/* ── "your nine" ── three by three, edge to edge on a phone */
+.nine {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0 -22px;
+  border-top: var(--bloom-rule-grid);
+}
+.nineDesk { margin: 0; border-left: var(--bloom-rule-grid); }
+.tileItem { display: flex; min-width: 0; }
+.tile {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  min-height: 78px;
+  padding: 9px 9px 10px;
+  border: 0;
+  border-right: var(--bloom-rule-grid);
+  border-bottom: var(--bloom-rule-grid);
+  border-radius: 0;
+  background: none;
+  color: var(--bloom-ink);
+  font: inherit;
+  text-align: left;
+}
+button.tile { cursor: pointer; }
+button.tile:active { background: var(--bloom-wash); }
+.nine:not(.nineDesk) > :nth-child(3n), .nine:not(.nineDesk) > :nth-child(3n) > .tile { border-right: 0; }
+.tileEmpty { background: var(--bloom-wash); }
+.tileName { max-width: 100%; font: 600 15px/1.1 var(--bloom-font); letter-spacing: -.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tileMet { margin-top: auto; }
+/* seven across; the squares stay 9px and the space between them gives way */
+.squares { display: grid; grid-template-columns: repeat(7, 9px); justify-content: space-between; row-gap: 5px; width: 100%; max-width: 99px; }
+.squares > i, .nineKey i { position: relative; display: block; box-sizing: border-box; width: 9px; height: 9px; }
+.sq_met { background: var(--bloom-ink); }
+.sq_part { border: 1px solid var(--bloom-ink); }
+.sq_none::after { content: ''; position: absolute; left: 3px; top: 3px; width: 3px; height: 3px; background: var(--data-fine); }
+.nineKey { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 12px; }
 
-.toggle button:focus-visible, .stepper button:focus-visible, .next:focus-visible, .fold:focus-visible, .leanLink:focus-visible, .account:focus-visible {
+/* ── the comparison ── */
+.moves { margin-top: 18px; border-top: var(--bloom-rule-row); }
+.move { display: grid; grid-template-columns: minmax(84px, 1fr) minmax(0, 1.5fr) 34px; align-items: center; gap: 12px; min-height: 40px; border-bottom: var(--bloom-rule-row); }
+.moveName { font: 500 15px/1.2 var(--bloom-font); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.track { position: relative; height: 9px; margin: 0 5px; }
+.track::before { content: ''; position: absolute; left: 0; right: 0; top: 4px; border-top: 1px solid var(--bloom-hair); }
+.trackJoin { position: absolute; top: 3.5px; height: 2px; background: var(--bloom-ink); }
+.dotWas, .dotNow { position: absolute; top: 0; width: 9px; height: 9px; margin-left: -4.5px; box-sizing: border-box; border-radius: 50%; border: 1.2px solid var(--bloom-ink); }
+.dotWas { background: var(--bloom-ground); }
+.dotNow { background: var(--bloom-ink); }
+.moveDelta { font: 600 14px/1 var(--bloom-font); text-align: right; font-variant-numeric: tabular-nums; }
+
+.period:focus-visible, .step:focus-visible, .account:focus-visible, .dayRow:focus-visible, .tile:focus-visible {
   outline: 2px solid var(--bloom-ink); outline-offset: 2px;
 }
+.tile:focus-visible { outline-offset: -3px; }
+
+@media (max-width: 359px) {
+  .tile { padding-left: 7px; padding-right: 7px; }
+}
+
+/* ── desktop ── the same parts with more air; the marks stay thin */
 @media (min-width: 900px) {
-  .stat { font-size: 128px; }
-  .obsText { font-size: 24px; }
+  .switch { margin-top: 0; }
+  .say { font-size: 34px; }
+  .pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; align-items: start; }
+  .pair { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+  .tile { padding: 12px; min-height: 96px; }
+  .squares { row-gap: 7px; max-width: 111px; }
+  .kept { margin-top: 30px; }
 }

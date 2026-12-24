@@ -1,209 +1,130 @@
 import { cloneElement, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { needName, MODE_ORDER, modeWord } from '../../lib/constants'
-import { BAND_LABEL } from '../../lib/frequency'
-import { buildLadder } from '../../lib/ladder'
-import { buildInsights, NOTE } from '../../lib/insights'
-import { buildRange, dataContext, needGrid, dayFeelings, movers, leanNote, checkedDays } from '../../lib/dataBloom'
+import {
+  buildRange, dataContext, moodsByDay, needGrid, movers, compare, monthHeadline, weekHeadline,
+  checkedDays, firstCheckedDay, latestDayWithAnything, longDay,
+} from '../../lib/dataBloom'
 import { useIsDesktop } from '../../lib/useIsDesktop'
 import { BloomDesk, BloomMark, Headline, Label } from '../../components/bloom/index.jsx'
+import SectionHead from '../today/SectionHead'
 import { fitHeadline } from '../mandala/MandalaFocus'
+import DataChart from './DataChart'
+import { Nine, Compare, Stat } from './DataParts'
 import styles from './DataBloom.module.css'
 
-const WEEK_LETTERS = ['m', 't', 'w', 't', 'f', 's', 's']
-const count = (n, one, many) => `${n} ${n === 1 ? one : many}`
-
-/* Data, "what's working" (Bloom Scroll, phase 6). Four parts: one
-   observation at a time; the week (or month), every need by day, and how each
-   day felt; what changed against the period before; and all the numbers.
-   Every line describes the person's own counts. Nothing grades them, and
-   nothing is said from too few days. Self-care, not medical care. */
+/* Data, "what's doing" (Bloom Scroll, phase 39). Thin and quiet: hairlines,
+   5px lines, 9px squares, no boxes round numbers.
+   The top: the title, how many days are kept, and one switch (week or month,
+   and stepping back). The switch changes the chart, the nine and the
+   comparison, and nothing below them.
+   Every line describes the person's own days. Nothing says or implies that a
+   practice changes a mood, gives advice or grades. Red marks a good check-in
+   and the line under a percent that counts them; nothing else here is red.
+   Self-care, not medical care. */
 export default function DataBloom({ state, profileMenu, profileMenuRef }) {
   const isDesktop = useIsDesktop()
-  const [period, setPeriodRaw] = useState('week')
+  const [period, setPeriodRaw] = useState('month')
   const [offset, setOffset] = useState(0)
-  const [obsIdx, setObsIdx] = useState(0)
-  const [numbersOpen, setNumbersOpen] = useState(false)
+  const [picked, setPicked] = useState(null) // { at: the range it was picked in, dk }
+  // switching returns to the current period
   const setPeriod = p => { setPeriodRaw(p); setOffset(0) }
 
-  const canvas = state?.canvas ?? {}
-  const checkins = state?.checkins ?? {}
-  const moods = state?.moods ?? []
-  const practicesDB = state?.practicesDB ?? []
+  const canvas = state?.canvas
+  const checkins = state?.checkins
+  const moods = state?.moods
+  const practicesDB = state?.practicesDB
+  const practices = state?.practices
 
   const range = useMemo(() => buildRange(period, offset), [period, offset])
-  const ctx = useMemo(() => dataContext({ canvas, checkins, practicesDB, practices: state?.practices }, range.todayKey), [canvas, checkins, practicesDB, state?.practices, range.todayKey])
-  const grid = useMemo(() => needGrid(ctx, range.keys).filter(Boolean), [ctx, range])
-  const feels = useMemo(() => dayFeelings(moods, range.keys), [moods, range])
+  const ctx = useMemo(() => dataContext({ canvas, checkins, practicesDB, practices }, range.todayKey), [canvas, checkins, practicesDB, practices, range.todayKey])
+  const by = useMemo(() => moodsByDay(moods), [moods])
+  const grid = useMemo(() => needGrid(ctx, range.keys), [ctx, range])
   const moved = useMemo(() => movers(ctx, range), [ctx, range])
-  const lean = useMemo(() => leanNote({ canvas, practicesDB, checkins, todayKey: range.todayKey }), [canvas, practicesDB, checkins, range.todayKey])
-  const insights = useMemo(() => {
-    const ladder = buildLadder({ canvas, checkins, moods, practicesDB, modeOrder: MODE_ORDER })
-    return buildInsights({ ladder, moods, checkins, canvas, needName, words: { good: BAND_LABEL.good, mid: BAND_LABEL.mid } }).slice(0, 3)
-  }, [canvas, checkins, moods, practicesDB])
+  const cmp = useMemo(() => compare(ctx, by, range), [ctx, by, range])
+  const headline = useMemo(() => (range.period === 'month' ? monthHeadline : weekHeadline)(ctx, by, range), [ctx, by, range])
 
-  const hasCanvas = Object.keys(canvas).some(k => canvas[k])
-  const firstWeek = checkedDays(checkins) < 7
-  const earliest = useMemo(() => [...Object.keys(checkins).filter(dk => (checkins[dk] || []).length), ...moods.map(m => m.date_key)].sort()[0] || null, [checkins, moods])
+  const hasCanvas = ctx.groups.length > 0
+  const kept = checkedDays(checkins)
+  const first = firstCheckedDay(checkins)
+  const earliest = useMemo(() => [first, ...(moods || []).map(m => m?.date_key)].filter(Boolean).sort()[0] || null, [first, moods])
   const canGoBack = !!earliest && earliest < range.keys[0]
-  const unit = period === 'month' ? 'month' : 'week'
-  const today = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }).toLowerCase()
-  const obs = insights.length ? insights[obsIdx % insights.length] : null
+  const rangeKey = `${period}:${offset}`
+  // the chosen day: the one picked in this period, or the latest with anything
+  const chosen = picked?.at === rangeKey && range.elapsed.includes(picked.dk) ? picked.dk : latestDayWithAnything(ctx, by, range)
+  const choose = dk => setPicked({ at: rangeKey, dk })
 
+  const unit = range.period
+  const nowLabel = new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }).toLowerCase().replace(/,/g, ' ·')
   const profileInitial = ((state?.profile?.name || state?.email || '?').trim()[0] || '?').toUpperCase()
   const account = <button type="button" className={styles.account} onClick={() => profileMenuRef?.current?.open()} aria-label="your account and settings">{profileInitial}</button>
 
-  // ── the window: week or month, and stepping back ──
-  const windowControls = (
-    <div className={styles.window}>
-      <div className={styles.toggle} role="group" aria-label="window">
-        {['week', 'month'].map(p => <button key={p} type="button" aria-pressed={period === p} className={period === p ? styles.toggleOn : ''} onClick={() => setPeriod(p)}>{p}</button>)}
+  const keptLine = (
+    <Label faint as="p" className={styles.kept}>
+      {kept ? `${kept} ${kept === 1 ? 'day' : 'days'} kept since ${longDay(first)}` : 'no days kept yet'}
+    </Label>
+  )
+
+  // ── the switch: week or month, and stepping back and forward ──
+  const switchRow = (
+    <div className={styles.switch}>
+      <div className={styles.periods} role="group" aria-label="show a week or a month">
+        {['week', 'month'].map(p => (
+          <button key={p} type="button" className={styles.period} aria-pressed={period === p} onClick={() => setPeriod(p)}>
+            <span className={`${styles.chip} ${period === p ? styles.chipOn : ''}`}>{p}</span>
+          </button>
+        ))}
       </div>
       <div className={styles.stepper}>
-        <button type="button" onClick={() => setOffset(o => o + 1)} disabled={!canGoBack} aria-label={`previous ${unit}`}>← earlier</button>
-        <Label>{range.label}</Label>
-        <button type="button" onClick={() => setOffset(o => Math.max(0, o - 1))} disabled={offset === 0} aria-label={`next ${unit}`}>later →</button>
+        <button type="button" className={styles.step} onClick={() => setOffset(o => o + 1)} disabled={!canGoBack} aria-label={`the ${unit} before`}>←</button>
+        <Label className={styles.lower} aria-live="polite" data-range-label="">{range.label}</Label>
+        <button type="button" className={styles.step} onClick={() => setOffset(o => Math.max(0, o - 1))} disabled={offset === 0} aria-label={`the ${unit} after`}>→</button>
       </div>
     </div>
   )
 
-  // ── 1. one observation ──
-  const observation = (
-    <section className={styles.obs} aria-labelledby="obs-head">
-      <div className={styles.sectionHead}>
-        <Label as="h2" id="obs-head" className={styles.h2}>one observation</Label>
-        {insights.length > 1 && (
-          <button type="button" className={styles.next} onClick={() => setObsIdx(i => (i + 1) % insights.length)} aria-label={`observation ${(obsIdx % insights.length) + 1} of ${insights.length}, show the next`}>
-            {(obsIdx % insights.length) + 1} of {insights.length} →
-          </button>
-        )}
-      </div>
-      {obs ? (
-        <div aria-live="polite">
-          {obs.stat && <p className={styles.stat}>{obs.stat}</p>}
-          <p className={styles.obsText}>{obs.rest || obs.text}</p>
-          <Label faint as="p" className={styles.basis}>{obs.basis ? `${obs.basis} · ` : ''}{NOTE}</Label>
-        </div>
-      ) : (
-        <p className={styles.quiet}>not enough days yet to say anything. after two weeks of check-ins, patterns can start to show here.</p>
-      )}
-    </section>
-  )
-
-  // ── 2. the week (or month): every need by day, and how each day felt ──
-  const month = period === 'month'
-  const cols = { gridTemplateColumns: `minmax(84px, 1.4fr) repeat(${range.keys.length}, minmax(0, 1fr)) 44px` }
-  const feltCounts = feels.reduce((acc, f) => { if (f.band) acc[f.band] = (acc[f.band] || 0) + 1; return acc }, {})
-  const yourWeek = (
-    <section className={styles.block} aria-labelledby="week-head">
-      <div className={styles.sectionHead}>
-        <Label as="h2" id="week-head" className={styles.h2}>your {unit} · filled = that need was met</Label>
-        <Label faint>{range.label}</Label>
-      </div>
-      <div className={`${styles.grid} ${month ? styles.gridMonth : ''}`} role="table" aria-label={`each need by day, ${range.label}`}>
-        <div className={styles.gridRow} style={cols} role="row">
-          <Label faint role="columnheader">need</Label>
-          {range.keys.map((dk, i) => (
-            <Label key={dk} faint role="columnheader" className={styles.dayHead} aria-label={dk}>
-              {month ? (Number(dk.slice(8)) % 7 === 1 ? Number(dk.slice(8)) : '') : WEEK_LETTERS[i]}
-            </Label>
-          ))}
-          <Label faint role="columnheader" className={styles.countHead}>days</Label>
-        </div>
-        {grid.map(row => (
-          <div key={row.need.id} className={styles.gridRow} style={cols} role="row">
-            <span className={styles.needCell} role="rowheader">
-              <span className={styles.needName}>{row.need.name}</span>
-              {!month && <Label faint className={styles.needMode}>{modeWord(row.mode)}</Label>}
-            </span>
-            {row.cells.map(c => (
-              <span key={c.dateKey} role="cell" className={styles.sqCell}>
-                <i className={`${styles.sq} ${c.state === 'met' ? styles.sqOn : c.state === 'future' ? styles.sqFuture : ''}`} aria-label={`${c.dateKey}: ${c.state === 'met' ? 'met' : c.state === 'part' ? 'partway' : c.state === 'future' ? 'still to come' : 'not this day'}`} />
-              </span>
-            ))}
-            <Label role="cell" className={styles.count}>{row.met}/{row.sofar}</Label>
-          </div>
-        ))}
-        {!month ? (
-          <div className={`${styles.gridRow} ${styles.feltRow}`} style={cols} role="row">
-            <Label faint role="rowheader">how it felt</Label>
-            {feels.map(f => <span key={f.dateKey} role="cell" className={styles.felt}>{f.word || '·'}</span>)}
-            <span role="cell" />
-          </div>
-        ) : (
-          <Label faint as="p" className={styles.feltLine}>
-            how it felt: {Object.keys(feltCounts).length
-              ? ['good', 'mid', 'bad'].filter(b => feltCounts[b]).map(b => `${count(feltCounts[b], 'day', 'days')} ${BAND_LABEL[b]}`).join(', ')
-              : 'no check-ins this month'} (each day as its last check-in)
-          </Label>
-        )}
-      </div>
-    </section>
-  )
-
-  // ── 3. what changed ──
-  const changed = (
-    <section className={styles.block} aria-labelledby="changed-head">
-      <div className={styles.sectionHead}>
-        <Label as="h2" id="changed-head" className={styles.h2}>what changed · vs the {unit} before</Label>
-        <Label faint>days met · was → now</Label>
-      </div>
-      {moved.length === 0 ? (
-        <p className={styles.quiet}>no need moved against the same days of the {unit} before.</p>
-      ) : moved.map(m => (
-        <div key={m.need.id} className={styles.mover}>
-          <span className={styles.moverName}>{m.need.name}</span>
-          <Label>{m.was} → {count(m.now, 'day', 'days')}</Label>
-          <Label className={styles.moverDelta}>{m.delta > 0 ? `↑ +${m.delta}` : `↓ −${Math.abs(m.delta)}`}</Label>
-        </div>
-      ))}
-      {lean && (
-        <div className={styles.lean}>
-          <p>{lean.need.name} leans on {lean.used} of its {lean.of} practices: every check-in for it in the last 30 days came from {lean.used === 1 ? 'that one' : 'those two'}.</p>
-          <Link to={`/mandala/${lean.need.id}`} className={styles.leanLink}>see {lean.need.name} →</Link>
+  // ── "practices and moods" ──
+  const chart = (
+    <section aria-labelledby="data-chart-head">
+      <SectionHead id="data-chart-head" desk={isDesktop} flush={isDesktop}>practices and moods</SectionHead>
+      <DataChart ctx={ctx} by={by} range={range} headline={headline} chosen={chosen} onChoose={choose} />
+      {headline.split && (
+        <div className={styles.stats}>
+          <Stat value={headline.split.hi.pct} red>of check-ins were good on days with {headline.split.full} or more</Stat>
+          <Stat value={headline.split.lo.pct} red>of check-ins were good on days with fewer</Stat>
         </div>
       )}
+      {headline.footnote && <Label faint as="p" className={`${styles.lower} ${styles.foot}`}>{headline.footnote}</Label>}
     </section>
   )
 
-  // ── 4. all the numbers ──
-  const numbers = (
-    <section className={styles.block}>
-      <button type="button" className={styles.fold} aria-expanded={numbersOpen} onClick={() => setNumbersOpen(o => !o)}>all the numbers {numbersOpen ? '▴' : '▾'}</button>
-      {numbersOpen && (
-        <div className={styles.numbers}>
-          <Label faint as="p" className={styles.numbersNote}>every need, plainly: days it was met, out of the days so far.</Label>
-          <div className={`${styles.numRow} ${styles.numHead}`}>
-            <Label faint>need</Label><Label faint>this {unit}</Label><Label faint>the {unit} before</Label>
-          </div>
-          {grid.map(row => {
-            const before = needGrid(ctx, range.prevKeys).find(r => r?.need.id === row.need.id)?.met ?? 0
-            return (
-              <div key={row.need.id} className={styles.numRow}>
-                <span>{row.need.name}</span>
-                <span>{row.met} of {row.sofar}</span>
-                <span>{before} of {range.prevKeys.length}</span>
-              </div>
-            )
-          })}
-        </div>
-      )}
+  // ── "your nine" ──
+  const nine = (
+    <section aria-labelledby="data-nine-head">
+      <SectionHead id="data-nine-head" desk={isDesktop} action={<Label faint className={styles.lower}>{range.label}</Label>}>your nine</SectionHead>
+      <Nine grid={grid} range={range} desk={isDesktop} />
     </section>
   )
 
-  const topLine = <Label faint as="p" className={styles.topLine}>your data, {today} · self-care, not medical care</Label>
-  const firstWeekNote = (
-    <section className={styles.block}>
-      <p className={styles.firstWeek}>After about a week, you’ll see your data start to tell a story.</p>
-      <Label faint as="p">{count(checkedDays(checkins), 'day', 'days')} so far · self-care, not medical care</Label>
+  // ── "week over week" / "month over month" ──
+  const over = (
+    <section aria-labelledby="data-over-head">
+      <SectionHead id="data-over-head" desk={isDesktop} action={<Label faint className={styles.lower}>{range.against}</Label>}>{unit} over {unit}</SectionHead>
+      <Compare cmp={cmp} moved={moved} range={range} />
     </section>
   )
+
+  const last = <Label faint as="p" className={`${styles.lower} ${styles.last}`}>self-care, not medical care</Label>
 
   const body = !hasCanvas
-    ? <p className={styles.quiet}>set up your needs to see your data.</p>
-    : firstWeek
-      ? <>{firstWeekNote}{yourWeek}</>
-      : <>{observation}{yourWeek}{changed}{numbers}</>
+    ? <p className={styles.quiet}>set up your needs to see your days here.</p>
+    : (
+      <>
+        {chart}
+        <div className={isDesktop ? styles.pair : undefined}>
+          {nine}
+          {over}
+        </div>
+      </>
+    )
 
   return (
     <div className={styles.root}>
@@ -212,26 +133,28 @@ export default function DataBloom({ state, profileMenu, profileMenuRef }) {
         <BloomDesk
           current="data"
           account={account}
-          head={<Headline size={fitHeadline('working', 428, 118)} className={styles.deskHeadline}>what’s<br />working</Headline>}
-          foot={(
+          head={(
             <>
-              {windowControls}
-              <Label faint as="p" className={styles.sideNote}>numbers describe a pattern. they don’t grade you.</Label>
+              <Headline size={fitHeadline('doing', 428, 118)} className={styles.deskHeadline}>what’s<br />doing</Headline>
+              {keptLine}
             </>
           )}
+          foot={switchRow}
         >
           <div className={styles.main}>
-            {topLine}
+            <Label faint as="p" className={styles.deskDate}>{nowLabel}</Label>
             {body}
+            {last}
           </div>
         </BloomDesk>
       ) : (
         <div className={styles.phone}>
-          <div className={styles.phoneTop}><BloomMark /><span className={styles.phoneTopRight}><Label faint>{range.label}</Label>{account}</span></div>
-          <Headline size={56} className={styles.phoneHeadline}>what’s<br />working</Headline>
-          {topLine}
-          {windowControls}
+          <div className={styles.phoneTop}><BloomMark /><span className={styles.phoneTopRight}><Label faint>{nowLabel}</Label>{account}</span></div>
+          <Headline size={56} className={styles.phoneHeadline}>what’s<br />doing</Headline>
+          {keptLine}
+          {switchRow}
           {body}
+          {last}
         </div>
       )}
     </div>
