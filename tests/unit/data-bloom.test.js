@@ -1,89 +1,405 @@
 import { describe, it, expect } from 'vitest'
-import { buildRange, needGrid, dayFeelings, movers, leanNote, LEAN_MIN } from '../../src/lib/dataBloom'
+import {
+  buildRange, dataContext, dayCount, moodsByDay, dayCheckins, periodTotals, needGrid, movers, compare,
+  fullLine, fullerSplit, monthHeadline, weekHeadline, NO_CHECKINS, NOTE, SPLIT_MIN_DAYS,
+  checkedDays, firstCheckedDay, latestDayWithAnything, daySpoken, dayRow,
+  dayFeelings, leanNote, LEAN_MIN,
+} from '../../src/lib/dataBloom'
+import { needsWithPractices, practicePercent } from '../../src/lib/todayBloom'
+import { placeNeeds } from '../../src/lib/mandala'
 
-const canvas = { movement: 'nourishment', rest: 'nourishment', money: 'survival', reflection: 'exploration' }
+// Made-up data throughout. A full canvas: nine places, 13 checks a day.
+const canvas = {
+  beauty: 'exploration',
+  play: 'appreciation', community: 'appreciation',
+  money: 'nourishment', dwelling: 'nourishment', reflection: 'nourishment',
+  nutrition: 'survival', rest: 'survival', movement: 'survival',
+}
+const practicesDB = Object.keys(canvas).flatMap(need => ['a', 'b', 'c', 'd'].map(l => ({ id: `${need}-${l}`, need_id: need, label: `${need} ${l}`, archived_at: null })))
+const ck = (need, l = 'a') => ({ need_id: need, practice_id: `${need}-${l}`, practice_text: `${need} ${l}` })
 const thu = new Date(2026, 11, 17, 10) // Thursday, December 17
+const TODAY = '2026-12-17'
+const ctxOf = (checkins, extra = {}) => dataContext({ canvas, practicesDB, checkins, ...extra }, TODAY)
+const dec = d => `2026-12-${String(d).padStart(2, '0')}`
+const nov = d => `2026-11-${String(d).padStart(2, '0')}`
+// n checks on a day: the needs in place order, each up to its own number
+const ORDER = [['beauty', 3], ['community', 2], ['play', 2], ['reflection', 1], ['money', 1], ['dwelling', 1], ['movement', 1], ['nutrition', 1], ['rest', 1]]
+function checks(n) {
+  const out = []
+  for (const [need, cap] of ORDER) for (const l of ['a', 'b', 'c'].slice(0, cap)) if (out.length < n) out.push(ck(need, l))
+  return out
+}
+const mood = (dk, band, slot = 'morning', feeling) => ({ date_key: dk, mood: band, prompt_time: slot, ...(feeling ? { feeling } : {}) })
 
-describe('range', () => {
+describe('range and labels', () => {
   it('a week runs Monday to Sunday, the days so far end today', () => {
     const r = buildRange('week', 0, thu)
     expect(r.keys[0]).toBe('2026-12-14')
     expect(r.keys[6]).toBe('2026-12-20')
     expect(r.elapsed).toHaveLength(4)
     expect(r.prevKeys[0]).toBe('2026-12-07')
-    expect(r.label).toBe('dec 14 – dec 20')
+    expect(r.current).toBe(true)
   })
-  it('a month, and stepping back', () => {
-    expect(buildRange('month', 0, thu).keys).toHaveLength(31)
-    const nov = buildRange('month', 1, thu)
-    expect(nov.label).toBe('november')
-    expect(nov.keys).toHaveLength(30)
-    expect(nov.elapsed).toHaveLength(30)
+  it('the current week is "this week"; an earlier one is its dates, with no dash', () => {
+    expect(buildRange('week', 0, thu).label).toBe('this week')
+    expect(buildRange('week', 1, thu).label).toBe('dec 7 to 13')
+    expect(buildRange('week', 2, thu).label).toBe('nov 30 to dec 6')
+    for (let o = 0; o < 60; o++) expect(buildRange('week', o, thu).label).not.toMatch(/[–—-]/)
+  })
+  it('a week across two years', () => {
+    expect(buildRange('week', 1, new Date(2027, 0, 6, 10)).label).toBe('dec 28 to jan 3')
+  })
+  it('a month is its name, with the year when it is not this year', () => {
+    expect(buildRange('month', 0, thu).label).toBe('december')
+    expect(buildRange('month', 1, thu).label).toBe('november')
     expect(buildRange('month', 12, thu).label).toBe('december 2025')
   })
+  it('a month of 28 days, one of 31, and January stepping back to December', () => {
+    expect(buildRange('month', 0, new Date(2026, 1, 10)).keys).toHaveLength(28)
+    expect(buildRange('month', 0, thu).keys).toHaveLength(31)
+    const jan = new Date(2027, 0, 9, 10)
+    expect(buildRange('month', 0, jan).label).toBe('january')
+    const back = buildRange('month', 1, jan)
+    expect(back.label).toBe('december 2026')
+    expect(back.keys[0]).toBe('2026-12-01')
+    expect(back.keys).toHaveLength(31)
+    expect(back.elapsed).toHaveLength(31)
+  })
+  it('what the comparison is against', () => {
+    expect(buildRange('week', 0, thu).against).toBe('to dec 17')
+    expect(buildRange('week', 1, thu).against).toBe('against nov 30 to dec 6')
+    expect(buildRange('month', 0, thu).against).toBe('to dec 17')
+    expect(buildRange('month', 1, thu).against).toBe('against october')
+    expect(buildRange('week', 1, thu).before).toBe('the week before')
+    expect(buildRange('month', 0, thu).before).toBe('november')
+  })
 })
 
-describe('the week grid', () => {
-  const checkins = {
-    '2026-12-14': [{ need_id: 'movement' }, { need_id: 'rest' }],
-    '2026-12-15': [{ need_id: 'movement' }],
-    '2026-12-17': [{ need_id: 'rest' }],
+describe('a day\'s practices', () => {
+  it('13 when all nine places are filled, each need up to its mode\'s number', () => {
+    const ctx = ctxOf({ [dec(15)]: [ck('beauty', 'a'), ck('beauty', 'b'), ck('rest', 'a'), ck('rest', 'b'), ck('rest', 'c')] })
+    expect(ctx.total).toBe(13)
+    const d = dayCount(ctx, dec(15))
+    // beauty 2 of 3; rest 1 of 1, the two checks past its number are extra
+    expect([d.done, d.total, d.pct]).toEqual([3, 13, 23])
+    expect(d.needs.find(n => n.need.id === 'rest')).toMatchObject({ done: 1, total: 1, extra: 2, state: 'met' })
+  })
+  it('the same practice checked twice is one practice', () => {
+    const ctx = ctxOf({ [dec(15)]: [ck('beauty', 'a'), ck('beauty', 'a'), { ...ck('beauty', 'a'), count: 3 }] })
+    expect(dayCount(ctx, dec(15)).done).toBe(1)
+  })
+  it('a need with no place on Today is not counted', () => {
+    const ctx = dataContext({ canvas: { ...canvas, information: 'survival' }, practicesDB: [...practicesDB, { id: 'information-a', need_id: 'information', label: 'information a' }], checkins: { [dec(15)]: [ck('information')] } }, TODAY)
+    expect(ctx.total).toBe(13)
+    expect(dayCount(ctx, dec(15)).done).toBe(0)
+  })
+  it('a canvas with empty places asks for less', () => {
+    const ctx = dataContext({ canvas: { beauty: 'exploration', rest: 'survival' }, practicesDB, checkins: { [dec(15)]: [ck('rest')] } }, TODAY)
+    expect(ctx.total).toBe(4)
+    expect(dayCount(ctx, dec(15))).toMatchObject({ done: 1, total: 4, pct: 25 })
+  })
+  it('a practice archived since then still counts on the day it was checked', () => {
+    const db = practicesDB.map(p => (p.id === 'beauty-b' ? { ...p, archived_at: new Date(2026, 11, 16, 9).toISOString() } : p))
+    const ctx = dataContext({ canvas, practicesDB: db, checkins: { [dec(10)]: [ck('beauty', 'a'), ck('beauty', 'b')], [dec(16)]: [ck('beauty', 'b')] } }, TODAY)
+    expect(dayCount(ctx, dec(10)).done).toBe(2)
+    // archived that same day: Today no longer showed it
+    expect(dayCount(ctx, dec(16)).done).toBe(0)
+  })
+  it('a day still to come is empty', () => {
+    expect(dayCount(ctxOf({}), dec(20))).toMatchObject({ future: true, done: 0, total: 13 })
+  })
+  it('older accounts with label lists and no practice ids', () => {
+    const ctx = dataContext({ canvas: { rest: 'survival', play: 'appreciation' }, practices: { rest: ['nap'], play: ['cards', 'dance'] }, checkins: { [dec(15)]: [{ need_id: 'play', practice_text: 'cards' }, { need_id: 'play', practice_text: 'dance' }, { need_id: 'rest', practice_text: 'nap' }] } }, TODAY)
+    expect(dayCount(ctx, dec(15))).toMatchObject({ done: 3, total: 3, pct: 100 })
+  })
+})
+
+describe('Data and Today agree', () => {
+  // Today's own sum, exactly as Today.jsx does it: the placed needs, the live
+  // practices, and a practice is done when a check matches it.
+  const todayPercent = state => {
+    const entries = state.checkins[TODAY] || []
+    const matches = (e, need, p) => e.need_id === need.id && (p.id && e.practice_id ? e.practice_id === p.id : e.practice_text === p.label)
+    return practicePercent(placeNeeds(needsWithPractices(state)), (need, p) => entries.some(e => matches(e, need, p)))
   }
+  const same = state => {
+    const t = todayPercent(state)
+    const d = dayCount(dataContext(state, TODAY), TODAY)
+    expect([d.done, d.total, d.pct]).toEqual([t.done, t.total, t.pct])
+    return d
+  }
+  it('the same percent for the same day, partway', () => {
+    expect(same({ canvas, practicesDB, checkins: { [TODAY]: checks(5) } }).pct).toBe(38)
+  })
+  it('with checks past a need\'s number, an extra need, and several checks of one practice', () => {
+    const state = {
+      canvas: { ...canvas, information: 'survival' },
+      practicesDB: [...practicesDB, { id: 'information-a', need_id: 'information', label: 'information a' }],
+      checkins: { [TODAY]: [ck('rest', 'a'), ck('rest', 'b'), ck('rest', 'c'), ck('rest', 'd'), ck('information'), ck('beauty', 'a'), ck('beauty', 'a'), ck('play', 'a')] },
+    }
+    // counting "needs that had something" would say 4 of 10: 40%
+    expect(same(state)).toMatchObject({ done: 3, total: 13, pct: 23 })
+  })
+  it('with a practice archived today after it was checked, and a check with no practice left', () => {
+    const db = practicesDB.map(p => (p.id === 'beauty-b' ? { ...p, archived_at: new Date(2026, 11, 17, 9).toISOString() } : p))
+    const state = { canvas, practicesDB: db, checkins: { [TODAY]: [ck('beauty', 'a'), ck('beauty', 'b'), { need_id: 'beauty', practice_id: 'gone', practice_text: 'gone' }] } }
+    expect(same(state).done).toBe(1)
+  })
+  it('with nothing, with everything, and with empty places', () => {
+    expect(same({ canvas, practicesDB, checkins: {} }).pct).toBe(0)
+    expect(same({ canvas, practicesDB, checkins: { [TODAY]: checks(13) } }).pct).toBe(100)
+    expect(same({ canvas: { beauty: 'exploration', rest: 'survival' }, practicesDB, checkins: { [TODAY]: [ck('beauty'), ck('rest')] } })).toMatchObject({ done: 2, total: 4 })
+  })
+})
+
+describe('a need\'s day', () => {
+  const ctx = ctxOf({
+    [dec(14)]: [ck('beauty', 'a'), ck('beauty', 'b'), ck('beauty', 'c'), ck('rest')],
+    [dec(15)]: [ck('beauty', 'a')],
+    [dec(16)]: [ck('play', 'a')],
+  })
   const r = buildRange('week', 0, thu)
-  const grid = needGrid({ canvas, checkins, keys: r.keys, todayKey: r.todayKey })
-  it('every need on the canvas, in canvas order', () => {
-    expect(grid.map(g => g.need.id)).toEqual(['reflection', 'movement', 'rest', 'money'])
+  const grid = needGrid(ctx, r.keys)
+  const row = id => grid.find(g => g?.need.id === id)
+  it('met, part, none and future', () => {
+    expect(row('beauty').cells.map(c => c.state)).toEqual(['met', 'part', 'none', 'none', 'future', 'future', 'future'])
+    expect(row('beauty')).toMatchObject({ met: 1, part: 1, sofar: 4, target: 3 })
+    expect(row('play').cells[2].state).toBe('part')
   })
-  it('filled, hollow and still to come', () => {
-    const mv = grid.find(g => g.need.id === 'movement')
-    expect(mv.cells.map(c => c.state[0]).join('')).toBe('ddnnfff')
-    expect([mv.done, mv.sofar]).toEqual([2, 4])
+  it('a need that asks for one check has no part', () => {
+    expect(row('rest').cells.map(c => c.state).slice(0, 4)).toEqual(['met', 'none', 'none', 'none'])
+    expect(row('rest').part).toBe(0)
   })
-  it('how each day felt: the last check-in\'s word', () => {
+  it('the nine places in Today\'s order, an empty place null, an extra need left out', () => {
+    expect(grid.map(g => g.need.id)).toEqual(['beauty', 'community', 'play', 'reflection', 'money', 'dwelling', 'movement', 'nutrition', 'rest'])
+    const some = dataContext({ canvas: { play: 'appreciation', rest: 'survival', movement: 'survival', nutrition: 'survival', information: 'survival' }, practicesDB, checkins: {} }, TODAY)
+    expect(needGrid(some, r.keys).map(g => g?.need.id || null)).toEqual([null, 'play', null, null, null, null, 'movement', 'nutrition', 'rest'])
+  })
+})
+
+describe('a day\'s check-ins', () => {
+  const by = moodsByDay([
+    mood(dec(14), 'bad', 'morning', 'small'),
+    mood(dec(14), 'good', 'evening', 'calm'),
+    mood(dec(14), 'fine', 'midday'), // an older row: 'fine' is read as mid
+    mood(dec(14), 'good', 'midday'),
+    mood(dec(15), 'mid', 'morning', 'steady'),
+    { date_key: dec(15), mood: 'unknown' },
+  ])
+  it('sorted good, then fine, then bad', () => {
+    expect(dayCheckins(by, dec(14)).map(c => c.band)).toEqual(['good', 'good', 'mid', 'bad'])
+    expect(dayCheckins(by, dec(14)).map(c => c.word)).toEqual(['good', 'calm', 'fine', 'small'])
+  })
+  it('a row with no known mood is left out; a day with none is empty', () => {
+    expect(dayCheckins(by, dec(15))).toHaveLength(1)
+    expect(dayCheckins(by, dec(16))).toEqual([])
+  })
+})
+
+describe('a period\'s totals', () => {
+  it('practices as a percent of what the elapsed days asked for; good check-ins as a count, a total and a percent', () => {
+    const r = buildRange('week', 0, thu)
+    const ctx = ctxOf({ [dec(14)]: checks(13), [dec(15)]: checks(4), [dec(19)]: checks(13) })
+    const by = moodsByDay([mood(dec(14), 'good'), mood(dec(14), 'good', 'evening'), mood(dec(15), 'mid'), mood(dec(16), 'bad'), mood(dec(19), 'good')])
+    // four days so far ask for 52; saturday is still to come
+    expect(periodTotals(ctx, by, r.keys)).toEqual({ done: 17, asked: 52, pct: 33, good: 2, all: 4, goodPct: 50 })
+    expect(periodTotals(ctx, by, r.elapsed)).toEqual(periodTotals(ctx, by, r.keys))
+  })
+})
+
+describe('the comparison', () => {
+  const r = buildRange('week', 0, thu) // mon to thu so far: four days
+  it('counts days met, like days against like days', () => {
+    const checkins = {}
+    const add = (dk, ...cs) => { (checkins[dk] ||= []).push(...cs) }
+    // this week: rest met 4, beauty met 1 (and partway twice)
+    for (const dk of r.elapsed) add(dk, ck('rest'))
+    add(r.elapsed[0], ck('beauty', 'a'), ck('beauty', 'b'), ck('beauty', 'c'))
+    add(r.elapsed[1], ck('beauty', 'a'))
+    add(r.elapsed[2], ck('beauty', 'a'), ck('beauty', 'b'))
+    // last week, the same four days: rest 1, beauty met 3; friday is not compared
+    add(r.prevKeys[0], ck('rest'))
+    for (const dk of r.prevKeys.slice(0, 3)) add(dk, ck('beauty', 'a'), ck('beauty', 'b'), ck('beauty', 'c'))
+    add(r.prevKeys[4], ck('money'))
+    const m = movers(ctxOf(checkins), r)
+    expect(m.map(x => `${x.need.id} ${x.was}→${x.now}`)).toEqual(['rest 1→4', 'beauty 3→1'])
+    expect(m[0].days).toBe(4)
+  })
+  it('five at most, the biggest gain first and the biggest drop last; no row for no move', () => {
+    const checkins = {}
+    const add = (dk, c) => { (checkins[dk] ||= []).push(c) }
+    const now = { rest: 4, money: 3, movement: 2, nutrition: 0, dwelling: 0, reflection: 1 }
+    const was = { rest: 0, money: 1, movement: 1, nutrition: 3, dwelling: 4, reflection: 1 }
+    for (const [need, n] of Object.entries(now)) for (const dk of r.elapsed.slice(0, n)) add(dk, ck(need))
+    for (const [need, n] of Object.entries(was)) for (const dk of r.prevKeys.slice(0, n)) add(dk, ck(need))
+    const m = movers(ctxOf(checkins), r)
+    expect(m.map(x => [x.need.id, x.delta])).toEqual([['rest', 4], ['money', 2], ['movement', 1], ['nutrition', -3], ['dwelling', -4]])
+    expect(movers(ctxOf({}), r)).toEqual([])
+  })
+  it('the two numbers, and nothing to compare with when the period before is empty', () => {
+    const ctx = ctxOf({ [dec(14)]: checks(13), [dec(7)]: checks(4), [dec(12)]: checks(13) })
+    const by = moodsByDay([mood(dec(14), 'good'), mood(dec(15), 'mid'), mood(dec(8), 'good')])
+    const c = compare(ctx, by, r)
+    expect(c.days).toBe(4)
+    expect([c.now.pct, c.now.goodPct]).toEqual([25, 50])
+    // only the first four days of last week count: saturday's 13 do not
+    expect([c.before.pct, c.before.goodPct]).toEqual([8, 100])
+    expect(compare(ctxOf({ [dec(14)]: checks(3) }), moodsByDay([]), r).before).toBeNull()
+  })
+})
+
+describe('the fuller-days line', () => {
+  it('60% of the total, rounded up: 8 of 13; none under 4', () => {
+    expect(fullLine(13)).toBe(8)
+    expect(fullLine(10)).toBe(6)
+    expect(fullLine(4)).toBe(3)
+    expect(fullLine(3)).toBeNull()
+    expect(fullLine(0)).toBeNull()
+  })
+  it('splits the check-ins by the day they fell on; a day with no check-in is on neither side', () => {
+    const ctx = ctxOf({ [nov(1)]: checks(8), [nov(2)]: checks(7), [nov(3)]: checks(13) })
+    const by = moodsByDay([mood(nov(1), 'good'), mood(nov(1), 'mid', 'evening'), mood(nov(2), 'bad')])
+    const s = fullerSplit(ctx, by, buildRange('month', 1, thu).keys)
+    expect(s.full).toBe(8)
+    expect(s.hi).toEqual({ days: 1, good: 1, all: 2, pct: 50 })
+    expect(s.lo).toEqual({ days: 1, good: 0, all: 1, pct: 0 })
+  })
+})
+
+describe('the month\'s headline', () => {
+  const r = buildRange('month', 1, thu) // november, finished
+  // hi fuller days and lo lighter days, each with three check-ins, a share of them good
+  function month(hiDays, loDays, hiGood, loGood) {
+    const checkins = {}
+    const moods = []
+    let d = 1
+    const day = (n, good) => {
+      const dk = nov(d++)
+      checkins[dk] = checks(n)
+      ;['morning', 'midday', 'evening'].forEach((slot, i) => moods.push(mood(dk, i < good ? 'good' : 'mid', slot)))
+    }
+    for (let i = 0; i < hiDays; i++) day(9, hiGood(i))
+    for (let i = 0; i < loDays; i++) day(3, loGood(i))
+    return [ctxOf(checkins), moodsByDay(moods)]
+  }
+  it('no check-ins at all', () => {
+    expect(monthHeadline(ctxOf({ [nov(3)]: checks(9) }), moodsByDay([]), r)).toEqual({ text: NO_CHECKINS, footnote: null, split: null })
+  })
+  it('fewer than 8 days with a check-in on either side: the count, and no two percents', () => {
+    const h = monthHeadline(...month(SPLIT_MIN_DAYS - 1, 12, () => 3, () => 0), r)
+    expect(h).toEqual({ text: '21 of 57 check-ins were good.', footnote: null, split: null })
+  })
+  it('fewer than 10 check-ins on either side: the count', () => {
+    // nine fuller days with one check-in each
+    const checkins = {}
+    const moods = []
+    for (let d = 1; d <= 9; d++) { checkins[nov(d)] = checks(9); moods.push(mood(nov(d), 'good')) }
+    for (let d = 10; d <= 20; d++) { checkins[nov(d)] = checks(2); moods.push(mood(nov(d), 'mid'), mood(nov(d), 'mid', 'evening')) }
+    expect(monthHeadline(ctxOf(checkins), moodsByDay(moods), r)).toEqual({ text: '9 of 31 check-ins were good.', footnote: null, split: null })
+  })
+  it('a clear split: fuller days', () => {
+    const h = monthHeadline(...month(12, 12, () => 3, () => 0), r)
+    expect(h.text).toBe('your fuller days felt good more often.')
+    expect(h.footnote).toBe(NOTE)
+    expect([h.split.full, h.split.hi.pct, h.split.lo.pct]).toEqual([8, 100, 0])
+    expect(h.p).toBeLessThan(0.05)
+  })
+  it('a clear split the other way: lighter days', () => {
+    const h = monthHeadline(...month(12, 12, () => 0, () => 3), r)
+    expect(h.text).toBe('your lighter days felt good more often.')
+    expect(h.footnote).toBe(NOTE)
+  })
+  it('not clear, and less than 10 points apart: about the same', () => {
+    const h = monthHeadline(...month(12, 12, i => (i % 2 ? 2 : 1), i => (i % 2 ? 1 : 2)), r)
+    expect(h.text).toBe('fuller or lighter, your days felt about the same.')
+    expect(h.footnote).toBe('no clear pattern in november.')
+    expect(h.split.hi.pct).toBe(50)
+  })
+  it('not clear, and 10 points or more apart: no clear pattern, no footnote', () => {
+    // 20 of 36 against 15 of 36: 56% and 42%
+    const h = monthHeadline(...month(12, 12, i => (i < 8 ? 2 : 1), i => (i < 3 ? 2 : 1)), r)
+    expect([h.split.hi.pct, h.split.lo.pct]).toEqual([56, 42])
+    expect(h.p).toBeGreaterThan(0.05)
+    expect(h).toMatchObject({ text: 'no clear pattern in november.', footnote: null })
+  })
+  it('with fewer than 4 checks a day asked for, there is no line and no two percents', () => {
+    const ctx = dataContext({ canvas: { rest: 'survival', movement: 'survival' }, practicesDB, checkins: {} }, TODAY)
+    const moods = []
+    for (let d = 1; d <= 25; d++) moods.push(mood(nov(d), 'good'), mood(nov(d), 'mid', 'evening'))
+    expect(monthHeadline(ctx, moodsByDay(moods), r)).toEqual({ text: '25 of 50 check-ins were good.', footnote: null, split: null })
+  })
+  it('never says a practice did anything to a mood', () => {
+    const lines = [
+      monthHeadline(...month(12, 12, () => 3, () => 0), r),
+      monthHeadline(...month(12, 12, () => 0, () => 3), r),
+      monthHeadline(...month(12, 12, i => (i % 2 ? 2 : 1), i => (i % 2 ? 1 : 2)), r),
+      monthHeadline(...month(12, 12, i => (i < 8 ? 2 : 1), i => (i < 3 ? 2 : 1)), r),
+    ].flatMap(h => [h.text, h.footnote]).filter(Boolean)
+    expect(lines.length).toBeGreaterThan(5)
+    for (const l of lines) {
+      expect(l).toBe(l.toLowerCase())
+      expect(l).not.toMatch(/\b(impact|helps?|because|boosts?|should|try|improve|makes?)\b/)
+    }
+  })
+})
+
+describe('the week\'s headline', () => {
+  const by = moodsByDay([mood(dec(7), 'good'), mood(dec(8), 'good'), mood(dec(9), 'mid'), mood(dec(14), 'good'), mood(dec(15), 'bad')])
+  it('a finished week counts its check-ins, and never claims a pattern', () => {
+    const h = weekHeadline(ctxOf({}), by, buildRange('week', 1, thu))
+    expect(h).toEqual({ text: '2 of 3 check-ins were good.', footnote: null, split: null })
+  })
+  it('the current week says how far in it is', () => {
+    const at = d => weekHeadline(dataContext({ canvas, practicesDB, checkins: {} }, dec(d)), by, buildRange('week', 0, new Date(2026, 11, d, 10))).text
+    expect([14, 15, 16, 17, 18, 19].map(at)).toEqual(['one day in.', 'two days in.', 'three days in.', 'four days in.', 'five days in.', 'six days in.'])
+    // and on Sunday, the check-ins line
+    expect(at(20)).toBe('1 of 2 check-ins were good.')
+  })
+  it('a finished week with no check-ins', () => {
+    expect(weekHeadline(ctxOf({}), by, buildRange('week', 4, thu)).text).toBe(NO_CHECKINS)
+  })
+})
+
+describe('the days', () => {
+  const checkins = { [dec(3)]: [ck('rest')], [dec(15)]: checks(9), [dec(16)]: [] }
+  const ctx = ctxOf(checkins)
+  const by = moodsByDay([mood(dec(15), 'good', 'evening', 'confident'), mood(dec(15), 'good', 'morning', 'calm'), mood(dec(15), 'mid', 'midday'), mood(dec(16), 'bad')])
+  it('days kept, and the first of them', () => {
+    expect(checkedDays(checkins)).toBe(2)
+    expect(firstCheckedDay(checkins)).toBe(dec(3))
+    expect(firstCheckedDay({})).toBeNull()
+  })
+  it('the chart starts on the latest day that has anything', () => {
+    expect(latestDayWithAnything(ctx, by, buildRange('week', 0, thu))).toBe(dec(16))
+    expect(latestDayWithAnything(ctx, moodsByDay([]), buildRange('week', 0, thu))).toBe(dec(15))
+    // nothing in the period: the latest day so far
+    expect(latestDayWithAnything(ctx, by, buildRange('week', 1, thu))).toBe(dec(13))
+  })
+  it('what the chart says for a day', () => {
+    expect(daySpoken(ctx, by, dec(15))).toBe('tuesday, december 15, 9 of 13 practices, check-ins good, good, fine')
+    expect(daySpoken(ctx, by, dec(14))).toBe('monday, december 14, 0 of 13 practices, no check-ins')
+  })
+  it('the chosen day\'s row: the feeling word, or the mood where none was picked, in the day\'s order', () => {
+    expect(dayRow(ctx, by, dec(15))).toEqual({ title: 'tuesday, dec 15', line: '9 of 13. calm, fine, confident.' })
+    expect(dayRow(ctx, by, dec(14)).line).toBe('0 of 13. no check-ins.')
+    expect(dayRow(ctx, by, TODAY).title).toBe('thursday, dec 17, so far')
+  })
+})
+
+// Still on the screen until phase 39d replaces them.
+describe('how each day felt, and leaning on one or two practices', () => {
+  it('the last check-in\'s word', () => {
     const moods = [
-      { date_key: '2026-12-14', prompt_time: 'evening', mood: 'mid', feeling: 'steady' },
-      { date_key: '2026-12-14', prompt_time: 'morning', mood: 'bad', feeling: 'small' },
-      { date_key: '2026-12-15', prompt_time: 'midday', mood: 'good' },
+      { date_key: dec(14), prompt_time: 'evening', mood: 'mid', feeling: 'steady' },
+      { date_key: dec(14), prompt_time: 'morning', mood: 'bad', feeling: 'small' },
+      { date_key: dec(15), prompt_time: 'midday', mood: 'good' },
     ]
-    expect(dayFeelings(moods, r.keys.slice(0, 3)).map(d => d.word)).toEqual(['steady', 'good', null])
+    expect(dayFeelings(moods, [dec(14), dec(15), dec(16)]).map(d => d.word)).toEqual(['steady', 'good', null])
   })
-})
-
-describe('what changed', () => {
-  const r = buildRange('week', 0, thu)
-  const on = (dks, need) => Object.fromEntries(dks.map(dk => [dk, [{ need_id: need }]]))
-  it('compares like days with like days, biggest moves first', () => {
-    const checkins = {}
-    const add = (dk, need) => { (checkins[dk] ||= []).push({ need_id: need }) }
-    // this week so far (mon-thu): rest 4, movement 3, money 1
-    for (const dk of r.elapsed) add(dk, 'rest')
-    for (const dk of r.elapsed.slice(0, 3)) add(dk, 'movement')
-    add(r.elapsed[0], 'money')
-    // last week, same four days: rest 1, movement 3, money 3; and friday (not compared): money
-    add(r.prevKeys[0], 'rest')
-    for (const dk of r.prevKeys.slice(0, 3)) { add(dk, 'movement'); add(dk, 'money') }
-    add(r.prevKeys[4], 'money')
-    const m = movers({ canvas, checkins, elapsed: r.elapsed, prevKeys: r.prevKeys })
-    expect(m.map(x => `${x.need.id} ${x.was}→${x.now}`)).toEqual(['rest 1→4', 'money 3→1'])
-    expect(on).toBeTypeOf('function')
-  })
-  it('three at most, nothing when nothing moved', () => {
-    const checkins = {}
-    for (const n of ['movement', 'rest', 'money', 'reflection']) checkins[r.elapsed[0]] = [...(checkins[r.elapsed[0]] || []), { need_id: n }]
-    expect(movers({ canvas, checkins, elapsed: r.elapsed, prevKeys: r.prevKeys })).toHaveLength(3)
-    expect(movers({ canvas, checkins: {}, elapsed: r.elapsed, prevKeys: r.prevKeys })).toEqual([])
-  })
-})
-
-describe('leaning on one or two practices', () => {
-  const practicesDB = ['a', 'b', 'c', 'd'].map(id => ({ id, need_id: 'movement', archived_at: null }))
-  const checkins = (n, ids) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`2026-12-${String(17 - i).padStart(2, '0')}`, [{ need_id: 'movement', practice_id: ids[i % ids.length] }]]))
+  const four = ['a', 'b', 'c', 'd'].map(id => ({ id, need_id: 'movement', archived_at: null }))
+  const lean = (n, ids) => Object.fromEntries(Array.from({ length: n }, (_, i) => [dec(17 - i), [{ need_id: 'movement', practice_id: ids[i % ids.length] }]]))
   it('notes a need whose check-ins all came from two of its four practices', () => {
-    expect(leanNote({ canvas, practicesDB, checkins: checkins(LEAN_MIN, ['a', 'b']), todayKey: '2026-12-17' })).toMatchObject({ used: 2, of: 4, total: LEAN_MIN })
-  })
-  it('not from a small sample, not when three are used, not with fewer than three practices', () => {
-    expect(leanNote({ canvas, practicesDB, checkins: checkins(LEAN_MIN - 1, ['a']), todayKey: '2026-12-17' })).toBeNull()
-    expect(leanNote({ canvas, practicesDB, checkins: checkins(9, ['a', 'b', 'c']), todayKey: '2026-12-17' })).toBeNull()
-    expect(leanNote({ canvas, practicesDB: practicesDB.slice(0, 2), checkins: checkins(9, ['a']), todayKey: '2026-12-17' })).toBeNull()
+    expect(leanNote({ canvas, practicesDB: four, checkins: lean(LEAN_MIN, ['a', 'b']), todayKey: TODAY })).toMatchObject({ used: 2, of: 4, total: LEAN_MIN })
+    expect(leanNote({ canvas, practicesDB: four, checkins: lean(LEAN_MIN - 1, ['a']), todayKey: TODAY })).toBeNull()
   })
 })

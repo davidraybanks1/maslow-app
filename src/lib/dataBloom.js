@@ -1,18 +1,38 @@
-// Data, "what's working" (Bloom Scroll, phase 6): the pure parts. Counts of
-// the person's own days, described, never graded.
+// Data, "what's doing" (Bloom Scroll, phase 39): the pure parts. Counts of
+// the person's own days, described, never graded. Nothing here says or
+// implies that a practice changes a mood.
 import { allNeeds, MODE_ORDER } from './constants'
-import { normalizeBand, BAND_LABEL } from './frequency'
+import { normalizeBand, BAND_LABEL, BANDS } from './frequency'
+import { needsWithPractices, needProgress, practicePercent } from './todayBloom'
+import { placeNeeds, gridCells } from './mandala'
+import { fisherExact } from './ladder'
 
 const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december']
+const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
 export const dkOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-const short = dk => { const [, m, d] = dk.split('-').map(Number); return `${MONTHS[m - 1].slice(0, 3)} ${d}` }
+const dateOf = dk => new Date(`${dk}T12:00:00`)
+const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0)
+
+// "dec 17", "december 17", "thursday", and the week's "dec 14 to 20".
+export const shortDay = dk => { const [, m, d] = dk.split('-').map(Number); return `${MONTHS[m - 1].slice(0, 3)} ${d}` }
+export const longDay = dk => { const [, m, d] = dk.split('-').map(Number); return `${MONTHS[m - 1]} ${d}` }
+export const weekdayOf = dk => WEEKDAYS[dateOf(dk).getDay()]
+export const monthName = dk => MONTHS[Number(dk.slice(5, 7)) - 1]
+const spanLabel = (a, b) => (a.slice(0, 7) === b.slice(0, 7) ? `${shortDay(a)} to ${Number(b.slice(8))}` : `${shortDay(a)} to ${shortDay(b)}`)
 
 // A week (Monday to Sunday) or a calendar month, `offset` periods back.
-// { keys, prevKeys, elapsed (days so far), label, todayKey }
+//   keys       every day of the period
+//   elapsed    the days so far
+//   prevKeys   the period before
+//   current    is today in it?
+//   label      "this week" | "dec 14 to 20" | "nov 30 to dec 6" | "december" | "december 2025"
+//   against    the comparison's label: "against dec 7 to 13", or "to dec 23" while it runs
+//   before     what the open dot stands for: "the week before" | "november"
 export function buildRange(period, offset = 0, now = new Date()) {
   const todayKey = dkOf(now)
+  const month = period === 'month'
   const span = n => {
-    if (period === 'month') {
+    if (month) {
       const first = new Date(now.getFullYear(), now.getMonth() - n, 1)
       const days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate()
       return Array.from({ length: days }, (_, i) => dkOf(new Date(first.getFullYear(), first.getMonth(), i + 1)))
@@ -22,15 +42,279 @@ export function buildRange(period, offset = 0, now = new Date()) {
     monday.setDate(now.getDate() - ((now.getDay() + 6) % 7) - n * 7)
     return Array.from({ length: 7 }, (_, i) => { const d = new Date(monday); d.setDate(monday.getDate() + i); return dkOf(d) })
   }
+  const name = keys => (month
+    ? `${monthName(keys[0])}${keys[0].slice(0, 4) === String(now.getFullYear()) ? '' : ` ${keys[0].slice(0, 4)}`}`
+    : spanLabel(keys[0], keys[keys.length - 1]))
   const keys = span(offset)
   const prevKeys = span(offset + 1)
-  const label = period === 'month'
-    ? `${MONTHS[Number(keys[0].slice(5, 7)) - 1]}${keys[0].slice(0, 4) === String(now.getFullYear()) ? '' : ` ${keys[0].slice(0, 4)}`}`
-    : `${short(keys[0])} – ${short(keys[6])}`
-  return { keys, prevKeys, label, todayKey, elapsed: keys.filter(dk => dk <= todayKey) }
+  const current = keys.includes(todayKey)
+  return {
+    period: month ? 'month' : 'week',
+    keys, prevKeys, todayKey, current,
+    elapsed: keys.filter(dk => dk <= todayKey),
+    label: !month && current ? 'this week' : name(keys),
+    against: current ? `to ${shortDay(todayKey)}` : `against ${name(prevKeys)}`,
+    before: month ? name(prevKeys) : 'the week before',
+  }
 }
 
-const didNeed = (checkins, dk, id) => (checkins?.[dk] || []).some(e => e.need_id === id)
+/* ── a day's practices ─────────────────────────────────────────────────────
+   The same rule as Today's percent: only the placed needs count (placeNeeds),
+   each up to its mode's number (needProgress), so 13 when all nine places are
+   filled. A day is counted against the needs as they are placed now: the app
+   keeps no history of the canvas. */
+
+// Everything the counts read, worked out once.
+//   state     { canvas, checkins, practicesDB, practices }
+//   todayKey  'YYYY-MM-DD'
+export function dataContext(state, todayKey = dkOf(new Date())) {
+  const groups = placeNeeds(needsWithPractices(state))
+  const db = state?.practicesDB || []
+  const useDB = db.length > 0
+  // every practice a need has ever had, the archived ones too
+  const every = {}
+  for (const g of groups) {
+    every[g.need.id] = useDB
+      ? db.filter(p => p.need_id === g.need.id)
+      : (state?.practices?.[g.need.id] || []).map(label => ({ id: null, label }))
+  }
+  return {
+    groups, every, todayKey,
+    checkins: state?.checkins || {},
+    total: groups.reduce((s, g) => s + needProgress(g, () => false).total, 0),
+    cache: new Map(),
+  }
+}
+
+// The practices checked for one need on one day: [{ key, label }].
+// A check counts for the practice it was made on (Today's own matching: by
+// id when both have one, by label otherwise). A practice archived since then
+// still counts on the days it was checked; one archived on or before the day
+// does not (Today no longer showed it). A check whose practice is gone counts
+// on past days, and not today, where Today has no row for it.
+function checkedOn(ctx, group, dk) {
+  const all = ctx.every[group.need.id] || []
+  const seen = new Map()
+  for (const e of ctx.checkins[dk] || []) {
+    if (e.need_id !== group.need.id) continue
+    const p = (e.practice_id && all.find(x => x.id && x.id === e.practice_id))
+      || all.find(x => !(x.id && e.practice_id) && x.label === e.practice_text && !x.archived_at)
+      || all.find(x => !(x.id && e.practice_id) && x.label === e.practice_text)
+    if (p) {
+      if (p.archived_at && dkOf(new Date(p.archived_at)) <= dk) continue
+      const key = p.id || `label:${p.label}`
+      if (!seen.has(key)) seen.set(key, { key, label: p.label })
+    } else if (dk < ctx.todayKey) {
+      const key = e.practice_id || `text:${e.practice_text || ''}`
+      if (!seen.has(key)) seen.set(key, { key, label: e.practice_text || '' })
+    }
+  }
+  return [...seen.values()]
+}
+
+// A need's day: 'met' (reached its mode's number), 'part' (something, not
+// all), 'none', or 'future'. A need that asks for one check has no 'part'.
+const stateOf = (p, future) => (future ? 'future' : p.total > 0 && p.done >= p.total ? 'met' : p.done > 0 ? 'part' : 'none')
+
+// One day: { dateKey, future, done, total, pct, needs: [{ need, mode, done,
+// total, extra, state, practices }] }, the needs in their places' order.
+export function dayCount(ctx, dk) {
+  const hit = ctx.cache.get(dk)
+  if (hit) return hit
+  const future = dk > ctx.todayKey
+  const day = ctx.groups.map(g => ({ need: g.need, mode: g.mode, practices: future ? [] : checkedOn(ctx, g, dk) }))
+  const needs = day.map(g => {
+    const p = needProgress(g, () => true)
+    return { ...g, done: p.done, total: p.total, extra: p.extra, state: stateOf(p, future) }
+  })
+  const out = { dateKey: dk, future, ...practicePercent(day, () => true), needs }
+  ctx.cache.set(dk, out)
+  return out
+}
+
+/* ── a day's check-ins ─────────────────────────────────────────────────── */
+
+const SLOT_RANK = { morning: 0, midday: 1, evening: 2 }
+// moods by day: Map(dateKey -> rows)
+export function moodsByDay(moods) {
+  const by = new Map()
+  for (const m of moods || []) {
+    if (!m?.date_key) continue
+    const band = normalizeBand(m.mood)
+    if (!BANDS.includes(band)) continue
+    const list = by.get(m.date_key) || []
+    list.push({ band, feeling: m.feeling || null, slot: m.prompt_time || null, word: m.feeling || BAND_LABEL[band] })
+    by.set(m.date_key, list)
+  }
+  return by
+}
+// One day's check-ins, sorted good, then fine, then bad (the part of the day
+// settles a tie): [{ band, feeling, slot, word }]. by: moodsByDay(moods).
+export function dayCheckins(by, dk) {
+  return (by.get(dk) || []).slice().sort((a, b) => BANDS.indexOf(a.band) - BANDS.indexOf(b.band) || (SLOT_RANK[a.slot] ?? 9) - (SLOT_RANK[b.slot] ?? 9))
+}
+// The same check-ins in the day's own order: morning, midday, evening.
+export function dayCheckinsInOrder(by, dk) {
+  return (by.get(dk) || []).slice().sort((a, b) => (SLOT_RANK[a.slot] ?? 9) - (SLOT_RANK[b.slot] ?? 9))
+}
+
+/* ── a period ──────────────────────────────────────────────────────────── */
+
+// Practices done as a percent of what the days asked for, and good check-ins
+// as a count, a total and a percent. keys: the days to count (days still to
+// come are left out).
+export function periodTotals(ctx, by, keys) {
+  let done = 0, asked = 0, good = 0, all = 0
+  for (const dk of keys) {
+    if (dk > ctx.todayKey) continue
+    const d = dayCount(ctx, dk)
+    done += d.done
+    asked += d.total
+    for (const c of by.get(dk) || []) { all++; if (c.band === 'good') good++ }
+  }
+  return { done, asked, pct: pct(done, asked), good, all, goodPct: pct(good, all) }
+}
+
+// The nine places (GRID_MODES order), each a need by day or null when empty:
+// { need, mode, target, cells: [{ dateKey, state }], met, part, sofar }.
+// A need with no place on Today is not here either.
+export function needGrid(ctx, keys) {
+  return gridCells(ctx.groups).map(c => {
+    if (c.kind !== 'need') return null
+    const id = c.group.need.id
+    const cells = keys.map(dk => ({ dateKey: dk, state: dayCount(ctx, dk).needs.find(n => n.need.id === id).state }))
+    return {
+      need: c.group.need, mode: c.group.mode, target: needProgress(c.group, () => false).total, cells,
+      met: cells.filter(x => x.state === 'met').length,
+      part: cells.filter(x => x.state === 'part').length,
+      sofar: cells.filter(x => x.state !== 'future').length,
+    }
+  })
+}
+
+const metDays = (ctx, id, keys) => keys.filter(dk => dk <= ctx.todayKey && dayCount(ctx, dk).needs.some(n => n.need.id === id && n.state === 'met')).length
+
+// What moved against the period before: days met so far, against the same
+// number of days at the start of the period before. The five biggest moves,
+// no row for no move, from the biggest gain to the biggest drop.
+export function movers(ctx, { elapsed, prevKeys }, max = 5) {
+  const n = elapsed.length
+  if (!n) return []
+  const before = prevKeys.slice(0, n)
+  return ctx.groups
+    .map(({ need, mode }) => {
+      const now = metDays(ctx, need.id, elapsed)
+      const was = metDays(ctx, need.id, before)
+      return { need, mode, was, now, delta: now - was, days: n }
+    })
+    .filter(r => r.delta !== 0)
+    .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta) || a.need.name.localeCompare(b.need.name))
+    .slice(0, max)
+    .sort((a, b) => b.delta - a.delta || a.need.name.localeCompare(b.need.name))
+}
+
+// The comparison's two numbers, now and before, over the same number of days.
+// before is null when the period before has nothing in it.
+export function compare(ctx, by, { elapsed, prevKeys }) {
+  const now = periodTotals(ctx, by, elapsed)
+  const was = periodTotals(ctx, by, prevKeys.slice(0, elapsed.length))
+  return { now, before: was.done === 0 && was.all === 0 ? null : was, days: elapsed.length }
+}
+
+/* ── the fuller-days line and the headlines ────────────────────────────── */
+
+// A fuller day has this many practices or more: 8 of 13. No line under 4.
+export const fullLine = total => (total >= 4 ? Math.ceil(0.6 * total) : null)
+export const SPLIT_MIN_DAYS = 8
+export const SPLIT_MIN_ROWS = 10
+export const NO_CHECKINS = 'up is what you did. down is how it felt.'
+export const NOTE = 'a pattern, not a cause.'
+const goodLine = (good, all) => `${good} of ${all} check-ins were good.`
+
+// The check-ins on days at or over the line, against those under it.
+// -> null with no line, else { full, hi, lo }: each { days, good, all, pct }.
+export function fullerSplit(ctx, by, keys) {
+  const full = fullLine(ctx.total)
+  if (full == null) return null
+  const side = () => ({ days: 0, good: 0, all: 0, pct: 0 })
+  const hi = side(), lo = side()
+  for (const dk of keys) {
+    const rows = by.get(dk) || []
+    if (dk > ctx.todayKey || !rows.length) continue
+    const s = dayCount(ctx, dk).done >= full ? hi : lo
+    s.days++
+    s.all += rows.length
+    s.good += rows.filter(c => c.band === 'good').length
+  }
+  hi.pct = pct(hi.good, hi.all)
+  lo.pct = pct(lo.good, lo.all)
+  return { full, hi, lo }
+}
+
+// The month's headline: { text, footnote, split }. split is the two percents
+// ({ full, hi, lo }), or null when they are not shown. It claims a pattern
+// only when the split is unlikely by chance (fisherExact under 0.05).
+export function monthHeadline(ctx, by, range) {
+  const { good, all } = periodTotals(ctx, by, range.elapsed)
+  if (!all) return { text: NO_CHECKINS, footnote: null, split: null }
+  const split = fullerSplit(ctx, by, range.elapsed)
+  const thin = !split || [split.hi, split.lo].some(s => s.days < SPLIT_MIN_DAYS || s.all < SPLIT_MIN_ROWS)
+  if (thin) return { text: goodLine(good, all), footnote: null, split: null }
+  const { hi, lo } = split
+  const p = fisherExact(hi.good, hi.all - hi.good, lo.good, lo.all - lo.good)
+  const month = monthName(range.keys[0])
+  if (p < 0.05) return { text: hi.pct >= lo.pct ? 'your fuller days felt good more often.' : 'your lighter days felt good more often.', footnote: NOTE, split, p }
+  if (Math.abs(hi.pct - lo.pct) < 10) return { text: 'fuller or lighter, your days felt about the same.', footnote: `no clear pattern in ${month}.`, split, p }
+  return { text: `no clear pattern in ${month}.`, footnote: null, split, p }
+}
+
+// The week's headline never claims a pattern: seven days are too few. A
+// finished week (and the current one on its Sunday) counts its check-ins;
+// before that, the current week says how far in it is.
+const DAYS_IN = ['', 'one day in.', 'two days in.', 'three days in.', 'four days in.', 'five days in.', 'six days in.']
+export function weekHeadline(ctx, by, range) {
+  const n = range.elapsed.length
+  if (range.current && n < 7) return { text: DAYS_IN[n] || NO_CHECKINS, footnote: null, split: null }
+  const { good, all } = periodTotals(ctx, by, range.elapsed)
+  return { text: all ? goodLine(good, all) : NO_CHECKINS, footnote: null, split: null }
+}
+
+/* ── the days themselves ───────────────────────────────────────────────── */
+
+// The days with any practice checked, and the first of them.
+export function checkedDays(checkins) {
+  return Object.keys(checkins || {}).filter(dk => (checkins[dk] || []).length > 0).length
+}
+export function firstCheckedDay(checkins) {
+  return Object.keys(checkins || {}).filter(dk => (checkins[dk] || []).length > 0).sort()[0] || null
+}
+
+// The latest day of the period that has anything (a practice or a check-in),
+// or the latest day so far when none has. null when the period has not begun.
+export function latestDayWithAnything(ctx, by, range) {
+  const days = range.elapsed
+  for (let i = days.length - 1; i >= 0; i--) if (dayCount(ctx, days[i]).done > 0 || (by.get(days[i]) || []).length) return days[i]
+  return days[days.length - 1] || null
+}
+
+// What the chart says for a day: "thursday, december 17, 9 of 13 practices,
+// check-ins good, good, good".
+export function daySpoken(ctx, by, dk) {
+  const d = dayCount(ctx, dk)
+  const rows = dayCheckins(by, dk)
+  return `${weekdayOf(dk)}, ${longDay(dk)}, ${d.done} of ${d.total} practices, ${rows.length ? `check-ins ${rows.map(c => BAND_LABEL[c.band]).join(', ')}` : 'no check-ins'}`
+}
+// The chosen day's row: its title, and "9 of 13. calm, calm, confident."
+export function dayRow(ctx, by, dk) {
+  const d = dayCount(ctx, dk)
+  const rows = dayCheckinsInOrder(by, dk)
+  return {
+    title: `${weekdayOf(dk)}, ${shortDay(dk)}${dk === ctx.todayKey ? ', so far' : ''}`,
+    line: `${d.done} of ${d.total}. ${rows.length ? `${rows.map(c => c.word).join(', ')}.` : 'no check-ins.'}`,
+  }
+}
+
+/* ── still used by the screen until phase 39d replaces it ──────────────── */
 
 // The needs in canvas order (mode by mode).
 export function canvasNeeds(canvas) {
@@ -39,18 +323,8 @@ export function canvasNeeds(canvas) {
   return out
 }
 
-// Every need by day: 'done' (did something for it), 'none', or 'future'.
-// Each row counts the days done out of the days so far.
-export function needGrid({ canvas, checkins, keys, todayKey }) {
-  return canvasNeeds(canvas).map(({ need, mode }) => {
-    const cells = keys.map(dk => ({ dateKey: dk, state: dk > todayKey ? 'future' : didNeed(checkins, dk, need.id) ? 'done' : 'none' }))
-    return { need, mode, cells, done: cells.filter(c => c.state === 'done').length, sofar: cells.filter(c => c.state !== 'future').length }
-  })
-}
-
 // How each day felt: the day's last check-in, as its feeling word (or its
 // band's word when no feeling was picked). null when nothing was logged.
-const SLOT_RANK = { morning: 0, midday: 1, evening: 2 }
 export function dayFeelings(moods, keys) {
   const byDay = {}
   for (const m of moods || []) if (m?.date_key) (byDay[m.date_key] ||= []).push(m)
@@ -61,24 +335,6 @@ export function dayFeelings(moods, keys) {
     const band = normalizeBand(last.mood)
     return { dateKey: dk, word: last.feeling || BAND_LABEL[band] || null, band }
   })
-}
-
-// What changed against the period before: days met so far, against the same
-// number of days at the start of the period before. The three biggest moves,
-// up or down; no move, no row.
-export function movers({ canvas, checkins, elapsed, prevKeys, max = 3 }) {
-  const n = elapsed.length
-  if (!n) return []
-  const before = prevKeys.slice(0, n)
-  return canvasNeeds(canvas)
-    .map(({ need, mode }) => {
-      const now = elapsed.filter(dk => didNeed(checkins, dk, need.id)).length
-      const was = before.filter(dk => didNeed(checkins, dk, need.id)).length
-      return { need, mode, was, now, delta: now - was }
-    })
-    .filter(r => r.delta !== 0)
-    .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta) || a.need.name.localeCompare(b.need.name))
-    .slice(0, max)
 }
 
 // A need that leans on one or two of its practices: it has three or more,
@@ -107,9 +363,4 @@ export function leanNote({ canvas, practicesDB, checkins, todayKey, days = 30 })
     if (!best || total > best.total) best = { need, used: used.size, of: live.length, total }
   }
   return best
-}
-
-// Has there been a week of check-ins yet (days with any practice checked)?
-export function checkedDays(checkins) {
-  return Object.keys(checkins || {}).filter(dk => (checkins[dk] || []).length > 0).length
 }

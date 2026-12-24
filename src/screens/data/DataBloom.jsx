@@ -4,7 +4,7 @@ import { needName, MODE_ORDER, modeWord } from '../../lib/constants'
 import { BAND_LABEL } from '../../lib/frequency'
 import { buildLadder } from '../../lib/ladder'
 import { buildInsights, NOTE } from '../../lib/insights'
-import { buildRange, needGrid, dayFeelings, movers, leanNote, checkedDays } from '../../lib/dataBloom'
+import { buildRange, dataContext, needGrid, dayFeelings, movers, leanNote, checkedDays } from '../../lib/dataBloom'
 import { useIsDesktop } from '../../lib/useIsDesktop'
 import { BloomDesk, BloomMark, Headline, Label } from '../../components/bloom/index.jsx'
 import { fitHeadline } from '../mandala/MandalaFocus'
@@ -32,9 +32,10 @@ export default function DataBloom({ state, profileMenu, profileMenuRef }) {
   const practicesDB = state?.practicesDB ?? []
 
   const range = useMemo(() => buildRange(period, offset), [period, offset])
-  const grid = useMemo(() => needGrid({ canvas, checkins, keys: range.keys, todayKey: range.todayKey }), [canvas, checkins, range])
+  const ctx = useMemo(() => dataContext({ canvas, checkins, practicesDB, practices: state?.practices }, range.todayKey), [canvas, checkins, practicesDB, state?.practices, range.todayKey])
+  const grid = useMemo(() => needGrid(ctx, range.keys).filter(Boolean), [ctx, range])
   const feels = useMemo(() => dayFeelings(moods, range.keys), [moods, range])
-  const moved = useMemo(() => movers({ canvas, checkins, elapsed: range.elapsed, prevKeys: range.prevKeys }), [canvas, checkins, range])
+  const moved = useMemo(() => movers(ctx, range), [ctx, range])
   const lean = useMemo(() => leanNote({ canvas, practicesDB, checkins, todayKey: range.todayKey }), [canvas, practicesDB, checkins, range.todayKey])
   const insights = useMemo(() => {
     const ladder = buildLadder({ canvas, checkins, moods, practicesDB, modeOrder: MODE_ORDER })
@@ -96,7 +97,7 @@ export default function DataBloom({ state, profileMenu, profileMenuRef }) {
   const yourWeek = (
     <section className={styles.block} aria-labelledby="week-head">
       <div className={styles.sectionHead}>
-        <Label as="h2" id="week-head" className={styles.h2}>your {unit} · filled = you did something for that need</Label>
+        <Label as="h2" id="week-head" className={styles.h2}>your {unit} · filled = that need was met</Label>
         <Label faint>{range.label}</Label>
       </div>
       <div className={`${styles.grid} ${month ? styles.gridMonth : ''}`} role="table" aria-label={`each need by day, ${range.label}`}>
@@ -117,10 +118,10 @@ export default function DataBloom({ state, profileMenu, profileMenuRef }) {
             </span>
             {row.cells.map(c => (
               <span key={c.dateKey} role="cell" className={styles.sqCell}>
-                <i className={`${styles.sq} ${c.state === 'done' ? styles.sqOn : c.state === 'future' ? styles.sqFuture : ''}`} aria-label={`${c.dateKey}: ${c.state === 'done' ? 'did something' : c.state === 'future' ? 'still to come' : 'not this day'}`} />
+                <i className={`${styles.sq} ${c.state === 'met' ? styles.sqOn : c.state === 'future' ? styles.sqFuture : ''}`} aria-label={`${c.dateKey}: ${c.state === 'met' ? 'met' : c.state === 'part' ? 'partway' : c.state === 'future' ? 'still to come' : 'not this day'}`} />
               </span>
             ))}
-            <Label role="cell" className={styles.count}>{row.done}/{row.sofar}</Label>
+            <Label role="cell" className={styles.count}>{row.met}/{row.sofar}</Label>
           </div>
         ))}
         {!month ? (
@@ -171,16 +172,16 @@ export default function DataBloom({ state, profileMenu, profileMenuRef }) {
       <button type="button" className={styles.fold} aria-expanded={numbersOpen} onClick={() => setNumbersOpen(o => !o)}>all the numbers {numbersOpen ? '▴' : '▾'}</button>
       {numbersOpen && (
         <div className={styles.numbers}>
-          <Label faint as="p" className={styles.numbersNote}>every need, plainly: days you did something for it, out of the days so far.</Label>
+          <Label faint as="p" className={styles.numbersNote}>every need, plainly: days it was met, out of the days so far.</Label>
           <div className={`${styles.numRow} ${styles.numHead}`}>
             <Label faint>need</Label><Label faint>this {unit}</Label><Label faint>the {unit} before</Label>
           </div>
           {grid.map(row => {
-            const before = range.prevKeys.filter(dk => (checkins[dk] || []).some(e => e.need_id === row.need.id)).length
+            const before = needGrid(ctx, range.prevKeys).find(r => r?.need.id === row.need.id)?.met ?? 0
             return (
               <div key={row.need.id} className={styles.numRow}>
                 <span>{row.need.name}</span>
-                <span>{row.done} of {row.sofar}</span>
+                <span>{row.met} of {row.sofar}</span>
                 <span>{before} of {range.prevKeys.length}</span>
               </div>
             )
