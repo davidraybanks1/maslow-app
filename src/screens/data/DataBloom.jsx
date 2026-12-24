@@ -1,7 +1,11 @@
 import { cloneElement, useMemo, useState } from 'react'
+import { needName, MODE_ORDER } from '../../lib/constants'
+import { BAND_LABEL } from '../../lib/frequency'
+import { buildLadder } from '../../lib/ladder'
+import { buildInsights, checkinDays, MIN_DAYS } from '../../lib/insights'
 import {
   buildRange, dataContext, moodsByDay, needGrid, movers, compare, monthHeadline, weekHeadline,
-  checkedDays, firstCheckedDay, latestDayWithAnything, longDay,
+  checkedDays, firstCheckedDay, latestDayWithAnything, longDay, nineCounts, noticedCards, NO_CHECKINS,
 } from '../../lib/dataBloom'
 import { useIsDesktop } from '../../lib/useIsDesktop'
 import { BloomDesk, BloomMark, Headline, Label } from '../../components/bloom/index.jsx'
@@ -10,13 +14,16 @@ import { fitHeadline } from '../mandala/MandalaFocus'
 import DataChart from './DataChart'
 import { Nine, Compare, Stat } from './DataParts'
 import { NeedSheet, DaySheet } from './DataSheets'
+import { Feeling, Noticed, FirstWeeks } from './DataMore'
 import styles from './DataBloom.module.css'
 
 /* Data, "what's doing" (Bloom Scroll, phase 39). Thin and quiet: hairlines,
    5px lines, 9px squares, no boxes round numbers.
    The top: the title, how many days are kept, and one switch (week or month,
    and stepping back). The switch changes the chart, the nine and the
-   comparison, and nothing below them.
+   comparison, and nothing below them: "by feeling" and "noticed" use all the
+   person's days and say so. Until there are 14 days with a check-in, only
+   the top, the chart and the nine are here, and a block that says so.
    Every line describes the person's own days. Nothing says or implies that a
    practice changes a mood, gives advice or grades. Red marks a good check-in
    and the line under a percent that counts them; nothing else here is red.
@@ -42,7 +49,22 @@ export default function DataBloom({ state, profileMenu, profileMenuRef }) {
   const grid = useMemo(() => needGrid(ctx, range.keys), [ctx, range])
   const moved = useMemo(() => movers(ctx, range), [ctx, range])
   const cmp = useMemo(() => compare(ctx, by, range), [ctx, by, range])
-  const headline = useMemo(() => (range.period === 'month' ? monthHeadline : weekHeadline)(ctx, by, range), [ctx, by, range])
+  // the first two weeks: fewer than 14 days with a check-in
+  const feltDays = useMemo(() => checkinDays(moods), [moods])
+  const early = feltDays < MIN_DAYS
+  const headline = useMemo(
+    () => (early ? { text: NO_CHECKINS, footnote: null, split: null } : (range.period === 'month' ? monthHeadline : weekHeadline)(ctx, by, range)),
+    [early, ctx, by, range],
+  )
+  // "noticed": all the person's days, whatever the switch says
+  const cards = useMemo(() => {
+    if (early) return []
+    const ladder = buildLadder({ canvas: canvas || {}, checkins: checkins || {}, moods: moods || [], practicesDB: practicesDB || [], modeOrder: MODE_ORDER })
+    return noticedCards(buildInsights({
+      ladder, moods: moods || [], checkins: checkins || {}, canvas: canvas || {}, needName,
+      words: { good: BAND_LABEL.good, mid: BAND_LABEL.mid }, counts: nineCounts(ctx),
+    }))
+  }, [early, canvas, checkins, moods, practicesDB, ctx])
 
   const hasCanvas = ctx.groups.length > 0
   const kept = checkedDays(checkins)
@@ -87,7 +109,7 @@ export default function DataBloom({ state, profileMenu, profileMenuRef }) {
   const chart = (
     <section aria-labelledby="data-chart-head">
       <SectionHead id="data-chart-head" desk={isDesktop} flush={isDesktop}>practices and moods</SectionHead>
-      <DataChart ctx={ctx} by={by} range={range} headline={headline} chosen={chosen} onChoose={choose} onOpenDay={dk => setOpen({ day: dk })} />
+      <DataChart ctx={ctx} by={by} range={range} headline={headline} chosen={chosen} onChoose={choose} onOpenDay={dk => setOpen({ day: dk })} line={!early} />
       {headline.split && (
         <div className={styles.stats}>
           <Stat value={headline.split.hi.pct} red>of check-ins were good on days with {headline.split.full} or more</Stat>
@@ -116,17 +138,24 @@ export default function DataBloom({ state, profileMenu, profileMenuRef }) {
 
   const last = <Label faint as="p" className={`${styles.lower} ${styles.last}`}>self-care, not medical care</Label>
 
-  const body = !hasCanvas
-    ? <p className={styles.quiet}>set up your needs to see your days here.</p>
-    : (
-      <>
-        {chart}
-        <div className={isDesktop ? styles.pair : undefined}>
-          {nine}
-          {over}
-        </div>
-      </>
-    )
+  // Until there are 14 days with a check-in: the top, the chart and the nine,
+  // then the block that says when the rest opens.
+  const body = (
+    <>
+      {!hasCanvas ? <p className={styles.quiet}>set up your needs to see your days here.</p> : early ? <>{chart}{nine}</> : (
+        <>
+          {chart}
+          <div className={isDesktop ? styles.pair : undefined}>
+            {nine}
+            {over}
+          </div>
+          <Feeling ctx={ctx} by={by} desk={isDesktop} />
+          <Noticed cards={cards} desk={isDesktop} />
+        </>
+      )}
+      {early && <FirstWeeks days={feltDays} desk={isDesktop} />}
+    </>
+  )
 
   return (
     <div className={styles.root}>

@@ -3,7 +3,7 @@ import {
   buildRange, dataContext, dayCount, moodsByDay, dayCheckins, periodTotals, needGrid, movers, compare,
   fullLine, fullerSplit, monthHeadline, weekHeadline, NO_CHECKINS, NOTE, SPLIT_MIN_DAYS,
   checkedDays, firstCheckedDay, latestDayWithAnything, daySpoken, dayRow, needDetail, dayDetail,
-  dayFeelings, leanNote, LEAN_MIN,
+  byFeeling, feelingDays, openingFeeling, nineCounts, noticedCards,
 } from '../../src/lib/dataBloom'
 import { needsWithPractices, practicePercent } from '../../src/lib/todayBloom'
 import { placeNeeds } from '../../src/lib/mandala'
@@ -435,20 +435,149 @@ describe('an opened day', () => {
   })
 })
 
-// Still on the screen until phase 39d replaces them.
-describe('how each day felt, and leaning on one or two practices', () => {
-  it('the last check-in\'s word', () => {
-    const moods = [
-      { date_key: dec(14), prompt_time: 'evening', mood: 'mid', feeling: 'steady' },
-      { date_key: dec(14), prompt_time: 'morning', mood: 'bad', feeling: 'small' },
-      { date_key: dec(15), prompt_time: 'midday', mood: 'good' },
-    ]
-    expect(dayFeelings(moods, [dec(14), dec(15), dec(16)]).map(d => d.word)).toEqual(['steady', 'good', null])
+describe('by feeling', () => {
+  // n days back from today; each day: which practices, and the feeling logged
+  const back = i => { const d = new Date(2026, 11, 17 - i, 12); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+  function world(days) {
+    const checkins = {}
+    const moods = []
+    days.forEach((d, i) => {
+      const dk = back(i + 1)
+      checkins[dk] = d.did.map(([need, l]) => ck(need, l))
+      if (d.feeling) moods.push(mood(dk, d.band || 'good', 'morning', d.feeling))
+      if (d.also) moods.push(mood(dk, 'good', 'evening', d.also))
+    })
+    return [ctxOf(checkins), moodsByDay(moods)]
+  }
+  const A = ['beauty', 'a'], B = ['rest', 'a'], C = ['money', 'a']
+  // 10 curious days: A on 9, B on 5. 20 steady days: A on 4, B on 9, C on 3.
+  const base = [
+    ...Array.from({ length: 10 }, (_, i) => ({ feeling: 'curious', did: [...(i < 9 ? [A] : []), ...(i < 5 ? [B] : [])] })),
+    ...Array.from({ length: 20 }, (_, i) => ({ feeling: 'steady', band: 'mid', did: [...(i < 4 ? [A] : []), ...(i < 9 ? [B] : []), ...(i < 3 ? [C] : [])] })),
+  ]
+  it('a feeling day has at least one check-in of that feeling; the others are the other days with any feeling', () => {
+    const [ctx, by] = world([...base, { did: [A] }, { feeling: null, did: [A] }])
+    const r = byFeeling(ctx, by, 'curious')
+    expect([r.n, r.others]).toEqual([10, 20])
+    const days = feelingDays(by)
+    expect(days.any.size).toBe(30)
+    expect(days.since).toBe(back(30))
   })
-  const four = ['a', 'b', 'c', 'd'].map(id => ({ id, need_id: 'movement', archived_at: null }))
-  const lean = (n, ids) => Object.fromEntries(Array.from({ length: n }, (_, i) => [dec(17 - i), [{ need_id: 'movement', practice_id: ids[i % ids.length] }]]))
-  it('notes a need whose check-ins all came from two of its four practices', () => {
-    expect(leanNote({ canvas, practicesDB: four, checkins: lean(LEAN_MIN, ['a', 'b']), todayKey: TODAY })).toMatchObject({ used: 2, of: 4, total: LEAN_MIN })
-    expect(leanNote({ canvas, practicesDB: four, checkins: lean(LEAN_MIN - 1, ['a']), todayKey: TODAY })).toBeNull()
+  it('shows a practice only when its share is 15 points higher, with both counts and percents', () => {
+    const [ctx, by] = world(base)
+    const r = byFeeling(ctx, by, 'curious')
+    expect(r.state).toBe('ok')
+    // A: 90% against 20%. B: 50% against 45%, not shown. C: never on a curious day.
+    expect(r.rows.map(x => x.label)).toEqual(['beauty a'])
+    expect(r.rows[0]).toMatchObject({ on: 9, n: 10, off: 4, others: 20, pctOn: 90, pctOff: 20 })
+    expect(r.compared).toBe(3)
+  })
+  it('"clear so far" under 0.05 divided by the practices compared; otherwise "could be chance"', () => {
+    const [ctx, by] = world(base)
+    const row = byFeeling(ctx, by, 'curious').rows[0]
+    expect(row.p).toBeLessThan(0.05 / 3)
+    expect(row.clear).toBe(true)
+    // 5 of 8 against 4 of 10: 23 points apart, and far from clear
+    const [ctx2, by2] = world([
+      ...Array.from({ length: 8 }, (_, i) => ({ feeling: 'calm', did: i < 5 ? [A] : [] })),
+      ...Array.from({ length: 10 }, (_, i) => ({ feeling: 'flat', band: 'mid', did: i < 4 ? [A] : [B] })),
+    ])
+    const loose = byFeeling(ctx2, by2, 'calm').rows[0]
+    expect([loose.pctOn, loose.pctOff, loose.clear]).toEqual([63, 40, false])
+  })
+  it('orders by how unlikely, the least likely first, three at most', () => {
+    const D = ['play', 'a'], E = ['dwelling', 'a']
+    const [ctx, by] = world([
+      ...Array.from({ length: 12 }, (_, i) => ({ feeling: 'curious', did: [A, ...(i < 9 ? [B] : []), ...(i < 7 ? [C] : []), ...(i < 6 ? [D] : []), E] })),
+      ...Array.from({ length: 12 }, (_, i) => ({ feeling: 'steady', band: 'mid', did: [...(i < 2 ? [B] : []), ...(i < 3 ? [C] : []), ...(i < 4 ? [D] : []), E] })),
+    ])
+    const r = byFeeling(ctx, by, 'curious')
+    expect(r.rows.map(x => x.label)).toEqual(['beauty a', 'rest a', 'money a'])
+    expect(r.rows[0].p).toBeLessThan(r.rows[1].p)
+    expect(r.compared).toBe(5)
+  })
+  it('needs 8 days on each side, and says which side is short', () => {
+    const [ctx, by] = world(base.slice(3))
+    expect(byFeeling(ctx, by, 'curious')).toMatchObject({ state: 'short', short: 'feeling', n: 7, rows: [] })
+    const [ctx2, by2] = world([...base.slice(0, 10), ...base.slice(10, 17)])
+    expect(byFeeling(ctx2, by2, 'curious')).toMatchObject({ state: 'short', short: 'other', others: 7 })
+    expect(byFeeling(ctx, by, 'creative')).toMatchObject({ state: 'short', n: 0 })
+  })
+  it('enough days and nothing qualifies', () => {
+    const [ctx, by] = world(base)
+    // steady: B 45% against 50%, C 15% against 0%: exactly 15 points, shown; so ask about one where nothing is
+    const flat = world([
+      ...Array.from({ length: 9 }, () => ({ feeling: 'calm', did: [A] })),
+      ...Array.from({ length: 9 }, () => ({ feeling: 'flat', band: 'mid', did: [A] })),
+    ])
+    expect(byFeeling(...flat, 'calm')).toMatchObject({ state: 'none', rows: [], n: 9 })
+    expect(byFeeling(ctx, by, 'steady').rows.map(x => [x.label, x.pctOn, x.pctOff])).toEqual([['money a', 15, 0]])
+  })
+  it('opens on the good feeling with the most days that has something to show', () => {
+    // calm has the most days and nothing to show; curious has something
+    const [ctx, by] = world([
+      ...Array.from({ length: 14 }, () => ({ feeling: 'calm', did: [B] })),
+      ...Array.from({ length: 10 }, () => ({ feeling: 'curious', did: [A, B] })),
+      ...Array.from({ length: 6 }, () => ({ feeling: 'steady', band: 'mid', did: [B] })),
+    ])
+    const good = ['calm', 'curious', 'creative', 'confident']
+    expect(openingFeeling(ctx, by, good)).toBe('curious')
+    // nothing to show anywhere: the one with the most days
+    expect(openingFeeling(ctx, by, ['steady', 'flat', 'restless', 'braced'])).toBe('steady')
+    expect(openingFeeling(ctxOf({}), moodsByDay([]), good)).toBe('calm')
+  })
+  it('a day with two feelings counts for both', () => {
+    const [ctx, by] = world([
+      ...Array.from({ length: 9 }, () => ({ feeling: 'calm', also: 'curious', did: [A] })),
+      ...Array.from({ length: 9 }, () => ({ feeling: 'steady', band: 'mid', did: [] })),
+    ])
+    expect(byFeeling(ctx, by, 'calm').n).toBe(9)
+    expect(byFeeling(ctx, by, 'curious')).toMatchObject({ n: 9, others: 9 })
+  })
+})
+
+describe('noticed', () => {
+  const back = i => { const d = new Date(2026, 11, 17 - i, 12); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+  it('the need met on the most of the last 31 days', () => {
+    const checkins = {}
+    for (let i = 0; i < 31; i++) checkins[back(i)] = [...(i < 28 ? [ck('movement')] : []), ...(i < 20 ? [ck('rest')] : []), ck('beauty')]
+    const c = nineCounts(ctxOf(checkins)).find(x => x.id === 'obs-most-met')
+    expect(c.stat).toBe('movement')
+    expect(c.rest).toBe('was met on 28 of the last 31 days, the most of your nine.')
+    expect(c.kind).toBe('obs')
+  })
+  it('not from a tie, and not from a handful of days', () => {
+    const tie = {}
+    for (let i = 0; i < 10; i++) tie[back(i)] = [ck('movement'), ck('rest')]
+    expect(nineCounts(ctxOf(tie)).some(x => x.id === 'obs-most-met')).toBe(false)
+    expect(nineCounts(ctxOf({ [back(1)]: [ck('rest')], [back(2)]: [ck('rest')] })).some(x => x.id === 'obs-most-met')).toBe(false)
+  })
+  it('says "your needs" when fewer than nine places are filled', () => {
+    const checkins = {}
+    for (let i = 0; i < 12; i++) checkins[back(i)] = [ck('rest')]
+    const ctx = dataContext({ canvas: { rest: 'survival', movement: 'survival', beauty: 'exploration' }, practicesDB, checkins }, TODAY)
+    expect(nineCounts(ctx)[0].rest).toBe('was met on 12 of the last 31 days, the most of your needs.')
+  })
+  it('a need that came back: days in five weeks, after none in the five before', () => {
+    const checkins = { [back(69)]: [ck('rest')] }
+    for (const i of [3, 12, 30]) checkins[back(i)] = [ck('play')]
+    for (let i = 0; i < 70; i += 2) (checkins[back(i)] ||= []).push(ck('movement'))
+    const c = nineCounts(ctxOf(checkins)).find(x => x.id === 'obs-came-back')
+    expect(c.stat).toBe('play')
+    expect(c.rest).toBe('came back. 3 days in five weeks, after none in the five before.')
+  })
+  it('not when it was there before, not from two days, and not when the person was not here ten weeks ago', () => {
+    const three = { [back(3)]: [ck('play')], [back(12)]: [ck('play')], [back(30)]: [ck('play')] }
+    const has = checkins => nineCounts(ctxOf(checkins)).some(x => x.id === 'obs-came-back')
+    expect(has({ ...three, [back(69)]: [ck('rest')], [back(40)]: [ck('play')] })).toBe(false)
+    expect(has({ [back(69)]: [ck('rest')], [back(3)]: [ck('play')], [back(12)]: [ck('play')] })).toBe(false)
+    expect(has(three)).toBe(false)
+  })
+  it('the cards: five at most, two findings at most, and never the longest run with no good check-in', () => {
+    const f = n => ({ id: `finding-${n}`, kind: 'finding', stat: '80%', rest: 'r', basis: 'b' })
+    const o = id => ({ id, kind: 'obs', stat: 's', rest: 'r' })
+    const cards = noticedCards([f(1), f(2), f(3), o('obs-bad-rare'), o('obs-floor'), o('obs-most-met'), { id: 'obs-old', kind: 'obs', text: 'only text' }, o('obs-came-back'), o('obs-daypart')])
+    expect(cards.map(c => c.id)).toEqual(['finding-1', 'finding-2', 'obs-bad-rare', 'obs-most-met', 'obs-came-back'])
+    expect(noticedCards([])).toEqual([])
   })
 })

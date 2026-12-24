@@ -1,7 +1,6 @@
 // Data, "what's doing" (Bloom Scroll, phase 39): the pure parts. Counts of
 // the person's own days, described, never graded. Nothing here says or
 // implies that a practice changes a mood.
-import { allNeeds, MODE_ORDER } from './constants'
 import { normalizeBand, BAND_LABEL, BANDS } from './frequency'
 import { needsWithPractices, needProgress, practicePercent, COUNT_WORD } from './todayBloom'
 import { placeNeeds, gridCells } from './mandala'
@@ -362,53 +361,115 @@ export function dayDetail(ctx, by, dk) {
   }
 }
 
-/* ── still used by the screen until phase 39d replaces it ──────────────── */
+/* ── "by feeling" ──────────────────────────────────────────────────────────
+   Over all the person's days, whatever the switch says. A {feeling} day is a
+   day with at least one check-in of that feeling; the "other days" are the
+   other days that have any feeling logged. A practice is shown only if its
+   share of days is at least 15 points higher on the feeling's days, the least
+   likely by chance first (fisherExact), and each says how sure it is. It is a
+   count of days side by side, never a reason. */
+export const FEELING_MIN_DAYS = 8
+export const FEELING_GAP = 15
 
-// The needs in canvas order (mode by mode).
-export function canvasNeeds(canvas) {
+// feeling -> the days it was logged on; and every day with any feeling.
+export function feelingDays(by) {
+  const of = new Map()
+  const any = new Set()
+  for (const [dk, rows] of by) {
+    for (const c of rows) {
+      if (!c.feeling) continue
+      any.add(dk)
+      if (!of.has(c.feeling)) of.set(c.feeling, new Set())
+      of.get(c.feeling).add(dk)
+    }
+  }
+  return { of, any, since: [...any].sort()[0] || null }
+}
+
+// -> { feeling, n, others, state, rows, compared }
+//   state  'short' (fewer than 8 days on a side; short: which side, 'feeling'
+//          or 'other') | 'none' (nothing stood out) | 'ok'
+//   rows   up to three: { key, label, on, n, off, others, pctOn, pctOff, p, clear }
+//          clear: p under 0.05 divided by the number of practices compared
+export function byFeeling(ctx, by, feeling, days = feelingDays(by)) {
+  const on = [...(days.of.get(feeling) || [])].filter(dk => dk <= ctx.todayKey)
+  const off = [...days.any].filter(dk => dk <= ctx.todayKey && !days.of.get(feeling)?.has(dk))
+  const out = { feeling, n: on.length, others: off.length, state: 'ok', rows: [], compared: 0 }
+  if (on.length < FEELING_MIN_DAYS) return { ...out, state: 'short', short: 'feeling' }
+  if (off.length < FEELING_MIN_DAYS) return { ...out, state: 'short', short: 'other' }
+  const seen = new Map()
+  const count = (list, side) => {
+    for (const dk of list) {
+      for (const n of dayCount(ctx, dk).needs) {
+        for (const p of n.practices) {
+          const hit = seen.get(p.key) || { key: p.key, label: p.label, on: 0, off: 0 }
+          hit[side]++
+          seen.set(p.key, hit)
+        }
+      }
+    }
+  }
+  count(on, 'on')
+  count(off, 'off')
+  const compared = seen.size
+  const rows = [...seen.values()]
+    .filter(r => (r.on / on.length - r.off / off.length) * 100 >= FEELING_GAP)
+    .map(r => {
+      const p = fisherExact(r.on, on.length - r.on, r.off, off.length - r.off)
+      return { ...r, n: on.length, others: off.length, pctOn: pct(r.on, on.length), pctOff: pct(r.off, off.length), p, clear: p < 0.05 / compared }
+    })
+    .sort((a, b) => a.p - b.p || a.label.localeCompare(b.label))
+    .slice(0, 3)
+  return { ...out, compared, rows, state: rows.length ? 'ok' : 'none' }
+}
+
+// The feeling a band opens on: the one with the most days that has something
+// to show; failing that, the one with the most days; failing that, the first.
+export function openingFeeling(ctx, by, feelings, days = feelingDays(by)) {
+  const ranked = feelings
+    .map((f, i) => ({ f, i, n: days.of.get(f)?.size || 0 }))
+    .sort((a, b) => b.n - a.n || a.i - b.i)
+  return (ranked.find(x => byFeeling(ctx, by, x.f, days).state === 'ok') || ranked[0])?.f || null
+}
+
+/* ── "noticed" ─────────────────────────────────────────────────────────────
+   Two counts of the nine, handed to buildInsights (so they too wait for 14
+   days with a check-in), and the cards the screen shows. */
+const backFrom = (todayKey, from, to) => Array.from({ length: to - from }, (_, i) => { const d = dateOf(todayKey); d.setDate(d.getDate() - from - i); return dkOf(d) })
+
+export function nineCounts(ctx) {
   const out = []
-  for (const mode of MODE_ORDER) for (const n of allNeeds().filter(x => canvas?.[x.id] === mode)) out.push({ need: n, mode })
+  // the need met on the most of the last 31 days (one need, clear of a tie)
+  const last31 = backFrom(ctx.todayKey, 0, 31)
+  const met = ctx.groups.map(g => ({ need: g.need, n: metDays(ctx, g.need.id, last31) })).sort((a, b) => b.n - a.n)
+  if (met.length >= 2 && met[0].n >= 4 && met[0].n > met[1].n) {
+    const rest = `was met on ${met[0].n} of the last 31 days, the most of your ${ctx.groups.length === 9 ? 'nine' : 'needs'}.`
+    out.push({ id: 'obs-most-met', kind: 'obs', weight: 6, need: met[0].need.id, stat: met[0].need.name, rest, text: `${met[0].need.name} ${rest}`, basis: 'days met, counted over the last 31 days' })
+  }
+  // a need that came back: something on 3 or more of the last 35 days, after
+  // none in the 35 before (and the person was here then)
+  const first = firstCheckedDay(ctx.checkins)
+  const now = backFrom(ctx.todayKey, 0, 35)
+  const before = backFrom(ctx.todayKey, 35, 70)
+  if (first && first <= before[before.length - 1]) {
+    const did = (id, list) => list.filter(dk => (ctx.checkins[dk] || []).some(e => e.need_id === id)).length
+    const back = ctx.groups
+      .map(g => ({ need: g.need, now: did(g.need.id, now), was: did(g.need.id, before) }))
+      .filter(x => x.now >= 3 && x.was === 0)
+      .sort((a, b) => b.now - a.now)[0]
+    if (back) {
+      const rest = `came back. ${back.now} days in five weeks, after none in the five before.`
+      out.push({ id: 'obs-came-back', kind: 'obs', weight: 7, need: back.need.id, stat: back.need.name, rest, text: `${back.need.name} ${rest}`, basis: 'days with anything checked for it, five weeks against the five before' })
+    }
+  }
   return out
 }
 
-// How each day felt: the day's last check-in, as its feeling word (or its
-// band's word when no feeling was picked). null when nothing was logged.
-export function dayFeelings(moods, keys) {
-  const byDay = {}
-  for (const m of moods || []) if (m?.date_key) (byDay[m.date_key] ||= []).push(m)
-  return keys.map(dk => {
-    const list = (byDay[dk] || []).slice().sort((a, b) => (SLOT_RANK[a.prompt_time] ?? 9) - (SLOT_RANK[b.prompt_time] ?? 9))
-    const last = list[list.length - 1]
-    if (!last) return { dateKey: dk, word: null, band: null }
-    const band = normalizeBand(last.mood)
-    return { dateKey: dk, word: last.feeling || BAND_LABEL[band] || null, band }
-  })
-}
-
-// A need that leans on one or two of its practices: it has three or more,
-// and over the last 30 days every check-in for it came from one or two of
-// them (at least six check-ins). The need with the most check-ins wins.
-export const LEAN_MIN = 6
-export function leanNote({ canvas, practicesDB, checkins, todayKey, days = 30 }) {
-  const t = new Date(`${todayKey}T12:00:00`)
-  const window = Array.from({ length: days }, (_, i) => { const d = new Date(t); d.setDate(t.getDate() - i); return dkOf(d) })
-  let best = null
-  for (const { need } of canvasNeeds(canvas)) {
-    const live = (practicesDB || []).filter(p => p.need_id === need.id && !p.archived_at)
-    if (live.length < 3) continue
-    const used = new Map()
-    let total = 0
-    for (const dk of window) {
-      for (const e of checkins?.[dk] || []) {
-        if (e.need_id !== need.id) continue
-        const key = e.practice_id || e.practice_text
-        if (!key) continue
-        used.set(key, (used.get(key) || 0) + (e.count || 1))
-        total += e.count || 1
-      }
-    }
-    if (total < LEAN_MIN || used.size > 2) continue
-    if (!best || total > best.total) best = { need, used: used.size, of: live.length, total }
-  }
-  return best
+// The cards "noticed" shows, from buildInsights: five at most, no more than
+// two findings so the counts keep a place, and never the longest run with no
+// good check-in (a hard thing to meet without asking for it).
+export function noticedCards(insights, max = 5) {
+  const list = (insights || []).filter(c => c.id !== 'obs-floor' && c.stat && c.rest)
+  const found = list.filter(c => c.kind === 'finding').slice(0, 2)
+  return [...found, ...list.filter(c => c.kind !== 'finding')].slice(0, max)
 }

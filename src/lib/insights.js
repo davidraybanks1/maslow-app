@@ -102,6 +102,8 @@ function observations({ moods, checkins, canvas }) {
     out.push({
       id: 'obs-daypart', kind: 'obs', weight: 20,
       text: `your check-ins were good more often later in the day: ${slots[0].plural} ${slots[0].pct}%, ${slots[1].plural} ${slots[1].pct}%, ${slots[2].plural} ${slots[2].pct}%.`,
+      stat: `${slots[0].pct} to ${slots[2].pct}%`,
+      rest: 'of check-ins were good, from morning to evening.',
       basis: `${rows} check-ins, sorted by the slot they came from`,
     })
   }
@@ -122,14 +124,19 @@ function observations({ moods, checkins, canvas }) {
     if (knee) out.push({
       id: 'obs-knee', kind: 'obs', weight: 22,
       text: `on days you met ${knee.k} or more needs, ${knee.pct}% of your check-ins were good. days with ${knee.k + 1} or more looked about the same.`,
+      stat: `${knee.pct}%`,
+      rest: `of your check-ins were good on days you met ${knee.k} or more needs. days with ${knee.k + 1} or more looked about the same.`,
       basis: `${knee.days} of ${sized.length} logged days reached it`,
     })
   }
 
-  // hard days, and how hard they actually are
+  // hard days, and how hard they actually are: said from the other side, so
+  // the card does not lead with the bad ones
   if (bad > 0 && bad / rows <= 0.08) out.push({
-    id: 'obs-bad-rare', kind: 'obs', weight: 26,
-    text: `${bad} of your ${rows} check-ins were bad. the rest were good or fine.`,
+    id: 'obs-bad-rare', kind: 'obs', weight: 5,
+    text: `${rows - bad} of ${rows} check-ins were good or fine. ${bad} ${bad === 1 ? 'was' : 'were'} bad.`,
+    stat: `${rows - bad} of ${rows}`,
+    rest: `check-ins were good or fine. ${bad} ${bad === 1 ? 'was' : 'were'} bad.`,
     basis: `${pct(good, rows)}% good, ${pct(rows - good - bad, rows)}% fine, ${pct(bad, rows)}% bad`,
   })
 
@@ -141,6 +148,8 @@ function observations({ moods, checkins, canvas }) {
     out.push({
       id: 'obs-floor', kind: 'obs', weight: 24,
       text: `${flatDays} day${flatDays === 1 ? '' : 's'} had no good check-in. the longest run of those was ${worst} day${worst === 1 ? '' : 's'} in a row.`,
+      stat: `${flatDays} day${flatDays === 1 ? '' : 's'}`,
+      rest: `had no good check-in. the longest run of those was ${worst} day${worst === 1 ? '' : 's'} in a row.`,
       basis: `${panel.length} logged days · longest all-good stretch was ${best}`,
     })
   }
@@ -188,11 +197,13 @@ export function needObservations({ moods, checkins, canvas, needName = id => id,
 /**
  * @returns [{ id, kind: 'finding' | 'obs', text, basis, stat?, rest? }] — findings first.
  * Empty until there are MIN_DAYS days with a check-in.
+ * counts: more observations worked out elsewhere (the Data screen's two
+ * counts of the nine, dataBloom.nineCounts); they wait for MIN_DAYS too.
  */
-export function buildInsights({ ladder, moods, checkins, canvas, needName, words }) {
+export function buildInsights({ ladder, moods, checkins, canvas, needName, words, counts = [] }) {
   if (checkinDays(moods) < MIN_DAYS) return []
   const f = findings(ladder)
-  const o = [...needObservations({ moods, checkins, canvas, needName, words }).slice(0, 2), ...observations({ moods, checkins, canvas })]
+  const o = [...needObservations({ moods, checkins, canvas, needName, words }).slice(0, 2), ...observations({ moods, checkins, canvas }), ...counts]
   const rank = x => (x.kind === 'finding' ? 0 : 1)
   return [...f, ...o].sort((a, b) => rank(a) - rank(b) || a.weight - b.weight)
 }

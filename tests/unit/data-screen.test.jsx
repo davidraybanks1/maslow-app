@@ -92,7 +92,7 @@ describe('practices and moods', () => {
     expect(screen.getByText('8 practices')).toBeTruthy()
     expect(screen.getByText('of check-ins were good on days with 8 or more').previousSibling.previousSibling.textContent).toBe('100%')
     expect(screen.getByText('of check-ins were good on days with fewer').previousSibling.previousSibling.textContent).toBe('0%')
-    expect(screen.getByText('a pattern, not a cause.')).toBeTruthy()
+    expect(document.querySelector('#data-chart-head').closest('section').textContent).toMatch(/a pattern, not a cause\.$/)
   })
   it('one column a day; it starts on the latest day with anything and says it aloud', () => {
     show()
@@ -180,7 +180,7 @@ describe('the comparison', () => {
     show()
     fireEvent.click(screen.getByRole('button', { name: 'the month before' }))
     expect(screen.getByText('nothing to compare with yet.')).toBeTruthy()
-    expect(screen.queryByText(/^was /)).toBeNull()
+    expect(screen.queryByText(/^was \d+%$/)).toBeNull()
     expect(screen.queryByText(/open dot/)).toBeNull()
   })
 })
@@ -257,6 +257,156 @@ describe('opening a day', () => {
     const sheet = screen.getByRole('dialog', { name: 'thursday, december 17' })
     expect(within(sheet).getByText('nothing checked that day.')).toBeTruthy()
     expect(within(sheet).getByText('no check-ins that day.')).toBeTruthy()
+  })
+})
+
+describe('by feeling', () => {
+  // forty(): every full day (two in three in November, the odd days of
+  // December) is calm, with community b, play and money on those days only
+  const block = () => document.querySelector('[data-feeling]')
+  it('uses all the days and says so; opens on the good feeling with something to show', () => {
+    show()
+    expect(screen.getByRole('heading', { level: 2, name: 'by feeling' })).toBeTruthy()
+    expect(screen.getByText('all days since nov 1')).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 3, name: 'when you felt' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'good' }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByRole('button', { name: 'calm' }).getAttribute('aria-pressed')).toBe('true')
+    expect(block().dataset.feeling).toBe('calm')
+  })
+  it('not enough days on the other side: says so, with the count', () => {
+    // every day with a feeling is a calm day, so there are no other days
+    show()
+    expect(block().textContent).toBe('not enough other days yet. you have 0.a pattern, not a cause.')
+  })
+  it('a feeling with too few days says how many there are', () => {
+    show()
+    fireEvent.click(screen.getByRole('button', { name: 'curious' }))
+    expect(block().textContent).toBe('not enough curious days yet. you have 0.a pattern, not a cause.')
+  })
+  it('the list: each practice with both counts, both percents and how sure it is', () => {
+    const s = forty()
+    // the light days were "steady" days
+    s.moods = s.moods.map(m => (m.feeling ? m : { ...m, feeling: 'steady' }))
+    show(s)
+    expect(block().querySelector('p').textContent).toBe('these were there more than usual on your 29 calm days.')
+    const rows = within(block()).getAllByRole('listitem')
+    expect(rows).toHaveLength(3)
+    expect(rows[0].textContent).toMatch(/^community bclear so farcalm days, 29 of 29100%other days, 0 of 180%$/)
+    for (const r of rows) expect(r.textContent).toMatch(/clear so far|could be chance/)
+    expect(block().textContent).toMatch(/a pattern, not a cause\.$/)
+    // the switch changes nothing here
+    fireEvent.click(screen.getByRole('button', { name: 'week' }))
+    expect(block().querySelector('p').textContent).toBe('these were there more than usual on your 29 calm days.')
+    // a mood's chip moves to that mood's feelings
+    fireEvent.click(screen.getByRole('button', { name: 'fine' }))
+    expect(screen.getByRole('button', { name: 'steady' }).getAttribute('aria-pressed')).toBe('true')
+    expect(block().textContent).toMatch(/^nothing stood out on your steady days\./)
+  })
+})
+
+describe('noticed', () => {
+  it('up to five cards, each a short large part and a sentence, counted "1 of n"; ink and outlined in turn', () => {
+    const s = forty()
+    // some bad check-ins, few enough to be said from the other side
+    s.moods[3] = { ...s.moods[3], mood: 'bad' }
+    show(s)
+    expect(screen.getByRole('heading', { level: 2, name: 'noticed' })).toBeTruthy()
+    expect(screen.getByText('all your days')).toBeTruthy()
+    const row = document.querySelector('[data-cards]')
+    const cards = within(row).getAllByRole('listitem')
+    expect(cards.length).toBeGreaterThan(1)
+    expect(cards.length).toBeLessThanOrEqual(5)
+    cards.forEach((c, i) => {
+      expect(c.children.length).toBeGreaterThanOrEqual(3)
+      expect(c.lastChild.textContent).toBe(`${i + 1} of ${cards.length}`)
+      expect(/cardInk/.test(c.className)).toBe(i % 2 === 0)
+    })
+    expect(row.textContent).toMatch(/93 of 94check-ins were good or fine\. 1 was bad\./)
+    expect(row.textContent).toMatch(/beautywas met on 31 of the last 31 days, the most of your nine\./)
+    expect(row.textContent).not.toMatch(/no good check-in/)
+    expect(row.getAttribute('tabindex')).toBe('0')
+  })
+  it('has buttons on the desktop', () => {
+    desk = true
+    show()
+    expect(screen.getByRole('button', { name: 'the next card' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'the card before' })).toBeTruthy()
+  })
+})
+
+describe('the first two weeks', () => {
+  function five() {
+    const s = forty()
+    const keep = [13, 14, 15, 16, 17].map(d => dk(12, d))
+    s.checkins = Object.fromEntries(keep.map(k => [k, s.checkins[k]]))
+    s.moods = s.moods.filter(m => keep.includes(m.date_key))
+    return s
+  }
+  it('only the top, the chart and the nine, then the block', () => {
+    show(five())
+    expect(screen.getByText('5 days kept since december 13')).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 3, name: 'up is what you did. down is how it felt.' })).toBeTruthy()
+    expect(screen.queryByText('8 practices')).toBeNull()
+    expect(screen.getByRole('list', { name: 'your nine, december' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 2, name: /^patterns open\s*at 14 days\.$/ })).toBeTruthy()
+    expect(screen.getByText('5 of 14, in any order. a missed day takes nothing away.')).toBeTruthy()
+    expect(document.querySelectorAll('[class*="firstBar"] > i')).toHaveLength(14)
+    expect(document.querySelectorAll('[class*="firstOn"]')).toHaveLength(5)
+    for (const gone of ['month over month', 'by feeling', 'noticed']) expect(screen.queryByRole('heading', { name: gone })).toBeNull()
+    expect(document.body.textContent).not.toMatch(/streak|in a row|keep it up/)
+  })
+  it('the week\'s headline is the same line, and a need and a day still open', () => {
+    show(five())
+    fireEvent.click(screen.getByRole('button', { name: 'week' }))
+    expect(screen.getByRole('heading', { level: 3, name: 'up is what you did. down is how it felt.' })).toBeTruthy()
+    fireEvent.click(document.querySelector('[data-day-row]'))
+    expect(screen.getByRole('dialog', { name: 'thursday, december 17' })).toBeTruthy()
+  })
+  it('a new account with nothing: no days kept, the chart and the nine empty, 0 of 14', () => {
+    show({ canvas, practicesDB, checkins: {}, moods: [], profile: { name: 'sam' } })
+    expect(screen.getByText('no days kept yet')).toBeTruthy()
+    expect(screen.getByText('0 of 14, in any order. a missed day takes nothing away.')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'the month before' }).disabled).toBe(true)
+    expect(screen.getByLabelText('rest, met 0 days, december')).toBeTruthy()
+    expect(chart().getAttribute('aria-valuetext')).toBe('thursday, december 17, 0 of 13 practices, no check-ins')
+  })
+  it('no needs set up yet', () => {
+    show({ canvas: {}, practicesDB: [], checkins: {}, moods: [] })
+    expect(screen.getByText('set up your needs to see your days here.')).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 2, name: /^patterns open\s*at 14 days\.$/ })).toBeTruthy()
+  })
+  it('at 14 days with a check-in the rest opens', () => {
+    const s = forty()
+    const keep = Array.from({ length: 14 }, (_, i) => dk(12, 4 + i))
+    s.checkins = Object.fromEntries(keep.map(k => [k, s.checkins[k]]))
+    s.moods = s.moods.filter(m => keep.includes(m.date_key))
+    show(s)
+    expect(screen.queryByText(/patterns open/)).toBeNull()
+    expect(screen.getByRole('heading', { level: 2, name: 'by feeling' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 2, name: 'month over month' })).toBeTruthy()
+  })
+})
+
+describe('what left the screen, and what stayed', () => {
+  it('no "one observation", need by day table, "what changed", "all the numbers" or leaning note', () => {
+    show()
+    expect(document.body.textContent).not.toMatch(/one observation|what changed|all the numbers|leans on|how it felt:/)
+    expect(screen.queryByRole('table')).toBeNull()
+  })
+  it('"self-care, not medical care" is one small line at the very bottom', () => {
+    show()
+    const phone = document.querySelector('[class*="_phone_"]')
+    expect(phone.lastElementChild.textContent).toBe('self-care, not medical care')
+    expect(document.body.textContent.match(/self-care, not medical care/g)).toHaveLength(1)
+  })
+  it('every line on the screen describes days: nothing says a practice did something to a mood', () => {
+    const s = forty()
+    s.moods = s.moods.map(m => (m.feeling ? m : { ...m, feeling: 'steady' }))
+    s.moods[3] = { ...s.moods[3], mood: 'bad' }
+    show(s)
+    const text = document.body.textContent
+    expect(text).not.toMatch(/\b(impact|helps?|helped|because|boosts?|should|improve|caused|causes|leads? to|thanks to|makes? you)\b/i)
+    expect(text).toMatch(/a pattern, not a cause/)
   })
 })
 

@@ -169,6 +169,66 @@ button.tile:active { background: var(--bloom-wash); }
 .dotNow { background: var(--bloom-ink); }
 .moveDelta { font: 600 14px/1 var(--bloom-font); text-align: right; font-variant-numeric: tabular-nums; }
 
+/* ── the ink block ── full width, ground-coloured type: "by feeling" and
+   the first two weeks. No red. */
+.inkBlock { margin: 14px -22px 0; padding: 18px 22px 16px; background: var(--bloom-ink); color: var(--bloom-ground); }
+.inkBlockDesk { margin-left: 0; margin-right: 0; padding-left: 24px; padding-right: 24px; }
+.inkSay { margin: 0; font: 400 15px/1.3 var(--bloom-font); max-width: 34em; }
+.inkFoot { margin: 14px 0 0; opacity: .7; }
+.there { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(246, 245, 240, .35); }
+.thereTop { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.thereName { min-width: 0; font: 700 19px/1.1 var(--bloom-font); letter-spacing: -.03em; overflow-wrap: anywhere; }
+.thereTop > :last-child { flex: none; opacity: .8; }
+.thereRow { display: flex; justify-content: space-between; align-items: flex-end; gap: 14px; margin-top: 8px; }
+.thereBar { flex: 1; display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.thereBar > i { display: block; height: 3px; }
+.thereBar > i > i { display: block; height: 100%; min-width: 1px; background: var(--bloom-ground); }
+.therePct { flex: none; min-width: 44px; font: 700 15px/1 var(--bloom-font); text-align: right; font-variant-numeric: tabular-nums; }
+.thereOther { opacity: .45; }
+
+/* the first two weeks */
+.firstWeeks { margin-top: 28px; padding-top: 22px; padding-bottom: 20px; }
+.firstSay { margin: 0; font: 800 30px/.95 var(--bloom-font); letter-spacing: var(--bloom-track-head); }
+.firstBar { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 4px; margin-top: 16px; }
+.firstBar > i { display: block; height: 3px; background: rgba(246, 245, 240, .28); }
+.firstBar > .firstOn { background: var(--bloom-ground); }
+.firstNote { margin: 12px 0 0; opacity: .85; }
+
+/* ── "noticed" ── a row that swipes sideways and snaps; the next card peeks
+   in at the right. Ink and outlined, taking turns. */
+.noticedRight { display: flex; align-items: center; gap: 4px; }
+.cards {
+  display: flex;
+  gap: 8px;
+  margin: 0 -22px;
+  padding: 0 22px 4px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding: 0 22px;
+  scrollbar-width: none;
+}
+.cards::-webkit-scrollbar { display: none; }
+.cardsDesk { margin: 0; padding: 0 0 4px; scroll-padding: 0; }
+.card {
+  flex: 0 0 82%;
+  max-width: 340px;
+  min-height: 168px;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding: 16px 16px 14px;
+  border: 1.5px solid var(--bloom-ink);
+  scroll-snap-align: start;
+}
+.cardsDesk .card { flex-basis: 300px; }
+.cardInk { background: var(--bloom-ink); color: var(--bloom-ground); }
+.cardStat { font: 800 30px/1 var(--bloom-font); letter-spacing: var(--bloom-track-head); overflow-wrap: anywhere; }
+.cardRest { margin-top: 14px; font: 400 15px/1.3 var(--bloom-font); }
+.cardBasis { margin-top: 10px; opacity: .75; }
+.cardCount { margin-top: auto; padding-top: 12px; opacity: .75; }
+.cards:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset: 2px; }
+
 /* ── the two sheets: an opened need, an opened day ── (the shell is
    AddSheet.module.css's) */
 .sheetTop { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
