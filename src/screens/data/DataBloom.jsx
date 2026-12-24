@@ -9,6 +9,7 @@ import SectionHead from '../today/SectionHead'
 import { fitHeadline } from '../mandala/MandalaFocus'
 import DataChart from './DataChart'
 import { Nine, Compare, Stat } from './DataParts'
+import { NeedSheet, DaySheet } from './DataSheets'
 import styles from './DataBloom.module.css'
 
 /* Data, "what's doing" (Bloom Scroll, phase 39). Thin and quiet: hairlines,
@@ -25,6 +26,7 @@ export default function DataBloom({ state, profileMenu, profileMenuRef }) {
   const [period, setPeriodRaw] = useState('month')
   const [offset, setOffset] = useState(0)
   const [picked, setPicked] = useState(null) // { at: the range it was picked in, dk }
+  const [open, setOpen] = useState(null) // { need: id } | { day: dk }: the sheet that is open
   // switching returns to the current period
   const setPeriod = p => { setPeriodRaw(p); setOffset(0) }
 
@@ -85,7 +87,7 @@ export default function DataBloom({ state, profileMenu, profileMenuRef }) {
   const chart = (
     <section aria-labelledby="data-chart-head">
       <SectionHead id="data-chart-head" desk={isDesktop} flush={isDesktop}>practices and moods</SectionHead>
-      <DataChart ctx={ctx} by={by} range={range} headline={headline} chosen={chosen} onChoose={choose} />
+      <DataChart ctx={ctx} by={by} range={range} headline={headline} chosen={chosen} onChoose={choose} onOpenDay={dk => setOpen({ day: dk })} />
       {headline.split && (
         <div className={styles.stats}>
           <Stat value={headline.split.hi.pct} red>of check-ins were good on days with {headline.split.full} or more</Stat>
@@ -100,7 +102,7 @@ export default function DataBloom({ state, profileMenu, profileMenuRef }) {
   const nine = (
     <section aria-labelledby="data-nine-head">
       <SectionHead id="data-nine-head" desk={isDesktop} action={<Label faint className={styles.lower}>{range.label}</Label>}>your nine</SectionHead>
-      <Nine grid={grid} range={range} desk={isDesktop} />
+      <Nine grid={grid} range={range} desk={isDesktop} onOpen={id => setOpen({ need: id })} />
     </section>
   )
 
@@ -129,6 +131,8 @@ export default function DataBloom({ state, profileMenu, profileMenuRef }) {
   return (
     <div className={styles.root}>
       {profileMenu && cloneElement(profileMenu, { hideTrigger: true })}
+      {open?.need && <NeedSheet ctx={ctx} range={range} needId={open.need} desk={isDesktop} onClose={() => setOpen(null)} />}
+      {open?.day && <DaySheet ctx={ctx} by={by} dk={open.day} desk={isDesktop} onClose={() => setOpen(null)} />}
       {isDesktop ? (
         <BloomDesk
           current="data"

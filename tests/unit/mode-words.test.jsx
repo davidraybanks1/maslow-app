@@ -42,7 +42,7 @@ describe('the four mode words', () => {
     expect(Object.values(ZONE_SHORT)).not.toContain('passion')
     expect(Object.values(ZONE_SHORT)).not.toContain('survive')
     // the screens that used the sorter's sentence as a mode's label take the word
-    for (const f of ['screens/today/BloomNeeds.jsx', 'screens/mandala/MandalaFocus.jsx', 'screens/today/TodayMandala.jsx', 'screens/MakeItYours.jsx']) {
+    for (const f of ['screens/today/BloomNeeds.jsx', 'screens/mandala/MandalaFocus.jsx', 'screens/today/TodayMandala.jsx', 'screens/MakeItYours.jsx', 'screens/data/DataSheets.jsx']) {
       const s = read(f)
       expect(s, f).toMatch(/modeWord\(/)
       expect(s, f).not.toMatch(/modePhrase|ZONE_BY_KEY|ZONE_SHORT/)

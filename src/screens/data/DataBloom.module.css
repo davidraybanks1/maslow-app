@@ -1,9 +1,10 @@
 /* Data, "what's doing" (phase 39). Thin and quiet: hairlines, 5px lines, 9px
    squares, no boxes round numbers. Ground and ink. Red (--bloom-signal) marks
    a good check-in and the line under a percent that counts them, and nothing
-   else. No gold, blue, green or pink. Type never under 12px. */
+   else. Fine, a day with nothing and a day to come are rgba(12,12,16,.3)
+   (written out: the sheets are drawn into the body, outside .root). No gold,
+   blue, green or pink. Type never under 12px. */
 .root {
-  --data-fine: rgba(12, 12, 16, .3); /* a fine check-in */
   min-height: 100%;
   background: var(--bloom-ground);
   color: var(--bloom-ink);
@@ -63,14 +64,14 @@
 .up { position: relative; width: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
 .line { display: block; flex: none; width: 5px; background: var(--bloom-ink); }
 .chartWeek .line { width: 8px; }
-.toCome { display: block; width: 3px; height: 3px; background: var(--data-fine); }
+.toCome { display: block; width: 3px; height: 3px; background: rgba(12, 12, 16, .3); }
 .tick { position: absolute; top: 0; left: 50%; width: 1px; height: 10px; background: var(--bloom-ink); }
 .num { margin-bottom: 4px; font: 400 var(--bloom-label)/1 var(--bloom-mono); }
 .down { display: flex; flex-direction: column; align-items: center; gap: 2px; padding-top: 8px; box-sizing: content-box; }
 .mark { display: block; flex: none; box-sizing: border-box; width: 5px; height: 15px; }
 .chartWeek .mark { width: 8px; }
 .mark_good { background: var(--bloom-signal); }
-.mark_mid { background: var(--data-fine); }
+.mark_mid { background: rgba(12, 12, 16, .3); }
 .mark_bad { border: 1.2px solid var(--bloom-ink); }
 .fullLine { position: absolute; left: 0; right: 0; height: 0; border-top: 1px dotted var(--bloom-ink); pointer-events: none; }
 .axis { display: grid; margin-top: 6px; font: 400 var(--bloom-label)/1 var(--bloom-mono); }
@@ -153,7 +154,7 @@ button.tile:active { background: var(--bloom-wash); }
 .squares > i, .nineKey i { position: relative; display: block; box-sizing: border-box; width: 9px; height: 9px; }
 .sq_met { background: var(--bloom-ink); }
 .sq_part { border: 1px solid var(--bloom-ink); }
-.sq_none::after { content: ''; position: absolute; left: 3px; top: 3px; width: 3px; height: 3px; background: var(--data-fine); }
+.sq_none::after { content: ''; position: absolute; left: 3px; top: 3px; width: 3px; height: 3px; background: rgba(12, 12, 16, .3); }
 .nineKey { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 12px; }
 
 /* ── the comparison ── */
@@ -168,6 +169,33 @@ button.tile:active { background: var(--bloom-wash); }
 .dotNow { background: var(--bloom-ink); }
 .moveDelta { font: 600 14px/1 var(--bloom-font); text-align: right; font-variant-numeric: tabular-nums; }
 
+/* ── the two sheets: an opened need, an opened day ── (the shell is
+   AddSheet.module.css's) */
+.sheetTop { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.sheetClose { min-height: 44px; padding: 0 0 0 12px; border: 0; background: none; font: 400 var(--bloom-label)/1 var(--bloom-mono); letter-spacing: var(--bloom-track-label); color: var(--bloom-ink); cursor: pointer; }
+.sheetTitle { margin: 0; font: 800 46px/.95 var(--bloom-font); letter-spacing: var(--bloom-track-head); outline: none; overflow-wrap: anywhere; }
+.sheetLine { margin: 10px 0 0; font: 400 15px/1.35 var(--bloom-font); }
+/* a strip of days: the need's is 34px, a practice's 14px, on the same columns */
+.strip { display: grid; align-items: end; height: 14px; margin-top: 8px; }
+.stripNeed { height: 34px; margin-top: 16px; }
+.strip > i { display: block; justify-self: center; box-sizing: border-box; width: 5px; height: 100%; }
+.bar_met { background: var(--bloom-ink); }
+.bar_part { border: 1px solid var(--bloom-ink); }
+.strip > .bar_none { width: 3px; height: 3px; background: rgba(12, 12, 16, .3); }
+.strip > .bar_future { height: 0; }
+.stripEnds { display: flex; justify-content: space-between; margin-top: 6px; }
+.made { padding: 10px 0 12px; border-bottom: var(--bloom-rule-row); }
+.madeTop { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.madeName { font: 500 15px/1.2 var(--bloom-font); min-width: 0; overflow-wrap: anywhere; }
+.openNeed { display: flex; justify-content: space-between; align-items: center; min-height: 52px; margin-top: 4px; border-bottom: var(--bloom-rule-row); font: 600 15px/1.2 var(--bloom-font); color: var(--bloom-ink); text-decoration: none; }
+.dayNeed { padding: 10px 0; border-bottom: var(--bloom-rule-row); }
+.dayPractices { margin: 4px 0 0; padding: 0; list-style: none; font: 400 var(--bloom-label)/1.5 var(--bloom-mono); letter-spacing: var(--bloom-track-label); }
+.dayCheckin { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 40px; border-bottom: var(--bloom-rule-row); }
+.dayFeeling { display: inline-flex; align-items: center; gap: 8px; font: 500 15px/1.2 var(--bloom-font); }
+.dayFeeling .mark { width: 4px; height: 12px; }
+.srOnly { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+.sheetClose:focus-visible, .openNeed:focus-visible,
 .period:focus-visible, .step:focus-visible, .account:focus-visible, .dayRow:focus-visible, .tile:focus-visible {
   outline: 2px solid var(--bloom-ink); outline-offset: 2px;
 }

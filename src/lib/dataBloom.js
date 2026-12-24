@@ -3,7 +3,7 @@
 // implies that a practice changes a mood.
 import { allNeeds, MODE_ORDER } from './constants'
 import { normalizeBand, BAND_LABEL, BANDS } from './frequency'
-import { needsWithPractices, needProgress, practicePercent } from './todayBloom'
+import { needsWithPractices, needProgress, practicePercent, COUNT_WORD } from './todayBloom'
 import { placeNeeds, gridCells } from './mandala'
 import { fisherExact } from './ladder'
 
@@ -311,6 +311,54 @@ export function dayRow(ctx, by, dk) {
   return {
     title: `${weekdayOf(dk)}, ${shortDay(dk)}${dk === ctx.todayKey ? ', so far' : ''}`,
     line: `${d.done} of ${d.total}. ${rows.length ? `${rows.map(c => c.word).join(', ')}.` : 'no check-ins.'}`,
+  }
+}
+
+/* ── an opened need, an opened day ─────────────────────────────────────── */
+
+const days = n => `${n} ${n === 1 ? 'day' : 'days'}`
+
+// One need across a period, and what it was made of.
+//   row        its place in needGrid: cells, met, part, target
+//   line       "met on 18 days, partway on 4. two practices meet it."
+//   practices  one per practice checked in the period, most days first:
+//              { key, label, days, cells: [{ dateKey, on, future }] }, on the
+//              same days as the need's own strip. A practice archived since
+//              then is here if it was checked.
+//   from, to   the first and last date, for under the strip
+export function needDetail(ctx, range, needId) {
+  const row = needGrid(ctx, range.keys).find(r => r?.need.id === needId)
+  if (!row) return null
+  const by = new Map()
+  for (const dk of range.elapsed) {
+    for (const p of dayCount(ctx, dk).needs.find(n => n.need.id === needId).practices) {
+      const hit = by.get(p.key) || { key: p.key, label: p.label, on: new Set() }
+      hit.on.add(dk)
+      by.set(p.key, hit)
+    }
+  }
+  const practices = [...by.values()]
+    .map(p => ({ key: p.key, label: p.label, days: p.on.size, cells: range.keys.map(dk => ({ dateKey: dk, on: p.on.has(dk), future: dk > ctx.todayKey })) }))
+    .sort((a, b) => b.days - a.days || a.label.localeCompare(b.label))
+  const meets = row.target === 1 ? 'one practice meets it.' : `${COUNT_WORD[row.target] || row.target} practices meet it.`
+  return {
+    row, practices,
+    line: `met on ${days(row.met)}${row.target > 1 ? `, partway on ${row.part}` : ''}. ${meets}`,
+    from: shortDay(range.keys[0]),
+    to: shortDay(range.keys[range.keys.length - 1]),
+  }
+}
+
+// One day, read only: its date, "9 of 13 practices", each need that had
+// something with the practices checked under it, and the check-ins in the
+// day's order. No journal text.
+export function dayDetail(ctx, by, dk) {
+  const d = dayCount(ctx, dk)
+  return {
+    title: `${weekdayOf(dk)}, ${longDay(dk)}`,
+    line: `${d.done} of ${d.total} practices`,
+    needs: d.needs.filter(n => n.practices.length).map(n => ({ need: n.need, state: n.state, practices: n.practices.map(p => p.label) })),
+    checkins: dayCheckinsInOrder(by, dk),
   }
 }
 

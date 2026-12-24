@@ -185,6 +185,81 @@ describe('the comparison', () => {
   })
 })
 
+describe('opening a need', () => {
+  const tile = () => screen.getByRole('button', { name: 'community, met 9 days, partway 8, december' })
+  it('a tile opens the need: its mode\'s word, its name, its days, and what it was made of', () => {
+    show()
+    tile().focus()
+    fireEvent.click(tile())
+    const sheet = screen.getByRole('dialog', { name: 'community' })
+    expect(sheet.getAttribute('aria-modal')).toBe('true')
+    expect(within(sheet).getByText('joy')).toBeTruthy()
+    expect(within(sheet).getByRole('button', { name: 'close ×' })).toBeTruthy()
+    expect(within(sheet).getByText('met on 9 days, partway on 8. two practices meet it.')).toBeTruthy()
+    expect(within(sheet).getByRole('heading', { level: 2, name: 'what it was made of' })).toBeTruthy()
+    const rows = within(within(sheet).getByRole('list')).getAllByRole('listitem')
+    expect(rows.map(r => r.firstChild.textContent)).toEqual(['community a17 days', 'community b9 days'])
+    // every strip has the period's 31 columns, so they line up
+    for (const strip of sheet.querySelectorAll('[class*="_strip_"]')) expect(strip.children).toHaveLength(31)
+    expect(within(sheet).getByRole('link', { name: 'open community' }).getAttribute('href')).toBe('/mandala/community')
+    expect(document.activeElement).toBe(within(sheet).getByRole('heading', { level: 2, name: 'community' }))
+  })
+  it('closes by "close ×", Escape and the dim, and focus returns to the tile', () => {
+    show()
+    for (const close of [
+      () => fireEvent.click(screen.getByRole('button', { name: 'close ×' })),
+      () => fireEvent.keyDown(document, { key: 'Escape' }),
+      () => fireEvent.click(document.querySelector('[data-dim]')),
+    ]) {
+      tile().focus()
+      fireEvent.click(tile())
+      expect(screen.getByRole('dialog')).toBeTruthy()
+      close()
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(document.activeElement).toBe(tile())
+    }
+  })
+  it('a need with nothing in the period says so, and names the period', () => {
+    show()
+    fireEvent.click(screen.getByRole('button', { name: 'week' }))
+    fireEvent.click(screen.getByRole('button', { name: 'rest, met 0 days, this week' }))
+    const sheet = screen.getByRole('dialog', { name: 'rest' })
+    expect(within(sheet).getByText('met on 0 days. one practice meets it.')).toBeTruthy()
+    expect(within(sheet).getByText('nothing checked for rest in this week.')).toBeTruthy()
+  })
+})
+
+describe('opening a day', () => {
+  it('the chosen day\'s row opens the day, read only: practices by need, then check-ins in order', () => {
+    show()
+    const row = document.querySelector('[data-day-row]')
+    row.focus()
+    fireEvent.click(row)
+    const sheet = screen.getByRole('dialog', { name: 'thursday, december 17' })
+    expect(within(sheet).getByText('9 of 13 practices')).toBeTruthy()
+    const needs = sheet.querySelector('[aria-labelledby="data-day-practices"]')
+    const checkins = sheet.querySelector('[aria-labelledby="data-day-checkins"]')
+    expect([...needs.children].map(li => li.firstChild.textContent)).toEqual(['beauty', 'community', 'play', 'reflection', 'money'])
+    expect(needs.children[0].textContent).toBe('beautybeauty abeauty bbeauty c')
+    expect(within(checkins).getAllByRole('listitem').map(li => li.textContent)).toEqual(['morningcalm, good', 'eveningcalm, good'])
+    expect(sheet.querySelectorAll('input, textarea, [contenteditable]')).toHaveLength(0)
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.activeElement).toBe(row)
+  })
+  it('a day with nothing says so', () => {
+    const s = forty()
+    delete s.checkins[dk(12, 17)]
+    s.moods = s.moods.filter(m => m.date_key !== dk(12, 17))
+    show(s)
+    fireEvent.keyDown(chart(), { key: 'End' })
+    fireEvent.click(document.querySelector('[data-day-row]'))
+    const sheet = screen.getByRole('dialog', { name: 'thursday, december 17' })
+    expect(within(sheet).getByText('nothing checked that day.')).toBeTruthy()
+    expect(within(sheet).getByText('no check-ins that day.')).toBeTruthy()
+  })
+})
+
 describe('the look, in the source', () => {
   const css = readFileSync(join(process.cwd(), 'src/screens/data/DataBloom.module.css'), 'utf8')
   it('no type under 12px, and no field colours', () => {

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   buildRange, dataContext, dayCount, moodsByDay, dayCheckins, periodTotals, needGrid, movers, compare,
   fullLine, fullerSplit, monthHeadline, weekHeadline, NO_CHECKINS, NOTE, SPLIT_MIN_DAYS,
-  checkedDays, firstCheckedDay, latestDayWithAnything, daySpoken, dayRow,
+  checkedDays, firstCheckedDay, latestDayWithAnything, daySpoken, dayRow, needDetail, dayDetail,
   dayFeelings, leanNote, LEAN_MIN,
 } from '../../src/lib/dataBloom'
 import { needsWithPractices, practicePercent } from '../../src/lib/todayBloom'
@@ -383,6 +383,55 @@ describe('the days', () => {
     expect(dayRow(ctx, by, dec(15))).toEqual({ title: 'tuesday, dec 15', line: '9 of 13. calm, fine, confident.' })
     expect(dayRow(ctx, by, dec(14)).line).toBe('0 of 13. no check-ins.')
     expect(dayRow(ctx, by, TODAY).title).toBe('thursday, dec 17, so far')
+  })
+})
+
+describe('an opened need', () => {
+  const archived = practicesDB.map(p => (p.id === 'community-c' ? { ...p, archived_at: new Date(2026, 11, 16, 9).toISOString() } : p))
+  const ctx = dataContext({
+    canvas, practicesDB: archived,
+    checkins: {
+      [dec(14)]: [ck('community', 'a'), ck('community', 'b'), ck('rest')],
+      [dec(15)]: [ck('community', 'a'), ck('community', 'c')],
+      [dec(16)]: [ck('community', 'a')],
+      [dec(8)]: [ck('community', 'b')],
+    },
+  }, TODAY)
+  const r = buildRange('week', 0, thu)
+  it('how many days it was met and partway, with its own number', () => {
+    expect(needDetail(ctx, r, 'community').line).toBe('met on 2 days, partway on 1. two practices meet it.')
+    expect(needDetail(ctx, r, 'beauty').line).toBe('met on 0 days, partway on 0. three practices meet it.')
+  })
+  it('a need that asks for one leaves out the partway part', () => {
+    expect(needDetail(ctx, r, 'rest').line).toBe('met on 1 day. one practice meets it.')
+  })
+  it('one row per practice checked in the period, most days first, on the same days as the need', () => {
+    const d = needDetail(ctx, r, 'community')
+    // "community c" was archived on the 16th and still shows for the 15th; last week's check is not here
+    expect(d.practices.map(p => [p.label, p.days])).toEqual([['community a', 3], ['community b', 1], ['community c', 1]])
+    expect(d.practices[0].cells.map(c => (c.future ? 'f' : c.on ? 'x' : '.')).join('')).toBe('xxx.fff')
+    expect(d.practices[2].cells.map(c => (c.future ? 'f' : c.on ? 'x' : '.')).join('')).toBe('.x..fff')
+    expect(d.practices[0].cells).toHaveLength(d.row.cells.length)
+    expect([d.from, d.to]).toEqual(['dec 14', 'dec 20'])
+  })
+  it('nothing checked: no rows; a need with no place: nothing', () => {
+    expect(needDetail(ctx, r, 'money').practices).toEqual([])
+    expect(needDetail(ctx, r, 'information')).toBeNull()
+  })
+})
+
+describe('an opened day', () => {
+  const ctx = ctxOf({ [dec(15)]: [ck('beauty', 'a'), ck('rest', 'a'), ck('rest', 'b'), ck('beauty', 'a')] })
+  const by = moodsByDay([mood(dec(15), 'bad', 'evening', 'small'), mood(dec(15), 'good', 'morning', 'calm'), mood(dec(15), 'mid', 'midday')])
+  it('the date, the count, each need that had something, and the check-ins in the day\'s order', () => {
+    const d = dayDetail(ctx, by, dec(15))
+    expect(d.title).toBe('tuesday, december 15')
+    expect(d.line).toBe('2 of 13 practices')
+    expect(d.needs.map(n => [n.need.id, n.practices])).toEqual([['beauty', ['beauty a']], ['rest', ['rest a', 'rest b']]])
+    expect(d.checkins.map(c => `${c.slot} ${c.word} ${c.band}`)).toEqual(['morning calm good', 'midday fine mid', 'evening small bad'])
+  })
+  it('a day with nothing', () => {
+    expect(dayDetail(ctx, by, dec(14))).toMatchObject({ line: '0 of 13 practices', needs: [], checkins: [] })
   })
 })
 
