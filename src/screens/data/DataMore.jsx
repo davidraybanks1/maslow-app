@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { BANDS, BAND_LABEL, FEELINGS } from '../../lib/frequency'
-import { byFeeling, feelingDays, openingFeeling, shortDay, NOTE } from '../../lib/dataBloom'
+import { byFeeling, feelingDays, openingFeeling, longDay, NOTE } from '../../lib/dataBloom'
 import { MIN_DAYS } from '../../lib/insights'
 import { Chip, Label } from '../../components/bloom/index.jsx'
 import SectionHead from '../today/SectionHead'
@@ -20,7 +20,7 @@ export function Feeling({ ctx, by, desk = false }) {
   const res = useMemo(() => byFeeling(ctx, by, feeling, days), [ctx, by, feeling, days])
   return (
     <section aria-labelledby="data-feeling-head">
-      <SectionHead id="data-feeling-head" desk={desk} action={days.since && <Label faint className={styles.lower}>all days since {shortDay(days.since)}</Label>}>by feeling</SectionHead>
+      <SectionHead id="data-feeling-head" desk={desk} action={days.since && <Label faint className={styles.lower}>all days since {longDay(days.since)}</Label>}>by feeling</SectionHead>
       <h3 className={styles.say}>when you felt</h3>
       <div role="group" aria-label="a mood">
         {BANDS.map(b => <Chip key={b} on={band === b} onClick={() => setPicked(openingFeeling(ctx, by, FEELINGS[b], days))}>{BAND_LABEL[b]}</Chip>)}

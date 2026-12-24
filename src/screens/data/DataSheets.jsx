@@ -72,7 +72,7 @@ export function NeedSheet({ ctx, range, needId, onClose, desk = false }) {
                 <Label className={styles.lower}>{p.days} {p.days === 1 ? 'day' : 'days'}</Label>
               </div>
               <div className={styles.strip} style={cols} aria-hidden="true">
-                {p.cells.map(c => <i key={c.dateKey} className={c.future ? styles.bar_future : c.on ? styles.bar_met : styles.bar_none} />)}
+                {p.cells.map(c => <i key={c.dateKey} className={c.off ? styles.bar_future : c.on ? styles.bar_met : styles.bar_none} />)}
               </div>
             </div>
           ))}

@@ -5,7 +5,7 @@ import { buildLadder } from '../../lib/ladder'
 import { buildInsights, checkinDays, MIN_DAYS } from '../../lib/insights'
 import {
   buildRange, dataContext, moodsByDay, needGrid, movers, compare, monthHeadline, weekHeadline,
-  checkedDays, firstCheckedDay, latestDayWithAnything, longDay, nineCounts, noticedCards, NO_CHECKINS,
+  checkedDays, firstCheckedDay, latestDayWithAnything, longDay, nineCounts, noticedCards, ownDays, NO_CHECKINS,
 } from '../../lib/dataBloom'
 import { useIsDesktop } from '../../lib/useIsDesktop'
 import { BloomDesk, BloomMark, Headline, Label } from '../../components/bloom/index.jsx'
@@ -44,7 +44,7 @@ export default function DataBloom({ state, profileMenu, profileMenuRef }) {
   const practices = state?.practices
 
   const range = useMemo(() => buildRange(period, offset), [period, offset])
-  const ctx = useMemo(() => dataContext({ canvas, checkins, practicesDB, practices }, range.todayKey), [canvas, checkins, practicesDB, practices, range.todayKey])
+  const ctx = useMemo(() => dataContext({ canvas, checkins, practicesDB, practices, moods }, range.todayKey), [canvas, checkins, practicesDB, practices, moods, range.todayKey])
   const by = useMemo(() => moodsByDay(moods), [moods])
   const grid = useMemo(() => needGrid(ctx, range.keys), [ctx, range])
   const moved = useMemo(() => movers(ctx, range), [ctx, range])
@@ -69,11 +69,11 @@ export default function DataBloom({ state, profileMenu, profileMenuRef }) {
   const hasCanvas = ctx.groups.length > 0
   const kept = checkedDays(checkins)
   const first = firstCheckedDay(checkins)
-  const earliest = useMemo(() => [first, ...(moods || []).map(m => m?.date_key)].filter(Boolean).sort()[0] || null, [first, moods])
-  const canGoBack = !!earliest && earliest < range.keys[0]
+  // no stepping back past the person's first day
+  const canGoBack = ctx.start < range.keys[0]
   const rangeKey = `${period}:${offset}`
   // the chosen day: the one picked in this period, or the latest with anything
-  const chosen = picked?.at === rangeKey && range.elapsed.includes(picked.dk) ? picked.dk : latestDayWithAnything(ctx, by, range)
+  const chosen = picked?.at === rangeKey && ownDays(ctx, range.keys).includes(picked.dk) ? picked.dk : latestDayWithAnything(ctx, by, range)
   const choose = dk => setPicked({ at: rangeKey, dk })
 
   const unit = range.period

@@ -16,7 +16,8 @@ export function Stat({ value, red = false, children, was = null }) {
 
 /* "your nine": three by three, in Today's order. Each tile is the need's
    name, its days as 9px squares seven across (ink met, outlined partway, a
-   faint dot for not that day, blank for a day still to come), and "met n".
+   faint dot for not that day, blank for a day still to come or a day before
+   the person started), and "met n".
    A month lines up under Monday to Sunday. No mode word, no colour, no count
    out of a total. An empty place stays empty.
      grid     needGrid(ctx, range.keys): nine places, a row or null

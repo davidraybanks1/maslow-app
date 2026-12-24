@@ -63,10 +63,21 @@ export function buildRange(period, offset = 0, now = new Date()) {
    filled. A day is counted against the needs as they are placed now: the app
    keeps no history of the canvas. */
 
+// The day the person started: the first day with a practice checked or a mood
+// check-in, whichever is earlier. null when there is neither yet.
+export function startDay(checkins, moods) {
+  return [firstCheckedDay(checkins), ...(moods || []).map(m => m?.date_key)].filter(Boolean).sort()[0] || null
+}
+
 // Everything the counts read, worked out once.
-//   state     { canvas, checkins, practicesDB, practices }
+//   state     { canvas, checkins, practicesDB, practices, moods }
 //   todayKey  'YYYY-MM-DD'
+// start is the person's first day (today, for someone with nothing yet, and
+// never later than today). Days before it are not theirs: they are 'before',
+// drawn blank and left out of every count.
 export function dataContext(state, todayKey = dkOf(new Date())) {
+  const began = startDay(state?.checkins, state?.moods)
+  const start = began && began < todayKey ? began : todayKey
   const groups = placeNeeds(needsWithPractices(state))
   const db = state?.practicesDB || []
   const useDB = db.length > 0
@@ -78,7 +89,7 @@ export function dataContext(state, todayKey = dkOf(new Date())) {
       : (state?.practices?.[g.need.id] || []).map(label => ({ id: null, label }))
   }
   return {
-    groups, every, todayKey,
+    groups, every, todayKey, start,
     checkins: state?.checkins || {},
     total: groups.reduce((s, g) => s + needProgress(g, () => false).total, 0),
     cache: new Map(),
@@ -112,21 +123,27 @@ function checkedOn(ctx, group, dk) {
 }
 
 // A need's day: 'met' (reached its mode's number), 'part' (something, not
-// all), 'none', or 'future'. A need that asks for one check has no 'part'.
-const stateOf = (p, future) => (future ? 'future' : p.total > 0 && p.done >= p.total ? 'met' : p.done > 0 ? 'part' : 'none')
+// all), 'none', 'future', or 'before' (earlier than the person's first day).
+// A need that asks for one check has no 'part'.
+const stateOf = (p, off) => (off || (p.total > 0 && p.done >= p.total ? 'met' : p.done > 0 ? 'part' : 'none'))
 
-// One day: { dateKey, future, done, total, pct, needs: [{ need, mode, done,
-// total, extra, state, practices }] }, the needs in their places' order.
+// The days of a list that are the person's own: from their first day to today.
+export const ownDays = (ctx, keys) => keys.filter(dk => dk >= ctx.start && dk <= ctx.todayKey)
+
+// One day: { dateKey, future, before, done, total, pct, needs: [{ need, mode,
+// done, total, extra, state, practices }] }, the needs in their places' order.
 export function dayCount(ctx, dk) {
   const hit = ctx.cache.get(dk)
   if (hit) return hit
   const future = dk > ctx.todayKey
-  const day = ctx.groups.map(g => ({ need: g.need, mode: g.mode, practices: future ? [] : checkedOn(ctx, g, dk) }))
+  const before = dk < ctx.start
+  const off = future ? 'future' : before ? 'before' : null
+  const day = ctx.groups.map(g => ({ need: g.need, mode: g.mode, practices: off ? [] : checkedOn(ctx, g, dk) }))
   const needs = day.map(g => {
     const p = needProgress(g, () => true)
-    return { ...g, done: p.done, total: p.total, extra: p.extra, state: stateOf(p, future) }
+    return { ...g, done: p.done, total: p.total, extra: p.extra, state: stateOf(p, off) }
   })
-  const out = { dateKey: dk, future, ...practicePercent(day, () => true), needs }
+  const out = { dateKey: dk, future, before, ...practicePercent(day, () => true), needs }
   ctx.cache.set(dk, out)
   return out
 }
@@ -161,11 +178,10 @@ export function dayCheckinsInOrder(by, dk) {
 
 // Practices done as a percent of what the days asked for, and good check-ins
 // as a count, a total and a percent. keys: the days to count (days still to
-// come are left out).
+// come, and days before the person started, are left out).
 export function periodTotals(ctx, by, keys) {
   let done = 0, asked = 0, good = 0, all = 0
-  for (const dk of keys) {
-    if (dk > ctx.todayKey) continue
+  for (const dk of ownDays(ctx, keys)) {
     const d = dayCount(ctx, dk)
     done += d.done
     asked += d.total
@@ -186,19 +202,24 @@ export function needGrid(ctx, keys) {
       need: c.group.need, mode: c.group.mode, target: needProgress(c.group, () => false).total, cells,
       met: cells.filter(x => x.state === 'met').length,
       part: cells.filter(x => x.state === 'part').length,
-      sofar: cells.filter(x => x.state !== 'future').length,
+      sofar: cells.filter(x => x.state !== 'future' && x.state !== 'before').length,
     }
   })
 }
 
-const metDays = (ctx, id, keys) => keys.filter(dk => dk <= ctx.todayKey && dayCount(ctx, dk).needs.some(n => n.need.id === id && n.state === 'met')).length
+const metDays = (ctx, id, keys) => ownDays(ctx, keys).filter(dk => dayCount(ctx, dk).needs.some(n => n.need.id === id && n.state === 'met')).length
+
+// Is the period before wholly the person's own? If it starts earlier than
+// they did, there is no fair "before" to set the days so far against.
+const fairBefore = (ctx, prevKeys) => prevKeys.length > 0 && prevKeys[0] >= ctx.start
 
 // What moved against the period before: days met so far, against the same
 // number of days at the start of the period before. The five biggest moves,
-// no row for no move, from the biggest gain to the biggest drop.
+// no row for no move, from the biggest gain to the biggest drop. Nothing
+// when the period before is not wholly the person's.
 export function movers(ctx, { elapsed, prevKeys }, max = 5) {
   const n = elapsed.length
-  if (!n) return []
+  if (!n || !fairBefore(ctx, prevKeys)) return []
   const before = prevKeys.slice(0, n)
   return ctx.groups
     .map(({ need, mode }) => {
@@ -213,11 +234,12 @@ export function movers(ctx, { elapsed, prevKeys }, max = 5) {
 }
 
 // The comparison's two numbers, now and before, over the same number of days.
-// before is null when the period before has nothing in it.
+// before is null when the period before has nothing in it, or starts earlier
+// than the person did.
 export function compare(ctx, by, { elapsed, prevKeys }) {
   const now = periodTotals(ctx, by, elapsed)
   const was = periodTotals(ctx, by, prevKeys.slice(0, elapsed.length))
-  return { now, before: was.done === 0 && was.all === 0 ? null : was, days: elapsed.length }
+  return { now, before: !fairBefore(ctx, prevKeys) || (was.done === 0 && was.all === 0) ? null : was, days: elapsed.length }
 }
 
 /* ── the fuller-days line and the headlines ────────────────────────────── */
@@ -237,9 +259,9 @@ export function fullerSplit(ctx, by, keys) {
   if (full == null) return null
   const side = () => ({ days: 0, good: 0, all: 0, pct: 0 })
   const hi = side(), lo = side()
-  for (const dk of keys) {
+  for (const dk of ownDays(ctx, keys)) {
     const rows = by.get(dk) || []
-    if (dk > ctx.todayKey || !rows.length) continue
+    if (!rows.length) continue
     const s = dayCount(ctx, dk).done >= full ? hi : lo
     s.days++
     s.all += rows.length
@@ -289,9 +311,10 @@ export function firstCheckedDay(checkins) {
 }
 
 // The latest day of the period that has anything (a practice or a check-in),
-// or the latest day so far when none has. null when the period has not begun.
+// or the latest day so far when none has. null when the period has not begun
+// or ended before the person did.
 export function latestDayWithAnything(ctx, by, range) {
-  const days = range.elapsed
+  const days = ownDays(ctx, range.keys)
   for (let i = days.length - 1; i >= 0; i--) if (dayCount(ctx, days[i]).done > 0 || (by.get(days[i]) || []).length) return days[i]
   return days[days.length - 1] || null
 }
@@ -321,7 +344,8 @@ const days = n => `${n} ${n === 1 ? 'day' : 'days'}`
 //   row        its place in needGrid: cells, met, part, target
 //   line       "met on 18 days, partway on 4. two practices meet it."
 //   practices  one per practice checked in the period, most days first:
-//              { key, label, days, cells: [{ dateKey, on, future }] }, on the
+//              { key, label, days, cells: [{ dateKey, on, off }] }, on the
+//              (off: a day still to come or before the person started)
 //              same days as the need's own strip. A practice archived since
 //              then is here if it was checked.
 //   from, to   the first and last date, for under the strip
@@ -329,7 +353,7 @@ export function needDetail(ctx, range, needId) {
   const row = needGrid(ctx, range.keys).find(r => r?.need.id === needId)
   if (!row) return null
   const by = new Map()
-  for (const dk of range.elapsed) {
+  for (const dk of ownDays(ctx, range.keys)) {
     for (const p of dayCount(ctx, dk).needs.find(n => n.need.id === needId).practices) {
       const hit = by.get(p.key) || { key: p.key, label: p.label, on: new Set() }
       hit.on.add(dk)
@@ -337,7 +361,7 @@ export function needDetail(ctx, range, needId) {
     }
   }
   const practices = [...by.values()]
-    .map(p => ({ key: p.key, label: p.label, days: p.on.size, cells: range.keys.map(dk => ({ dateKey: dk, on: p.on.has(dk), future: dk > ctx.todayKey })) }))
+    .map(p => ({ key: p.key, label: p.label, days: p.on.size, cells: range.keys.map(dk => ({ dateKey: dk, on: p.on.has(dk), off: dk > ctx.todayKey || dk < ctx.start })) }))
     .sort((a, b) => b.days - a.days || a.label.localeCompare(b.label))
   const meets = row.target === 1 ? 'one practice meets it.' : `${COUNT_WORD[row.target] || row.target} practices meet it.`
   return {
@@ -439,12 +463,14 @@ const backFrom = (todayKey, from, to) => Array.from({ length: to - from }, (_, i
 
 export function nineCounts(ctx) {
   const out = []
-  // the need met on the most of the last 31 days (one need, clear of a tie)
+  // the need met on the most of the last 31 days (one need, clear of a tie).
+  // Someone here for fewer than 31 days is told the days they have had.
   const last31 = backFrom(ctx.todayKey, 0, 31)
+  const had = ownDays(ctx, last31).length
   const met = ctx.groups.map(g => ({ need: g.need, n: metDays(ctx, g.need.id, last31) })).sort((a, b) => b.n - a.n)
   if (met.length >= 2 && met[0].n >= 4 && met[0].n > met[1].n) {
-    const rest = `was met on ${met[0].n} of the last 31 days, the most of your ${ctx.groups.length === 9 ? 'nine' : 'needs'}.`
-    out.push({ id: 'obs-most-met', kind: 'obs', weight: 6, need: met[0].need.id, stat: met[0].need.name, rest, text: `${met[0].need.name} ${rest}`, basis: 'days met, counted over the last 31 days' })
+    const rest = `was met on ${met[0].n} of ${had < 31 ? `your ${had} days` : 'the last 31 days'}, the most of your ${ctx.groups.length === 9 ? 'nine' : 'needs'}.`
+    out.push({ id: 'obs-most-met', kind: 'obs', weight: 6, need: met[0].need.id, stat: met[0].need.name, rest, text: `${met[0].need.name} ${rest}`, basis: had < 31 ? `days met, counted over your ${had} days` : 'days met, counted over the last 31 days' })
   }
   // a need that came back: something on 3 or more of the last 35 days, after
   // none in the 35 before (and the person was here then)

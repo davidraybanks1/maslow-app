@@ -65,7 +65,9 @@
 .line { display: block; flex: none; width: 5px; background: var(--bloom-ink); }
 .chartWeek .line { width: 8px; }
 .toCome { display: block; width: 3px; height: 3px; background: rgba(12, 12, 16, .3); }
-.tick { position: absolute; top: 0; left: 50%; width: 1px; height: 10px; background: var(--bloom-ink); }
+/* the chosen day's tick: from the top of the chart down to 5px above its line
+   (the height is set on it), so the eye follows it down */
+.tick { position: absolute; top: 0; left: 50%; width: 1px; margin-left: -.5px; background: var(--bloom-ink); pointer-events: none; }
 .num { margin-bottom: 4px; font: 400 var(--bloom-label)/1 var(--bloom-mono); }
 .down { display: flex; flex-direction: column; align-items: center; gap: 2px; padding-top: 8px; box-sizing: content-box; }
 .mark { display: block; flex: none; box-sizing: border-box; width: 5px; height: 15px; }
@@ -184,7 +186,8 @@ button.tile:active { background: var(--bloom-wash); }
 .thereBar > i { display: block; height: 3px; }
 .thereBar > i > i { display: block; height: 100%; min-width: 1px; background: var(--bloom-ground); }
 .therePct { flex: none; min-width: 44px; font: 700 15px/1 var(--bloom-font); text-align: right; font-variant-numeric: tabular-nums; }
-.thereOther { opacity: .45; }
+/* the other days' bar is fainter; its words and its number stay full strength */
+.thereOther .thereBar > i { opacity: .45; }
 
 /* the first two weeks */
 .firstWeeks { margin-top: 28px; padding-top: 22px; padding-bottom: 20px; }
@@ -242,7 +245,7 @@ button.tile:active { background: var(--bloom-wash); }
 .bar_met { background: var(--bloom-ink); }
 .bar_part { border: 1px solid var(--bloom-ink); }
 .strip > .bar_none { width: 3px; height: 3px; background: rgba(12, 12, 16, .3); }
-.strip > .bar_future { height: 0; }
+.strip > .bar_future, .strip > .bar_before { height: 0; }
 .stripEnds { display: flex; justify-content: space-between; margin-top: 6px; }
 .made { padding: 10px 0 12px; border-bottom: var(--bloom-rule-row); }
 .madeTop { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }

@@ -72,10 +72,10 @@ function findings(ladder) {
     out.push({
       id: `finding-${node.kind}-${node.name}`,
       kind: 'finding',
-      text: `on days you ${did}, ${node.hi}% of your check-ins were good. on days you didn't, ${node.lo}%.`,
+      text: `on days you ${did}, ${node.hi}% of your check-ins were good. on days you didn’t, ${node.lo}%.`,
       // the same fact, split for the page: the stat is set large, the rest runs under it
       stat: `${node.hi}%`,
-      rest: `of your check-ins were good on days you ${did}. on days you didn't, ${node.lo}%.`,
+      rest: `of your check-ins were good on days you ${did}. on days you didn’t, ${node.lo}%.`,
       basis: chanceLine(node),
       weight: 100 - Math.abs(node.gap || 0),
     })

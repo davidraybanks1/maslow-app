@@ -267,7 +267,8 @@ describe('by feeling', () => {
   it('uses all the days and says so; opens on the good feeling with something to show', () => {
     show()
     expect(screen.getByRole('heading', { level: 2, name: 'by feeling' })).toBeTruthy()
-    expect(screen.getByText('all days since nov 1')).toBeTruthy()
+    // the month in full, as "days kept since november 1" has it at the top
+    expect(screen.getByText('all days since november 1')).toBeTruthy()
     expect(screen.getByRole('heading', { level: 3, name: 'when you felt' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'good' }).getAttribute('aria-pressed')).toBe('true')
     expect(screen.getByRole('button', { name: 'calm' }).getAttribute('aria-pressed')).toBe('true')
@@ -410,8 +411,137 @@ describe('what left the screen, and what stayed', () => {
   })
 })
 
+/* Phase 39e. */
+describe('the days before the person started', () => {
+  // began on Wednesday, December 9: nine days, every one full
+  function late(from = dk(12, 9)) {
+    const s = forty()
+    s.checkins = Object.fromEntries(Object.entries(s.checkins).filter(([key]) => key >= from))
+    s.moods = s.moods.filter(m => m.date_key >= from)
+    return s
+  }
+  it('draw nothing on the chart and cannot be chosen: Home stops at the first day', () => {
+    show(late())
+    const col = d => chart().querySelector(`[data-day="${dk(12, d)}"]`)
+    expect(chart().querySelectorAll('[data-before]')).toHaveLength(8)
+    expect(col(8).querySelectorAll('i, span')).toHaveLength(0)
+    expect(col(9).querySelectorAll('i').length).toBeGreaterThan(0)
+    expect(col(9).hasAttribute('data-before')).toBe(false)
+    expect(chart().getAttribute('aria-valuemax')).toBe('8')
+    fireEvent.keyDown(chart(), { key: 'Home' })
+    expect(chart().querySelector('[data-on]').getAttribute('data-day')).toBe(dk(12, 9))
+    fireEvent.keyDown(chart(), { key: 'ArrowLeft' })
+    expect(chart().querySelector('[data-on]').getAttribute('data-day')).toBe(dk(12, 9))
+    expect(screen.getByRole('button', { name: 'the month before' }).disabled).toBe(true)
+  })
+  it('are blank on the nine, not "not that day"', () => {
+    show(late())
+    const squares = [...document.querySelectorAll('[data-need="rest"] [class*="squares"] > i')]
+    // december 2026 starts on a tuesday: one lead square, then the 31 days
+    expect(squares).toHaveLength(32)
+    const kind = i => (/sq_([a-z]+)/.exec(squares[i].className) || [])[1] || 'blank'
+    // "before" has no rule in the stylesheet, so it draws nothing
+    expect(Array.from({ length: 8 }, (_, d) => kind(1 + d))).toEqual(Array(8).fill('before'))
+    expect(readFileSync(join(process.cwd(), 'src/screens/data/DataBloom.module.css'), 'utf8')).not.toMatch(/\.sq_before/)
+    expect(kind(9)).toBe('none') // december 9: theirs, and rest was not checked
+    expect(screen.getByRole('button', { name: 'beauty, met 9 days, partway 0, december' })).toBeTruthy()
+  })
+  it('the comparison has no "was" and no rows when the period before is not wholly theirs', () => {
+    // began on November 20: past the first two weeks, and November is only partly theirs
+    show(late(dk(11, 20)))
+    const over = document.querySelector('#data-over-head').closest('section')
+    expect(within(over).getByText('nothing to compare with yet.')).toBeTruthy()
+    expect(within(over).queryByText(/^was \d+%$/)).toBeNull()
+    expect(within(over).queryByRole('list')).toBeNull()
+    expect(over.querySelectorAll('[class*="statNum"]')).toHaveLength(2)
+    // began on November 1: the same screen compares
+    cleanup()
+    show()
+    expect(within(document.querySelector('#data-over-head').closest('section')).getAllByText(/^was \d+%$/)).toHaveLength(2)
+  })
+  it('a need opened: its strip is blank before the start', () => {
+    show(late())
+    fireEvent.click(screen.getByRole('button', { name: 'beauty, met 9 days, partway 0, december' }))
+    const strip = [...document.querySelectorAll('[data-sheet] [class*="stripNeed"] > i')]
+    expect(strip).toHaveLength(31)
+    expect(strip.slice(0, 8).every(i => !/bar_(met|part|none)/.test(i.className))).toBe(true)
+    expect(strip[8].className).toMatch(/bar_met/)
+  })
+})
+
+describe('the chosen day\'s tick', () => {
+  it('runs from the top of the chart down to 5px above the day\'s line, and is decorative', () => {
+    show()
+    // december 17: 9 of 13, a 66px line in a 110px column
+    const tick = chart().querySelector('[data-on] [class*="tick"]')
+    expect(tick.getAttribute('aria-hidden')).toBe('true')
+    expect(tick.style.height).toBe('39px')
+    const line = chart().querySelector('[data-on] [class*="_line_"]')
+    expect(line.style.height).toBe('66px')
+    // a short day: 4 of 13, a 30px line, the tick comes down to meet it
+    fireEvent.keyDown(chart(), { key: 'ArrowLeft' })
+    expect(chart().querySelector('[data-on] [class*="tick"]').style.height).toBe('75px')
+    expect(chart().querySelectorAll('[class*="tick"]')).toHaveLength(1)
+  })
+})
+
+describe('a finger on the chart', () => {
+  // 31 columns of 10px
+  const ready = () => { show(); const el = chart(); el.getBoundingClientRect = () => ({ left: 0, top: 0, width: 310, height: 160, right: 310, bottom: 160 }); return el }
+  const on = () => chart().querySelector('[data-on]').getAttribute('data-day')
+  const at = (x, y = 80) => ({ pointerType: 'touch', pointerId: 1, clientX: x, clientY: y })
+  it('a tap picks the day, when the finger lifts', () => {
+    const el = ready()
+    fireEvent.pointerDown(el, at(45))
+    expect(on()).toBe(dk(12, 17)) // nothing yet
+    fireEvent.pointerMove(el, at(47, 83)) // a finger never holds quite still
+    fireEvent.pointerUp(el, at(47, 83))
+    expect(on()).toBe(dk(12, 5))
+  })
+  it('a drag sideways picks as it goes', () => {
+    const el = ready()
+    fireEvent.pointerDown(el, at(45))
+    fireEvent.pointerMove(el, at(50, 81))
+    expect(on()).toBe(dk(12, 17)) // under 8px: not yet
+    fireEvent.pointerMove(el, at(75, 84))
+    expect(on()).toBe(dk(12, 8))
+    fireEvent.pointerMove(el, at(125, 110)) // once sideways, it stays a drag
+    expect(on()).toBe(dk(12, 13))
+    fireEvent.pointerUp(el, at(125, 110))
+    expect(on()).toBe(dk(12, 13))
+  })
+  it('a drag up or down picks nothing: the page is scrolling', () => {
+    const el = ready()
+    fireEvent.pointerDown(el, at(45, 80))
+    fireEvent.pointerMove(el, at(48, 120))
+    fireEvent.pointerMove(el, at(90, 200)) // wandering sideways later changes nothing
+    fireEvent.pointerUp(el, at(90, 200))
+    expect(on()).toBe(dk(12, 17))
+    // and when the browser takes the touch for the scroll
+    fireEvent.pointerDown(el, at(45, 80))
+    fireEvent.pointerCancel(el, at(45, 80))
+    fireEvent.pointerUp(el, at(45, 80))
+    expect(on()).toBe(dk(12, 17))
+  })
+  it('a mouse still picks as it goes down', () => {
+    const el = ready()
+    fireEvent.pointerDown(el, { pointerType: 'mouse', button: 0, pointerId: 1, clientX: 45, clientY: 80 })
+    expect(on()).toBe(dk(12, 5))
+  })
+})
+
 describe('the look, in the source', () => {
   const css = readFileSync(join(process.cwd(), 'src/screens/data/DataBloom.module.css'), 'utf8')
+  it('"other days": only the bar is faint; the words and the number are full strength', () => {
+    const rules = css.split('\n').filter(l => /^\.thereOther\b/.test(l))
+    expect(rules).toHaveLength(1)
+    expect(rules[0]).toMatch(/^\.thereOther \.thereBar > i \{ opacity: \.45; \}$/)
+  })
+  it('"on days you didn’t" has a curly apostrophe', () => {
+    const src = readFileSync(join(process.cwd(), 'src/lib/insights.js'), 'utf8')
+    expect(src).toMatch(/on days you didn’t/)
+    expect(src).not.toMatch(/didn't/)
+  })
   it('no type under 12px, and no field colours', () => {
     const sizes = [...css.matchAll(/font(?:-size)?:[^;]*?(\d+(?:\.\d+)?)px/g)].map(m => Number(m[1]))
     expect(Math.min(...sizes)).toBeGreaterThanOrEqual(12)
