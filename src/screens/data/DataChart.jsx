@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import { dayCount, dayCheckins, daySpoken, dayRow, fullLine, ownDays } from '../../lib/dataBloom'
+import { dayCount, dayCheckins, daySpoken, dayRow, fullerLine, sharedTotal, ownDays, FULL_SHARE } from '../../lib/dataBloom'
 import { BAND_LABEL } from '../../lib/frequency'
 import { Label } from '../../components/bloom/index.jsx'
 import styles from './DataBloom.module.css'
@@ -34,7 +34,11 @@ export default function DataChart({ ctx, by, range, headline, chosen, onChoose, 
   const open = ownDays(ctx, range.keys)
   const lead = Math.max(0, range.keys.indexOf(open[0]))
   const at = Math.max(0, open.indexOf(chosen))
-  const full = month && line ? fullLine(ctx.total) : null
+  // the fuller-days line: a number of practices when every day asked for the
+  // same, 60% when the totals differ (a need began part way through)
+  const full = month && line ? fullerLine(ctx, range.keys) : null
+  // the week's "of 13": only when all its days asked for the same
+  const weekTotal = month ? null : sharedTotal(ctx, range.keys)
   const deepest = Math.max(3, ...days.map(d => d.rows.length))
   const top = month ? 14 : 20 // room above the lines: the tick, or the number
 
@@ -90,8 +94,8 @@ export default function DataChart({ ctx, by, range, headline, chosen, onChoose, 
       <div className={styles.chartTop}>
         <Label faint className={styles.lower}>up: practices done</Label>
         {month
-          ? full != null && <Label faint className={styles.lower}><i className={styles.dashes} aria-hidden="true" /> {full} practices</Label>
-          : ctx.total > 0 && <Label faint className={styles.lower}>of {ctx.total}</Label>}
+          ? full != null && <Label faint className={styles.lower}><i className={styles.dashes} aria-hidden="true" /> {full.mixed ? '60%' : `${full.full} practices`}</Label>
+          : weekTotal != null && <Label faint className={styles.lower}>of {weekTotal}</Label>}
       </div>
       <div
         ref={ref}
@@ -114,15 +118,18 @@ export default function DataChart({ ctx, by, range, headline, chosen, onChoose, 
         {days.map(({ dk, count, rows }) => {
           // a day before the person started draws nothing at all
           const own = !count.future && !count.before
-          const tall = count.done && count.total ? Math.max(2, Math.round((count.done / count.total) * UP)) : 1
+          // as tall as the day's done out of that day's own total; a past
+          // day that asked for nothing draws nothing up
+          const blank = own && count.total === 0 && dk < ctx.todayKey
+          const tall = count.done && count.total ? Math.max(2, Math.round((count.done / count.total) * UP)) : blank ? 0 : 1
           return (
             <div key={dk} className={styles.col} data-day={dk} data-on={dk === chosen ? '' : undefined} data-before={count.before ? '' : undefined}>
               <div className={styles.up} style={{ height: top + UP }}>
                 {/* the tick runs from the top down to just above the day's line */}
                 {month && own && dk === chosen && <i className={styles.tick} style={{ height: Math.max(2, top + UP - tall - TICK_GAP) }} aria-hidden="true" />}
-                {!month && own && <span className={styles.num}>{count.done}</span>}
+                {!month && own && !blank && <span className={styles.num}>{count.done}</span>}
                 {count.future && <i className={styles.toCome} />}
-                {own && <i className={styles.line} style={{ height: tall }} />}
+                {own && !blank && <i className={styles.line} style={{ height: tall }} />}
               </div>
               <div className={styles.down} style={{ height: deepest * MARK }}>
                 {own && rows.map((c, i) => <i key={i} className={`${styles.mark} ${styles[`mark_${c.band}`]}`} />)}
@@ -130,7 +137,7 @@ export default function DataChart({ ctx, by, range, headline, chosen, onChoose, 
             </div>
           )
         })}
-        {full != null && <i className={styles.fullLine} style={{ top: top + UP - Math.round((full / ctx.total) * UP) }} />}
+        {full != null && <i className={styles.fullLine} style={{ top: top + UP - Math.round((full.mixed ? FULL_SHARE : full.full / full.total) * UP) }} />}
       </div>
       <div className={`${styles.axis} ${month ? styles.axisMonth : styles.axisWeek}`} style={cols} aria-hidden="true">
         {days.map(({ dk }, i) => {

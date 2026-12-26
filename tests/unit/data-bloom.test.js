@@ -15,7 +15,9 @@ const canvas = {
   money: 'nourishment', dwelling: 'nourishment', reflection: 'nourishment',
   nutrition: 'survival', rest: 'survival', movement: 'survival',
 }
-const practicesDB = Object.keys(canvas).flatMap(need => ['a', 'b', 'c', 'd'].map(l => ({ id: `${need}-${l}`, need_id: need, label: `${need} ${l}`, archived_at: null })))
+// (every practice made long ago, so each need is as old as the person: phase 42)
+const LONG_AGO = '2020-01-01T12:00:00'
+const practicesDB = Object.keys(canvas).flatMap(need => ['a', 'b', 'c', 'd'].map(l => ({ id: `${need}-${l}`, need_id: need, label: `${need} ${l}`, archived_at: null, created_at: LONG_AGO })))
 const ck = (need, l = 'a') => ({ need_id: need, practice_id: `${need}-${l}`, practice_text: `${need} ${l}` })
 const thu = new Date(2026, 11, 17, 10) // Thursday, December 17
 const TODAY = '2026-12-17'
@@ -534,7 +536,9 @@ describe('an opened day', () => {
     expect(d.checkins.map(c => `${c.slot} ${c.word} ${c.band}`)).toEqual(['morning calm good', 'midday fine mid', 'evening small bad'])
   })
   it('a day with nothing', () => {
-    expect(dayDetail(ctx, by, dec(14))).toMatchObject({ line: '0 of 13 practices', needs: [], checkins: [] })
+    expect(dayDetail(ctx, by, dec(16))).toMatchObject({ line: '0 of 13 practices', needs: [], checkins: [] })
+    // a day before the person began asked for nothing, and says no count
+    expect(dayDetail(ctx, by, dec(14))).toMatchObject({ line: '', needs: [], checkins: [] })
   })
 })
 
@@ -550,7 +554,7 @@ describe('by feeling', () => {
       if (d.feeling) moods.push(mood(dk, d.band || 'good', 'morning', d.feeling))
       if (d.also) moods.push(mood(dk, 'good', 'evening', d.also))
     })
-    return [ctxOf(checkins), moodsByDay(moods)]
+    return [ctxOf(checkins, { moods }), moodsByDay(moods)]
   }
   const A = ['beauty', 'a'], B = ['rest', 'a'], C = ['money', 'a']
   // 10 curious days: A on 9, B on 5. 20 steady days: A on 4, B on 9, C on 3.
@@ -657,10 +661,13 @@ describe('noticed', () => {
   })
   it('says "your needs" when fewer than nine places are filled', () => {
     const checkins = {}
-    for (let i = 0; i < 12; i++) checkins[back(i)] = [ck('rest')]
+    for (let i = 0; i < 16; i++) checkins[back(i)] = [ck('rest')]
     const ctx = dataContext({ canvas: { rest: 'survival', movement: 'survival', beauty: 'exploration' }, practicesDB, checkins }, TODAY)
-    // and here for 12 days, so it says 12, not 31
-    expect(nineCounts(ctx)[0].rest).toBe('was met on 12 of your 12 days, the most of your needs.')
+    // and here for 16 days, so it says 16, not 31
+    expect(nineCounts(ctx)[0].rest).toBe('was met on 16 of your 16 days, the most of your needs.')
+    // under 14 days nothing is said yet (phase 42)
+    const short = Object.fromEntries(Object.entries(checkins).filter(([k]) => k >= back(11)))
+    expect(nineCounts(dataContext({ canvas: { rest: 'survival', movement: 'survival', beauty: 'exploration' }, practicesDB, checkins: short }, TODAY))).toEqual([])
   })
   it('a need that came back: days in five weeks, after none in the five before', () => {
     const checkins = { [back(69)]: [ck('rest')] }

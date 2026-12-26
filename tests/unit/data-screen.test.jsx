@@ -24,7 +24,8 @@ const canvas = {
   money: 'nourishment', dwelling: 'nourishment', reflection: 'nourishment',
   nutrition: 'survival', rest: 'survival', movement: 'survival',
 }
-const practicesDB = Object.keys(canvas).flatMap(need => ['a', 'b', 'c'].map(l => ({ id: `${need}-${l}`, need_id: need, label: `${need} ${l}`, archived_at: null })))
+// (every practice made long ago, so each need is as old as the person: phase 42)
+const practicesDB = Object.keys(canvas).flatMap(need => ['a', 'b', 'c'].map(l => ({ id: `${need}-${l}`, need_id: need, label: `${need} ${l}`, archived_at: null, created_at: '2020-01-01T12:00:00' })))
 const ck = (need, l = 'a') => ({ need_id: need, practice_id: `${need}-${l}`, practice_text: `${need} ${l}` })
 const dk = (m, d) => `2026-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`
 const ORDER = [['beauty', 3], ['community', 2], ['play', 2], ['reflection', 1], ['money', 1], ['dwelling', 1], ['movement', 1], ['nutrition', 1], ['rest', 1]]

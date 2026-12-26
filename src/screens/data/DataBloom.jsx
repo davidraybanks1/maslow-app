@@ -112,8 +112,8 @@ export default function DataBloom({ state, profileMenu, profileMenuRef }) {
       <DataChart ctx={ctx} by={by} range={range} headline={headline} chosen={chosen} onChoose={choose} onOpenDay={dk => setOpen({ day: dk })} line={!early} />
       {headline.split && (
         <div className={styles.stats}>
-          <Stat value={headline.split.hi.pct} red>of check-ins were good on days with {headline.split.full} or more</Stat>
-          <Stat value={headline.split.lo.pct} red>of check-ins were good on days with fewer</Stat>
+          <Stat value={headline.split.hi.pct} red>{headline.split.mixed ? 'of check-ins were good on days you did 60% or more' : `of check-ins were good on days with ${headline.split.full} or more`}</Stat>
+          <Stat value={headline.split.lo.pct} red>{headline.split.mixed ? 'of check-ins were good on days you did less' : 'of check-ins were good on days with fewer'}</Stat>
         </div>
       )}
       {headline.footnote && <Label faint as="p" className={`${styles.lower} ${styles.foot}`}>{headline.footnote}</Label>}
