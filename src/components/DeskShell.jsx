@@ -7,6 +7,7 @@ import { zonesFor } from '../lib/dayProgress'
 import { createDataStats } from '../lib/dataStats'
 import { usePracticeActions } from '../lib/usePracticeActions'
 import { useDeskChrome } from '../lib/deskChrome'
+import { useEscapeLayer } from '../lib/escape'
 import Wordmark from './Wordmark'
 import ProfileMenu from './ProfileMenu'
 import StretchSheet from './StretchSheet'
@@ -243,6 +244,9 @@ export default function DeskShell({ state, actions, name, email, remindersEnable
 
   const onWrite = location.pathname === '/write'
   const open = !!panel && !focus
+  // Escape closes the panel, unless something is open over it (a sheet from
+  // the page in the panel), which then closes first (lib/escape.js)
+  useEscapeLayer(() => setPanel(null), open)
   const docked = open && wide && onWrite
   const stripHidden = focus && !reveal
   const dim = quiet && !reveal
@@ -322,7 +326,6 @@ export default function DeskShell({ state, actions, name, email, remindersEnable
         data-open={open ? '' : undefined}
         onMouseEnter={() => clearTimeout(closeT.current)}
         onMouseLeave={() => { if (focus) { clearTimeout(closeT.current); closeT.current = setTimeout(() => setReveal(false), 320) } }}
-        onKeyDown={e => { if (e.key === 'Escape' && open) { setPanel(null) } }}
       >
         <aside
           className={`${styles.strip} ${stripHidden ? styles.stripAway : ''} ${dim ? styles.stripQuiet : ''}`}

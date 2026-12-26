@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { gridCells } from '../../lib/mandala'
 import { extraPractices, countWord } from '../../lib/todayBloom'
 import { modeWord } from '../../lib/constants'
+import { useEscapeLayer } from '../../lib/escape'
 import { Label } from '../../components/bloom/index.jsx'
 import OverBody from '../../components/OverBody'
 import { PracticeList } from './BloomNeeds'
@@ -124,12 +125,7 @@ export function NeedView({ group, ring, practices, progressOf, lastDoneMap, onSt
   useEffect(() => { headRef.current?.focus({ preventScroll: !sheet }) }, [group.need.id, sheet])
 
   // The sheet closes with Escape, as a dialog does.
-  useEffect(() => {
-    if (!sheet) return undefined
-    const onKey = e => { if (e.key === 'Escape' && !e.defaultPrevented) onBack() }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [sheet, onBack])
+  useEscapeLayer(() => onBack(), sheet)
 
   const body = (
     <>

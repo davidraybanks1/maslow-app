@@ -8,6 +8,7 @@ import { formatTimeOfDay } from '../lib/formatTime'
 import { GRID_SIZE } from '../lib/mandala'
 import { ANCHOR_WORD } from '../lib/anchors'
 import { NUDGES } from '../lib/nudgeWords'
+import { useEscapeLayer } from '../lib/escape'
 import Sheet from './Sheet'
 import Switch from './Switch'
 import styles from './ProfileMenu.module.css'
@@ -226,19 +227,14 @@ const ProfileMenu = forwardRef(function ProfileMenu({
   // open('reminders') opens it on its reminders view.
   useImperativeHandle(ref, () => ({ open: openMenu }), [])
 
-  useEffect(() => {
-    if (!mounted) return
-    function onKey(e) {
-      if (e.key !== 'Escape') return
-      if (editing) setEditing(null)
-      else if (confirmSignOut) setConfirmSignOut(false)
-      else if (showDeleteDialog) closeDelete()
-      else if (page !== 'home') back()
-      else close()
-    }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  })
+  // a sheet opened from here is its own layer over this one and closes first
+  useEscapeLayer(() => {
+    if (editing) setEditing(null)
+    else if (confirmSignOut) setConfirmSignOut(false)
+    else if (showDeleteDialog) closeDelete()
+    else if (page !== 'home') back()
+    else close()
+  }, mounted)
 
   async function handleSignOut() {
     setConfirmSignOut(false)

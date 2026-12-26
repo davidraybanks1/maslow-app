@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { hapticSuccess, scheduleTimerAlert, cancelTimerAlert } from '../lib/native'
+import { useEscapeLayer } from '../lib/escape'
 import styles from './TimerTakeover.module.css'
 
 // The orb's outline: a circle with a slow three-lobed wobble, the same blob
@@ -101,12 +102,8 @@ export default function TimerTakeover({ label, minutes, onFinish, onClose }) {
 
   useEffect(() => {
     endRef.current?.focus({ preventScroll: true })
-    function onKey(e) {
-      if (e.key === 'Escape' && !run.current.done) { setPause(true); setConfirm(true) }
-    }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
   }, [])
+  useEscapeLayer(() => { if (!run.current.done) { setPause(true); setConfirm(true) } })
 
   function askEnd() {
     if (run.current.done) return

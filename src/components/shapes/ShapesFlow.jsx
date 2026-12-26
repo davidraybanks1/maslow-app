@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { todayKey, addJournalEntry, settleRevisit } from '../../lib/store'
 import { currentSlot } from '../../lib/slots'
 import { hapticSuccess } from '../../lib/native'
+import { useEscapeLayer } from '../../lib/escape'
 import { ROOM_PICKER, HOSTED_ROOMS, SHAPE_DB, latestMoodToday } from '../../lib/shapeFacts'
 import JournalPage from '../JournalPage'
 import { ROOMS } from './Rooms'
@@ -77,12 +78,7 @@ export function ShapesPanel({ state, logMood, mode = 'inline', initial, onExit }
     else onExit?.()
   }
 
-  useEffect(() => {
-    if (inline) return
-    function onKey(e) { if (e.key === 'Escape') leave() }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  })
+  useEscapeLayer(() => leave(), !inline)
 
   async function save(override) {
     const d = override || draft

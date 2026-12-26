@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useLayoutEffect } from 'react'
+import { useEscapeLayer } from '../lib/escape'
 import styles from './OnboardingTour.module.css'
 
 // Listed top to bottom, the order they sit on Today. A step whose target is not
@@ -163,13 +164,7 @@ export default function OnboardingTour({ markTourSeen }) {
     }
   }, [index, steps])
 
-  useEffect(() => {
-    function onKey(e) {
-      if (e.key === 'Escape') markTourSeen()
-    }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [markTourSeen])
+  useEscapeLayer(() => markTourSeen())
 
   // Demo-ring: animate the completion ring while card 1 (space) is showing.
   useEffect(() => {

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import PracticeRow from './PracticeRow'
 import { practiceKey } from '../lib/usePracticeActions'
+import { useEscapeLayer } from '../lib/escape'
 import styles from './NeedsPopup.module.css'
 
 function countAt(n, practice, checked) {
@@ -39,11 +40,7 @@ export default function NeedsPopup({
     onClose()
   }
 
-  useEffect(() => {
-    function onKey(e) { if (e.key === 'Escape') closeRef.current() }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [])
+  useEscapeLayer(() => closeRef.current())
 
   function getNeedDone(n) {
     return Math.min(

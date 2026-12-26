@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { useEscapeLayer } from '../lib/escape'
 import styles from './DesktopModal.module.css'
 
 const FOCUSABLE = [
@@ -41,11 +42,6 @@ export default function DesktopModal({ onClose, onDismiss, title, cardStyle, lig
   // Keyboard: Escape dismisses, Tab cycles within modal
   useEffect(() => {
     function handleKeyDown(e) {
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        onDismiss?.()
-        return
-      }
       if (e.key === 'Tab') {
         const focusable = getFocusable(cardRef.current)
         if (!focusable.length) { e.preventDefault(); return }
@@ -66,7 +62,8 @@ export default function DesktopModal({ onClose, onDismiss, title, cardStyle, lig
     }
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [onDismiss])
+  }, [])
+  useEscapeLayer(() => onDismiss?.())
 
   return (
     <div

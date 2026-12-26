@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useEscapeLayer } from '../../lib/escape'
 
 /* A bottom sheet's ways out, shared by "add" (AddChooser) and "add to your
    scroll" (AddSheet): focus moves to its heading on open and back to what
@@ -14,18 +15,13 @@ export function useSheet({ onClose, onEscape = onClose, desk = false }) {
   closeRef.current = onClose
   const escRef = useRef(onEscape)
   escRef.current = onEscape
+  // only while nothing is open over it (lib/escape.js)
+  useEscapeLayer(() => escRef.current())
 
   useEffect(() => {
     const opener = document.activeElement
     headRef.current?.focus({ preventScroll: true })
-    const onKey = e => {
-      if (e.key !== 'Escape') return
-      e.preventDefault()
-      escRef.current()
-    }
-    document.addEventListener('keydown', onKey)
     return () => {
-      document.removeEventListener('keydown', onKey)
       try { opener?.focus?.({ preventScroll: true }) } catch { /* gone */ }
     }
   }, [])

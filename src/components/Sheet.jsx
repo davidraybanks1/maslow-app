@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useKeyboardInset } from '../lib/keyboard'
+import { useEscapeLayer } from '../lib/escape'
 import styles from './Sheet.module.css'
 
 // Bottom sheet. Rendered into <body> so no transformed ancestor can trap its
@@ -23,6 +24,8 @@ export default function Sheet({ label, onClose, children, variant, kicker, close
   const ref = useRef(null)
   const closeRef = useRef(onClose)
   closeRef.current = onClose
+  // Escape closes this sheet only while nothing is open over it
+  useEscapeLayer(() => closeRef.current())
 
   useEffect(() => {
     const opener = document.activeElement
@@ -30,12 +33,9 @@ export default function Sheet({ label, onClose, children, variant, kicker, close
     // focus goes to the sheet itself, or to the one thing in it that asks to
     // start with it (data-autofocus: the create sheet's name field)
     const t = setTimeout(() => { (ref.current?.querySelector('[data-autofocus]') || ref.current)?.focus({ preventScroll: true }) }, 0)
-    function onKey(e) { if (e.key === 'Escape') closeRef.current() }
-    document.addEventListener('keydown', onKey)
     return () => {
       cancelAnimationFrame(raf)
       clearTimeout(t)
-      document.removeEventListener('keydown', onKey)
       if (opener && typeof opener.focus === 'function') {
         try { opener.focus({ preventScroll: true }) } catch { /* element gone */ }
       }

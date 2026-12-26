@@ -10,6 +10,7 @@ import EarlierToday from '../components/EarlierToday'
 import { hapticSuccess } from '../lib/native'
 import { useIsDesktop } from '../lib/useIsDesktop'
 import { useDeskChrome } from '../lib/deskChrome'
+import { useEscapeLayer } from '../lib/escape'
 import FrequencyCard, { MOOD_PIP_COLOR } from '../components/FrequencyCard'
 import SignedImg from '../components/SignedImg'
 import { ROOMS } from '../components/shapes/Rooms'
@@ -357,15 +358,18 @@ export default function Write({ state, logMood }) {
     function onKey(e) {
       if ((e.metaKey || e.ctrlKey) && e.key === '.') { e.preventDefault(); setFocus(f => !f) ; return }
       if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); if (!HOSTED_ROOMS.has(stage)) save(); return }
-      if (e.key === 'Escape') {
-        if (popover) { setPopover(null); return }
-        if (pendingStage) { setPendingStage(null); return }
-        setFocus(f => !f)
-      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   })
+  // Escape: the page is the bottom layer, so this runs only when nothing is
+  // open over it (a panel, a sheet); then it closes its own popover, or
+  // switches focus mode (lib/escape.js)
+  useEscapeLayer(() => {
+    if (popover) { setPopover(null); return }
+    if (pendingStage) { setPendingStage(null); return }
+    setFocus(!focus)
+  }, isDesktop, true)
   // setFocus from context takes a boolean; allow the updater form here
   const toggleFocus = () => setFocus(!focus)
 
