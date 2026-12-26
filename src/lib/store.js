@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { supabase } from './supabase'
 import { shrinkImage, imageSize } from './imageResize'
 import { STARTER_PRACTICES, STARTER_NOTES } from './starterContent.js'
-import { TIME_RE, setCustomNeeds, MAX_CUSTOM_NEEDS, MAX_CUSTOM_NEED_NAME, allNeeds } from './constants'
+import { TIME_RE, setCustomNeeds, MAX_CUSTOM_NEEDS, MAX_CUSTOM_NEED_NAME, allNeeds, MODE_ORDER, MODE_NEED_CAP, modeWord } from './constants'
 import { sanitizeConfig } from './practiceTypes'
 import { cleanTagLabel, OWN_TAG_MAX } from './threads'
 import { localDateKey, isReadToday, ANCHOR_DAILY_MAX } from './anchors'
@@ -382,7 +382,7 @@ export function useAppState(onSignIn) {
 
   // ── Custom needs ───────────────────────────────────────────────────────────
   // A custom need lives in users.custom_needs; where it sits (which mode) lives
-  // in users.canvas like any other need. New ones start in the library.
+  // in users.canvas like any other need.
 
   function saveCustomNeeds(next, previous) {
     setState(prev => {
@@ -398,17 +398,44 @@ export function useAppState(onSignIn) {
     })
   }
 
-  // → { ok: true, id } | { ok: false, reason }
-  function addCustomNeed(rawName) {
+  // Create a need of the person's own and put it in a mode, in one save
+  // (phase 41). mode is a mode key, or null to leave it out of the modes
+  // ("decide later"). The two columns it touches (custom_needs and canvas) go
+  // in ONE update, so a failure cannot leave a need with a place and no name,
+  // or a name and no place; when it fails both are put back as they were.
+  // → { ok: false, reason } | { ok: true, id, name, mode, saved: Promise }
+  //   saved resolves when the server has it, and rejects when it did not save
+  //   (by then the need is gone from the state again).
+  function createCustomNeed(rawName, mode = null) {
     const name = String(rawName || '').replace(/\s+/g, ' ').trim()
     if (name.length < 2) return { ok: false, reason: 'give it a name.' }
     if (name.length > MAX_CUSTOM_NEED_NAME) return { ok: false, reason: `keep it to ${MAX_CUSTOM_NEED_NAME} characters.` }
-    const current = stateRef.current.customNeeds || []
+    const now = stateRef.current
+    const current = now.customNeeds || []
     if (current.length >= MAX_CUSTOM_NEEDS) return { ok: false, reason: `${MAX_CUSTOM_NEEDS} of your own is the most.` }
     if (allNeeds().some(n => n.name.toLowerCase() === name.toLowerCase())) return { ok: false, reason: 'you already have that one.' }
+    if (mode != null) {
+      if (!MODE_ORDER.includes(mode)) return { ok: false, reason: 'choose where it goes.' }
+      const there = allNeeds().filter(n => (now.canvas || {})[n.id] === mode).length
+      if (there >= MODE_NEED_CAP[mode]) return { ok: false, reason: `${modeWord(mode)} is full. move one out first.` }
+    }
     const id = `c_${Math.random().toString(36).slice(2, 10)}`
-    saveCustomNeeds([...current, { id, name }], current)
-    return { ok: true, id }
+    const need = { id, name }
+    const customNeeds = [...current, need]
+    const canvas = mode ? { ...(now.canvas || {}), [id]: mode } : null
+    setState(prev => ({ ...prev, customNeeds: [...(prev.customNeeds || []), need], ...(mode ? { canvas: { ...prev.canvas, [id]: mode } } : {}) }))
+    // put both back: only this need is taken out, so nothing else that changed meanwhile is lost
+    const undo = () => setState(prev => {
+      const back = { ...prev.canvas }
+      delete back[id]
+      return { ...prev, customNeeds: (prev.customNeeds || []).filter(c => c.id !== id), canvas: back }
+    })
+    const saved = !now.userId ? Promise.resolve() : new Promise((resolve, reject) => {
+      const fail = error => { logSupabaseError('createCustomNeed', error); undo(); reject(error) }
+      Promise.resolve(supabase.from('users').update(canvas ? { custom_needs: customNeeds, canvas } : { custom_needs: customNeeds }).eq('id', now.userId))
+        .then(({ error }) => (error ? fail(error) : resolve()), fail)
+    })
+    return { ok: true, id, name, mode, saved }
   }
 
   function renameCustomNeed(id, rawName) {
@@ -937,7 +964,7 @@ export function useAppState(onSignIn) {
     })
   }
 
-  return { state, authLoading, updateCanvas, replaceCanvas, addCustomNeed, renameCustomNeed, deleteCustomNeed, addPractice, renamePractice, updatePractice, archivePractice, removePractice, setPracticeReminder, stampReminderOffered, incrementOffersDeclined, checkIn, removeCheckin, clearPracticeCheckins, incrementCheckinCount, setCheckinDetail, logMood, completeOnboarding, updateRemindersEnabled, updateMoodReminder, updateNotifType, markNotifPrimed, markTourSeen, resetTour, syncCheckinDay }
+  return { state, authLoading, updateCanvas, replaceCanvas, createCustomNeed, renameCustomNeed, deleteCustomNeed, addPractice, renamePractice, updatePractice, archivePractice, removePractice, setPracticeReminder, stampReminderOffered, incrementOffersDeclined, checkIn, removeCheckin, clearPracticeCheckins, incrementCheckinCount, setCheckinDetail, logMood, completeOnboarding, updateRemindersEnabled, updateMoodReminder, updateNotifType, markNotifPrimed, markTourSeen, resetTour, syncCheckinDay }
 }
 
 export function todayKey() {

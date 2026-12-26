@@ -72,12 +72,13 @@
   font-family: var(--bloom-font); font-size: 17px; font-weight: 600; letter-spacing: -.02em; color: var(--bloom-ink);
   text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; box-sizing: border-box;
 }
-.choice[aria-pressed="true"] { background: var(--bloom-ink); color: var(--bloom-ground); }
+/* a row that is on: a pressed button, or the chosen one of a radio group */
+.choice[aria-pressed="true"], .choice[aria-checked="true"] { background: var(--bloom-ink); color: var(--bloom-ground); }
 .choice:disabled { opacity: .4; cursor: default; }
 .choiceName { flex: 1; min-width: 0; }
 .hint { font-family: var(--bloom-mono); font-size: var(--bloom-label); font-weight: 400; letter-spacing: var(--bloom-track-label); }
 .swatch { width: 12px; height: 12px; flex: none; background: var(--mc); }
-.choice[aria-pressed="true"] .swatch { outline: 1.5px solid var(--bloom-ground); }
+.choice[aria-pressed="true"] .swatch, .choice[aria-checked="true"] .swatch { outline: 1.5px solid var(--bloom-ground); }
 
 /* buttons: one solid ink, the rest plain words */
 .solid {
@@ -102,7 +103,7 @@
 }
 .field::placeholder { color: var(--bloom-ink); opacity: .4; }
 .sheet.flush :focus-visible { outline: 2px solid var(--bloom-ink); outline-offset: 2px; }
-.sheet.flush .solid:focus-visible, .sheet.flush .choice[aria-pressed="true"]:focus-visible { outline-offset: 3px; }
+.sheet.flush .solid:focus-visible, .sheet.flush .choice[aria-pressed="true"]:focus-visible, .sheet.flush .choice[aria-checked="true"]:focus-visible { outline-offset: 3px; }
 .field:focus { outline: 2px solid var(--bloom-ink); outline-offset: 2px; }
 
 @media (prefers-reduced-motion: reduce) {

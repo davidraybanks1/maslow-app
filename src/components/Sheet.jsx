@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useKeyboardInset } from '../lib/keyboard'
 import styles from './Sheet.module.css'
 
 // Bottom sheet. Rendered into <body> so no transformed ancestor can trap its
@@ -9,9 +10,15 @@ import styles from './Sheet.module.css'
 //              used by the profile and its pages; the default is left as it was
 //   kicker     flush only: the small mono label on the top row ("move", "tag")
 //   closeText  flush only: a plain close word on the right of that row
+//   aboveKeyboard  for a sheet with a field and things under it: while the
+//              software keyboard covers part of the screen the sheet sits on
+//              top of the keys and is no taller than the room left, so what
+//              is under the field can be scrolled to (phase 41)
 // The flush parts (headline, choice rows, buttons, field) are the classes in
 // Sheet.module.css; a caller imports that module for them.
-export default function Sheet({ label, onClose, children, variant, kicker, closeText }) {
+export default function Sheet({ label, onClose, children, variant, kicker, closeText, aboveKeyboard = false }) {
+  const kb = useKeyboardInset()
+  const lift = aboveKeyboard && kb > 0 ? { bottom: kb, maxHeight: `calc(100% - ${kb}px - var(--safe-top, 0px) - 8px)`, paddingBottom: 18 } : null
   const [on, setOn] = useState(false)
   const ref = useRef(null)
   const closeRef = useRef(onClose)
@@ -20,7 +27,9 @@ export default function Sheet({ label, onClose, children, variant, kicker, close
   useEffect(() => {
     const opener = document.activeElement
     const raf = requestAnimationFrame(() => setOn(true))
-    const t = setTimeout(() => { ref.current?.focus({ preventScroll: true }) }, 0)
+    // focus goes to the sheet itself, or to the one thing in it that asks to
+    // start with it (data-autofocus: the create sheet's name field)
+    const t = setTimeout(() => { (ref.current?.querySelector('[data-autofocus]') || ref.current)?.focus({ preventScroll: true }) }, 0)
     function onKey(e) { if (e.key === 'Escape') closeRef.current() }
     document.addEventListener('keydown', onKey)
     return () => {
@@ -43,7 +52,8 @@ export default function Sheet({ label, onClose, children, variant, kicker, close
         aria-modal="true"
         aria-label={label}
         className={`${styles.sheet} ${variant === 'flush' ? styles.flush : ''} ${on ? styles.sheetOn : ''}`}
-        style={{ outline: 'none' }}
+        style={{ outline: 'none', ...lift }}
+        data-lifted={lift ? '' : undefined}
       >
         {(kicker || closeText) && (
           <div className={styles.top}>

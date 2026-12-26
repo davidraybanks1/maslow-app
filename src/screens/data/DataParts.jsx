@@ -40,7 +40,8 @@ export function Nine({ grid, range, onOpen, desk = false }) {
                 aria-label={spoken}
                 data-need={row.need.id}
               >
-                <span className={styles.tileName}>{row.need.name}</span>
+                {/* a long name (a need of the person's own, up to 24 characters) goes smaller and onto two lines */}
+                <span className={`${styles.tileName} ${row.need.name.length > 12 ? styles.tileNameLong : ''}`}>{row.need.name}</span>
                 <span className={styles.squares} aria-hidden="true">
                   {Array.from({ length: lead }, (_, k) => <i key={`lead-${k}`} />)}
                   {row.cells.map(c => <i key={c.dateKey} className={styles[`sq_${c.state}`]} />)}

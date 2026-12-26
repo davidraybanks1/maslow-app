@@ -19,6 +19,10 @@ import styles from './Mandala.module.css'
 // A need's name as the headline, sized so the word and its dots fit on one line
 // (Schibsted 800 at -.055em runs about .62em a letter; the dots take ~1.6 more).
 export const fitHeadline = (text, width, max) => Math.max(40, Math.min(max, Math.floor(width / ((String(text).length + 1.6) * 0.62))))
+// A name too long for one line even at the smallest size (a need of the
+// person's own can be 24 characters with no space) breaks onto a second line
+// instead of running off the side.
+export const headlineWraps = (text, width) => (String(text).length + 1.6) * 0.62 * 40 > width
 
 
 /* A need's focus: Today narrowed to one need. Its percent and segments, this
@@ -143,7 +147,7 @@ export default function MandalaFocus({ state, checkIn, clearPracticeCheckins, in
           head={(
             <>
               <div className={styles.deskBack}>{back}</div>
-              <Headline size={fitHeadline(name, 428, 118)} className={styles.focusHeadline}>{name}</Headline>
+              <Headline size={fitHeadline(name, 428, 118)} className={`${styles.focusHeadline} ${headlineWraps(name, 428) ? styles.focusHeadlineWrap : ''}`}>{name}</Headline>
             </>
           )}
           foot={(
@@ -170,10 +174,11 @@ export default function MandalaFocus({ state, checkIn, clearPracticeCheckins, in
         <div className={styles.phone}>
           <div className={styles.phoneTop}>
             <BloomMark />
-            <span className={styles.phoneTopRight}><Label faint>{name}</Label>{account}</span>
+            <span className={styles.phoneTopRight}><Label faint className={styles.topName}>{name}</Label>{account}</span>
           </div>
           <div className={styles.phoneBack}>{back}</div>
-          <Headline size={fitHeadline(name, 346, 62)} className={styles.focusHeadlinePhone}>{name}</Headline>
+          {/* 276: the room at 320 wide, the narrowest phone */}
+          <Headline size={fitHeadline(name, 346, 62)} className={`${styles.focusHeadlinePhone} ${headlineWraps(name, 276) ? styles.focusHeadlineWrap : ''}`}>{name}</Headline>
           {progress}
           {weekStrip}
           <div className={styles.listTop}>{list}</div>

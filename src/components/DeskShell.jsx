@@ -238,6 +238,7 @@ export default function DeskShell({ state, actions, name, email, remindersEnable
   const [reveal, setReveal] = useState(false) // strip brought back while in focus
   const [host, setHost] = useState(null)  // where the profile portals its contents
   const [back, setBack] = useState(null)   // the panel a sub-view returns to
+  const [addFor, setAddFor] = useState(null) // a need the practices panel opens its add sheet for, once
   const closeT = useRef(null)
 
   const onWrite = location.pathname === '/write'
@@ -382,6 +383,8 @@ export default function DeskShell({ state, actions, name, email, remindersEnable
                   incrementOffersDeclined={actions.incrementOffersDeclined}
                   completeOnboarding={actions.completeOnboarding}
                   updateRemindersEnabled={updateRemindersEnabled}
+                  addFor={addFor}
+                  onAddForUsed={() => setAddFor(null)}
                   onClose={() => leave('today')}
                   onNeeds={() => setPanel('needs')}
                   backTo={back === 'profile' ? 'profile' : undefined}
@@ -393,7 +396,8 @@ export default function DeskShell({ state, actions, name, email, remindersEnable
                 <CanvasScreen
                   state={state}
                   updateCanvas={actions.updateCanvas}
-                  addCustomNeed={actions.addCustomNeed}
+                  createCustomNeed={actions.createCustomNeed}
+                  onAddPractice={id => { setAddFor(id); setPanel('practices') }}
                   renameCustomNeed={actions.renameCustomNeed}
                   deleteCustomNeed={actions.deleteCustomNeed}
                   archivePractice={actions.archivePractice}

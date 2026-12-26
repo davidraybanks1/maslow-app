@@ -150,6 +150,7 @@ button.tile:active { background: var(--bloom-wash); }
 .nine:not(.nineDesk) > :nth-child(3n), .nine:not(.nineDesk) > :nth-child(3n) > .tile { border-right: 0; }
 .tileEmpty { background: var(--bloom-wash); }
 .tileName { max-width: 100%; font: 600 15px/1.1 var(--bloom-font); letter-spacing: -.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tileNameLong { font-size: 12px; line-height: 1.15; letter-spacing: 0; white-space: normal; overflow: visible; overflow-wrap: anywhere; }
 .tileMet { margin-top: auto; }
 /* seven across; the squares stay 9px and the space between them gives way */
 .squares { display: grid; grid-template-columns: repeat(7, 9px); justify-content: space-between; row-gap: 5px; width: 100%; max-width: 99px; }

@@ -30,13 +30,26 @@ const STARTERS = {
 }
 const OB_FLAG = 'onboardingPracticesDone'
 
-export default function Practices({ state, addPractice, updatePractice, archivePractice, setPracticeReminder, stampReminderOffered, incrementOffersDeclined, completeOnboarding, updateRemindersEnabled, onClose, onNeeds, backTo }) {
+export default function Practices({ state, addPractice, updatePractice, archivePractice, setPracticeReminder, stampReminderOffered, incrementOffersDeclined, completeOnboarding, updateRemindersEnabled, onClose, onNeeds, backTo, addFor, onAddForUsed }) {
   const navigate = useNavigate()
   const location = useLocation()
   const [editMode, setEditMode] = useState(false)
   const [obDone, setObDone] = useState(() => !!localStorage.getItem(OB_FLAG))
-  // the type builder: null when closed, else what to open it with
-  const [sheet, setSheet] = useState(null)
+  // the type builder: null when closed, else what to open it with. The needs
+  // page can send someone here to add a practice to a need they just made
+  // (phase 41): the sheet is open, with that need picked. Once: the request
+  // is cleared so coming back to this page does not open it again.
+  const wanted = addFor || location.state?.addFor || null
+  const [sheet, setSheet] = useState(() => (wanted && state.canvas?.[wanted] ? { needId: wanted } : null))
+  useEffect(() => {
+    if (!wanted) return
+    onAddForUsed?.()
+    if (location.state?.addFor) {
+      const rest = { ...location.state }
+      delete rest.addFor
+      navigate(location.pathname, { replace: true, state: rest })
+    }
+  }, [])
 
   // Reminder state — native only
   const [notifPermission, setNotifPermission] = useState('prompt')

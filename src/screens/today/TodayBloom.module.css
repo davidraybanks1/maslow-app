@@ -441,4 +441,6 @@ button.practiceText { cursor: pointer; }
 @media (min-width: 900px) {
   .undo { left: auto; right: 52px; bottom: 32px; }
 }
-.keptTitle { white-space: nowrap; }
+/* one line when it fits; "kept for {a long need of their own}" breaks instead
+   of pushing the page sideways */
+.keptTitle { min-width: 0; overflow-wrap: anywhere; }

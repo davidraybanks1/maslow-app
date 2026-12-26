@@ -24,7 +24,7 @@ function show({ canvas = CANVAS, customNeeds = [], ...fns } = {}) {
   setCustomNeeds(customNeeds)
   const props = {
     updateCanvas: vi.fn(() => Promise.resolve()),
-    addCustomNeed: vi.fn(() => ({ ok: true })),
+    createCustomNeed: vi.fn(() => ({ ok: true, id: 'c_new', saved: Promise.resolve() })),
     renameCustomNeed: vi.fn(() => ({ ok: true })),
     deleteCustomNeed: vi.fn(),
     archivePractice: vi.fn(),
@@ -179,31 +179,14 @@ describe('your own needs', () => {
     expect(renameCustomNeed).toHaveBeenCalledWith('c_garden', 'the garden')
   })
 
-  it('create: the field, the error line on a refusal, then create', () => {
-    const addCustomNeed = vi.fn()
-      .mockReturnValueOnce({ ok: false, reason: 'you already have that one.' })
-      .mockReturnValueOnce({ ok: true })
-    show({ addCustomNeed })
-    fireEvent.click(screen.getByRole('button', { name: '+ create your own' }))
-    const sheet = screen.getByRole('dialog', { name: 'create a need' })
-    expect(sheet.textContent).toMatch(/^create a need/)
-    expect(within(sheet).getByRole('heading', { name: 'create your own' })).toBeTruthy()
-    const field = within(sheet).getByLabelText('need name')
-    expect(field.getAttribute('placeholder')).toBe('e.g. creativity')
-    expect(field.getAttribute('maxlength')).toBe('24')
-    fireEvent.change(field, { target: { value: 'play' } })
-    fireEvent.click(within(sheet).getByRole('button', { name: 'create' }))
-    expect(within(sheet).getByRole('alert').textContent).toBe('you already have that one.')
-    fireEvent.click(within(sheet).getByRole('button', { name: 'create' }))
-    expect(screen.queryByRole('dialog')).toBeNull()
-    expect(screen.getByRole('status').textContent).toBe('added. drag it into a mode.')
-  })
-
-  it('not now closes the name sheet', () => {
-    show()
-    fireEvent.click(screen.getByRole('button', { name: '+ create your own' }))
+  // creating one is phase 41's: tests/unit/own-need-41.test.jsx
+  it('not now closes the rename sheet, nothing saved', () => {
+    const { renameCustomNeed } = show({ canvas: { ...CANVAS, c_garden: 'appreciation' }, customNeeds: OWN })
+    fireEvent.click(within(mode('appreciation')).getByRole('button', { name: /garden/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'rename' }))
     fireEvent.click(screen.getByRole('button', { name: 'not now' }))
     expect(screen.queryByRole('dialog')).toBeNull()
+    expect(renameCustomNeed).not.toHaveBeenCalled()
   })
 })
 

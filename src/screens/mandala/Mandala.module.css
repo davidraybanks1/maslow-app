@@ -5,7 +5,9 @@
 .phone { padding: 30px 22px 56px; }
 /* the pinned top bar, shared by the six screens that have it */
 .phoneTop { composes: bar from '../../components/bloom/PhoneTop.module.css'; }
-.phoneTopRight { display: flex; align-items: center; gap: 12px; }
+.phoneTopRight { display: flex; align-items: center; gap: 12px; min-width: 0; }
+/* the need's name in the top bar: a long one is cut short, the account square stays put */
+.topName { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .account {
   width: 30px; height: 30px;
   display: grid; place-items: center;
@@ -59,6 +61,8 @@
 .deskBack { margin-top: 40px; }
 .focusHeadline { margin-top: 14px; line-height: .82; white-space: nowrap; }
 .focusHeadlinePhone { margin-top: 10px; line-height: .82; white-space: nowrap; }
+/* a name too long for one line at the smallest size breaks where it must */
+.focusHeadlineWrap { white-space: normal; overflow-wrap: anywhere; line-height: .9; }
 .focusPct { font-size: 64px; }
 .week {
   display: flex;

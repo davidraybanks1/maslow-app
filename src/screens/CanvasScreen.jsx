@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { allNeeds, needName, MODE_ORDER, MODES, MODE_NEED_CAP, modeWord, MAX_CUSTOM_NEEDS, MAX_CUSTOM_NEED_NAME } from '../lib/constants'
-import { canPlace } from '../lib/canvasRules'
+import { canPlace, countIn } from '../lib/canvasRules'
 import { useNeedDrag } from '../lib/useNeedDrag'
 import Sheet from '../components/Sheet'
 import PanelBack from '../components/PanelBack'
@@ -12,27 +12,45 @@ import styles from './CanvasScreen.module.css'
 // Needs: which mode each need is in right now. Drag a need into a mode, or back
 // to the library to take it out of play. Tapping a need opens a list instead,
 // for anyone who'd rather not drag. Practices live on their own page.
+//
+// A need of the person's own (phase 41) is made and placed in one step: the
+// create sheet asks for its name and where it goes, from "+ create your own"
+// at the top or from the first row of a mode's "add to {mode}" sheet. Once it
+// is in a mode a notice offers the next step, adding a practice.
 
-export default function CanvasScreen({ state, updateCanvas, addCustomNeed, renameCustomNeed, deleteCustomNeed, archivePractice, onClose, onPractices, backTo }) {
-  // onClose / onPractices are set when this is hosted in the desktop side panel
+const LATER = 'later' // the create sheet's last row: no mode yet
+
+export default function CanvasScreen({ state, updateCanvas, createCustomNeed, renameCustomNeed, deleteCustomNeed, archivePractice, onClose, onPractices, onAddPractice, backTo }) {
+  // onClose / onPractices / onAddPractice are set when this is hosted in the desktop side panel
   const navigate = useNavigate()
   const location = useLocation()
   const canvas = state.canvas || {}
 
   const [moving, setMoving] = useState(null)   // need id: "move {need} to…"
   const [filling, setFilling] = useState(null) // mode: "add a need to {mode}"
-  const [naming, setNaming] = useState(null)   // { id } to rename one, {} to create one
+  const [naming, setNaming] = useState(null)   // { id }: rename one of their own
+  const [creating, setCreating] = useState(null) // { where: a mode | LATER | null }: the create sheet
+  const [saving, setSaving] = useState(null)   // the id of the need being saved
   const [draft, setDraft] = useState('')
   const [nameError, setNameError] = useState('')
   const [confirmDelete, setConfirmDelete] = useState(false)
-  const [notice, setNotice] = useState(null)
+  const [notice, setNotice] = useState(null)   // { text, action?: { label, run } }
   const noticeTimer = useRef(null)
-  useEffect(() => () => clearTimeout(noticeTimer.current), [])
+  const whereRef = useRef(null)
+  const alive = useRef(true)
+  useEffect(() => { alive.current = true; return () => { alive.current = false; clearTimeout(noticeTimer.current) } }, [])
 
-  function say(msg) {
+  // A plain notice goes after a moment. One with an action stays until it is
+  // used, dismissed, or the page is left.
+  function say(msg, action = null) {
     clearTimeout(noticeTimer.current)
-    setNotice(msg)
-    noticeTimer.current = setTimeout(() => setNotice(null), 3600)
+    setNotice({ text: msg, action })
+    if (!action) noticeTimer.current = setTimeout(() => setNotice(null), 3600)
+  }
+  function addPracticeFor(id) {
+    setNotice(null)
+    if (onAddPractice) onAddPractice(id)
+    else navigate('/practices', { state: { ...(location.state || {}), addFor: id } })
   }
 
   // Everything that moves a need goes through here, so a drag, the list and the
@@ -54,17 +72,73 @@ export default function CanvasScreen({ state, updateCanvas, addCustomNeed, renam
 
   const customNeeds = state.customNeeds || []
   const isCustom = id => String(id).startsWith('c_')
+  // six of their own is the most: at six, neither way in is offered
+  const canCreate = customNeeds.length < MAX_CUSTOM_NEEDS
 
-  function openCreate() { setDraft(''); setNameError(''); setNaming({}) }
+  // how many needs a mode holds; the one being saved is not counted, so its
+  // own row does not turn to "full" under the person while the save is out
+  const inMode = m => countIn(canvas, m, saving)
+  const hasRoom = m => inMode(m) < MODE_NEED_CAP[m]
+
+  // The create sheet. From a mode, that mode is chosen. From the top: the one
+  // mode with room if there is exactly one, "decide later" if none has, and
+  // nothing yet when there are several to choose from.
+  function openCreate(from = null) {
+    const free = MODE_ORDER.filter(hasRoom)
+    const where = from ? (free.includes(from) ? from : null) : free.length === 1 ? free[0] : free.length === 0 ? LATER : null
+    setFilling(null); setDraft(''); setNameError('')
+    setCreating({ where })
+  }
+  function closeCreate() { if (saving) return; setCreating(null); setNameError('') }
   function openRename(id) { setMoving(null); setDraft(needName(id)); setNameError(''); setNaming({ id }) }
   function closeNaming() { setNaming(null); setNameError('') }
 
   function submitName(e) {
     e.preventDefault()
-    const res = naming?.id ? renameCustomNeed(naming.id, draft) : addCustomNeed(draft)
+    const res = renameCustomNeed(naming.id, draft)
     if (!res.ok) { setNameError(res.reason); return }
     closeNaming()
-    if (!naming?.id) say('added. drag it into a mode.')
+  }
+
+  // Name and place go in one save. The sheet stays open until the save is
+  // back, so a failure leaves the typed name where it was.
+  function submitCreate(e) {
+    e.preventDefault()
+    if (saving) return
+    if (!creating?.where) { setNameError('choose where it goes.'); return }
+    const mode = creating.where === LATER ? null : creating.where
+    const res = createCustomNeed(draft, mode)
+    if (!res.ok) { setNameError(res.reason); return }
+    setSaving(res.id)
+    Promise.resolve(res.saved).then(
+      () => {
+        if (!alive.current) return
+        setSaving(null); setCreating(null); setNameError('')
+        if (mode) say(`${res.name || draft.trim()} is in ${modeWord(mode)}.`, { label: 'add a practice', run: () => addPracticeFor(res.id) })
+        else say('added. put it in a mode when you’re ready.')
+      },
+      () => {
+        if (!alive.current) return
+        setSaving(null)
+        setNameError("couldn't save that. try again.")
+      },
+    )
+  }
+
+  // the rows of "where does it go?": the four modes, then "decide later"
+  const whereRows = [...MODE_ORDER.map(m => ({ key: m, full: !hasRoom(m) })), { key: LATER, full: false }]
+  const whereOpen = whereRows.filter(r => !r.full).map(r => r.key)
+  function chooseWhere(key) { setCreating(c => (c ? { ...c, where: key } : c)); setNameError('') }
+  // a radio group: the arrow keys move the choice along the rows that are open
+  function onWhereKey(e) {
+    const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]
+    if (!step && e.key !== 'Home' && e.key !== 'End') return
+    e.preventDefault()
+    const at = whereOpen.indexOf(creating?.where)
+    const to = e.key === 'Home' ? 0 : e.key === 'End' ? whereOpen.length - 1
+      : at < 0 ? (step > 0 ? 0 : whereOpen.length - 1) : (at + step + whereOpen.length) % whereOpen.length
+    chooseWhere(whereOpen[to])
+    whereRef.current?.querySelector(`[data-where="${whereOpen[to]}"]`)?.focus()
   }
 
   function removeCustom(id) {
@@ -111,7 +185,7 @@ export default function CanvasScreen({ state, updateCanvas, addCustomNeed, renam
   }
 
   return (
-    <div className={styles.screen}>
+    <div className={`${styles.screen} ${notice?.action ? styles.screenNoticed : ''}`}>
       <div className={styles.header}>
         <div className={styles.eyebrowRow}>
           {backTo ? <PanelBack label={backTo} onClick={handleClose} /> : null}
@@ -132,8 +206,8 @@ export default function CanvasScreen({ state, updateCanvas, addCustomNeed, renam
           {library.length === 0 && <span className={styles.libraryEmpty}>drop here to remove</span>}
           <div className={styles.pills}>
             {library.map(n => chip(n, 'pill'))}
-            {customNeeds.length < MAX_CUSTOM_NEEDS && (
-              <button type="button" className={styles.createPill} onClick={openCreate}>+ create your own</button>
+            {canCreate && (
+              <button type="button" className={styles.createPill} aria-haspopup="dialog" onClick={() => openCreate()}>+ create your own</button>
             )}
           </div>
         </div>
@@ -180,8 +254,20 @@ export default function CanvasScreen({ state, updateCanvas, addCustomNeed, renam
         </div>
       </section>
 
-      <div className={styles.live} role="status" aria-live="polite">
-        {notice && <div className={styles.notice}>{notice}</div>}
+      {/* the words are announced; the action and the dismiss sit beside them */}
+      <div className={`${styles.live} ${notice?.action ? styles.liveWide : ''}`}>
+        {notice && (
+          <div className={`${styles.notice} ${notice.action ? styles.noticeAct : ''}`} data-notice="">
+            <span role="status" aria-live="polite" className={styles.noticeText}>{notice.text}</span>
+            {notice.action && (
+              <>
+                <button type="button" className={styles.noticeGo} onClick={notice.action.run}>{notice.action.label} <span aria-hidden="true">→</span></button>
+                <button type="button" className={styles.noticeClose} onClick={() => setNotice(null)} aria-label="dismiss">✕</button>
+              </>
+            )}
+          </div>
+        )}
+        {!notice && <span role="status" aria-live="polite" />}
       </div>
 
       {moving && (
@@ -238,9 +324,57 @@ export default function CanvasScreen({ state, updateCanvas, addCustomNeed, renam
         </Sheet>
       )}
 
+      {creating && (
+        <Sheet variant="flush" kicker="create a need" label="create a need" closeText="close ✕" aboveKeyboard onClose={closeCreate}>
+          <h2 className={sp.head}>create your own</h2>
+          <form onSubmit={submitCreate}>
+            <label htmlFor="own-need-name" className={styles.srOnly}>need name</label>
+            <input
+              id="own-need-name"
+              className={sp.field}
+              value={draft}
+              maxLength={MAX_CUSTOM_NEED_NAME}
+              placeholder="e.g. creativity"
+              autoComplete="off"
+              autoCapitalize="none"
+              data-autofocus=""
+              onChange={e => { setDraft(e.target.value); setNameError('') }}
+            />
+            <p id="own-need-where" className={styles.whereLabel}>where does it go?</p>
+            <div ref={whereRef} role="radiogroup" aria-labelledby="own-need-where" className={`${sp.choices} ${styles.where}`} onKeyDown={onWhereKey}>
+              {whereRows.map(r => {
+                const on = creating.where === r.key
+                // one stop for the Tab key: the chosen row, or the first open one
+                const stop = creating.where ? on : r.key === whereOpen[0]
+                return (
+                  <button
+                    key={r.key}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    data-where={r.key}
+                    tabIndex={stop ? 0 : -1}
+                    className={sp.choice}
+                    style={r.key === LATER ? undefined : { '--mc': MODES[r.key].color }}
+                    disabled={r.full || !!saving}
+                    onClick={() => chooseWhere(r.key)}
+                  >
+                    {r.key !== LATER && <span className={sp.swatch} />}
+                    <span className={sp.choiceName}>{r.key === LATER ? 'decide later' : modeWord(r.key)}</span>
+                    {r.key !== LATER && <span className={sp.hint}>{r.full ? 'full' : `${inMode(r.key)}/${MODE_NEED_CAP[r.key]}`}</span>}
+                  </button>
+                )
+              })}
+            </div>
+            <p className={styles.nameError} role="alert">{nameError}</p>
+            <button type="submit" className={`${sp.solid} ${styles.createBtn}`} disabled={!!saving} data-waiting={creating.where ? undefined : ''}>create</button>
+          </form>
+        </Sheet>
+      )}
+
       {naming && (
-        <Sheet variant="flush" kicker={naming.id ? 'rename need' : 'create a need'} label={naming.id ? 'rename need' : 'create a need'} onClose={closeNaming}>
-          <h2 className={sp.head}>{naming.id ? 'rename' : 'create your own'}</h2>
+        <Sheet variant="flush" kicker="rename need" label="rename need" onClose={closeNaming}>
+          <h2 className={sp.head}>rename</h2>
           <form onSubmit={submitName}>
             <label htmlFor="own-need-name" className={styles.srOnly}>need name</label>
             <input
@@ -255,19 +389,24 @@ export default function CanvasScreen({ state, updateCanvas, addCustomNeed, renam
               onChange={e => { setDraft(e.target.value); setNameError('') }}
             />
             <p className={styles.nameError} role="alert">{nameError}</p>
-            <button type="submit" className={sp.solid}>{naming.id ? 'save' : 'create'}</button>
+            <button type="submit" className={sp.solid}>save</button>
           </form>
           <button type="button" className={sp.plain} onClick={closeNaming}>not now</button>
         </Sheet>
       )}
 
       {filling && (
-        <Sheet variant="flush" kicker="add a need" label={`add a need to ${modeWord(filling)}`} onClose={() => setFilling(null)}>
+        <Sheet variant="flush" kicker="add a need" label={`add a need to ${modeWord(filling)}`} closeText="close ✕" onClose={() => setFilling(null)}>
           <h2 className={sp.head}>add to {modeWord(filling)}</h2>
-          {library.length === 0 ? (
-            <p className={sp.note}>every need is in a mode.</p>
-          ) : (
+          {(canCreate || library.length > 0) && (
             <div className={sp.choices}>
+              {/* their own first: it opens the create sheet with this mode chosen */}
+              {canCreate && (
+                <button type="button" className={sp.choice} aria-haspopup="dialog" onClick={() => openCreate(filling)}>
+                  <span className={sp.choiceName}>+ create your own</span>
+                  <span className={sp.hint} aria-hidden="true">→</span>
+                </button>
+              )}
               {library.map(n => {
                 const res = canPlace(n.id, filling, canvas)
                 return (
@@ -286,6 +425,7 @@ export default function CanvasScreen({ state, updateCanvas, addCustomNeed, renam
               })}
             </div>
           )}
+          {library.length === 0 && <p className={sp.note}>every need is in a mode.</p>}
           <button type="button" className={sp.plain} onClick={() => setFilling(null)}>cancel</button>
         </Sheet>
       )}
