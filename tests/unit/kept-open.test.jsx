@@ -57,8 +57,8 @@ describe('kept for today: a long entry opens full screen', () => {
     expect(card.textContent).toContain(LONG)
     expect(await screen.findByText('one quiet hour is enough to start.')).toBeTruthy()
     expect(within(card).getByRole('button', { name: 'take off today' }).getAttribute('aria-pressed')).toBe('true')
-    // the kind and its date on top; the date and time at the foot
-    expect(card.firstElementChild.textContent).toMatch(/^words · dec 19close ✕$/i)
+    // the kind alone on top (40b); the date and time at the foot
+    expect(card.firstElementChild.textContent).toMatch(/^wordsclose ✕$/i)
     expect(metaOf(card)).toMatch(/^dec 19 · \d{1,2}:\d\d[AP]M/i)
     expect(card.textContent).not.toMatch(/[○△□]|calm|confident|curious|lens|seen as|fold/i)
     fireEvent.click(screen.getByRole('button', { name: 'close ✕' }))
@@ -207,7 +207,7 @@ describe('any card opens full screen: everything saved on it', () => {
     render(<KeptForToday rows={rows} deck={[]} onToggle={() => {}} onImage={onImage} scroll userId="u-1" />)
     fireEvent.click(tileOf('b'))
     const card = screen.getByRole('dialog')
-    expect(card.firstElementChild.textContent).toMatch(/^photo · dec 1\d/)
+    expect(card.firstElementChild.textContent).toMatch(/^photoclose/)
     expect(card.querySelector('figure [class*="photoBox"]')).toBeTruthy()
     expect(card.querySelector('figcaption').textContent).toBe('the long way home.')
     expect(within(card).queryByRole('button', { name: 'view photo' })).toBeNull()
@@ -239,7 +239,7 @@ describe('any card opens full screen: everything saved on it', () => {
     fireEvent.click(screen.getByRole('button', { name: 'close ✕' }))
     fireEvent.click(tileOf('q'))
     card = screen.getByRole('dialog')
-    expect(card.firstElementChild.textContent).toMatch(/^quote · dec 1\d/)
+    expect(card.firstElementChild.textContent).toMatch(/^quoteclose/)
     expect(card.textContent).toContain('“begin anywhere.”')
     expect(card.textContent).toContain('john cage')
   })

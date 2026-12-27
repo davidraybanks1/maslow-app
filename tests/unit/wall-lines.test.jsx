@@ -113,7 +113,7 @@ describe('a line tagged on today, from another day', () => {
       const region = screen.getByRole('dialog')
       expect(region.parentElement).toBe(document.body)
       expect(region.hasAttribute('data-open-line')).toBe(true)
-      expect(region.firstElementChild.textContent).toMatch(/^line · /)
+      expect(region.firstElementChild.textContent).toMatch(/^lineclose/)
       expect(region.textContent).toContain('slower is not the same as behind.')
       const names = within(region).getAllByRole('button').map(b => b.getAttribute('aria-label') || b.textContent.trim())
       expect(names.sort()).toEqual(['add to this ↓', 'anchors', 'close ✕', 'take off today'].sort())

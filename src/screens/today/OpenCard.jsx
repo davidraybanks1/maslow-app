@@ -79,7 +79,7 @@ function cardBg(row) {
    person's marks, a photo whole with its words, a link's title and address,
    a sound's waveform and player, a line whole); at the foot one or two mono
    lines. A tap anywhere on it but a control closes it (useTapToClose; not
-   with the edit options showing); so do "close ✕" (which stays for a
+   while the editor is open); so do "close ✕" (which stays for a
    keyboard and a screen reader), Escape and a swipe down on the top: all
    call onClose. Focus moves to the card's top on open and back to what
    opened it on close.
@@ -93,7 +93,7 @@ function cardBg(row) {
                (useAnchors).
      read      read this visit already (useAnchors' visitRead)
    A bloom or a tagged line (KeptForToday, a need's page):
-     the kind and its date on top; at the foot its date, time, need and tag,
+     the kind on top; at the foot its date, time, need and tag,
      and its own "in my words" line when it has one.
      asLine    a written line tagged on today: under the meta, what a line
                can do (LineActions: "on today", the anchors chip, "add to
@@ -137,7 +137,8 @@ export default function OpenCard({ row, onClose, desk = false, anchor = false, r
   const text = isLine ? (row.entry || '').trim() : tileText(row)
   const href = kind === 'link' ? normalizeUrl(row.link_url) : null
   const date = shortDate(row.date_key || row.created_at)
-  const head = anchor ? `${ANCHOR_WORD.replace(/s$/, '')} · ${word}` : [word, date].filter(Boolean).join(' · ')
+  // the top label is the kind alone: the date is in the foot, once (40b)
+  const head = anchor ? `${ANCHOR_WORD.replace(/s$/, '')} · ${word}` : word
   const foot = anchor
     ? [word, date, row.need_id ? needName(row.need_id) : ''].filter(Boolean).join(' · ')
     : [date, row.created_at ? formatClock(row.created_at) : '', row.need_id ? needName(row.need_id) : '', row.custom || ''].filter(Boolean).join(' · ')
@@ -150,16 +151,19 @@ export default function OpenCard({ row, onClose, desk = false, anchor = false, r
   const words = (kind === 'entry' || kind === 'quote' || isLine) && text
   const own = (row.entry || '').trim()
   const tools = !anchor && (asLine || editable)
-  // a tap closes it, except with the bloom's edit options showing: someone
-  // in the middle of changing something must not lose it to a stray touch
+  // a tap closes it wherever the editor is not open (40b). A card that only
+  // shows its foot band (the meta line, the "on today" chip, "edit") is not
+  // in the middle of a change; the chip and "edit" are controls and keep
+  // their own taps. Once the editor is showing, a stray touch must not lose
+  // what is being changed: only "close ✕" and its own save or cancel leave.
   const bodyRef = useRef(null)
-  const tap = useTapToClose({ on: !editable, bodyRef, onClose })
+  const tap = useTapToClose({ on: !editing, bodyRef, onClose })
   // (into <body>: inside the page's scroll container the bottom bar paints
   // over it on an iPhone; see OverBody)
   return (
     <OverBody>
     <div
-      className={`${styles.card} ${dark ? styles.dark : ''} ${editing ? styles.editing : ''} ${editable ? '' : styles.taps}`}
+      className={`${styles.card} ${dark ? styles.dark : ''} ${editing ? styles.editing : styles.taps}`}
       {...tap.handlers}
       style={style}
       id={id}

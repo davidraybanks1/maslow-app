@@ -46,7 +46,7 @@ const src = p => readFileSync(join(process.cwd(), 'src', p), 'utf8')
 describe('one card for every kind, drawn into <body>', () => {
   const HEADS = { b1: 'words · dec 20', b2: 'photo · dec 19', b3: 'quote · dec 18', b4: 'link · dec 17', b5: 'sound · dec 16' }
   for (const row of ROWS) {
-    it(`${HEADS[row.id].split(' ')[0]}: the kind and its date on top, "close ✕", its meta at the foot`, () => {
+    it(`${HEADS[row.id].split(' ')[0]}: the kind alone on top (40b), "close ✕", its date once, in the meta at the foot`, () => {
       const { container } = render(<KeptForToday rows={ROWS} onToggle={() => {}} onlyToday={false} scroll userId="u" editMode={false} onEditMode={() => {}} />)
       fireEvent.click(tileOf(row.id))
       const c = card()
@@ -55,8 +55,9 @@ describe('one card for every kind, drawn into <body>', () => {
       expect(c.dataset.openCard).toBe(row.id)
       expect(c.getAttribute('aria-modal')).toBe('true')
       const [top, body, foot] = c.children
-      expect(top.textContent).toBe(`${HEADS[row.id]}close ✕`)
-      expect(document.getElementById(c.getAttribute('aria-labelledby')).textContent).toBe(HEADS[row.id])
+      expect(top.textContent).toBe(`${HEADS[row.id].split(' · ')[0]}close ✕`)
+      expect(c.textContent.split(HEADS[row.id].split(' · ')[1])).toHaveLength(2) // the date once
+      expect(document.getElementById(c.getAttribute('aria-labelledby')).textContent).toBe(HEADS[row.id].split(' · ')[0])
       expect(foot.textContent).toMatch(new RegExp(`^${HEADS[row.id].split(' · ')[1]} · \\d{1,2}:\\d\\d[ap]m`, 'i'))
       // read-only: nothing in it changes anything
       expect(within(c).queryByRole('group')).toBeNull()
@@ -79,7 +80,7 @@ describe('one card for every kind, drawn into <body>', () => {
     rerender(<MemoryRouter><OpenCard anchor read row={row} onClose={() => {}} /></MemoryRouter>)
     expect(card().lastElementChild.textContent).toBe('quote · dec 18')
     rerender(<MemoryRouter><OpenCard row={row} onClose={() => {}} /></MemoryRouter>)
-    expect(card().firstElementChild.textContent).toBe('quote · dec 18close ✕')
+    expect(card().firstElementChild.textContent).toBe('quoteclose ✕')
     expect(card().lastElementChild.textContent).not.toMatch(/counts as read/)
     expect(card().hasAttribute('data-anchor-open')).toBe(false)
     // an anchor never takes the edit options, whatever it is passed
@@ -205,16 +206,33 @@ describe('a tap closes the card', () => {
     expect(card()).toBeNull()
   })
 
-  it('edit mode: a tap on empty space, or in a field, does not close it; "close ✕" and Escape do', () => {
+  it('edit mode on, the editor not open (40b): a tap on its content closes it; the chip and "edit" keep their own taps', () => {
+    const onToggle = vi.fn()
+    render(<Wall edit onToggle={onToggle} />)
+    // the card only shows its foot band: not in the middle of a change
+    for (const where of [c => c.children[1], c => within(c).getByText('rest is part of the work.'), c => c.lastElementChild.firstElementChild]) {
+      const c = open('b1')
+      expect(within(c).getByRole('button', { name: 'edit' })).toBeTruthy()
+      expect(c.className).toMatch(/taps/)
+      touch(where(c))
+      expect(card()).toBeNull()
+    }
+    // the chip and the "edit" link are controls
+    const c = open('b1')
+    touch(within(c).getByRole('button', { name: 'take off today' }))
+    expect(onToggle).toHaveBeenCalledTimes(1)
+    expect(card()).toBeTruthy()
+    touch(within(c).getByRole('button', { name: 'edit' }))
+    expect(within(card()).getByRole('textbox', { name: 'your words' })).toBeTruthy()
+  })
+
+  it('the editor open: a tap on empty space, or in a field, does not close it; "close ✕" and Escape do', () => {
     render(<Wall edit />)
     let c = open('b1')
-    expect(within(c).getByRole('button', { name: 'edit' })).toBeTruthy()
-    touch(c.children[1])
-    touch(within(c).getByText('rest is part of the work.'))
-    touch(c.lastElementChild)
-    expect(card()).toBeTruthy()
     fireEvent.click(within(c).getByRole('button', { name: 'edit' }))
     c = card()
+    expect(c.className).not.toMatch(/taps/)
+    touch(c.firstElementChild)
     touch(within(c).getByRole('textbox', { name: 'your words' }))
     touch(c.children[1])
     touch(within(c).getByRole('button', { name: 'no need' }))
@@ -251,6 +269,69 @@ describe('a tap closes the card', () => {
   })
 })
 
+// The card as Threads and a need's page open it: always with the edit
+// options (neither has an edit mode). Tested on the card itself.
+describe('the card with its edit options always on (Threads, a need’s page): 40b', () => {
+  const tap = el => { fireEvent.pointerDown(el, { pointerId: 1, clientX: 120, clientY: 400 }); fireEvent.pointerUp(el, { pointerId: 1, clientX: 120, clientY: 400 }); fireEvent.click(el, { clientX: 120, clientY: 400 }) }
+  const mount = (row = ROWS[2]) => {
+    const onClose = vi.fn()
+    const onToggle = vi.fn()
+    render(<MemoryRouter><OpenCard row={row} editable userId="u" canvas={STATE.canvas} onToggle={onToggle} onClose={onClose} /></MemoryRouter>)
+    return { onClose, onToggle }
+  }
+  it('a tap on its content closes it', () => {
+    for (const where of [c => c.children[1], c => within(c).getByText('“begin where you are.”'), c => c.lastElementChild.firstElementChild]) {
+      const { onClose } = mount()
+      tap(where(card()))
+      expect(onClose).toHaveBeenCalledTimes(1)
+      cleanup()
+    }
+  })
+  it('every kind closes on a tap', () => {
+    for (const row of ROWS) {
+      const { onClose } = mount(row)
+      tap(card().children[1])
+      expect(onClose, row.kind).toHaveBeenCalledTimes(1)
+      cleanup()
+    }
+  })
+  it('the chip, "edit" and "close ✕" are controls: each does its own job once', () => {
+    const { onClose, onToggle } = mount()
+    tap(within(card()).getByRole('button', { name: 'take off today' }))
+    expect(onToggle).toHaveBeenCalledTimes(1)
+    expect(onClose).not.toHaveBeenCalled()
+    tap(within(card()).getByRole('button', { name: 'close ✕' }))
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+  it('with the editor open it does not close on a tap; cancel goes back, and then a tap closes it', () => {
+    const { onClose } = mount()
+    fireEvent.click(within(card()).getByRole('button', { name: 'edit' }))
+    tap(card().children[1])
+    tap(card().firstElementChild)
+    tap(within(card()).getByRole('textbox', { name: 'your words' }))
+    expect(onClose).not.toHaveBeenCalled()
+    expect(within(card()).getByRole('textbox', { name: 'your words' })).toBeTruthy()
+    fireEvent.click(within(card()).getByRole('button', { name: 'cancel' }))
+    expect(within(card()).queryByRole('textbox')).toBeNull()
+    tap(card().children[1])
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+  it('a drag or a held press on it still does not close it', () => {
+    const { onClose } = mount()
+    const body = card().children[1]
+    fireEvent.pointerDown(body, { pointerId: 1, clientX: 120, clientY: 400 })
+    fireEvent.pointerMove(body, { pointerId: 1, clientX: 120, clientY: 340 })
+    fireEvent.pointerUp(body, { pointerId: 1, clientX: 120, clientY: 340 })
+    fireEvent.click(body, { clientX: 120, clientY: 340 })
+    expect(onClose).not.toHaveBeenCalled()
+  })
+  it('the need page and Threads open it this way', () => {
+    expect(src('screens/mandala/MandalaFocus.jsx')).toMatch(/<OpenCard[\s\S]{0,200}editable/)
+    // the rule is in the card, not in what opens it
+    expect(src('screens/today/OpenCard.jsx')).toMatch(/useTapToClose\(\{ on: !editing, bodyRef, onClose \}\)/)
+  })
+})
+
 describe('threads keeps its own record of the open card', () => {
   const mount = () => render(<MemoryRouter initialEntries={['/threads?mode=inspo']}><Threads state={STATE} profileMenu={<div />} /></MemoryRouter>)
 
@@ -260,7 +341,7 @@ describe('threads keeps its own record of the open card', () => {
     fireEvent.click(tileOf('b3'))
     const c = card()
     expect(c.parentElement).toBe(document.body)
-    expect(c.firstElementChild.textContent).toBe('quote · dec 18close ✕')
+    expect(c.firstElementChild.textContent).toBe('quoteclose ✕')
     expect(within(c).getByRole('button', { name: 'edit' })).toBeTruthy()
     expect(within(c).getByRole('button', { name: 'take off today' })).toBeTruthy()
     // the wall under it is whole
