@@ -275,6 +275,87 @@ export function mostActive(rows = [], { needs = [], todayKey } = {}) {
   return threads.sort((a, b) => b.score - a.score || b.total - a.total || a.name.localeCompare(b.name)).slice(0, ACTIVE_MAX)
 }
 
+// The first line of a row's words, for a thread's newest row. With no words:
+// "a photo", "a sound", or what kind of thing it is.
+export function firstLine(row) {
+  const text = String(row?.entry || row?.link_title || row?.quoted_text || '').trim()
+  if (text) return text.split('\n')[0].trim()
+  const kind = row?.kind
+  if (kind === 'photo' || kind === 'screenshot') return 'a photo'
+  if (kind === 'sound') return 'a sound'
+  if (kind === 'link') return 'a link'
+  return 'a bloom'
+}
+// "4 in the last 30 days, last one yesterday"
+export function activeLine(thread, todayKey) {
+  const n = thread.last ? daysBetween(thread.last, todayKey) : null
+  const last = n == null ? '' : n <= 0 ? 'today' : n === 1 ? 'yesterday' : shortDay(thread.last)
+  return [`${thread.recent || 'none'} in the last 30 days`, last && `last one ${last}`].filter(Boolean).join(', ')
+}
+
+/* ── by day ────────────────────────────────────────────────────────────── */
+
+const MONTH_NAMES = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december']
+const WEEKDAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
+// "december", and the year too when it is not this one: "december 2025"
+export function monthTitle(monthKey, todayKey) {
+  const [y, m] = String(monthKey).split('-').map(Number)
+  const name = MONTH_NAMES[m - 1] || ''
+  return todayKey && String(todayKey).slice(0, 4) === String(y) ? name : `${name} ${y}`
+}
+// "wed" for a day key
+export const weekdayOf = dk => WEEKDAYS[new Date(`${dk}T12:00:00`).getDay()] || ''
+// "december 16" for a day key
+export function longDay(dk) {
+  const [, m, d] = String(dk).split('-').map(Number)
+  return `${MONTH_NAMES[m - 1] || ''} ${d}`
+}
+
+// What each day holds: Map(day key -> { key, entries (oldest first), blooms (oldest first) }).
+// Only entries and blooms; a day with neither is not in it.
+export function byDay(rows = []) {
+  const days = new Map()
+  for (const r of rows) {
+    const entry = isEntry(r)
+    if (!entry && !isBloom(r)) continue
+    const dk = dayOf(r)
+    if (!dk) continue
+    if (!days.has(dk)) days.set(dk, { key: dk, entries: [], blooms: [] })
+    days.get(dk)[entry ? 'entries' : 'blooms'].push(r)
+  }
+  for (const d of days.values()) { d.entries.sort(oldestFirst); d.blooms.sort(oldestFirst) }
+  return days
+}
+// The months that have something, newest first: ['2026-12', '2026-11', ...]
+export function monthsWith(days) {
+  return [...new Set([...days.keys()].map(dk => dk.slice(0, 7)))].sort().reverse()
+}
+// A month as a calendar, Monday first: rows of seven, each null (outside the
+// month) or { key, day, entries, blooms } (the two empty for a day with
+// nothing).
+export function monthGrid(days, monthKey) {
+  const [y, m] = monthKey.split('-').map(Number)
+  const count = new Date(y, m, 0).getDate()
+  const lead = (new Date(y, m - 1, 1).getDay() + 6) % 7 // Monday is 0
+  const cells = Array.from({ length: lead }, () => null)
+  for (let d = 1; d <= count; d++) {
+    const dk = `${monthKey}-${pad(d)}`
+    const has = days.get(dk)
+    cells.push({ key: dk, day: d, entries: has?.entries || [], blooms: has?.blooms || [] })
+  }
+  while (cells.length % 7) cells.push(null)
+  return Array.from({ length: cells.length / 7 }, (_, i) => cells.slice(i * 7, i * 7 + 7))
+}
+// The days of a month that have something, newest first; from a day: that
+// day and those before it.
+export function daysDown(days, monthKey, from = null) {
+  return [...days.values()]
+    .filter(d => d.key.startsWith(monthKey) && (!from || d.key <= from))
+    .sort((a, b) => b.key.localeCompare(a.key))
+}
+// How many entries a month holds.
+export const monthEntries = (days, monthKey) => [...days.values()].reduce((n, d) => n + (d.key.startsWith(monthKey) ? d.entries.length : 0), 0)
+
 /* ── gaps ──────────────────────────────────────────────────────────────── */
 
 // The time from one row to a later one, in words.

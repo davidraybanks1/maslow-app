@@ -14,7 +14,8 @@
 .phoneTopRight { display: flex; align-items: center; gap: 12px; }
 .phoneHeadline { margin: 18px 0 22px; line-height: .82; }
 .deskHeadline { margin-top: 56px; line-height: .8; }
-.main { max-width: 620px; }
+/* (text lines stay under about 65 characters) */
+.main { max-width: 600px; }
 .deskDate { margin: 0 0 14px; }
 .account { width: 30px; height: 30px; display: grid; place-items: center; border: 1px solid var(--bloom-ink); border-radius: var(--bloom-radius); background: none; font: 500 var(--bloom-label)/1 var(--bloom-mono); color: var(--bloom-ink); cursor: pointer; }
 .error { margin: 12px 0 0; font: 500 15px/1.35 var(--bloom-font); }
@@ -157,3 +158,170 @@
   letter-spacing: var(--bloom-track-label);
   cursor: pointer;
 }
+
+/* ── three ways to look ── under an ink rule, no header: a row each, 26px,
+   the open one's own rule in ink */
+.faint { opacity: .65; }
+.looking { margin-top: 28px; border-top: var(--bloom-rule-open); }
+.part { border-bottom: var(--bloom-rule-row); }
+.partOn { composes: part; }
+.partBtn {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--bloom-ink);
+  text-align: left;
+  cursor: pointer;
+}
+.partOn > .partBtn { border-bottom: var(--bloom-rule-open); }
+.partBtn:focus-visible, .tagRow:focus-visible, .activeRow:focus-visible, .looseRow:focus-visible, .itemBtn:focus-visible, .calDay:focus-visible, .step:focus-visible, .more:focus-visible, .foundBloom:focus-visible, .findClear:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset: 2px; }
+.partName { font: 800 26px/1 var(--bloom-font); letter-spacing: var(--bloom-track-head); }
+.partBody { padding: 6px 0 18px; }
+.more {
+  composes: mono;
+  display: block;
+  min-height: 44px;
+  margin: 8px 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--bloom-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+/* by day: the month, then the calendar */
+.monthRow { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.monthNav { display: inline-flex; align-items: center; gap: 4px; margin-left: -14px; }
+.step { min-width: 44px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--bloom-ink); font: 400 16px/1 var(--bloom-font); cursor: pointer; }
+.step:disabled { opacity: .25; cursor: default; }
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px 0; margin: 2px -6px 0; }
+.calLetter { padding: 0 6px 8px; opacity: .6; }
+.calDay {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  min-height: 46px;
+  padding: 7px 6px 6px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--bloom-ink);
+  text-align: left;
+  cursor: pointer;
+}
+.calEmpty { cursor: default; }
+.calEmpty .calNum { opacity: .35; }
+.calNum { font: 500 13px/1 var(--bloom-font); }
+.calMarks { display: flex; flex-wrap: wrap; gap: 2px; min-height: 8px; }
+.calMark { width: 3px; height: 8px; }
+/* the chosen day, inverted: the grey and the hollow marks turn to the ground */
+.calOn { background: var(--bloom-ink); color: var(--bloom-ground); }
+.calOn .calMark[data-mood='mid'], .calOn .calMark[data-mood='none'] { background: rgba(246, 245, 240, .6); }
+.calOn .calMark[data-mood='bad'] { border-color: var(--bloom-ground); }
+/* a day's row: the date large at the left, what it holds at the right */
+.dayList { margin-top: 14px; }
+.dayRow, .foundRow { display: grid; grid-template-columns: 52px minmax(0, 1fr); padding: 16px 0 14px; border-top: var(--bloom-rule-row); }
+.dayDate { display: flex; flex-direction: column; gap: 6px; }
+.dayNum { font: 800 26px/.9 var(--bloom-font); letter-spacing: var(--bloom-track-head); }
+.dayBody { min-width: 0; display: flex; flex-direction: column; gap: 18px; }
+
+/* an entry in a list */
+.item { min-width: 0; }
+.itemBtn { display: block; width: 100%; margin: 0; padding: 0; border: 0; background: none; color: var(--bloom-ink); text-align: left; cursor: pointer; }
+.itemText { display: block; font: 400 17px/1.42 var(--bloom-font); letter-spacing: -.01em; white-space: pre-wrap; overflow-wrap: anywhere; }
+.itemBig { font-size: 18px; }
+.clamp8 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 8; overflow: hidden; }
+.itemMeta { display: flex; align-items: center; gap: 8px; margin-top: 9px; opacity: .8; overflow-wrap: anywhere; }
+.itemMark { width: 4px; height: 12px; }
+.item .readAll { margin: 0; color: var(--bloom-ink); }
+.answerQuiet { margin-top: 14px; }
+.answerQuiet .answerText { font: 400 17px/1.42 var(--bloom-font); letter-spacing: -.01em; }
+/* a word that was searched for: ink behind it; on a dark bloom the reverse */
+.hit { padding: 1px 0; background: var(--bloom-ink); color: var(--bloom-ground); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.hitDark { composes: hit; background: var(--bloom-ground); color: var(--bloom-ink); }
+/* a bloom in a list */
+.smallRow { display: flex; flex-wrap: wrap; gap: 8px; }
+.smallBloom { width: 96px; height: 96px; }
+.smallTile { width: 96px; height: 96px; border: var(--bloom-rule-grid); }
+.foundBloom {
+  display: block;
+  width: 100%;
+  min-height: 88px;
+  padding: 12px 14px 22px;
+  border: var(--bloom-rule-grid);
+  border-radius: 0;
+  background: var(--bloom-field-white);
+  color: var(--bloom-ink);
+  font: 800 20px/1.1 var(--bloom-font);
+  letter-spacing: -.04em;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.foundDark { color: var(--bloom-ground); border-color: transparent; }
+.foundPic { display: flex; gap: 12px; align-items: flex-start; }
+.foundPic > .itemBtn { min-width: 0; flex: 1; }
+
+/* by tag */
+.groupChips { display: flex; flex-wrap: wrap; margin: 10px 0 0; }
+.tagList { margin: 0; padding: 0; list-style: none; }
+.tagList > li { border-bottom: var(--bloom-rule-row); }
+.tagList > li:last-child { border-bottom: 0; }
+.tagRow, .tagRowTop { display: grid; grid-template-columns: minmax(0, 1fr) auto 28px; align-items: center; gap: 14px; }
+.tagRow { min-height: 52px; color: var(--bloom-ink); text-decoration: none; }
+.tagName { font: 800 26px/1.05 var(--bloom-font); letter-spacing: var(--bloom-track-head); overflow-wrap: anywhere; min-width: 0; padding: 6px 0; }
+.tagTotal { text-align: right; }
+.bars { display: inline-flex; align-items: flex-end; gap: 3px; height: 18px; }
+.bar { width: 3px; background: var(--bloom-ink); }
+.barNone { width: 3px; height: 1px; background: rgba(12, 12, 16, .45); }
+.looseRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  border-top: var(--bloom-rule-row);
+  background: none;
+  color: var(--bloom-ink);
+  text-align: left;
+  cursor: pointer;
+}
+.looseList { display: flex; flex-direction: column; gap: 20px; padding: 8px 0 4px; }
+/* most active */
+.activeRow { display: block; padding: 10px 0 14px; color: var(--bloom-ink); text-decoration: none; }
+.activeLine { display: block; margin-top: 2px; font: 400 16px/1.4 var(--bloom-font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.activeCount { display: block; margin-top: 8px; opacity: .7; }
+
+/* ── find a word ── */
+.find { position: relative; margin-top: 22px; }
+.findOn { margin-top: 14px; }
+.findDesk { margin-top: 28px; }
+.findInput {
+  display: block;
+  width: 100%;
+  height: 46px;
+  padding: 0 44px 0 13px;
+  border: 1px solid var(--bloom-ink);
+  border-radius: 0;
+  background: none;
+  color: var(--bloom-ink);
+  font: 400 17px/1 var(--bloom-font);
+  -webkit-appearance: none;
+  appearance: none;
+}
+.findInput::placeholder { color: var(--bloom-ink); opacity: .55; }
+.findInput:focus { outline: 2px solid var(--bloom-ink); outline-offset: 1px; }
+.findClear { position: absolute; top: 1px; right: 1px; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--bloom-ink); font: 400 15px/1 var(--bloom-font); cursor: pointer; }
+.foundHead { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 0 12px; }

@@ -1,6 +1,7 @@
 import { cloneElement, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useNavigationType } from 'react-router-dom'
 import { todayKey } from '../lib/store'
+import { allNeeds, needName } from '../lib/constants'
 import { useIsDesktop } from '../lib/useIsDesktop'
 import { isBloom } from '../lib/threads'
 import { tileKind } from '../lib/todayBloom'
@@ -13,6 +14,8 @@ import { useThreadsData, threadsVisit, readLastBlooms, writeLastBlooms } from '.
 import OldEntry from './threads/OldEntry'
 import WriteBack from './threads/WriteBack'
 import ThreeBlooms from './threads/ThreeBlooms'
+import Looking from './threads/Looking'
+import { FindField, FindResults } from './threads/FindWord'
 import s from './threads/LookBack.module.css'
 
 // the page's scroll container (.content in App)
@@ -53,7 +56,6 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
   // where the page is, kept while it is the page that shows (not the
   // writing view), and put back on coming back
   const writingRef = useRef(false)
-  writingRef.current = !!writing
   useLayoutEffect(() => {
     const el = scroller()
     if (!el) return undefined
@@ -98,6 +100,33 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
     setWriting(null)
   }
 
+  // which of the three rows is open: kept for the visit
+  const [openPart, setOpenPartState] = useState(() => visit.open || null)
+  const setOpenPart = p => { visit.open = p; setOpenPartState(p) }
+  const needs = allNeeds()
+
+  // find a word: focusing the field puts it under the top bar with what it
+  // finds in place of the page; clearing puts the page back where it was.
+  // What is typed lives here only, never in the address.
+  const [finding, setFinding] = useState(false)
+  const [query, setQuery] = useState('')
+  const findRef = useRef(null)
+  const startFinding = () => { if (!finding) setFinding(true) }
+  function stopFinding() {
+    setFinding(false); setQuery('')
+    findRef.current?.blur()
+  }
+  const wasFinding = useRef(false)
+  useLayoutEffect(() => {
+    const el = scroller()
+    if (finding) { if (el) el.scrollTop = 0 }
+    else if (wasFinding.current && el) el.scrollTop = visit.scroll || 0
+    wasFinding.current = finding
+  }, [finding])
+
+  // (the place is not noted while something else has the page)
+  writingRef.current = !!writing || finding
+
   const openRow = openId ? rows.find(r => r.id === openId) : null
   const { under } = answerGroups(rows)
   function open(row) {
@@ -117,9 +146,15 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
   )
   const nowLabel = new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }).toLowerCase().replace(/,/g, ' ·')
 
+  const field = !writeRow && (
+    <FindField key="find" value={query} onChange={setQuery} active={finding} onStart={startFinding} onClear={stopFinding} inputRef={findRef} desk={isDesktop} />
+  )
+  const results = finding && !writeRow && (
+    <FindResults key="found" rows={rows} query={query} needName={needName} under={under} todayKey={today} onOpen={open} />
+  )
   const body = writeRow ? (
     <WriteBack row={writeRow} userId={userId} desk={isDesktop} onClose={() => setWriting(null)} onSaved={wroteBack} />
-  ) : (
+  ) : finding ? null : (
     <>
       <OldEntry
         rows={rows}
@@ -133,6 +168,7 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
       />
       {error && <p className={s.error} role="alert">{error}</p>}
       <ThreeBlooms blooms={three} loaded={loaded && threeIds != null} onOpen={open} desk={isDesktop} />
+      {loaded && <Looking rows={rows} needs={needs} under={under} todayKey={today} open={openPart} onOpenRow={setOpenPart} onOpen={open} keep={visit} />}
     </>
   )
 
@@ -140,10 +176,11 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
     <div className={s.root} data-threads="">
       {cloneElement(profileMenu, { hideTrigger: true })}
       {isDesktop ? (
-        <BloomDesk current="threads" account={account} head={<Headline size={104} className={s.deskHeadline}>threads</Headline>}>
+        <BloomDesk current="threads" account={account} head={<><Headline size={104} className={s.deskHeadline}>threads</Headline>{field}</>}>
           <div className={s.main}>
             <Label faint as="p" className={s.deskDate}>{nowLabel}</Label>
             {body}
+            {results}
           </div>
         </BloomDesk>
       ) : (
@@ -152,8 +189,12 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
             <BloomMark />
             <span className={s.phoneTopRight}><Label faint>{nowLabel}</Label>{account}</span>
           </div>
-          {!writeRow && <Headline size={56} className={s.phoneHeadline}>threads</Headline>}
+          {/* (the slots keep their order, so the field is the same element
+              when the page above it goes: it keeps its focus and the keyboard) */}
+          {!writeRow && !finding && <Headline size={56} className={s.phoneHeadline}>threads</Headline>}
           {body}
+          {field}
+          {results}
         </div>
       )}
       {openRow && (
