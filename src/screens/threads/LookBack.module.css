@@ -1,0 +1,159 @@
+/* Threads as a place to look back (phase 43). Ground and ink; the old entry
+   is an ink block the full width of the screen. Red (--bloom-signal) is a
+   good mood's mark (MoodMark) and nothing else here. Type never under 12px;
+   corners no rounder than the token. */
+.root {
+  min-height: 100%;
+  background: var(--bloom-ground);
+  color: var(--bloom-ink);
+  font: 400 16px/1.5 var(--bloom-font);
+}
+.phone { padding: 30px 22px 40px; overflow-x: clip; }
+/* the pinned top bar, shared by every screen that has it */
+.phoneTop { composes: bar from '../../components/bloom/PhoneTop.module.css'; }
+.phoneTopRight { display: flex; align-items: center; gap: 12px; }
+.phoneHeadline { margin: 18px 0 22px; line-height: .82; }
+.deskHeadline { margin-top: 56px; line-height: .8; }
+.main { max-width: 620px; }
+.deskDate { margin: 0 0 14px; }
+.account { width: 30px; height: 30px; display: grid; place-items: center; border: 1px solid var(--bloom-ink); border-radius: var(--bloom-radius); background: none; font: 500 var(--bloom-label)/1 var(--bloom-mono); color: var(--bloom-ink); cursor: pointer; }
+.error { margin: 12px 0 0; font: 500 15px/1.35 var(--bloom-font); }
+.quiet { margin: 16px 0; font: 500 15px/1.35 var(--bloom-font); opacity: .65; }
+
+/* small mono words: a date, a count, a quiet control */
+.mono { font: 400 var(--bloom-label)/1.3 var(--bloom-mono); letter-spacing: var(--bloom-track-label); }
+.monoBtn {
+  composes: mono;
+  min-height: 44px;
+  margin: -14px 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.monoBtn:focus-visible, .ground:focus-visible, .entryBtn:focus-visible, .tagBtn:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+
+/* ── the old entry ── */
+.block {
+  margin: 0 -22px;
+  padding: 20px 22px 22px;
+  background: var(--bloom-ink);
+  color: var(--bloom-ground);
+}
+.blockDesk { margin: 0; padding: 26px 30px 28px; }
+.blockTop { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 16px; }
+.blockTop > span:focus { outline: none; }
+.entry {
+  margin: 22px 0 0;
+  font: 500 25px/1.22 var(--bloom-font);
+  letter-spacing: -.02em;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  overflow: hidden;
+}
+/* a tap on an entry that fits shows how it felt, under the block */
+.entryBtn { display: block; width: 100%; margin: 0; padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
+.whole { margin: 22px 0 0; font: 400 18px/1.42 var(--bloom-font); letter-spacing: -.01em; white-space: pre-wrap; overflow-wrap: anywhere; }
+.readAll { composes: monoBtn; display: block; margin: 0; text-decoration: underline; text-underline-offset: 3px; }
+.blockFoot { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-top: 22px; }
+.blockFoot > .mono { text-align: right; overflow-wrap: anywhere; min-width: 0; }
+/* the ground-coloured button on the block */
+.ground {
+  flex: none;
+  min-height: 44px;
+  padding: 0 16px;
+  display: inline-flex;
+  align-items: center;
+  border: 0;
+  border-radius: var(--bloom-radius);
+  background: var(--bloom-ground);
+  color: var(--bloom-ink);
+  font: 700 15px/1 var(--bloom-font);
+  letter-spacing: -.02em;
+  text-decoration: none;
+  cursor: pointer;
+}
+.ground:disabled { opacity: .45; cursor: default; }
+/* under the block: how it felt (only once opened), or where the answer is */
+.under { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 12px 0 0; }
+.felt { display: inline-flex; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
+.also { margin: 12px 0 0; opacity: .7; }
+/* an answer, under what it answers: a rule at its left */
+.answer { margin: 20px 0 0; padding: 2px 0 2px 14px; border-left: 1.5px solid currentColor; }
+.answerText { margin: 8px 0 0; font: 500 21px/1.28 var(--bloom-font); letter-spacing: -.015em; white-space: pre-wrap; overflow-wrap: anywhere; }
+.thread { composes: monoBtn; display: inline-flex; align-items: center; text-decoration: underline; text-underline-offset: 4px; }
+/* someone new */
+.say { margin: 22px 0 0; font: 500 25px/1.22 var(--bloom-font); letter-spacing: -.02em; text-wrap: balance; }
+
+/* ── writing back ── the block alone on the page, no taller than the room
+   above the keyboard (--kb, set on the shell) or the bottom bar: the old
+   entry scrolls inside it, the field and "add" never leave the screen */
+.write {
+  display: flex;
+  flex-direction: column;
+  margin: -1px -22px 0;
+  padding: 16px 22px 18px;
+  background: var(--bloom-ink);
+  color: var(--bloom-ground);
+  max-height: calc(100dvh - var(--safe-top) - 62px - max(var(--kb, 0px), 96px + var(--safe-bottom)));
+}
+.writeDesk { margin: 0; padding: 26px 30px 28px; max-height: none; }
+.writeOld {
+  flex: 0 1 auto;
+  min-height: 58px;
+  margin: 14px 0 0;
+  overflow-y: auto;
+  font: 400 18px/1.42 var(--bloom-font);
+  letter-spacing: -.01em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.field { flex: none; margin: 16px 0 0; padding: 12px 14px 10px; border-radius: var(--bloom-radius); background: var(--bloom-ground); color: var(--bloom-ink); }
+.fieldTop { display: flex; justify-content: space-between; gap: 12px; }
+.fieldTop > :last-child { opacity: .6; }
+.area {
+  display: block;
+  width: 100%;
+  min-height: 78px;
+  max-height: 156px;
+  margin: 8px 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: 400 18px/1.42 var(--bloom-font);
+  letter-spacing: -.01em;
+  resize: none;
+  outline: none;
+}
+.field:focus-within { box-shadow: 0 0 0 2px var(--bloom-ground), 0 0 0 3.5px var(--bloom-ink), 0 0 0 5px var(--bloom-ground); }
+.writeFoot { flex: none; display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 14px; }
+.writeTags { display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; min-width: 0; }
+.tagBtn { composes: monoBtn; margin: 0; overflow-wrap: anywhere; text-align: left; }
+.tagBtn[aria-pressed='false'] { opacity: .5; text-decoration: line-through; }
+.writeError { flex: none; margin: 12px 0 0; font: 500 15px/1.35 var(--bloom-font); }
+/* their own tags, on the ground so the picker's ink reads */
+.picker { flex: none; margin: 12px 0 0; padding: 12px 14px; border-radius: var(--bloom-radius); background: var(--bloom-ground); color: var(--bloom-ink); max-height: 30vh; overflow-y: auto; }
+
+/* ── three blooms ── */
+.all { composes: monoBtn; display: inline-flex; align-items: center; text-decoration: none; opacity: .65; }
+.three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; height: 168px; margin-top: 4px; }
+.threeTile { height: 168px; border: var(--bloom-rule-grid); }
+.addBloom {
+  grid-column: 1 / -1;
+  height: 168px;
+  display: flex;
+  align-items: flex-end;
+  padding: 12px;
+  border: 1px dashed var(--bloom-ink);
+  border-radius: var(--bloom-radius);
+  background: none;
+  color: var(--bloom-ink);
+  font: 400 var(--bloom-label)/1.3 var(--bloom-mono);
+  letter-spacing: var(--bloom-track-label);
+  cursor: pointer;
+}

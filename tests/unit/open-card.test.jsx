@@ -33,7 +33,6 @@ vi.mock('../../src/lib/store', () => ({
 // a phone: no media query matches
 window.matchMedia = window.matchMedia || (q => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }))
 
-const { default: Threads } = await import('../../src/screens/Threads')
 const { default: KeptForToday } = await import('../../src/screens/today/KeptForToday')
 const { default: OpenCard } = await import('../../src/screens/today/OpenCard')
 const STATE = { userId: 'u', canvas: { rest: 'nourishment', play: 'appreciation' } }
@@ -332,50 +331,5 @@ describe('the card with its edit options always on (Threads, a need’s page): 4
   })
 })
 
-describe('threads keeps its own record of the open card', () => {
-  const mount = () => render(<MemoryRouter initialEntries={['/threads?mode=inspo']}><Threads state={STATE} profileMenu={<div />} /></MemoryRouter>)
-
-  it('a tile opens the full-screen card, with the edit options (threads has no edit mode)', async () => {
-    mount()
-    await screen.findByText('5 blooms')
-    fireEvent.click(tileOf('b3'))
-    const c = card()
-    expect(c.parentElement).toBe(document.body)
-    expect(c.firstElementChild.textContent).toBe('quoteclose ✕')
-    expect(within(c).getByRole('button', { name: 'edit' })).toBeTruthy()
-    expect(within(c).getByRole('button', { name: 'take off today' })).toBeTruthy()
-    // the wall under it is whole
-    expect(document.querySelectorAll('[data-wall-id]')).toHaveLength(5)
-  })
-
-  it('after a retag the same card is open again, showing the new need', async () => {
-    mount()
-    await screen.findByText('5 blooms')
-    fireEvent.click(tileOf('b3'))
-    fireEvent.click(within(card()).getByRole('button', { name: 'edit' }))
-    fireEvent.click(within(within(card()).getByRole('group', { name: 'need' })).getByRole('button', { name: 'rest' }))
-    fireEvent.click(within(card()).getByRole('button', { name: 'save' }))
-    await waitFor(() => expect(updateScrollItem).toHaveBeenCalledWith('b3', { needId: 'rest' }))
-    await waitFor(() => expect(within(card()).queryByRole('textbox')).toBeNull())
-    expect(card().dataset.openCard).toBe('b3')
-    expect(card().lastElementChild.textContent).toMatch(/dec 18 · \d{1,2}:\d\d[ap]m · rest · walks/i)
-    // and after its words are rewritten
-    fireEvent.click(within(card()).getByRole('button', { name: 'edit' }))
-    fireEvent.change(within(card()).getByRole('textbox', { name: 'your words' }), { target: { value: 'begin anywhere.' } })
-    fireEvent.click(within(card()).getByRole('button', { name: 'save' }))
-    await waitFor(() => expect(card().textContent).toContain('“begin anywhere.”'))
-    expect(card().dataset.openCard).toBe('b3')
-    fireEvent.click(within(card()).getByRole('button', { name: 'close ✕' }))
-    expect(card()).toBeNull()
-  })
-
-  it('a picked tag’s wall opens the same card', async () => {
-    mount()
-    await screen.findByText('5 blooms')
-    fireEvent.click(within(screen.getByRole('group', { name: 'your mandala' })).getByRole('button', { name: /^rest, 1 bloom/ }))
-    expect([...document.querySelectorAll('[data-wall-id]')].map(el => el.dataset.wallId)).toEqual(['b2'])
-    fireEvent.click(tileOf('b2'))
-    expect(card().dataset.openCard).toBe('b2')
-    expect(card().parentElement).toBe(document.body)
-  })
-})
+// (Threads opening this card from its three blooms, and keeping it open
+// across an edit, is in tests/unit/threads-43b.test.jsx.)

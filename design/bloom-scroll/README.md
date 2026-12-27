@@ -26,7 +26,7 @@ app's real data.
 ## Look (tokens)
 
 - Ground `#F6F5F0`, ink `#0C0C10`, signal `#FF3B14` (white text on it). Hairlines `rgba(12,12,16,.25-.35)`, top rule of a section 1.5px ink.
-- **Red means only what the person chose**: a pinned or "today"-tagged item, the rewrite button, marks they draw. Red also marks a good check-in on the Data screen, because a mood is something the person chose. Never decoration, never status, never a warning.
+- **Red means only what the person chose**: a pinned or "today"-tagged item, the rewrite button, marks they draw. Red also marks a good mood on the Data screen and on Threads, because a mood is something the person chose: a good check-in on Data, an entry written in a good mood on Threads. Both draw the same marks from one component (`src/components/bloom/MoodMark.jsx`): red for good, grey for fine, hollow for bad, a small faint dot when no mood was given. Threads uses red for nothing else. Never decoration, never status, never a warning.
 - Fonts: Schibsted Grotesk (headlines 800 weight, letter-spacing about -.055em, lowercase; body 400/500/600) and DM Mono (12px uppercase labels). DM Mono is already self-hosted; Schibsted Grotesk must be self-hosted too (the CSP has font-src 'self').
 - Every headline ends in the fading ellipsis: three dots at opacity 1, .55, .22, in ink. The end of a finite list says "that's all of october." with a plain period.
 - Lens glyphs: ○ calm, △ confident, □ curious. No cards, no shadows, no rounded corners beyond 2px (phone frames and bottom sheets excepted). Tags are mono text. Buttons: ink-filled primary, outlined secondary.

@@ -549,8 +549,15 @@ describe('the look, in the source', () => {
     expect(css).not.toMatch(/field-(pink|blue|gold|sage|green)|#[0-9a-f]{3,6}/i)
   })
   it('red is only a good check-in\'s mark and the line under a percent that counts them', () => {
-    const red = css.split('\n').filter(l => /bloom-signal\)/.test(l) && !/^\s*(\/\*|\*|Ground)/.test(l) && /\{/.test(l)).map(l => l.trim().split(' ')[0])
-    expect(red).toEqual(['.mark_good', '.statBar'])
+    const reds = text => text.split('\n').filter(l => /bloom-signal\)/.test(l) && !/^\s*(\/\*|\*|Ground)/.test(l) && /\{/.test(l)).map(l => l.trim().split(' ')[0])
+    expect(reds(css)).toEqual(['.statBar'])
+    // the marks are the shared component's (phase 43): Data and Threads draw the same ones
+    expect(reds(readFileSync(join(process.cwd(), 'src/components/bloom/MoodMark.module.css'), 'utf8'))).toEqual(['.mark_good'])
+    for (const f of ['DataChart.jsx', 'DataSheets.jsx']) {
+      const code = readFileSync(join(process.cwd(), 'src/screens/data', f), 'utf8')
+      expect(code).toMatch(/<MoodMark /)
+      expect(code).not.toMatch(/mark_\$\{/)
+    }
   })
   it('the chart lets the page scroll up and down', () => {
     expect(css).toMatch(/\.chart \{[^}]*touch-action: pan-y/)

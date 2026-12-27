@@ -70,11 +70,9 @@
 .tick { position: absolute; top: 0; left: 50%; width: 1px; margin-left: -.5px; background: var(--bloom-ink); pointer-events: none; }
 .num { margin-bottom: 4px; font: 400 var(--bloom-label)/1 var(--bloom-mono); }
 .down { display: flex; flex-direction: column; align-items: center; gap: 2px; padding-top: 8px; box-sizing: content-box; }
-.mark { display: block; flex: none; box-sizing: border-box; width: 5px; height: 15px; }
+/* the marks themselves are MoodMark's (components/bloom), shared with
+   Threads; .mark here only sizes them where Data draws them otherwise */
 .chartWeek .mark { width: 8px; }
-.mark_good { background: var(--bloom-signal); }
-.mark_mid { background: rgba(12, 12, 16, .3); }
-.mark_bad { border: 1.2px solid var(--bloom-ink); }
 .fullLine { position: absolute; left: 0; right: 0; height: 0; border-top: 1px dotted var(--bloom-ink); pointer-events: none; }
 .axis { display: grid; margin-top: 6px; font: 400 var(--bloom-label)/1 var(--bloom-mono); }
 .axisNum { justify-self: center; width: 0; display: flex; justify-content: center; white-space: nowrap; opacity: .65; }

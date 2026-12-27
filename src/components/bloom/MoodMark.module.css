@@ -1,0 +1,10 @@
+/* A mood's mark: see MoodMark.jsx. The grey is written out (not a token with
+   opacity) because Data's sheets are drawn into the body, outside its root.
+   On ink (.onInk: the old entry's block) the grey and the hollow one turn to
+   the ground colour. */
+.mark { display: inline-block; flex: none; box-sizing: border-box; width: 5px; height: 15px; }
+.mark_good { background: var(--bloom-signal); }
+.mark_mid { background: rgba(12, 12, 16, .3); }
+.mark_bad { border: 1.2px solid var(--bloom-ink); }
+/* none given: a dot, not a bar, at the foot of where a bar would stand */
+.mark_none { width: 3px; height: 3px; align-self: flex-end; background: rgba(12, 12, 16, .3); }

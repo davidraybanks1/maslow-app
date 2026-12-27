@@ -8,6 +8,7 @@ import { tileKind, tileText, tileMarks, anchorKindWord } from '../../lib/todayBl
 import { isBloom } from '../../lib/threads'
 import { loadRewriteFor } from '../../lib/store'
 import { ANCHOR_WORD } from '../../lib/anchors'
+import { answerLabel, dayOf } from '../../lib/lookBack'
 import { Chip, ImageWithOverlay, markedText } from '../../components/bloom/index.jsx'
 import { useImageRatios } from '../../lib/imageRatio'
 import OverBody from '../../components/OverBody'
@@ -103,8 +104,15 @@ function cardBg(row) {
                turns the card into the scroll's own editor (KeptEdit), on the
                ground. Escape cancels the edit first, then closes.
      id        the element id for the card
-     userId, canvas, onToggle  for the editor and the chips */
-export default function OpenCard({ row, onClose, desk = false, anchor = false, read = false, editable: mayEdit = false, asLine = false, userId, canvas, onToggle, id }) {
+     userId, canvas, onToggle  for the editor and the chips
+   Threads (phase 43):
+     answers   what the person wrote back to this later (rows that continue
+               it, oldest first): each shows under it, a rule at its left,
+               "you, 119 days later · dec 26" ("you, today" for today's)
+     todayKey  today, for that
+     onAnswer  "what do you see now?" in the foot: the screen opens its
+               writing view for this entry */
+export default function OpenCard({ row, onClose, desk = false, anchor = false, read = false, editable: mayEdit = false, asLine = false, userId, canvas, onToggle, id, answers = null, todayKey = null, onAnswer = null }) {
   const editable = mayEdit && !anchor && !asLine // the bloom editor is never a line's
   const [editing, setEditing] = useState(false)
   const editingRef = useRef(false)
@@ -150,7 +158,8 @@ export default function OpenCard({ row, onClose, desk = false, anchor = false, r
   const ratios = useImageRatios(kind === 'photo' ? [row] : [])
   const words = (kind === 'entry' || kind === 'quote' || isLine) && text
   const own = (row.entry || '').trim()
-  const tools = !anchor && (asLine || editable)
+  const mayAnswer = !anchor && !!onAnswer
+  const tools = !anchor && (asLine || editable || mayAnswer)
   // a tap closes it wherever the editor is not open (40b). A card that only
   // shows its foot band (the meta line, the "on today" chip, "edit") is not
   // in the middle of a change; the chip and "edit" are controls and keep
@@ -214,6 +223,12 @@ export default function OpenCard({ row, onClose, desk = false, anchor = false, r
                 <SoundOpen row={row} />
               </div>
             )}
+            {!anchor && (answers || []).map(a => (
+              <div key={a.id} className={styles.answer} data-answer={a.id}>
+                <span className={styles.label}>{todayKey && dayOf(a) === todayKey ? 'you, today' : answerLabel(row, a)}</span>
+                <p className={styles.answerText}>{a.entry}</p>
+              </div>
+            ))}
             {mine && (
               <div className={styles.mine}>
                 <span className={styles.label}>in my words</span>
@@ -225,6 +240,7 @@ export default function OpenCard({ row, onClose, desk = false, anchor = false, r
             <span className={styles.label}>{foot}</span>
             {anchor && !read && <span className={styles.label}>tap to close, and it counts as read</span>}
             {asLine && <LineActions row={row} userId={userId} onToggle={onToggle} />}
+            {mayAnswer && <button type="button" className={styles.see} onClick={onAnswer}>what do you see now?</button>}
             {editable && (
               <div className={styles.tools}>
                 {isBloom(row) && onToggle ? (

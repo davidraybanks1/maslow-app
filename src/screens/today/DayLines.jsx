@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { loadDayLines, setJournalOnToday, setJournalAnchor } from '../../lib/store'
+import { loadDayLines, loadRowDays, setJournalOnToday, setJournalAnchor } from '../../lib/store'
 import { ANCHOR_WORD } from '../../lib/anchors'
 import { timeLabel, continuesLabel } from '../../lib/dayLines'
 import { needName } from '../../lib/constants'
@@ -30,6 +30,7 @@ export default function DayLines({ userId, dateKey }) {
   const [today, setToday] = useState([])
   const [more, setMore] = useState(() => new Set()) // the lines whose "more" is open
   const [error, setError] = useState(null)
+  const [others, setOthers] = useState({}) // entries from other days that a line here was added to, by id
 
   useEffect(() => {
     if (!userId || !dateKey) return undefined
@@ -62,6 +63,22 @@ export default function DayLines({ userId, dateKey }) {
     }
   }, [dateKey])
 
+  // a line written back to an entry from another day: that entry's day is
+  // asked for once, so the stamp can say "added to aug 29"
+  const missing = today.filter(r => r.continues_id && !today.some(p => p.id === r.continues_id) && !(r.continues_id in others)).map(r => r.continues_id)
+  const missingKey = missing.join(',')
+  useEffect(() => {
+    if (!userId || !missingKey) return undefined
+    let live = true
+    const ids = missingKey.split(',')
+    loadRowDays(userId, ids).then(list => {
+      if (!live) return
+      // (one that is not found is noted too, so it is not asked for again)
+      setOthers(p => ({ ...Object.fromEntries(ids.map(id => [id, null])), ...p, ...Object.fromEntries((list || []).map(x => [x.id, x])) }))
+    })
+    return () => { live = false }
+  }, [userId, missingKey])
+
   const all = today
   if (!all.length) return null
 
@@ -91,7 +108,7 @@ export default function DayLines({ userId, dateKey }) {
   const row = r => {
     const open = more.has(r.id)
     const at = timeLabel(r.created_at)
-    const meta = [at, moodWord(r), continuesLabel(r, all)].filter(Boolean).join(' · ')
+    const meta = [at, moodWord(r), continuesLabel(r, all, others)].filter(Boolean).join(' · ')
     const panel = `day-line-${r.id}`
     return (
       <li key={r.id} className={styles.item} data-line-id={r.id}>

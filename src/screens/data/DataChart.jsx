@@ -2,6 +2,7 @@ import { useRef } from 'react'
 import { dayCount, dayCheckins, daySpoken, dayRow, fullerLine, sharedTotal, ownDays, FULL_SHARE } from '../../lib/dataBloom'
 import { BAND_LABEL } from '../../lib/frequency'
 import { Label } from '../../components/bloom/index.jsx'
+import MoodMark from '../../components/bloom/MoodMark'
 import styles from './DataBloom.module.css'
 
 const LETTERS = ['m', 't', 'w', 't', 'f', 's', 's']
@@ -132,7 +133,7 @@ export default function DataChart({ ctx, by, range, headline, chosen, onChoose, 
                 {own && !blank && <i className={styles.line} style={{ height: tall }} />}
               </div>
               <div className={styles.down} style={{ height: deepest * MARK }}>
-                {own && rows.map((c, i) => <i key={i} className={`${styles.mark} ${styles[`mark_${c.band}`]}`} />)}
+                {own && rows.map((c, i) => <MoodMark key={i} band={c.band} className={styles.mark} />)}
               </div>
             </div>
           )
@@ -150,7 +151,7 @@ export default function DataChart({ ctx, by, range, headline, chosen, onChoose, 
       <div className={styles.chartKey}>
         <Label faint className={styles.lower}>down: check-ins</Label>
         <span className={styles.key} aria-hidden="true">
-          {['good', 'mid', 'bad'].map(b => <Label key={b} className={styles.lower}><i className={`${styles.mark} ${styles[`mark_${b}`]}`} />{BAND_LABEL[b]}</Label>)}
+          {['good', 'mid', 'bad'].map(b => <Label key={b} className={styles.lower}><MoodMark band={b} className={styles.mark} />{BAND_LABEL[b]}</Label>)}
         </span>
       </div>
       {row && (

@@ -36,12 +36,31 @@ export function splitDay(rows = [], todayKey) {
   return { kept, today }
 }
 
-// "added to 12:40pm" for a line that continues another in the list; ''
-// otherwise (none, or the line it continues isn't here).
-export function continuesLabel(row, rows = []) {
+const SHORT_MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
+const pad2 = n => String(n).padStart(2, '0')
+// a row's own day: its date_key, else the local date it was made on
+function rowDay(row) {
+  if (row?.date_key) return row.date_key
+  const d = row?.created_at ? new Date(row.created_at) : null
+  return d && !Number.isNaN(d.getTime()) ? `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}` : null
+}
+
+// "added to 12:40pm" for a line that continues another in the list. One that
+// answers an entry from another day (written back to it on Threads, phase 43)
+// reads "added to aug 29": a clock time would be that other day's.
+//   others   the entries continued that are not in the list, by id:
+//            { [id]: { date_key, created_at } }
+// '' when it continues nothing, or what it continues is not known.
+export function continuesLabel(row, rows = [], others = {}) {
   if (!row?.continues_id) return ''
-  const parent = rows.find(r => r.id === row.continues_id)
-  const at = parent && timeLabel(parent.created_at)
+  const parent = rows.find(r => r.id === row.continues_id) || others?.[row.continues_id]
+  if (!parent) return ''
+  const day = rowDay(parent)
+  if (day && rowDay(row) && day !== rowDay(row)) {
+    const [, m, d] = day.split('-').map(Number)
+    return `added to ${SHORT_MONTHS[m - 1]} ${d}`
+  }
+  const at = timeLabel(parent.created_at)
   return at ? `added to ${at}` : ''
 }
 

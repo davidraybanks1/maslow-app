@@ -4,6 +4,7 @@ import { modeWord } from '../../lib/constants'
 import { needDetail, dayDetail } from '../../lib/dataBloom'
 import { useSheet } from '../today/useSheet'
 import { Label } from '../../components/bloom/index.jsx'
+import MoodMark from '../../components/bloom/MoodMark'
 import SectionHead from '../today/SectionHead'
 import sheet from '../today/AddSheet.module.css'
 import styles from './DataBloom.module.css'
@@ -116,7 +117,7 @@ export function DaySheet({ ctx, by, dk, onClose, desk = false }) {
             <div key={i} role="listitem" className={styles.dayCheckin}>
               <Label faint className={styles.lower}>{c.slot || 'check-in'}</Label>
               <span className={styles.dayFeeling}>
-                <i className={`${styles.mark} ${styles[`mark_${c.band}`]}`} aria-hidden="true" />
+                <MoodMark band={c.band} className={styles.mark} />
                 {c.word}
                 {c.feeling && <span className={styles.srOnly}>, {BAND_SAYS[c.band]}</span>}
               </span>

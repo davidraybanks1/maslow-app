@@ -1073,6 +1073,21 @@ export async function loadDayLines(userId, dateKey) {
   return data || []
 }
 
+// The day of some rows, by id: [{ id, date_key, created_at }]. "your day"
+// asks for the entries its lines were written back to when they are from
+// another day (phase 43), to say "added to aug 29". [] when the request
+// fails, and then the stamp simply leaves that part out.
+export async function loadRowDays(userId, ids = []) {
+  if (!userId || !ids.length) return []
+  const { data, error } = await supabase
+    .from('journal')
+    .select('id, date_key, created_at')
+    .eq('user_id', userId)
+    .in('id', ids)
+  if (error) { logSupabaseError('loadRowDays', error); return [] }
+  return data || []
+}
+
 // (Lines tagged on today from earlier days are no longer loaded for "your
 // day": since phase 33 they are tiles on Today's wall, from loadKeptForToday.)
 

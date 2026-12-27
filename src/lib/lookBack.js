@@ -98,13 +98,84 @@ export function oldEntryOrder(rows = [], todayKey) {
     .map(x => x.r)
 }
 
-// Today's old entry; "another" is step 1, 2, ... and wraps.
-// -> { row, count } (row null when nothing is eligible)
-export function oldEntry(rows = [], todayKey, step = 0) {
-  const order = oldEntryOrder(rows, todayKey)
-  if (!order.length) return { row: null, count: 0 }
-  return { row: order[((step % order.length) + order.length) % order.length], count: order.length }
+// The entries answered today: an old entry (30 days or more, good or fine,
+// not itself an answer) with an answer whose day is today. An answer takes
+// its entry out of eligibleOld at once, and the block must keep showing the
+// two together for the rest of the day, on any device, so this is read from
+// the rows and not remembered apart. The one answered last comes first.
+export function answeredToday(rows = [], todayKey) {
+  const { under } = answerGroups(rows)
+  const out = []
+  for (const r of rows) {
+    if (!isEntry(r) || !words(r) || r.continues_id) continue
+    const band = normalizeBand(r.mood_band)
+    if (band !== 'good' && band !== 'mid') continue
+    const age = ageDays(r, todayKey)
+    if (age == null || age < OLD_ENTRY_DAYS) continue
+    const now = (under.get(r.id) || []).filter(a => dayOf(a) === todayKey)
+    if (now.length) out.push({ r, at: String(now[now.length - 1].created_at || '') })
+  }
+  return out.sort((a, b) => b.at.localeCompare(a.at)).map(x => x.r)
 }
+
+// Today's old entry; "another" is step 1, 2, ... and wraps. An entry answered
+// today is first, so it stays in the block; "another" moves on from it.
+// -> { row, count, answered } (row null when there is nothing to show)
+export function oldEntry(rows = [], todayKey, step = 0) {
+  const done = answeredToday(rows, todayKey)
+  const order = [...done, ...oldEntryOrder(rows, todayKey)]
+  if (!order.length) return { row: null, count: 0, answered: false }
+  const row = order[((step % order.length) + order.length) % order.length]
+  return { row, count: order.length, answered: done.includes(row) }
+}
+
+/* ── the words round an entry and its answers ──────────────────────────── */
+
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
+// "aug 29" from a day key ('' when there is none).
+export function shortDay(dk) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(dk || '')
+  return m ? `${MONTHS[Number(m[2]) - 1]} ${Number(m[3])}` : ''
+}
+// "you, 119 days ago" (an old entry is never younger than 30 days; the small
+// numbers are here for the card, which opens any entry).
+export function agoLabel(row, todayKey) {
+  const n = ageDays(row, todayKey)
+  if (n == null) return 'you'
+  return n <= 0 ? 'you, today' : n === 1 ? 'you, yesterday' : `you, ${n} days ago`
+}
+// "you, 119 days later · dec 26": an answer, under what it answers. Always in
+// days, so it reads against "119 days ago".
+export function answerLabel(root, answer) {
+  const a = dayOf(root), b = dayOf(answer)
+  if (!a || !b) return 'you'
+  const n = daysBetween(a, b)
+  const gap = n <= 0 ? 'the same day' : n === 1 ? 'the next day' : `${n} days later`
+  return `you, ${gap} · ${shortDay(b)}`
+}
+
+// "your third day": the day's number in words, up to the thirtieth.
+const ORDINALS = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth',
+  'eleventh', 'twelfth', 'thirteenth', 'fourteenth', 'fifteenth', 'sixteenth', 'seventeenth', 'eighteenth', 'nineteenth', 'twentieth',
+  'twenty-first', 'twenty-second', 'twenty-third', 'twenty-fourth', 'twenty-fifth', 'twenty-sixth', 'twenty-seventh', 'twenty-eighth', 'twenty-ninth', 'thirtieth']
+export const dayOrdinal = n => ORDINALS[n - 1] || ''
+// Which day of theirs today is: counted from the day they began (a day key),
+// or else from their first row. 1 on the first day; null when neither is known.
+export function daysIn(startKey, rows = [], todayKey) {
+  const first = rows.reduce((min, r) => { const d = dayOf(r); return d && (!min || d < min) ? d : min }, null)
+  const from = /^\d{4}-\d{2}-\d{2}/.test(startKey || '') ? startKey.slice(0, 10) : first
+  if (!from) return null
+  return Math.max(1, daysBetween(from, todayKey) + 1)
+}
+
+// The tag page a row belongs to: its own tag first, else its need. null when
+// it has neither.
+export function threadOf(row) {
+  if (row?.custom) return { type: 'tag', key: row.custom }
+  if (row?.need_id) return { type: 'need', key: row.need_id }
+  return null
+}
+export const threadPath = (type, key) => `/threads/tag/${type}/${encodeURIComponent(key)}`
 
 /* ── three blooms ──────────────────────────────────────────────────────── */
 

@@ -196,8 +196,8 @@ describe('the old entry', () => {
     expect(oldEntry(rows, TODAY).count).toBe(3)
   })
   it('nothing eligible: no row', () => {
-    expect(oldEntry([entry(3), entry(90, { mood_band: 'bad' })], TODAY)).toEqual({ row: null, count: 0 })
-    expect(oldEntry([], TODAY)).toEqual({ row: null, count: 0 })
+    expect(oldEntry([entry(3), entry(90, { mood_band: 'bad' })], TODAY)).toEqual({ row: null, count: 0, answered: false })
+    expect(oldEntry([], TODAY)).toEqual({ row: null, count: 0, answered: false })
   })
   it('the hash is steady and spreads', () => {
     expect(hashOf('2026-12-26e1')).toBe(hashOf('2026-12-26e1'))
