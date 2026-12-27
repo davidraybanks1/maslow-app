@@ -82,12 +82,12 @@ export default function BloomsPage({ state, profileMenu, profileMenuRef }) {
   const [giving, setGiving] = useState(null) // the blooms being gone through
   const needs = groups.map(g => g.need)
 
-  const side = <Headline size={88} className={s.deskHeadline}>blooms</Headline>
+  const side = <Headline plain size={88} className={s.deskHeadline}>blooms</Headline>
   return (
     <ThreadsFrame state={state} profileMenu={profileMenu} profileMenuRef={profileMenuRef} side={side}>
       <div data-blooms-page="">
         <div className={s.pageTop}><BackToThreads /></div>
-        {!isDesktop && <Headline size={56} className={s.pageName}>blooms</Headline>}
+        {!isDesktop && <Headline plain size={56} className={s.pageName}>blooms</Headline>}
         {loaded && <Label faint as="p" className={s.pageCount} data-blooms-count="">{blooms.length}, by need</Label>}
         {error && <p className={s.error} role="alert">{error}</p>}
         {!loaded ? <p className={s.quiet}>loading…</p> : (

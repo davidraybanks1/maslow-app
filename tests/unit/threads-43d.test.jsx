@@ -428,8 +428,8 @@ describe('what went, and the words: 43d', () => {
     expect(existsSync(join(process.cwd(), 'src/screens/Log.jsx'))).toBe(true)
   })
   it('the name is 56px, an entry 18px, nothing under 12px, and no red but the mark’s own', () => {
-    expect(src('screens/threads/TagPage.jsx')).toMatch(/<Headline size=\{56\}/)
-    expect(src('screens/threads/BloomsPage.jsx')).toMatch(/<Headline size=\{56\}/)
+    expect(src('screens/threads/TagPage.jsx')).toMatch(/<Headline plain size=\{56\}/)
+    expect(src('screens/threads/BloomsPage.jsx')).toMatch(/<Headline plain size=\{56\}/)
     const css = src('screens/threads/LookBack.module.css')
     expect(css).toMatch(/\.itemBig \{ font-size: 18px/)
     const sizes = [...css.matchAll(/font(?:-size)?:[^;]*?(\d+(?:\.\d+)?)px/g)].map(m => Number(m[1]))

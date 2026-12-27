@@ -81,7 +81,8 @@ export function Ellipsis() {
    size: 'phone' (64px) | 'desk' (150px), or a number of px. */
 // kicker: a small label above the word, read as part of the heading
 // ("welcome to" + "today" is read "welcome to today")
-export function Headline({ children, as: Tag = 'h1', size = 'phone', kicker, className = '' }) {
+// plain: the words alone, without the three dots (a tag's page, all blooms)
+export function Headline({ children, as: Tag = 'h1', size = 'phone', kicker, className = '', plain = false }) {
   const px = typeof size === 'number' ? size : null
   return (
     <Tag
@@ -89,7 +90,7 @@ export function Headline({ children, as: Tag = 'h1', size = 'phone', kicker, cla
       style={px ? { fontSize: px } : undefined}
     >
       {kicker && <><Label faint className={styles.kicker}>{kicker}</Label>{' '}</>}
-      {children}<Ellipsis />
+      {children}{!plain && <Ellipsis />}
     </Tag>
   )
 }

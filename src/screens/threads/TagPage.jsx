@@ -119,7 +119,7 @@ export default function TagPage({ state, profileMenu, profileMenuRef }) {
   useLayoutEffect(() => { if (writeRow) { const el = document.querySelector('[data-scroll]'); if (el) el.scrollTop = 0 } }, [!!writeRow])
 
   const year = dk => (dk && dk.slice(0, 4) !== today.slice(0, 4) ? ` ${dk.slice(0, 4)}` : '')
-  const side = <Headline size={name.length > 12 ? 56 : 88} className={s.deskHeadline}>{name}</Headline>
+  const side = <Headline plain size={name.length > 12 ? 56 : 88} className={s.deskHeadline}>{name}</Headline>
 
   if (writeRow) {
     return (
@@ -136,7 +136,7 @@ export default function TagPage({ state, profileMenu, profileMenuRef }) {
           <BackToThreads />
           {offer.length > 0 && <button type="button" className={s.monoBtn} aria-expanded={adding} aria-controls="tag-page-add" onClick={() => setAdding(v => !v)}>+ another tag</button>}
         </div>
-        {!isDesktop && <Headline size={56} className={s.pageName}>{name}</Headline>}
+        {!isDesktop && <Headline plain size={56} className={s.pageName}>{name}</Headline>}
         {extras.length > 0 && (
           <div className={s.extras} role="group" aria-label="also tagged">
             {extras.map(x => (
