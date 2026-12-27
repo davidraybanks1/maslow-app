@@ -21,6 +21,9 @@ import Today from './screens/Today'
 import CanvasScreen from './screens/CanvasScreen'
 import Log from './screens/Log'
 import Threads from './screens/Threads'
+import TagPage from './screens/threads/TagPage'
+import BloomsPage from './screens/threads/BloomsPage'
+import { oldThreadsLink } from './lib/lookBack'
 import SignIn from './screens/SignIn'
 import UpdatePassword from './screens/UpdatePassword'
 import AppHeader from './components/AppHeader'
@@ -332,7 +335,12 @@ function AppInner() {
           <Route path="/mandala/:needId" element={<Protected onboarded={state.onboarded} userId={state.userId}><MandalaFocus state={state} checkIn={checkIn} clearPracticeCheckins={clearPracticeCheckins} incrementCheckinCount={incrementCheckinCount} setCheckinDetail={setCheckinDetail} updatePractice={updatePractice} updateRemindersEnabled={updateRemindersEnabled} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
           <Route path="/line" element={<Protected onboarded={state.onboarded} userId={state.userId}><LineWrite state={state} logMood={logMood} /></Protected>} />
           <Route path="/rewrite" element={<Protected onboarded={state.onboarded} userId={state.userId}><Rewrite state={state} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
-          <Route path="/threads" element={<Protected onboarded={state.onboarded} userId={state.userId}><Threads state={state} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
+          {/* two old links: ?mode=inspo is all blooms now, ?filter=anchors the anchors' page */}
+          <Route path="/threads" element={oldThreadsLink(location.search)
+            ? <Navigate to={oldThreadsLink(location.search)} replace />
+            : <Protected onboarded={state.onboarded} userId={state.userId}><Threads state={state} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
+          <Route path="/threads/blooms" element={<Protected onboarded={state.onboarded} userId={state.userId}><BloomsPage state={state} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
+          <Route path="/threads/tag/:type/:key" element={<Protected onboarded={state.onboarded} userId={state.userId}><TagPage state={state} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
           {/* the scroll is threads now: an old link still lands there */}
           <Route path="/scroll" element={<Navigate to={{ pathname: '/threads', search: location.search }} replace />} />
           <Route path="/write" element={<Protected onboarded={state.onboarded} userId={state.userId}><Write state={state} logMood={logMood} /></Protected>} />

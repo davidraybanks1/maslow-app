@@ -22,7 +22,7 @@ vi.mock('@sentry/capacitor', () => ({ captureException: () => {}, addBreadcrumb:
 const { updateScrollItem, loadScroll, loadKeptForToday } = await import('../../src/lib/store')
 const { capturePayload, soundPayload, emptyDraft, restoreDraft } = await import('../../src/lib/capture')
 const { scrollChanges, applyChanges } = await import('../../src/lib/scroll')
-const { isBloom, withNeed, BLOOM_KINDS } = await import('../../src/lib/threads')
+const { isBloom, BLOOM_KINDS } = await import('../../src/lib/threads')
 const { withOnToday } = await import('../../src/lib/todayBloom')
 
 beforeEach(() => { calls.length = 0 })
@@ -66,10 +66,8 @@ describe('the two tags are independent', () => {
   })
   it('on a list of rows: one tag changes, the other stays', () => {
     const rows = [{ id: 'a', on_today: true, need_id: 'rest' }, { id: 'b' }]
-    expect(withNeed(rows, 'a', 'play')[0]).toEqual({ id: 'a', on_today: true, need_id: 'play' })
-    expect(withNeed(rows, 'a', null)[0]).toEqual({ id: 'a', on_today: true, need_id: null })
     expect(withOnToday(rows, 'a', false)[0]).toMatchObject({ on_today: false, need_id: 'rest' })
-    expect(withNeed(rows, 'a', 'play')[1]).toBe(rows[1])
+    expect(withOnToday(rows, 'a', false)[1]).toBe(rows[1])
   })
 })
 

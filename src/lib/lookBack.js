@@ -356,6 +356,81 @@ export function daysDown(days, monthKey, from = null) {
 // How many entries a month holds.
 export const monthEntries = (days, monthKey) => [...days.values()].reduce((n, d) => n + (d.key.startsWith(monthKey) ? d.entries.length : 0), 0)
 
+// Where two links to the old Threads go now, from the address's search:
+// ?mode=inspo (the blooms) -> all blooms; ?filter=anchors (the profile's
+// link) -> the anchors' page. Anything else: null (Threads itself).
+export const ANCHORS_PAGE = '/threads/tag/anchor/anchors'
+export function oldThreadsLink(search = '') {
+  const q = new URLSearchParams(search)
+  if (q.get('filter') === 'anchors') return ANCHORS_PAGE
+  if (q.get('mode') === 'inspo') return '/threads/blooms'
+  return null
+}
+
+/* ── a tag's page ──────────────────────────────────────────────────────── */
+
+// The order a month's marks stand in, from the bottom up.
+export const BAND_ORDER = ['good', 'mid', 'bad', 'none']
+export const BAND_WORD = { good: 'good', mid: 'fine', bad: 'bad', none: 'not said' }
+export const bandOf = row => { const b = normalizeBand(row?.mood_band); return b === 'good' || b === 'mid' || b === 'bad' ? b : 'none' }
+
+// One column per month over the last five months: a mark for each entry,
+// good first (the bottom), then fine, bad and not said.
+// -> { months: [{ key, label: 'aug', marks: [band, ...] }], counts: { good, mid, bad, none }, most }
+export function monthColumns(rows = [], todayKey) {
+  const counts = { good: 0, mid: 0, bad: 0, none: 0 }
+  const months = lastMonths(todayKey).map(mk => {
+    const bands = rows.filter(r => isEntry(r) && (dayOf(r) || '').slice(0, 7) === mk).map(bandOf)
+    for (const b of bands) counts[b]++
+    return { key: mk, label: MONTHS[Number(mk.slice(5)) - 1], marks: BAND_ORDER.flatMap(b => bands.filter(x => x === b)) }
+  })
+  return { months, counts, most: Math.max(0, ...months.map(m => m.marks.length)) }
+}
+// How tall each mark is and the space between two, in px, so the fullest
+// month is no taller than about 120px: every mark shorter by the same
+// amount, never any cut off.
+export const COLUMN_MAX = 120
+export function markSize(most) {
+  if (most * 17 - 3 <= COLUMN_MAX) return { height: 14, gap: 3 }
+  if (most * 4 <= COLUMN_MAX) return { height: Math.floor(COLUMN_MAX / most) - 1, gap: 1 }
+  return { height: Math.max(1, Math.floor(COLUMN_MAX / most)), gap: 0 }
+}
+
+// "morning 11, evening 8": when a tag's entries were written, in the day's order.
+const PARTS = ['morning', 'midday', 'evening']
+export function partsOfDay(rows = []) {
+  const entries = rows.filter(isEntry)
+  return PARTS.map(p => [p, entries.filter(r => r.slot === p).length]).filter(([, n]) => n > 0).map(([p, n]) => `${p} ${n}`).join(', ')
+}
+
+// A tag's entries as its page lists them, oldest first: each with the
+// answers written back to it, and an answer not repeated at its own date
+// when what it answers is in the list.
+//   all   every row (to find the answers, whatever their own tags)
+//   own   the tag's rows
+// -> [{ row, answers }]
+export function threadEntries(all = [], own = []) {
+  const { under, rootOf } = answerGroups(all)
+  const ids = new Set(own.filter(isEntry).map(r => r.id))
+  return own
+    .filter(r => isEntry(r) && !(rootOf.has(r.id) && ids.has(rootOf.get(r.id))))
+    .sort(oldestFirst)
+    .map(row => ({ row, answers: under.get(row.id) || [] }))
+}
+
+// The time between two entries of a list read newest first, in words: the
+// gap going back.
+export function gapBack(older, newer) {
+  const a = dayOf(older), b = dayOf(newer)
+  if (!a || !b) return ''
+  const n = daysBetween(a, b)
+  if (n <= 0) return 'the same day'
+  if (n === 1) return 'the day before'
+  if (n < 21) return `${n} days before`
+  if (n < 60) return `${Math.floor(n / 7)} weeks before`
+  return `${Math.floor(n / 30)} months before`
+}
+
 /* ── gaps ──────────────────────────────────────────────────────────────── */
 
 // The time from one row to a later one, in words.

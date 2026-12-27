@@ -26,13 +26,18 @@ export default function AddFlow({ desk = false, typing = false, userId = null })
   const navigate = useNavigate()
   const [chooserOpen, setChooserOpen] = useState(false)
   const [addSheetOpen, setAddSheetOpen] = useState(false)
+  const [need, setNeed] = useState(null) // the need a bloom added now starts with, if it was asked for
   const typingRef = useRef(typing)
   typingRef.current = typing
   useEffect(() => {
-    const onOpen = () => {
+    // { detail: { needId } } (all blooms, a need with no bloom yet): straight
+    // to the kinds of bloom, and what is added carries that need
+    const onOpen = e => {
       if (typingRef.current) return
-      setAddSheetOpen(false)
-      setChooserOpen(true)
+      const needId = e?.detail?.needId || null
+      setNeed(needId)
+      setAddSheetOpen(!!needId)
+      setChooserOpen(!needId)
     }
     window.addEventListener('maslow:open-add', onOpen)
     return () => window.removeEventListener('maslow:open-add', onOpen)
@@ -52,7 +57,8 @@ export default function AddFlow({ desk = false, typing = false, userId = null })
         <AddSheet
           desk={desk}
           onClose={() => setAddSheetOpen(false)}
-          onAdd={preset => {
+          onAdd={chosen => {
+            const preset = need ? { ...chosen, needId: need } : chosen
             setAddSheetOpen(false)
             if (desk && (preset.kind === 'photo' || preset.kind === 'link')) navigate('/capture', { state: { preset } })
             else window.dispatchEvent(new CustomEvent('maslow:open-capture', { detail: preset }))

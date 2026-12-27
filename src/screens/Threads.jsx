@@ -201,6 +201,7 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
         <OpenCard
           row={openRow}
           editable
+          mood
           desk={isDesktop}
           userId={userId}
           canvas={state.canvas}

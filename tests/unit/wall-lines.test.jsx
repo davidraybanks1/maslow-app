@@ -32,7 +32,7 @@ vi.mock('../../src/lib/store', () => ({
 vi.mock('../../src/lib/native', () => ({ hapticTick: () => {} }))
 
 const { keptForToday, isLine } = await import('../../src/lib/todayBloom')
-const { isBloom, MODES } = await import('../../src/lib/threads')
+const { isBloom } = await import('../../src/lib/threads')
 const { default: KeptForToday } = await import('../../src/screens/today/KeptForToday')
 const { default: DayLines } = await import('../../src/screens/today/DayLines')
 const { useKeptRows } = await import('../../src/screens/today/useKeptRows')
@@ -87,7 +87,6 @@ describe('keptForToday: which rows are on Today’s wall', () => {
     expect(isLine(line('x'))).toBe(true)
     expect(isBloom(line('x', { on_today: true }))).toBe(false)
     expect(isLine(bloom('b'))).toBe(false)
-    expect(MODES).toEqual(['full', 'inspo'])
   })
 })
 

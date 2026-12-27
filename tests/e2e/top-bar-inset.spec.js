@@ -6,7 +6,7 @@
  * screen and covered the headline. This sets the two inset variables from
  * src/index.css by hand (59pt and 34pt, a phone with a Dynamic Island) and
  * measures where the bar and the first thing under it land, at rest and
- * scrolled, on each of the six screens that share the bar
+ * scrolled, on each of the screens that share the bar
  * (src/components/bloom/PhoneTop.module.css).
  *
  * Needs no account: the app starts from a seeded local state and every
@@ -37,9 +37,19 @@ const SCREENS = [
   ['make it yours', '/you'],
   ['the need page', '/mandala/beauty'],
   ['rewrite', '/rewrite'],
+  // phase 43d: the two pages under threads. With nothing written they are
+  // too short to scroll, so these two are given some made-up rows (ROWS).
+  ['a tag’s page', '/threads/tag/tag/kids', true],
+  ['all blooms', '/threads/blooms', true],
 ]
+const day = n => new Date(Date.now() - n * 86400000).toISOString()
+const ROWS = Array.from({ length: 12 }, (_, i) => ({
+  id: `r${i}`, user_id: STATE.userId, date_key: day(i * 3).slice(0, 10), created_at: day(i * 3), slot: 'morning',
+  kind: i % 2 ? 'entry' : null, entry: `a made-up line, number ${i}`, custom: 'kids', need_id: i % 4 === 1 ? 'rest' : null,
+  mood_band: null, mood_feeling: null, on_today: false,
+}))
 
-async function open(page, path, top) {
+async function open(page, path, top, rows = false) {
   await page.addInitScript(([state, t, b]) => {
     localStorage.setItem('maslow_state', state)
     localStorage.setItem('maslow_last_ritual', new Date().toDateString())
@@ -53,11 +63,15 @@ async function open(page, path, top) {
     if (!apply()) { const mo = new MutationObserver(() => { if (apply()) mo.disconnect() }); mo.observe(document, { childList: true }) }
   }, [JSON.stringify(STATE), top, top ? BOTTOM : 0])
   await page.route(/supabase\.co/, route => {
-    if (!new URL(route.request().url()).pathname.includes('/rest/v1/')) return route.abort()
-    return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
+    const { pathname } = new URL(route.request().url())
+    if (!pathname.includes('/rest/v1/')) return route.abort()
+    const body = rows && pathname.endsWith('/journal') && route.request().method() === 'GET' ? JSON.stringify(ROWS) : '[]'
+    return route.fulfill({ status: 200, contentType: 'application/json', body })
   })
   await page.goto(path)
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  // (the made-up rows are drawn before anything is measured)
+  if (rows) await expect(page.locator('[data-entry], [data-wall-id]').first()).toBeVisible()
 }
 
 // the bar is the sticky row holding the wordmark; "first" is whatever the
@@ -87,10 +101,10 @@ for (const [browserName, engine] of [['chromium', chromium], ['webkit', webkit]]
     test.afterAll(async () => { await browser?.close() })
     test.afterEach(async () => { await page?.context().close() })
 
-    for (const [name, path] of SCREENS) {
+    for (const [name, path, rows] of SCREENS) {
       test(`${name}: the bar starts at the top of the screen`, async ({ baseURL }) => {
         page = await newPage(baseURL)
-        await open(page, path, TOP)
+        await open(page, path, TOP, rows)
         const m = await measure(page)
         expect(m.bar).not.toBeNull()
         expect(Math.round(m.bar.top)).toBe(0)
@@ -100,7 +114,7 @@ for (const [browserName, engine] of [['chromium', chromium], ['webkit', webkit]]
 
       test(`${name}: nothing of the page starts under the bar`, async ({ baseURL }) => {
         page = await newPage(baseURL)
-        await open(page, path, TOP)
+        await open(page, path, TOP, rows)
         const m = await measure(page)
         expect(m.first).not.toBeNull()
         expect(m.first.top).toBeGreaterThanOrEqual(m.bar.bottom - 0.5)
@@ -109,7 +123,7 @@ for (const [browserName, engine] of [['chromium', chromium], ['webkit', webkit]]
       test(`${name}: scrolled, the bar stays at the top with nothing showing above it`, async ({ baseURL }) => {
         // a short screen, so that even the shortest of these pages scrolls
         page = await newPage(baseURL, 480)
-        await open(page, path, TOP)
+        await open(page, path, TOP, rows)
         const before = await measure(page)
         await scrollDown(page)
         const m = await measure(page)
@@ -122,7 +136,7 @@ for (const [browserName, engine] of [['chromium', chromium], ['webkit', webkit]]
 
       test(`${name}: with no inset the bar is its plain height at the top`, async ({ baseURL }) => {
         page = await newPage(baseURL)
-        await open(page, path, 0)
+        await open(page, path, 0, rows)
         const m = await measure(page)
         expect(Math.round(m.bar.top)).toBe(0)
         expect(Math.abs(m.bar.bottom - BAR_HEIGHT)).toBeLessThanOrEqual(1.5)

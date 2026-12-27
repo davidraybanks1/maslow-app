@@ -9,6 +9,7 @@ import { hasOverlay } from '../../lib/overlay'
 import { shownBg, storedBg } from '../../lib/wordsStyle'
 import { SOUND_LINE_MAX } from '../../lib/capture'
 import { ANCHOR_WORD } from '../../lib/anchors'
+import { FEELINGS } from '../../lib/frequency'
 import { Chip, Label } from '../../components/bloom/index.jsx'
 import { BgRow } from '../../components/bloom/WordsStyle'
 import MarkWords from '../../components/bloom/MarkWords'
@@ -37,6 +38,9 @@ export function useScrollEdit(row, { bloom, onSaved, onDeleted, onClose }) {
   const [onToday, setOnToday] = useState(!!row.on_today)
   const [anchor, setAnchor] = useState(!!row.anchor) // the anchor tag; taking it off leaves anchor_read_at alone
   const [custom, setCustom] = useState(row.custom || '') // your own tag's label, '' for none
+  // its mood, where the form offers it (withMood): undefined until touched,
+  // then a feeling or null for none
+  const [mood, setMood] = useState(undefined)
   const [overlay, setOverlay] = useState(row.overlay || null)
   const [showOriginal, setShowOriginal] = useState(false)
   const [editing, setEditing] = useState(null) // 'text' | 'highlight' | null: the photo's own editor
@@ -60,6 +64,7 @@ export function useScrollEdit(row, { bloom, onSaved, onDeleted, onClose }) {
       needId,
       custom,
       anchor,
+      ...(mood !== undefined ? { moodFeeling: mood } : {}),
       ...(kind === 'link' || kind === 'quote' ? { linkTitle } : {}),
       ...(bloom ? { overlay } : {}),
       ...(bloom && isBloom(row) ? { onToday } : {}),
@@ -89,7 +94,7 @@ export function useScrollEdit(row, { bloom, onSaved, onDeleted, onClose }) {
 
   return {
     row, kind, bloom, onClose,
-    text, setText, linkTitle, setLinkTitle, needId, setNeedId, onToday, setOnToday, anchor, setAnchor, custom, setCustom,
+    text, setText, linkTitle, setLinkTitle, needId, setNeedId, onToday, setOnToday, anchor, setAnchor, custom, setCustom, mood, setMood,
     overlay, setOverlay, showOriginal, setShowOriginal, editing, setEditing,
     words, sound, bgKey, setBgKey, marks, setMarks, marking, setMarking,
     busy, error, confirmDelete, blank, save, remove,
@@ -115,8 +120,12 @@ export function PictureActions({ edit }) {
 // the need chips); userId: for their own tags. idPrefix keeps the group
 // labels' ids apart on one page.
 // withAnchor: offer the anchor tag (any line or bloom), first of the tags.
-export function ScrollEditForm({ edit, canvas, userId = null, idPrefix = 'detail', withAnchor = false }) {
+// withMood: offer its mood too (Threads, phase 43d): the twelve check-in
+// feelings and "no mood", one at most; a feeling brings its band.
+export function ScrollEditForm({ edit, canvas, userId = null, idPrefix = 'detail', withAnchor = false, withMood = false }) {
   const { row, kind, bloom } = edit
+  const feeling = edit.mood !== undefined ? edit.mood : (row.mood_feeling || null)
+  const noMood = edit.mood !== undefined ? edit.mood === null : !row.mood_feeling && !row.mood_band
   const needs = allNeeds().filter(n => canvas?.[n.id] || n.id === row.need_id)
   const own = useOwnTags(userId)
   return (
@@ -174,6 +183,15 @@ export function ScrollEditForm({ edit, canvas, userId = null, idPrefix = 'detail
           <Label faint as="span" id={`${idPrefix}-today`}>today</Label>
           <div role="group" aria-labelledby={`${idPrefix}-today`}>
             <Chip small on={edit.onToday} onClick={() => edit.setOnToday(v => !v)}>on today</Chip>
+          </div>
+        </div>
+      )}
+      {withMood && (
+        <div className={styles.field}>
+          <Label faint as="span" id={`${idPrefix}-mood`}>mood</Label>
+          <div role="group" aria-labelledby={`${idPrefix}-mood`}>
+            <Chip small on={noMood} onClick={() => edit.setMood(null)}>no mood</Chip>
+            {Object.values(FEELINGS).flat().map(f => <Chip key={f} small on={feeling === f} onClick={() => edit.setMood(f)}>{f}</Chip>)}
           </div>
         </div>
       )}

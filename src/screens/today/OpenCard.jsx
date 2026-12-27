@@ -111,8 +111,9 @@ function cardBg(row) {
                "you, 119 days later · dec 26" ("you, today" for today's)
      todayKey  today, for that
      onAnswer  "what do you see now?" in the foot: the screen opens its
-               writing view for this entry */
-export default function OpenCard({ row, onClose, desk = false, anchor = false, read = false, editable: mayEdit = false, asLine = false, userId, canvas, onToggle, id, answers = null, todayKey = null, onAnswer = null }) {
+               writing view for this entry
+     mood      the editor offers its mood too (the twelve feelings, or none) */
+export default function OpenCard({ row, onClose, desk = false, anchor = false, read = false, editable: mayEdit = false, asLine = false, userId, canvas, onToggle, id, answers = null, todayKey = null, onAnswer = null, mood = false }) {
   const editable = mayEdit && !anchor && !asLine // the bloom editor is never a line's
   const [editing, setEditing] = useState(false)
   const editingRef = useRef(false)
@@ -189,7 +190,7 @@ export default function OpenCard({ row, onClose, desk = false, anchor = false, r
       </div>
       {editing ? (
         <div className={styles.body}>
-          <KeptEdit row={row} canvas={canvas} userId={userId} onDone={() => setEditing(false)} />
+          <KeptEdit row={row} canvas={canvas} userId={userId} onDone={() => setEditing(false)} withMood={mood} />
         </div>
       ) : (
         <>

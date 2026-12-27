@@ -50,7 +50,7 @@ const WHAT = { photo: 'the photo', link: 'the link', quote: 'the quote', entry: 
 // not a bloom. It shows the whole line and only what a line can do: take it
 // off today, the anchors chip and "add to this" (LineActions), the same with
 // edit mode on or off. A line's words cannot be edited yet: no "edit" here.
-export default function KeptOpen({ row, id, userId, canvas, onToggle, onImage, onFold, editable: mayEdit = true, asLine = false }) {
+export default function KeptOpen({ row, id, userId, canvas, onToggle, onImage, onFold, editable: mayEdit = true, asLine = false, mood = false }) {
   const kind = tileKind(row)
   const editable = mayEdit && !asLine // the bloom editor is never a line's
   const [line, setLine] = useState(null)
@@ -100,7 +100,7 @@ export default function KeptOpen({ row, id, userId, canvas, onToggle, onImage, o
         </span>
       </div>
       {editable && editing ? (
-        <KeptEdit row={row} canvas={canvas} userId={userId} onDone={() => setEditing(false)} />
+        <KeptEdit row={row} canvas={canvas} userId={userId} onDone={() => setEditing(false)} withMood={mood} />
       ) : (
         <>
           {kind === 'photo' && row.image_url && (
@@ -220,7 +220,8 @@ function imgBox(row) {
 // it starts from the card as it is saved). Saving announces the new row
 // (maslow:entry-updated) and Today's wall takes it; delete removes the card.
 // (The full-screen card on a phone, OpenCard, uses the same editor.)
-export function KeptEdit({ row, canvas, userId, onDone }) {
+// withMood: the form offers its mood too (Threads).
+export function KeptEdit({ row, canvas, userId, onDone, withMood = false }) {
   const edit = useScrollEdit(row, { bloom: true, onSaved: onDone, onDeleted: () => {}, onClose: onDone })
   const box = useRef(null)
   useEffect(() => { box.current?.querySelector('textarea, input')?.focus({ preventScroll: true }) }, [])
@@ -238,7 +239,7 @@ export function KeptEdit({ row, canvas, userId, onDone }) {
           <PictureActions edit={edit} />
         </div>
       )}
-      <ScrollEditForm edit={edit} canvas={canvas} userId={userId} idPrefix={`kept-${row.id}`} withAnchor />
+      <ScrollEditForm edit={edit} canvas={canvas} userId={userId} idPrefix={`kept-${row.id}`} withAnchor withMood={withMood} />
     </div>
   )
 }

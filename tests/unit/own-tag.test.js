@@ -26,7 +26,7 @@ vi.mock('@sentry/capacitor', () => ({ captureException: () => {}, addBreadcrumb:
 const { updateScrollItem, loadKeptForToday, loadScroll, addOwnTag } = await import('../../src/lib/store')
 const { capturePayload, soundPayload, emptyDraft, restoreDraft } = await import('../../src/lib/capture')
 const { scrollChanges, applyChanges } = await import('../../src/lib/scroll')
-const { cleanTagLabel, tagsInUse, withOwnTag, filterRows, OWN_TAG_MAX } = await import('../../src/lib/threads')
+const { cleanTagLabel, filterRows, OWN_TAG_MAX } = await import('../../src/lib/threads')
 
 beforeEach(() => { calls.length = 0 })
 
@@ -106,14 +106,7 @@ describe('your own tag: reading and filtering', () => {
     { id: 'd', kind: 'link' },
     { id: 'l', kind: null, custom: 'mornings' }, // a plain line carries one too
   ]
-  it('offers only the tags in use, most used first', () => {
-    expect(tagsInUse(rows)).toEqual([{ label: 'quotes', count: 2 }, { label: 'mornings', count: 2 }])
-    expect(tagsInUse([{ id: 'x' }])).toEqual([])
-  })
-  it('filters by tag; none picked is everything', () => {
-    expect(withOwnTag(rows, 'quotes').map(r => r.id)).toEqual(['a', 'c'])
-    expect(withOwnTag(rows, null)).toBe(rows)
-    // everything's own filter (tag type) finds plain lines too
+  it('filters by tag, plain lines too', () => {
     expect(filterRows(rows, { mood: [], need: [], tag: ['mornings'] }).map(r => r.id)).toEqual(['b', 'l'])
   })
 })

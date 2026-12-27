@@ -1,5 +1,6 @@
 import { cleanOverlay } from './overlay'
 import { storedMarks } from './wordsStyle'
+import { FEELINGS } from './frequency'
 
 // The Scroll (Bloom Scroll, phase 2): everything the person captured, a month
 // at a time, grouped by day. Pure, so it can be tested.
@@ -81,6 +82,15 @@ export function scrollChanges(row, draft) {
   if (draft.anchor !== undefined && !!draft.anchor !== !!row.anchor) out.anchor = !!draft.anchor
   // the person's own tag (its label; '' or null clears it)
   if (draft.custom !== undefined && (draft.custom || null) !== (row.custom || null)) out.custom = draft.custom || null
+  // its mood: one of the twelve feelings, which brings its band, or none
+  // (which also clears a band that had no feeling). undefined: not touched.
+  if (draft.moodFeeling !== undefined) {
+    const next = draft.moodFeeling || null
+    if (next !== (row.mood_feeling || null) || (next === null && row.mood_band)) {
+      out.moodFeeling = next
+      out.moodBand = next ? (Object.keys(FEELINGS).find(b => FEELINGS[b].includes(next)) || null) : null
+    }
+  }
   // the words' own style: a background (null: the tile's own), and marks on
   // the words as edited (those that no longer fit them are dropped)
   if (draft.tileBg !== undefined && (draft.tileBg || null) !== (row.tile_bg || null)) out.tileBg = draft.tileBg || null
@@ -102,6 +112,7 @@ export function applyChanges(row, c) {
     ...(c.onToday !== undefined ? { on_today: c.onToday } : {}),
     ...(c.anchor !== undefined ? { anchor: c.anchor } : {}),
     ...(c.custom !== undefined ? { custom: c.custom } : {}),
+    ...(c.moodFeeling !== undefined ? { mood_feeling: c.moodFeeling, mood_band: c.moodBand ?? null } : {}),
     ...(c.overlay !== undefined ? { overlay: c.overlay } : {}),
     ...(c.tileBg !== undefined ? { tile_bg: c.tileBg } : {}),
     ...(c.marks !== undefined ? { marks: c.marks } : {}),

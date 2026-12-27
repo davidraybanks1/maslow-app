@@ -19,7 +19,8 @@ function faceLabel(row) {
 
 /* One bloom in a box of a set size, drawn as the wall draws it (Tile, bare:
    nothing on its face but its content, words at the largest type that fits,
-   fading if they do not all fit). A tap opens it.
+   fading if they do not all fit). A tap opens it (onOpen); without onOpen
+   it is only the picture, for something else to be the control.
      shape   the wall shape whose type sizes its words take ('T': one column,
              two rows, the nearest to a tall narrow tile) */
 export function BloomTile({ row, onOpen, shape = 'T', className = '', style }) {
@@ -44,7 +45,7 @@ export function BloomTile({ row, onOpen, shape = 'T', className = '', style }) {
       cut={!!fitType && cut}
       onCut={fitType ? setCut : undefined}
       label={faceLabel(row)}
-      onOpen={() => onOpen(row)}
+      onOpen={onOpen ? () => onOpen(row) : undefined}
       className={className}
       style={style}
     />

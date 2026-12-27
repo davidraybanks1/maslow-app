@@ -25,7 +25,6 @@ vi.mock('../../src/lib/slots', async orig => ({ ...(await orig()), currentSlot: 
 
 const { default: CaptureTags } = await import('../../src/screens/write/CaptureTags')
 const { default: LineWrite } = await import('../../src/screens/write/LineWrite')
-const { default: RetagSheet } = await import('../../src/screens/threads/RetagSheet')
 const { useScrollEdit, ScrollEditForm } = await import('../../src/screens/scroll/ScrollEditForm')
 const { default: DayLines } = await import('../../src/screens/today/DayLines')
 const { capturePayload, emptyDraft } = await import('../../src/lib/capture')
@@ -77,32 +76,6 @@ describe('the anchors tag', () => {
     fireEvent.click(screen.getByRole('button', { name: 'add' }))
     await waitFor(() => expect(addLine).toHaveBeenCalled())
     expect(addLine.mock.calls[0][2]).toMatchObject({ entry: 'keep this one close.', anchor: true })
-  })
-
-  it('the retag sheet has it first as a switch, and saves only the tag', async () => {
-    const onClose = vi.fn()
-    const row = { id: 'a', kind: 'quote', entry: 'x', anchor: true, anchor_read_at: '2026-12-21T09:00:00Z' }
-    render(<RetagSheet row={row} canvas={{}} userId="u1" withAnchor onClose={onClose} />)
-    const dialog = screen.getByRole('dialog', { name: 'retag' })
-    const sw = within(dialog).getAllByRole('switch')[0]
-    expect(sw.textContent).toBe('anchors')
-    expect(sw.getAttribute('aria-checked')).toBe('true')
-    expect(within(dialog).getByText('shows on today each time you open the app')).toBeTruthy()
-    const heard = vi.fn()
-    window.addEventListener('maslow:entry-updated', heard)
-    fireEvent.click(sw)
-    fireEvent.click(within(dialog).getByRole('button', { name: 'save' }))
-    await waitFor(() => expect(onClose).toHaveBeenCalledWith(true))
-    expect(setJournalAnchor).toHaveBeenCalledWith('u1', 'a', false)
-    expect(updateJournalEntryTags).not.toHaveBeenCalled()
-    // untagging leaves when it was read alone
-    expect(heard.mock.calls[0][0].detail.entry).toMatchObject({ anchor: false, anchor_read_at: '2026-12-21T09:00:00Z' })
-    window.removeEventListener('maslow:entry-updated', heard)
-  })
-
-  it('the retag sheet without it is as it was', () => {
-    render(<RetagSheet row={{ id: 'a', entry: 'x' }} canvas={{}} onClose={() => {}} />)
-    expect(screen.queryByRole('switch')).toBeNull()
   })
 
   it('the open card’s edit form flips it', async () => {
