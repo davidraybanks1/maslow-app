@@ -1222,20 +1222,38 @@ async function selectOptional(run, base, groups) {
 // (kind, on_today, link_*); until migration 20261218000001 has been run
 // those do not exist, so it asks again without them and the scroll still shows.
 const SCROLL_BASE = 'id, date_key, entry, slot, need_id, state, custom, image_url, favorite, revisit, quoted_text, quoted_date, created_at, mood_band, mood_feeling, shape'
+// Supabase gives 1000 rows at most for one request, so the scroll is asked
+// for a page at a time until a page comes back short (phase 43). The order
+// has the id as well, so two rows made at the same instant keep their places
+// from one page to the next. SCROLL_MAX_PAGES is only a stop for a server
+// that never sends a short page.
+export const SCROLL_PAGE = 1000
+const SCROLL_MAX_PAGES = 200
+async function everyPage(page) {
+  const rows = []
+  for (let n = 0; n < SCROLL_MAX_PAGES; n++) {
+    const res = await page(n * SCROLL_PAGE, (n + 1) * SCROLL_PAGE - 1)
+    if (res.error) return { data: null, error: res.error }
+    const got = res.data || []
+    rows.push(...got)
+    if (got.length < SCROLL_PAGE) break
+  }
+  return { data: rows, error: null }
+}
+// continues_id (what a line answers) is asked for with the other newer
+// groups: before its migration the rows come without it.
 export async function loadScroll(userId) {
   if (!userId) return { rows: [], bloom: false }
-  const scroll = cols => supabase
+  const scroll = cols => everyPage((from, to) => supabase
     .from('journal')
     .select(cols)
     .eq('user_id', userId)
     .order('created_at', { ascending: false })
-  const full = await selectOptional(scroll, `${SCROLL_BASE}, kind, on_today, link_url, link_title, overlay`, [STYLE_GROUP, SOUND_GROUP, ANCHOR_GROUP])
+    .order('id', { ascending: true })
+    .range(from, to))
+  const full = await selectOptional(scroll, `${SCROLL_BASE}, kind, on_today, link_url, link_title, overlay`, [STYLE_GROUP, SOUND_GROUP, ANCHOR_GROUP, CONTINUES_GROUP])
   if (!full.error) return { rows: full.data || [], bloom: true }
-  const base = await supabase
-    .from('journal')
-    .select(SCROLL_BASE)
-    .eq('user_id', userId)
-    .order('created_at', { ascending: false })
+  const base = await scroll(SCROLL_BASE)
   if (base.error) logSupabaseError('loadScroll', base.error)
   return { rows: base.data || [], bloom: false }
 }

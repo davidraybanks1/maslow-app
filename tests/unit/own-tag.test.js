@@ -5,7 +5,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 const calls = []
 vi.mock('../../src/lib/supabase', () => {
   const chain = (result) => {
-    const c = { eq: () => c, order: () => c, limit: () => c, not: () => c, then: (ok, bad) => Promise.resolve(result()).then(ok, bad) }
+    const c = { eq: () => c, order: () => c, limit: () => c, range: () => c, not: () => c, then: (ok, bad) => Promise.resolve(result()).then(ok, bad) }
     return c
   }
   return {
