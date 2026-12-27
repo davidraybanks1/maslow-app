@@ -203,7 +203,14 @@ describe('write, at the end of Today (31b)', () => {
     expect(addLine.mock.calls[0][2]).toMatchObject({ slot: 'evening', moodBand: 'bad', moodFeeling: 'tired' })
   })
 
-  it('"adding…" while it saves, and no second save; never "save to today" (33a)', async () => {
+  it('the toast after a line from the write screen is "added to your day", with "see it ↓" (40a)', () => {
+    const today = readFileSync(join(process.cwd(), 'src/screens/Today.jsx'), 'utf8')
+    expect(today).toMatch(/message=\{lineToast \? 'added to your day' : null\}/)
+    expect(today).toMatch(/action=\{\{ label: 'see it ↓', onClick: scrollToDay \}\}/)
+    expect(today).not.toMatch(/saved? to today/)
+  })
+
+  it('"adding…" while it saves, and no second save; the old button words are gone (33a)', async () => {
     let done
     addLine.mockImplementationOnce(() => new Promise(res => { done = res }))
     mount()
@@ -215,7 +222,7 @@ describe('write, at the end of Today (31b)', () => {
     expect(addLine).toHaveBeenCalledTimes(1)
     await act(async () => { done({ data: { id: 'x', kind: null, entry: 'slowly.', date_key: TODAY, created_at: `${TODAY}T10:00:00` }, error: null }) })
     expect(saveBtn().textContent).toBe('add')
-    expect(document.body.textContent).not.toMatch(/save to today/)
+    expect(document.body.textContent).not.toMatch(/saved? to today/)
   })
 
   it('a failed save keeps the words and the tags and says so, announced', async () => {

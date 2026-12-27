@@ -46,10 +46,15 @@ describe('the anchors tag', () => {
     const set = p => { draft = { ...draft, ...p } }
     const { container, rerender } = render(<CaptureTags onToday={false} needId={null} set={set} withAnchor anchor={draft.anchor} anchorNote="shows on today each time you open the app" />)
     expect(chipNames(container)[0]).toBe('anchors')
-    expect(screen.getByText('shows on today each time you open the app')).toBeTruthy()
+    // 40a: the note shows only while the anchors chip is on
+    expect(screen.queryByText('shows on today each time you open the app')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'anchors' }))
     rerender(<CaptureTags onToday={false} needId={null} set={set} withAnchor anchor={draft.anchor} anchorNote="shows on today each time you open the app" />)
     expect(screen.getByRole('button', { name: 'anchors' }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByText('shows on today each time you open the app')).toBeTruthy()
+    // "on today" on a bloom has no note of its own, on or off
+    rerender(<CaptureTags onToday needId={null} set={set} withAnchor anchor={false} anchorNote="shows on today each time you open the app" />)
+    expect(container.querySelector('[data-note]')).toBeNull()
     expect(capturePayload(draft).anchor).toBe(true)
   })
 

@@ -175,7 +175,7 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
   }, [location.state]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // a line just saved on the write screen (/line): to your day, and a
-  // small "saved to today" with "see it ↓" for a few seconds
+  // small "added to your day" with "see it ↓" for a few seconds
   const [lineToast, setLineToast] = useState(null)
   useEffect(() => {
     if (!location.state?.lineSaved) return
@@ -1006,7 +1006,7 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
       )}
 
       <Toast
-        message={lineToast ? 'saved to today' : null}
+        message={lineToast ? 'added to your day' : null}
         action={{ label: 'see it ↓', onClick: scrollToDay }}
         onDone={() => setLineToast(null)}
       />

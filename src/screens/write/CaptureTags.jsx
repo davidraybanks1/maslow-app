@@ -44,10 +44,10 @@ export default function CaptureTags({ onToday, needId, custom = null, needs = []
           </Chip>
         )}
       </div>
-      {/* where a line is written (todayNote given): each note only while its
-          own chip is on, so neither reads as if it applied to every line. A
-          bloom's capture keeps its anchors note as it was. */}
-      {withAnchor && anchorNote && (anchor || todayNote == null) && <Label faint as="p" className={styles.note} data-note="anchor">{anchorNote}</Label>}
+      {/* each note only while its own chip is on, so neither reads as if it
+          applied to everything being kept: on the line surfaces (33b) and on
+          a bloom's capture sheets (40a). A bloom's "on today" has no note. */}
+      {withAnchor && anchorNote && anchor &&<Label faint as="p" className={styles.note} data-note="anchor">{anchorNote}</Label>}
       {onToday && todayNote && <Label faint as="p" className={styles.note} data-note="today">{todayNote}</Label>}
       {open === 'tag' && (
         <OwnTagPicker

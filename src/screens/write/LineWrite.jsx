@@ -12,7 +12,7 @@ import styles from './LineWrite.module.css'
 export const moodWord = (band, feeling) => feeling || (band ? BAND_LABEL[normalizeBand(band)] || band : '')
 
 /* Write a line about your day (/line; design boards 47-49). Full screen: close
-   and "add" at the top ("adding…" while it saves; not "save to today": the
+   and "add" at the top ("adding…" while it saves; the button never names today: the
    line goes into your day, and onto the wall only if it is tagged on today),
    the stamp (the time and the part of the
    day), then the field, the cursor already in it. Above the keyboard: the
