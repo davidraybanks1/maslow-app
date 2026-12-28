@@ -54,7 +54,7 @@ import styles from './TodayBloom.module.css'
 // earlier today shows its words again on a fresh open.
 // onOpenAnchor(row): any anchor tile opens the anchor card (read or not).
 // mood: an opened card's editor offers its mood too (threads).
-export default function KeptForToday({ rows, onToggle, onImage, onOpen, error, desk = false, onlyToday = true, title = 'on today', hint, empty, scroll = false, userId, canvas, bare = false, openId: shownId, onOpenId, headline, lines = false, editMode = false, onEditMode, order, anchors = [], anchorsRead = [], onOpenAnchor, mood = false }) {
+export default function KeptForToday({ rows, onToggle, onImage, onOpen, error, notice = null, desk = false, onlyToday = true, title = 'on today', hint, empty, scroll = false, userId, canvas, bare = false, openId: shownId, onOpenId, headline, lines = false, editMode = false, onEditMode, order, anchors = [], anchorsRead = [], onOpenAnchor, mood = false }) {
   const editable = onEditMode ? editMode : true
   const [ownOpenId, setOwnOpenId] = useState(null) // the card opened in place on the wall
   const openId = onOpenId ? shownId : ownOpenId
@@ -224,6 +224,7 @@ export default function KeptForToday({ rows, onToggle, onImage, onOpen, error, d
       {hint && <p className={styles.keptHint}>{hint}</p>}
       </>}
       {error && <p className={styles.keptError} role="alert">{error}</p>}
+      {notice}
       {scroll && wall.length > 0 ? (
         <>
           {grid(before, 'before')}

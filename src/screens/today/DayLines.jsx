@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { loadDayLines, loadRowDays, setJournalOnToday, setJournalAnchor } from '../../lib/store'
+import { failedWords, waitingRows } from '../../lib/sync'
 import { ANCHOR_WORD } from '../../lib/anchors'
 import { timeLabel, continuesLabel } from '../../lib/dayLines'
 import { needName } from '../../lib/constants'
@@ -36,7 +37,9 @@ export default function DayLines({ userId, dateKey }) {
     if (!userId || !dateKey) return undefined
     let live = true
     // a new day: yesterday's lines go at once, before the new day's load
-    setToday([]); setMore(new Set()); setError(null)
+    // (phase 45) what was written on this phone and not sent yet shows at
+    // once, before the load comes back (with no connection that takes a while)
+    setToday(newestFirst(waitingRows(userId).filter(r => r.date_key === dateKey && !r.kind))); setMore(new Set()); setError(null)
     loadDayLines(userId, dateKey).then(t => { if (live) setToday(newestFirst((t || []).filter(r => (r.date_key || dateKey) === dateKey))) })
     return () => { live = false }
   }, [userId, dateKey])
@@ -89,7 +92,7 @@ export default function DayLines({ userId, dateKey }) {
     setError(null)
     setToday(set(next))
     const { error: e } = await write(next)
-    if (e) { setToday(set(!next)); setError('couldn’t change that. try again.'); return }
+    if (e) { setToday(set(!next)); setError(failedWords(e, 'couldn’t change that. try again.')); return }
     window.dispatchEvent(new CustomEvent('maslow:entry-updated', { detail: { entry: { ...row, [field]: next } } }))
   }
   const toggleToday = row => toggle(row, 'on_today', on => setJournalOnToday(row.id, on))

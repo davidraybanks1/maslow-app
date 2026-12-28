@@ -15,6 +15,7 @@ import { BloomDesk, BloomMark, Headline, Label } from '../../components/bloom/in
 import CaptureTags from './CaptureTags'
 import { ANCHOR_SHEET_NOTE } from '../../lib/anchors'
 import { carryWordsDraft } from './WordsSheet'
+import { failedWords } from '../../lib/sync'
 import styles from './BloomWrite.module.css'
 
 const DRAFT_KEY = 'bloom_write_draft'
@@ -132,7 +133,7 @@ export default function BloomWrite({ state, variant = 'sheet', onClose, profileA
     setUploading(true); setError(null)
     const { url, width, height, error: err } = await uploadNoteImage(state.userId, file)
     setUploading(false)
-    if (!url) { setError(err?.message || 'couldn’t add that picture. try again.'); return }
+    if (!url) { setError(failedWords(err, err?.message || 'couldn’t add that picture. try again.')); return }
     set({ imageUrl: url, imageW: width || null, imageH: height || null, ...(pickFor.current === 'preview' ? {} : { overlay: null }) })
   }
 
@@ -142,7 +143,7 @@ export default function BloomWrite({ state, variant = 'sheet', onClose, profileA
     setSaving(true); setError(null)
     const { data, error: err } = await addCapture(state.userId, today, slot, row)
     setSaving(false)
-    if (err || !data) { setError('couldn’t save that. try again.'); return }
+    if (err || !data) { setError(failedWords(err, 'couldn’t save that. try again.')); return }
     window.dispatchEvent(new CustomEvent('maslow:entry-added', { detail: { entry: data, dateKey: today } }))
     // cleared here and now: the sheet closes before its own effect would run
     writeDraft(emptyDraft())

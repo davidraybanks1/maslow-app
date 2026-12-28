@@ -46,6 +46,7 @@ import { needsWithPractices, practicePercent, needProgress } from '../lib/todayB
 import { placeNeeds } from '../lib/mandala'
 import TodayMandala, { NeedView } from './today/TodayMandala'
 import bloomStyles from './today/TodayBloom.module.css'
+import SignalBar, { NeedsSignal } from '../components/bloom/SignalBar'
 
 const MODE_THRESHOLDS = { exploration: 80, appreciation: 60, nourishment: 50, survival: 20 }
 
@@ -197,7 +198,7 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
 
   // "Kept for today": the person's own today-tagged things (on_today), any
   // date, kept live from the app's events; the "on today" chip (useKeptRows)
-  const { keptRows, keptError, toggleKept } = useKeptRows(state.userId, {
+  const { keptRows, keptError, toggleKept, keptFailed, retryKept } = useKeptRows(state.userId, {
     onDeleted: id => setJournalEntries(prev => prev.filter(x => x.id !== id)),
   })
   // which part of the day the check-in chips answer (null: now)
@@ -928,6 +929,8 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
       onToggle={toggleKept}
       onImage={setLightboxImage}
       error={keptError}
+      empty={keptFailed ? <NeedsSignal as="span" onRetry={retryKept} /> : undefined}
+      notice={keptFailed && keptRows.length > 0 ? <NeedsSignal onRetry={retryKept} /> : null}
       desk={isDesktop}
       scroll
       userId={state.userId}
@@ -993,6 +996,7 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
               {account}
             </span>
           </div>
+          <SignalBar />
           <Headline size="phone" kicker="welcome to" className={bloomStyles.phoneHeadline}>today</Headline>
           {progressBlock}
           {mood}

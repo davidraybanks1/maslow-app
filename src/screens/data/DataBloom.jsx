@@ -16,6 +16,7 @@ import { Nine, Compare, Stat } from './DataParts'
 import { NeedSheet, DaySheet } from './DataSheets'
 import { Feeling, Noticed, FirstWeeks } from './DataMore'
 import styles from './DataBloom.module.css'
+import SignalBar from '../../components/bloom/SignalBar'
 
 /* Data, "what's doing" (Bloom Scroll, phase 39). Thin and quiet: hairlines,
    5px lines, 9px squares, no boxes round numbers.
@@ -183,6 +184,7 @@ export default function DataBloom({ state, profileMenu, profileMenuRef }) {
       ) : (
         <div className={styles.phone}>
           <div className={styles.phoneTop}><BloomMark /><span className={styles.phoneTopRight}><Label faint>{nowLabel}</Label>{account}</span></div>
+          <SignalBar />
           <Headline size={56} className={styles.phoneHeadline}>what’s<br />doing</Headline>
           {keptLine}
           {switchRow}

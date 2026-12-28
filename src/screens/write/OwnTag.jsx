@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { loadCustomTags, addOwnTag } from '../../lib/store'
+import { failedWords } from '../../lib/sync'
 import { OWN_TAG_MAX } from '../../lib/threads'
 import { Chip, Label } from '../../components/bloom/index.jsx'
 import styles from './OwnTag.module.css'
@@ -40,7 +41,7 @@ export function OwnTagPicker({ tags, add, value, onPick, none = false, label = '
     setBusy(true); setError(null)
     const { tag, error: e } = await add(typed)
     setBusy(false)
-    if (e || !tag) { setError('couldn’t keep that tag. try again.'); return }
+    if (e || !tag) { setError(failedWords(e, 'couldn’t keep that tag. try again.')); return }
     setTyped('')
     onPick(tag.label)
   }

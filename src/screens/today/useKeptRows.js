@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { loadKeptForToday, setJournalOnToday } from '../../lib/store'
 import { withOnToday } from '../../lib/todayBloom'
+import { failedWords, waitingRows } from '../../lib/sync'
 
 /* The rows on Today's wall: everything the person tagged "on today"
    (on_today), of any date: blooms, and written lines too (phase 33; which of
@@ -13,12 +14,25 @@ import { withOnToday } from '../../lib/todayBloom'
 export function useKeptRows(userId, { onDeleted } = {}) {
   const [keptRows, setKeptRows] = useState([])
   const [keptError, setKeptError] = useState(null)
+  // (phase 45b) keptFailed: the wall could not be loaded, so it must not say
+  // it is empty; retryKept asks again
+  const [keptFailed, setKeptFailed] = useState(false)
+  const [asked, setAsked] = useState(0)
   useEffect(() => {
     if (!userId) return undefined
     let live = true
-    loadKeptForToday(userId).then(rows => { if (live) setKeptRows(rows) })
+    // what was kept on this phone and not sent yet shows at once
+    const waiting = waitingRows(userId).filter(r => r.on_today)
+    if (waiting.length) setKeptRows(prev => [...waiting.filter(r => !prev.some(x => x.id === r.id)), ...prev])
+    loadKeptForToday(userId).then(rows => {
+      if (!live) return
+      setKeptFailed(!!rows.failed)
+      // a failed load never takes away what an earlier one brought
+      setKeptRows(prev => (rows.failed && prev.length ? [...rows.filter(r => !prev.some(x => x.id === r.id)), ...prev] : [...rows]))
+    })
     return () => { live = false }
-  }, [userId])
+  }, [userId, asked])
+  const retryKept = () => setAsked(n => n + 1)
   // something tagged or edited elsewhere comes and goes with its dot
   useEffect(() => {
     function onChanged(e) {
@@ -52,10 +66,10 @@ export function useKeptRows(userId, { onDeleted } = {}) {
     const { error } = await setJournalOnToday(row.id, next)
     if (error) {
       setKeptRows(prev => prev.map(x => (x.id === row.id ? row : x)))
-      setKeptError(next ? 'couldn’t put that back on today. try again.' : 'couldn’t take that off today. try again.')
+      setKeptError(failedWords(error, next ? 'couldn’t put that back on today. try again.' : 'couldn’t take that off today. try again.'))
       return
     }
     window.dispatchEvent(new CustomEvent('maslow:entry-updated', { detail: { entry: { ...row, on_today: next } } }))
   }
-  return { keptRows, keptError, toggleKept }
+  return { keptRows, keptError, toggleKept, keptFailed, retryKept }
 }

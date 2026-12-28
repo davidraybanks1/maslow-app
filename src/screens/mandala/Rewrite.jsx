@@ -2,6 +2,7 @@ import { cloneElement, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { needName } from '../../lib/constants'
 import { loadScroll, saveRewrite } from '../../lib/store'
+import { failedWords } from '../../lib/sync'
 import { needsWithPractices, tileKind, tileText } from '../../lib/todayBloom'
 import { placeNeeds, togglePin, rewritePayload, rewriteTopic, MAX_PINS } from '../../lib/mandala'
 import { shortDate } from '../../lib/bloom'
@@ -83,7 +84,7 @@ export default function Rewrite({ state, profileMenu, profileMenuRef }) {
     setBusy(true); setError(null)
     const { error: e } = await saveRewrite(state.userId, p.row)
     setBusy(false)
-    if (e) { setError('couldn’t save that. try again.'); return }
+    if (e) { setError(failedWords(e, 'couldn’t save that. try again.')); return }
     setDone(p.row.one_line)
   }
 

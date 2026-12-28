@@ -7,6 +7,7 @@ import { markedWords } from './markedWords'
 import { markSegments } from '../../lib/wordsStyle'
 import { formatTime } from '../../lib/audio'
 import { WaveBars } from './Wave'
+import SignalBar from './SignalBar'
 
 // a note's marks on a tile
 const MARKS = { underline: styles.markUnderline, marker: styles.markMarker, box: styles.markBox }
@@ -343,6 +344,7 @@ export function BloomTabBar() {
 /* ── Desktop shell ─────────────────────────────────────────────────────────
    A 520px side panel (the wordmark, "+ add" and the places, the screen's
    giant headline, its actions at the foot) beside a ruled main area. */
+const SIGNAL_SCREENS = ['today', 'threads', 'data']
 export function BloomDesk({ current, account, head, foot, children }) {
   return (
     <div className={styles.desk}>
@@ -367,7 +369,11 @@ export function BloomDesk({ current, account, head, foot, children }) {
         </div>
         <div>{foot}</div>
       </aside>
-      <main className={styles.deskMain}>{children}</main>
+      <main className={styles.deskMain}>
+        {/* the quiet bar (phase 45b), on the same three screens as on a phone */}
+        {SIGNAL_SCREENS.includes(current) && <SignalBar desk />}
+        {children}
+      </main>
     </div>
   )
 }

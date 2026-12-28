@@ -4,6 +4,7 @@ import { isBloom } from '../../lib/threads'
 import { tileKind } from '../../lib/todayBloom'
 import { scrollChanges, applyChanges } from '../../lib/scroll'
 import { updateScrollItem, deleteJournalEntry } from '../../lib/store'
+import { failedWords } from '../../lib/sync'
 import OverlayEditor from '../../components/bloom/OverlayEditor'
 import { hasOverlay } from '../../lib/overlay'
 import { shownBg, storedBg } from '../../lib/wordsStyle'
@@ -76,7 +77,7 @@ export function useScrollEdit(row, { bloom, onSaved, onDeleted, onClose }) {
     setBusy(true); setError(null)
     const { error: e } = await updateScrollItem(row.id, changes)
     setBusy(false)
-    if (e) { setError('couldn’t save that. try again.'); return }
+    if (e) { setError(failedWords(e, 'couldn’t save that. try again.')); return }
     const next = applyChanges(row, changes)
     window.dispatchEvent(new CustomEvent('maslow:entry-updated', { detail: { entry: next } }))
     onSaved(next)
@@ -87,7 +88,7 @@ export function useScrollEdit(row, { bloom, onSaved, onDeleted, onClose }) {
     setBusy(true); setError(null)
     const { error: e } = await deleteJournalEntry(row.id, row.image_url, row.audio_path)
     setBusy(false)
-    if (e) { setError('couldn’t delete that. try again.'); return }
+    if (e) { setError(failedWords(e, 'couldn’t delete that. try again.')); return }
     window.dispatchEvent(new CustomEvent('maslow:entry-deleted', { detail: { id: row.id } }))
     onDeleted(row.id)
   }

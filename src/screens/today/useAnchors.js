@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { loadAnchors, markAnchorRead } from '../../lib/store'
+import { failedWords } from '../../lib/sync'
 import { pickAnchors, anchorProgress, isReadToday, findAnchorPractice, practiceChecked } from '../../lib/anchors'
 import { wallSeed, useWallSeed, readThisVisit } from '../../lib/wallSeed'
 import { hapticTick } from '../../lib/native'
@@ -108,7 +109,7 @@ export function useAnchors({ userId, today, state, checked = [], checkIn, keeper
     if (error) {
       setRows(prev => prev.map(r => (r.id === id ? { ...r, anchor_read_at: before } : r)))
       keeper.unread(id)
-      setToast('couldn’t save that. try again.')
+      setToast(failedWords(error, 'couldn’t save that. try again.'))
       return
     }
     if (changed && readAt) setRows(prev => prev.map(r => (r.id === id ? { ...r, anchor_read_at: readAt } : r)))

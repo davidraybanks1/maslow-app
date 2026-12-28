@@ -18,6 +18,7 @@ import ThreeBlooms from './threads/ThreeBlooms'
 import Looking from './threads/Looking'
 import { FindField, FindResults } from './threads/FindWord'
 import s from './threads/LookBack.module.css'
+import SignalBar, { NeedsSignal } from '../components/bloom/SignalBar'
 
 // the page's scroll container (.content in App)
 const scroller = () => (typeof document === 'undefined' ? null : document.querySelector('[data-scroll]'))
@@ -41,7 +42,7 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
   const navType = useNavigationType()
   const userId = state.userId
   const today = todayKey()
-  const { rows, loaded, error, toggleToday } = useThreadsData(userId)
+  const { rows, loaded, error, toggleToday, failed, retry } = useThreadsData(userId)
 
   // a new visit forgets the last one's place
   const [visit] = useState(() => {
@@ -155,7 +156,14 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
   )
   const body = writeRow ? (
     <WriteBack row={writeRow} userId={userId} desk={isDesktop} onClose={() => setWriting(null)} onSaved={wroteBack} />
-  ) : finding ? null : (
+  ) : finding ? null : failed ? (
+    // (phase 45b) it could not be loaded: say that, never that there is
+    // nothing; what waits to be sent on this phone still shows
+    <>
+      <NeedsSignal onRetry={retry} />
+      {rows.length > 0 && <Looking rows={rows} needs={needs} under={under} todayKey={today} open={openPart} onOpenRow={setOpenPart} onOpen={open} keep={visit} />}
+    </>
+  ) : (
     <>
       <OldEntry
         rows={rows}
@@ -190,6 +198,7 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
             <BloomMark />
             <span className={s.phoneTopRight}><Label faint>{nowLabel}</Label>{account}</span>
           </div>
+          <SignalBar />
           {/* (the slots keep their order, so the field is the same element
               when the page above it goes: it keeps its focus and the keyboard) */}
           {!writeRow && !finding && <Headline size={56} className={s.phoneHeadline}>threads</Headline>}

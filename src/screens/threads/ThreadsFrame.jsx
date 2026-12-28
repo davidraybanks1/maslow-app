@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useIsDesktop } from '../../lib/useIsDesktop'
 import { BloomDesk, BloomMark, Label } from '../../components/bloom/index.jsx'
 import s from './LookBack.module.css'
+import SignalBar from '../../components/bloom/SignalBar'
 
 /* The frame the pages under Threads share (a tag's page, all blooms): on a
    phone the pinned top bar with today's date and the account square, then
@@ -34,6 +35,7 @@ export default function ThreadsFrame({ state, profileMenu, profileMenuRef, side 
             <BloomMark />
             <span className={s.phoneTopRight}><Label faint>{nowLabel}</Label>{account}</span>
           </div>
+          <SignalBar />
           {children}
         </div>
       )}

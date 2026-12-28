@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { addLine, todayKey } from '../../lib/store'
+import { failedWords } from '../../lib/sync'
 import { currentSlot } from '../../lib/slots'
 import { needName } from '../../lib/constants'
 import { agoLabel, shortDay } from '../../lib/lookBack'
@@ -90,7 +91,7 @@ export default function WriteBack({ row, userId, onClose, onSaved, desk = false 
       continuesId: row.id,
     })
     setSaving(false)
-    if (e || !data) { setError('couldn’t save that. try again.'); return }
+    if (e || !data) { setError(failedWords(e, 'couldn’t save that. try again.')); return }
     saved.current = true
     writeBackDraft(userId, row.id, '')
     const entry = { ...data, date_key: data.date_key || today }

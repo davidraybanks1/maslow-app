@@ -7,7 +7,7 @@ import { sanitizeConfig } from './practiceTypes'
 import { cleanTagLabel, OWN_TAG_MAX } from './threads'
 import { localDateKey, isReadToday, ANCHOR_DAILY_MAX } from './anchors'
 import { newId, overlayState, overlayRows, outboxKey } from './outbox'
-import { outbox, onOutbox, missingColumn, needsSignal, notKept } from './sync'
+import { outbox, onOutbox, missingColumn, needsSignal, notKept, saidNoSignal } from './sync'
 import * as Sentry from '@sentry/capacitor'
 
 export { missingColumn }
@@ -32,6 +32,13 @@ function saveState(state) {
 
 export function logSupabaseError(fn, error) {
   console.error(`[${fn}] supabase error`, error)
+}
+// A save made from the app's state that did not go (a need, a practice, a
+// reminder): logged as before, and when it was for want of a connection the
+// person is told "this needs a signal. try again when you have one."
+function saveFailed(fn, error) {
+  logSupabaseError(fn, error)
+  saidNoSignal(error)
 }
 
 // Set skip=true before supabase.auth.signUp() during onboarding to prevent
@@ -420,7 +427,7 @@ export function useAppState(onSignIn) {
         if (prev.userId) {
           supabase.from('users').update({ canvas: newCanvas }).eq('id', prev.userId).then(({ error }) => {
             if (error) {
-              logSupabaseError('updateCanvas', error)
+              saveFailed('updateCanvas', error)
               setState(p => ({ ...p, canvas: previousCanvas }))
               reject(error)
             } else {
@@ -444,7 +451,7 @@ export function useAppState(onSignIn) {
       if (prev.userId) {
         supabase.from('users').update({ custom_needs: next }).eq('id', prev.userId).then(({ error }) => {
           if (error) {
-            logSupabaseError('saveCustomNeeds', error)
+            saveFailed('saveCustomNeeds', error)
             setState(p => ({ ...p, customNeeds: previous }))
           }
         })
@@ -486,7 +493,7 @@ export function useAppState(onSignIn) {
       return { ...prev, customNeeds: (prev.customNeeds || []).filter(c => c.id !== id), canvas: back }
     })
     const saved = !now.userId ? Promise.resolve() : new Promise((resolve, reject) => {
-      const fail = error => { logSupabaseError('createCustomNeed', error); undo(); reject(error) }
+      const fail = error => { saveFailed('createCustomNeed', error); undo(); reject(error) }
       Promise.resolve(supabase.from('users').update(canvas ? { custom_needs: customNeeds, canvas } : { custom_needs: customNeeds }).eq('id', now.userId))
         .then(({ error }) => (error ? fail(error) : resolve()), fail)
     })
@@ -533,7 +540,7 @@ export function useAppState(onSignIn) {
           .single()
           .then(({ data, error }) => {
             if (error) {
-              logSupabaseError('addPractice', error)
+              saveFailed('addPractice', error)
               setState(p => ({ ...p, practices: previousPractices, practicesDB: previousPracticesDB }))
             } else if (data) {
               // Replace temp record with real DB record
@@ -562,7 +569,7 @@ export function useAppState(onSignIn) {
       if (prev.userId) {
         supabase.from('practices').update({ label }).eq('id', practiceId).then(({ error }) => {
           if (error) {
-            logSupabaseError('renamePractice', error)
+            saveFailed('renamePractice', error)
             setState(p => ({ ...p, practicesDB: previousPracticesDB, practices: previousPractices }))
           }
         })
@@ -592,7 +599,7 @@ export function useAppState(onSignIn) {
       if (prev.userId && !String(practiceId).startsWith('pending_')) {
         supabase.from('practices').update({ label: nextLabel, kind: nextKind, config: nextConfig }).eq('id', practiceId).then(({ error }) => {
           if (error) {
-            logSupabaseError('updatePractice', error)
+            saveFailed('updatePractice', error)
             setState(p => ({ ...p, practicesDB: previousPracticesDB, practices: previousPractices }))
           }
         })
@@ -619,7 +626,7 @@ export function useAppState(onSignIn) {
       if (prev.userId) {
         supabase.from('practices').update({ archived_at: archivedAt, reminder_on: false }).eq('id', practiceId).then(({ error }) => {
           if (error) {
-            logSupabaseError('archivePractice', error)
+            saveFailed('archivePractice', error)
             setState(p => ({ ...p, practicesDB: previousPracticesDB, practices: previousPractices }))
           }
         })
@@ -639,7 +646,7 @@ export function useAppState(onSignIn) {
       if (prev.userId) {
         supabase.from('users').update({ practices: newPractices }).eq('id', prev.userId).then(({ error }) => {
           if (error) {
-            logSupabaseError('removePractice', error)
+            saveFailed('removePractice', error)
             setState(p => ({ ...p, practices: previousPractices }))
           }
         })
@@ -779,7 +786,7 @@ export function useAppState(onSignIn) {
     setState(prev => {
       if (prev.userId) {
         supabase.from('users').update({ reminders_enabled: value }).eq('id', prev.userId).then(({ error }) => {
-          if (error) logSupabaseError('updateRemindersEnabled', error)
+          if (error) saveFailed('updateRemindersEnabled', error)
         })
       }
       return { ...prev, remindersEnabled: value }
@@ -791,7 +798,7 @@ export function useAppState(onSignIn) {
       const updated = { ...prev.moodReminders, [slot]: { on, time } }
       if (prev.userId) {
         supabase.from('users').update({ mood_reminders: updated }).eq('id', prev.userId).then(({ error }) => {
-          if (error) logSupabaseError('updateMoodReminder', error)
+          if (error) saveFailed('updateMoodReminder', error)
         })
       }
       return { ...prev, moodReminders: updated }
@@ -803,7 +810,7 @@ export function useAppState(onSignIn) {
       const updated = { ...prev.notifTypes, [key]: value }
       if (prev.userId) {
         supabase.from('users').update({ practice_notif_types: updated }).eq('id', prev.userId).then(({ error }) => {
-          if (error) logSupabaseError('updateNotifType', error)
+          if (error) saveFailed('updateNotifType', error)
         })
       }
       return { ...prev, notifTypes: updated }
@@ -852,7 +859,7 @@ export function useAppState(onSignIn) {
         if (prev.userId) {
           supabase.rpc('save_canvas', { p_canvas: fullCanvas }).then(({ error }) => {
             if (error) {
-              logSupabaseError('replaceCanvas', error)
+              saveFailed('replaceCanvas', error)
               setState(p => ({ ...p, canvas: previousCanvas }))
               reject(error)
             } else {
@@ -922,7 +929,7 @@ export function useAppState(onSignIn) {
           if (time !== undefined) updates.reminder_time = time
           supabase.from('practices').update(updates).eq('id', practiceId).then(({ error }) => {
             if (error) {
-              logSupabaseError('setPracticeReminder', error)
+              saveFailed('setPracticeReminder', error)
               setState(p => ({ ...p, practicesDB: previousPracticesDB }))
               reject(error)
             } else {
@@ -1003,6 +1010,15 @@ async function insertFallback(row, groups, insert) {
    row as the screens read it, at once; error only when the phone would not
    keep it. groups: the newer columns the sender may leave out (see
    insertFallback). */
+/* The data client asks again by itself when a load gets no answer: three
+   more times, after 1, 2 and 4 seconds. While the phone itself says it has
+   no connection that is seven seconds of "loading…" for nothing, so then the
+   load is asked once (it is still asked: what the phone says is never a
+   reason not to try). */
+const askOnce = q => (typeof navigator !== 'undefined' && navigator.onLine === false && typeof q?.retry === 'function' ? q.retry(false) : q)
+// a failure with no answer from the server at all (its own refusals carry a code)
+const noAnswer = error => !!error && !error.code
+
 const LOCAL_ROW = { kind: null, on_today: false, favorite: false, revisit: false, image_url: null }
 function keepJournalRow(userId, row, groups) {
   const id = newId()
@@ -1064,13 +1080,13 @@ const ANCHOR_GROUP = { cols: 'anchor, anchor_read_at', names: ANCHOR_NAMES }
 export async function loadDayLines(userId, dateKey) {
   if (!userId || !dateKey) return []
   const began = Date.now()
-  const run = cols => supabase
+  const run = cols => askOnce(supabase
     .from('journal')
     .select(cols)
     .eq('user_id', userId)
     .eq('date_key', dateKey)
     .is('kind', null)
-    .order('created_at', { ascending: true })
+    .order('created_at', { ascending: true }))
   const { data, error } = await selectOptional(run, LINE_COLS, [CONTINUES_GROUP, ANCHOR_GROUP])
   if (error) logSupabaseError('loadDayLines', error)
   // (the lines still waiting to be sent show too, also when the load failed)
@@ -1215,18 +1231,22 @@ const SOUND_GROUP = { cols: SOUND_COLS, names: SOUND_NAMES }
 export async function loadKeptForToday(userId) {
   if (!userId) return []
   const began = Date.now()
-  const kept = cols => supabase
+  const kept = cols => askOnce(supabase
     .from('journal')
     .select(cols)
     .eq('user_id', userId)
     .eq('on_today', true)
     .order('created_at', { ascending: false })
-    .limit(200)
+    .limit(200))
   // the newer columns are asked for first; any not there yet are dropped
   // (before migration 20261219000001 that is the sizes too)
   const { data, error } = await selectOptional(kept, KEPT_COLS, [SIZE_GROUP, STYLE_GROUP, SOUND_GROUP, ANCHOR_GROUP])
   if (error) console.warn('[loadKeptForToday] not available yet', error.message)
-  return withWaiting(error ? [] : data || [], userId, began, r => !!r.on_today, true)
+  const rows = [...withWaiting(error ? [] : data || [], userId, began, r => !!r.on_today, true)]
+  // (phase 45b) failed: nothing could be loaded, which is not the same as
+  // nothing being there; what waits to be sent is still in the list
+  if (error) rows.failed = true
+  return rows
 }
 
 // Ask for base plus the optional column groups; when the request fails
@@ -1274,15 +1294,17 @@ export async function loadScroll(userId) {
   // what is waiting to be sent shows too (phase 45). failed: nothing could
   // be loaded at all, so a screen can say so over what is waiting.
   const out = (rows, bloom, failed) => ({ rows: withWaiting(rows, userId, began, () => true, true), bloom, ...(failed ? { failed: true } : {}) })
-  const scroll = cols => everyPage((from, to) => supabase
+  const scroll = cols => everyPage((from, to) => askOnce(supabase
     .from('journal')
     .select(cols)
     .eq('user_id', userId)
     .order('created_at', { ascending: false })
     .order('id', { ascending: true })
-    .range(from, to))
+    .range(from, to)))
   const full = await selectOptional(scroll, `${SCROLL_BASE}, kind, on_today, link_url, link_title, overlay`, [STYLE_GROUP, SOUND_GROUP, ANCHOR_GROUP, CONTINUES_GROUP])
   if (!full.error) return out(full.data || [], true)
+  // (no answer at all: asking for fewer columns would get none either)
+  if (noAnswer(full.error)) { logSupabaseError('loadScroll', full.error); return out([], false, true) }
   const base = await scroll(SCROLL_BASE)
   if (base.error) logSupabaseError('loadScroll', base.error)
   return out(base.data || [], false, !!base.error)

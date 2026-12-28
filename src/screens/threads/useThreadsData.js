@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { loadScroll, loadCustomTags, setJournalOnToday } from '../../lib/store'
 import { withOnToday } from '../../lib/todayBloom'
+import { failedWords } from '../../lib/sync'
 
 /* What Threads and its pages (a tag's page, all blooms) read: every row the
    person has, and their own tags. One load for the three pages: the rows
@@ -20,6 +21,11 @@ export function useThreadsData(userId) {
   const [loaded, setLoaded] = useState(!!mine)
   const [customTags, setTagsState] = useState(() => (mine ? kept.tags : []))
   const [error, setError] = useState(null)
+  // (phase 45b) failed: the rows could not be loaded, so a page must not
+  // say there is nothing; retry asks again
+  const [failed, setFailed] = useState(false)
+  const [asked, setAsked] = useState(0)
+  const retry = () => setAsked(n => n + 1)
 
   // every change goes to the kept copy too
   const setRows = next => setRowsState(prev => {
@@ -33,10 +39,17 @@ export function useThreadsData(userId) {
     if (!userId) return undefined
     let live = true
     if (kept.userId !== userId) { kept.userId = userId; kept.rows = null; kept.tags = [] }
-    loadScroll(userId).then(({ rows: r }) => { if (live) { setRows(r || []); setLoaded(true) } })
+    loadScroll(userId).then(({ rows: r, failed: f }) => {
+      if (!live) return
+      setFailed(!!f)
+      // a failed load brings only what waits to be sent: it never takes
+      // away the rows an earlier load brought
+      setRows(prev => (f && prev.length ? [...(r || []).filter(x => !prev.some(p => p.id === x.id)), ...prev] : r || []))
+      setLoaded(true)
+    })
     loadCustomTags(userId).then(list => { if (live) setCustomTags((list || []).map(x => x.label)) })
     return () => { live = false }
-  }, [userId])
+  }, [userId, asked])
 
   useEffect(() => {
     const onAdded = e => { const { entry, dateKey } = e.detail || {}; if (entry) setRows(p => (p.some(x => x.id === entry.id) ? p : [{ ...entry, date_key: entry.date_key || dateKey }, ...p])) }
@@ -62,13 +75,13 @@ export function useThreadsData(userId) {
     const { error: e } = await setJournalOnToday(row.id, next)
     if (e) {
       setRows(p => p.map(x => (x.id === row.id ? row : x)))
-      setError('couldn’t change that. try again.')
+      setError(failedWords(e, 'couldn’t change that. try again.'))
       return
     }
     window.dispatchEvent(new CustomEvent('maslow:entry-updated', { detail: { entry: { ...row, on_today: next } } }))
   }
 
-  return { rows, loaded, customTags, setCustomTags, error, toggleToday }
+  return { rows, loaded, customTags, setCustomTags, error, toggleToday, failed, retry }
 }
 
 /* What the page remembers while the app is open (in memory only), so that

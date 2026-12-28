@@ -3,6 +3,7 @@ import { allNeeds } from '../../lib/constants'
 import { currentSlot } from '../../lib/slots'
 import { normalizeBand, moodForSlot } from '../../lib/frequency'
 import { todayKey, addCapture } from '../../lib/store'
+import { failedWords } from '../../lib/sync'
 import { capturePayload, canSave } from '../../lib/capture'
 import { lastBg, rememberBg, marksForTrimmed } from '../../lib/wordsStyle'
 import { BgRow, WordsPreview } from '../../components/bloom/WordsStyle'
@@ -101,7 +102,7 @@ export default function WordsSheet({ state, preset = null, onClose, desk = false
     setSaving(true); setError(null)
     const { data, error: err } = await addCapture(state.userId, today, slot, row)
     setSaving(false)
-    if (err || !data) { setError('couldn’t keep that. try again.'); return }
+    if (err || !data) { setError(failedWords(err, 'couldn’t keep that. try again.')); return }
     window.dispatchEvent(new CustomEvent('maslow:entry-added', { detail: { entry: data, dateKey: today } }))
     writeDraft({ text: '', quote: false, source: '' })
     onClose?.()

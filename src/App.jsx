@@ -43,6 +43,7 @@ const Primitives = import.meta.env.DEV ? lazy(() => import('./screens/Primitives
 // the onboarding picture deck with sample text on top (dev only: /dev/deck)
 const DeckPreview = import.meta.env.DEV ? lazy(() => import('./screens/DeckPreview')) : null
 import UpdateToast from './components/UpdateToast'
+import SignalNotices from './components/bloom/SignalNotices'
 import BloomWrite from './screens/write/BloomWrite'
 import WordsSheet from './screens/write/WordsSheet'
 import SoundSheet from './screens/write/SoundSheet'
@@ -399,6 +400,7 @@ export default function App() {
         </DeskChromeProvider>
       </AppErrorBoundary>
       {!isNative() && <UpdateToast />}
+      <SignalNotices />
     </BrowserRouter>
   )
 }

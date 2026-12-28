@@ -6,6 +6,7 @@ import { tileKind, tileMarks } from '../../lib/todayBloom'
 import { isBloom } from '../../lib/threads'
 import { useNavigate } from 'react-router-dom'
 import { loadRewriteFor, setJournalAnchor } from '../../lib/store'
+import { failedWords } from '../../lib/sync'
 import { ANCHOR_WORD } from '../../lib/anchors'
 import { overlayText } from '../../lib/overlay'
 import { knownRatio } from '../../lib/imageRatio'
@@ -172,7 +173,7 @@ export function LineActions({ row, userId, onToggle }) {
     const next = !row.anchor
     setError(null)
     const { error: e } = await setJournalAnchor(userId, row.id, next)
-    if (e) { setError('couldn’t change that. try again.'); return }
+    if (e) { setError(failedWords(e, 'couldn’t change that. try again.')); return }
     window.dispatchEvent(new CustomEvent('maslow:entry-updated', { detail: { entry: { ...row, anchor: next } } }))
   }
   function addTo() {

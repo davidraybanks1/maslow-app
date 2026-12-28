@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { allNeeds } from '../../lib/constants'
 import { currentSlot } from '../../lib/slots'
 import { todayKey, addCapture, uploadSound } from '../../lib/store'
+import { noSignal, NEEDS_SIGNAL } from '../../lib/sync'
 import { soundPayload, SOUND_LINE_MAX } from '../../lib/capture'
 import {
   MAX_SEC, audioContext, clampWindow, decodeAudio, formatTime, makeClip, peaks as peaksOf,
@@ -389,14 +390,14 @@ function Keep({ state, preset, clip, onRedo, onClose }) {
     setSaving(true); setFailed(false)
     if (!uploaded.current) {
       const { path, error } = await uploadSound(state.userId, clip.blob)
-      if (error || !path) { setSaving(false); setFailed(true); return }
+      if (error || !path) { setSaving(false); setFailed(noSignal(error) ? 'signal' : true); return }
       uploaded.current = path
     }
     const row = soundPayload({ audioPath: uploaded.current, ms: clip.ms, peaks: clip.peaks, line, tileBg: bg, ...tags })
     const today = todayKey()
     const { data, error } = await addCapture(state.userId, today, currentSlot(), row)
     setSaving(false)
-    if (error || !data) { setFailed(true); return }
+    if (error || !data) { setFailed(noSignal(error) ? 'signal' : true); return }
     window.dispatchEvent(new CustomEvent('maslow:entry-added', { detail: { entry: data, dateKey: today } }))
     onClose?.()
   }
@@ -428,7 +429,7 @@ function Keep({ state, preset, clip, onRedo, onClose }) {
         <BgRow value={bg} onChange={setBg} label="background" />
       </div>
       <CaptureTags onToday={tags.onToday} needId={tags.needId} custom={tags.custom} needs={needs} userId={state.userId} set={p => setTags(t => ({ ...t, ...p }))} withAnchor anchor={tags.anchor} anchorNote={ANCHOR_SHEET_NOTE} />
-      {failed && <p className={ws.error} role="alert">couldn’t keep that. your sound is still here.</p>}
+      {failed && <p className={ws.error} role="alert">{failed === 'signal' ? `${NEEDS_SIGNAL} your sound is still here.` : 'couldn’t keep that. your sound is still here.'}</p>}
       <button type="button" className={ws.keep} onClick={keep} disabled={saving}>{saving ? 'keeping…' : failed ? 'try again' : 'keep it'}</button>
     </Shell>
   )

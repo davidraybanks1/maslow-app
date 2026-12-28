@@ -1,6 +1,7 @@
 import { cloneElement, useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { todayKey, loadScroll, setJournalOnToday } from '../../lib/store'
+import { failedWords } from '../../lib/sync'
 import { createDataStats } from '../../lib/dataStats'
 import { needsWithPractices, practicePercent, withOnToday } from '../../lib/todayBloom'
 import { needWeek } from '../../lib/mandala'
@@ -90,7 +91,7 @@ export default function MandalaFocus({ state, checkIn, clearPracticeCheckins, in
     setError(null)
     setRows(p => withOnToday(p, row.id, next)) // only on today: its need stays
     const { error: e } = await setJournalOnToday(row.id, next)
-    if (e) { setRows(p => p.map(x => (x.id === row.id ? row : x))); setError('couldn’t change that. try again.'); return }
+    if (e) { setRows(p => p.map(x => (x.id === row.id ? row : x))); setError(failedWords(e, 'couldn’t change that. try again.')); return }
     window.dispatchEvent(new CustomEvent('maslow:entry-updated', { detail: { entry: { ...row, on_today: next } } }))
   }
 

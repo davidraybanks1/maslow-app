@@ -5,7 +5,7 @@
    Never log or report what is in an op: it is journal text and moods. Kinds,
    counts and error codes only. */
 import { supabase } from './supabase'
-import { createOutbox, CLASH } from './outbox'
+import { createOutbox, overlayRows, CLASH } from './outbox'
 import { readLineDraft, writeLineDraft } from './dayLines'
 
 // what a write that cannot wait says when it cannot go
@@ -13,6 +13,29 @@ export const NEEDS_SIGNAL = 'this needs a signal. try again when you have one.'
 export const needsSignal = () => ({ code: 'needs_signal', message: NEEDS_SIGNAL })
 // the device would not take one more thing
 export const notKept = () => ({ code: 'not_kept', message: 'this phone is full, so that was not kept.' })
+
+/* What a screen says when a save did not go (phase 45b). own: the screen's
+   own words for any other failure.
+     - the phone would not keep it: that
+     - the row is still waiting to be sent, or there was no connection for a
+       save that cannot wait (a photo, a sound, a need, a practice, a tag, an
+       edit, a delete, the account): "this needs a signal. try again when
+       you have one."
+   What the phone says about being online is used here for the words only. */
+export function noSignal(error) {
+  if (error?.code === 'needs_signal') return true
+  if (/failed to fetch|load failed|networkerror|network request failed|network error/i.test(`${error?.message || ''}`)) return true
+  return typeof navigator !== 'undefined' && navigator.onLine === false
+}
+export function failedWords(error, own) {
+  if (error?.code === 'not_kept') return error.message
+  return noSignal(error) ? NEEDS_SIGNAL : own
+}
+// a save made from the app's state (a need, a practice, a setting) did not
+// go for want of a connection: the app says so once, in its notice
+export function saidNoSignal(error) {
+  if (noSignal(error)) announce('maslow:needs-signal', {})
+}
 
 // Whether a request failed because one of these columns isn't there yet.
 export function missingColumn(error, names) {
@@ -38,7 +61,8 @@ async function findCheckin(row) {
   const ways = [q => q.eq('need_id', row.need_id).eq('practice_text', row.practice_text || '')]
   if (row.practice_id) ways.unshift(q => q.eq('practice_id', row.practice_id))
   for (const way of ways) {
-    const r = await ask(() => way(base()).limit(1))
+    // (asked once: the outbox does its own trying again)
+    const r = await ask(() => { const q = way(base()).limit(1); return typeof q.retry === 'function' ? q.retry(false) : q })
     if (r.threw || r.error) return { failed: true }
     if (r.data?.[0]?.id) return { id: r.data[0].id }
   }
@@ -164,9 +188,22 @@ export const outbox = createOutbox({
   onFull: () => announce('maslow:outbox-full', {}),
 })
 
+// The journal rows of this person still waiting to be sent, as the screens
+// read them: for a list to show at once, before its load has come back.
+export const waitingRows = userId => overlayRows([], userId ? outbox.waiting(userId) : [])
+
 // again when the app comes to the front and when the phone says it is online
 // (what the phone says is never used to decide whether to try)
 if (typeof window !== 'undefined') {
+  // and when the session has just been renewed or begun: after a while with
+  // no connection the token has run out, and nothing can go until it is
+  // renewed. (Never a Supabase call inside this callback: it holds the auth
+  // lock. The flush is put off to the next turn.)
+  try {
+    supabase.auth?.onAuthStateChange?.(event => {
+      if (event === 'TOKEN_REFRESHED' || event === 'SIGNED_IN') setTimeout(() => outbox.flush(), 0)
+    })
+  } catch { /* no auth here (a test's stand-in) */ }
   window.addEventListener('online', () => outbox.flush())
   window.addEventListener('focus', () => outbox.flush())
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') outbox.flush() })

@@ -1,5 +1,6 @@
 import { useState, useEffect, Fragment } from 'react'
 import { loadCustomTags, createCustomTag, deleteCustomTag, loadCustomTagUsageCounts } from '../lib/store'
+import { failedWords } from '../lib/sync'
 import Sheet from './Sheet'
 import OverBody from './OverBody'
 import sp from './Sheet.module.css'
@@ -38,7 +39,7 @@ export default function ManageTags({ inline = false, backTo, userId, onClose }) 
     if (tags.some(t => t.label === normalized)) { setError('you already have that one.'); return }
     const { data, error: err } = await createCustomTag(userId, normalized)
     if (err) {
-      setError(err.code === '23505' ? 'you already have that one.' : "couldn't save. try again.")
+      setError(err.code === '23505' ? 'you already have that one.' : failedWords(err, "couldn't save. try again."))
       return
     }
     setTags(prev => [...prev, data])
@@ -58,7 +59,7 @@ export default function ManageTags({ inline = false, backTo, userId, onClose }) 
     setTags(tags.filter(t => t.id !== tag.id))
     closeSheet()
     const { error: err } = await deleteCustomTag(tag.id)
-    if (err) { setTags(previous); setError("couldn't delete. try again.") }
+    if (err) { setTags(previous); setError(failedWords(err, "couldn't delete. try again.")) }
   }
 
   // full screen (not the desktop's inline panel): drawn into <body>, so it

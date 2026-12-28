@@ -20,6 +20,7 @@ import WriteBack from './WriteBack'
 import { Answers } from './OldEntry'
 import { Marked, wordRanges } from './Entries'
 import s from './LookBack.module.css'
+import { NeedsSignal } from '../../components/bloom/SignalBar'
 
 const AT_A_TIME = 20
 const count = (n, one, many) => `${n} ${n === 1 ? one : many}`
@@ -73,7 +74,7 @@ export default function TagPage({ state, profileMenu, profileMenuRef }) {
   const userId = state.userId
   const today = todayKey()
   const isDesktop = useIsDesktop()
-  const { rows, loaded, error, toggleToday } = useThreadsData(userId)
+  const { rows, loaded, error, toggleToday, failed, retry } = useThreadsData(userId)
   const needs = allNeeds()
 
   const [extras, setExtras] = useState([]) // tags added with "+ another tag": [{ type, key }]
@@ -192,10 +193,11 @@ export default function TagPage({ state, profileMenu, profileMenuRef }) {
         )}
         {type === 'anchor' && loaded && <Label faint as="p" className={s.anchorsLine} data-anchors-line="">{anchorsLine(base.length, inReview)}</Label>}
         {error && <p className={s.error} role="alert">{error}</p>}
+        {failed && <NeedsSignal onRetry={retry} />}
 
         {!loaded ? (
           <p className={s.quiet}>loading…</p>
-        ) : own.length === 0 ? (
+        ) : own.length === 0 && failed ? null : own.length === 0 ? (
           <p className={s.quiet} data-nothing="">{type === 'anchor' ? 'no anchors here. tag a line or a bloom an anchor and it shows here.' : 'nothing here now.'}</p>
         ) : (
           <>

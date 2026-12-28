@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { addLine, todayKey } from '../../lib/store'
+import { failedWords } from '../../lib/sync'
 import { currentSlot } from '../../lib/slots'
 import { allNeeds } from '../../lib/constants'
 import { moodForSlot, normalizeBand } from '../../lib/frequency'
@@ -115,7 +116,7 @@ export function useLineWriter({ state, logMood, continuing = null, inPlace = fal
       continuesId,
     })
     setSaving(false)
-    if (err || !data) { setError('couldn’t save that. try again.'); return }
+    if (err || !data) { setError(failedWords(err, 'couldn’t save that. try again.')); return }
     putDraft(null)
     if (inPlace) {
       draftAt.current = undefined

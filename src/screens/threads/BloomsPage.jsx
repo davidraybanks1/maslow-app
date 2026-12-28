@@ -13,6 +13,8 @@ import { useThreadsData } from './useThreadsData'
 import ThreadsFrame, { BackToThreads } from './ThreadsFrame'
 import { BloomTile } from './ThreeBlooms'
 import s from './LookBack.module.css'
+import { NeedsSignal } from '../../components/bloom/SignalBar'
+import { failedWords } from '../../lib/sync'
 
 // Tiles made of words. On a need's tile their words start at the top and end
 // above the need's label, cut with an ellipsis when they are long; a photo
@@ -41,7 +43,7 @@ function GiveNeeds({ list, needs, onDone }) {
     setError(null)
     const { error: e } = await updateScrollItem(row.id, { needId })
     setBusy(false)
-    if (e) { setError('couldn’t save that. try again.'); return }
+    if (e) { setError(failedWords(e, 'couldn’t save that. try again.')); return }
     window.dispatchEvent(new CustomEvent('maslow:entry-updated', { detail: { entry: { ...row, need_id: needId } } }))
     next()
   }
@@ -73,7 +75,7 @@ function GiveNeeds({ list, needs, onDone }) {
 export default function BloomsPage({ state, profileMenu, profileMenuRef }) {
   const userId = state.userId
   const isDesktop = useIsDesktop()
-  const { rows, loaded, error, toggleToday } = useThreadsData(userId)
+  const { rows, loaded, error, toggleToday, failed, retry } = useThreadsData(userId)
   const blooms = useMemo(() => rows.filter(isBloom).sort(newestFirst), [rows])
   const groups = useMemo(() => needsWithPractices(state), [state.canvas, state.practicesDB, state.practices])
   const cells = gridCells(placeNeeds(groups)).filter(c => c.kind === 'need')
@@ -94,6 +96,7 @@ export default function BloomsPage({ state, profileMenu, profileMenuRef }) {
         {!isDesktop && <Headline plain size={56} className={s.pageName}>blooms</Headline>}
         {loaded && <Label faint as="p" className={s.pageCount} data-blooms-count="">{blooms.length}, by need</Label>}
         {error && <p className={s.error} role="alert">{error}</p>}
+        {failed && <NeedsSignal onRetry={retry} />}
         {!loaded ? <p className={s.quiet}>loading…</p> : (
           <>
             {cells.length > 0 && (
@@ -126,7 +129,8 @@ export default function BloomsPage({ state, profileMenu, profileMenuRef }) {
             )}
             {giving && <GiveNeeds list={giving} needs={needs} onDone={() => setGiving(null)} />}
             {blooms.length === 0 ? (
-              <p className={s.quiet}>no blooms yet. what you keep lands here.</p>
+              // (phase 45b) never "no blooms yet" when they could not be loaded
+              failed ? null : <p className={s.quiet}>no blooms yet. what you keep lands here.</p>
             ) : (
               <section className={s.newest} aria-labelledby="blooms-newest" data-newest="">
                 <SectionHead id="blooms-newest" desk={isDesktop}>newest</SectionHead>

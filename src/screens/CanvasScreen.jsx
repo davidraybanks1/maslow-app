@@ -8,6 +8,7 @@ import Sheet from '../components/Sheet'
 import PanelBack from '../components/PanelBack'
 import sp from '../components/Sheet.module.css'
 import styles from './CanvasScreen.module.css'
+import { failedWords } from '../lib/sync'
 
 // Needs: which mode each need is in right now. Drag a need into a mode, or back
 // to the library to take it out of play. Tapping a need opens a list instead,
@@ -59,7 +60,7 @@ export default function CanvasScreen({ state, updateCanvas, createCustomNeed, re
     const res = canPlace(needId, target, canvas)
     if (!res.ok) { say(res.reason); return false }
     if (res.noop) return true
-    Promise.resolve(updateCanvas(needId, target)).catch(() => say("couldn't save that move. try again."))
+    Promise.resolve(updateCanvas(needId, target)).catch(e => say(failedWords(e, "couldn't save that move. try again.")))
     return true
   }
 
@@ -117,10 +118,10 @@ export default function CanvasScreen({ state, updateCanvas, createCustomNeed, re
         if (mode) say(`${res.name || draft.trim()} is in ${modeWord(mode)}.`, { label: 'add a practice', run: () => addPracticeFor(res.id) })
         else say('added. put it in a mode when you’re ready.')
       },
-      () => {
+      e => {
         if (!alive.current) return
         setSaving(null)
-        setNameError("couldn't save that. try again.")
+        setNameError(failedWords(e, "couldn't save that. try again."))
       },
     )
   }
