@@ -1,0 +1,173 @@
+/* The app's one outbox (phase 45): lib/outbox.js with the sending done by
+   Supabase, started again when the app comes to the front or the phone says
+   it is online, and announced to the screens.
+
+   Never log or report what is in an op: it is journal text and moods. Kinds,
+   counts and error codes only. */
+import { supabase } from './supabase'
+import { createOutbox, CLASH } from './outbox'
+import { readLineDraft, writeLineDraft } from './dayLines'
+
+// what a write that cannot wait says when it cannot go
+export const NEEDS_SIGNAL = 'this needs a signal. try again when you have one.'
+export const needsSignal = () => ({ code: 'needs_signal', message: NEEDS_SIGNAL })
+// the device would not take one more thing
+export const notKept = () => ({ code: 'not_kept', message: 'this phone is full, so that was not kept.' })
+
+// Whether a request failed because one of these columns isn't there yet.
+export function missingColumn(error, names) {
+  const text = `${error?.code || ''} ${error?.message || ''} ${error?.details || ''}`
+  return /42703|PGRST204|column/i.test(text) && names.some(n => text.includes(n))
+}
+
+// one request, as the outbox wants its answer
+async function ask(build) {
+  try {
+    const r = await build()
+    return { error: r?.error || null, status: r?.status || 0, data: r?.data ?? null }
+  } catch {
+    return { threw: true }
+  }
+}
+const clashed = r => r.error && String(r.error.code) === '23505' && `${r.error.message || ''} ${r.error.details || ''}`.includes(CLASH)
+
+// The check another device already made for this practice on this day:
+// { id } | { none: true } | { failed: true }
+async function findCheckin(row) {
+  const base = () => supabase.from('checkins').select('id').eq('user_id', row.user_id).eq('date_key', row.date_key)
+  const ways = [q => q.eq('need_id', row.need_id).eq('practice_text', row.practice_text || '')]
+  if (row.practice_id) ways.unshift(q => q.eq('practice_id', row.practice_id))
+  for (const way of ways) {
+    const r = await ask(() => way(base()).limit(1))
+    if (r.threw || r.error) return { failed: true }
+    if (r.data?.[0]?.id) return { id: r.data[0].id }
+  }
+  return { none: true }
+}
+
+async function sendCheckin(op) {
+  const insert = () => ask(() => supabase.from('checkins').insert(op.row))
+  let r = await insert()
+  if (!clashed(r)) return r
+  let found = await findCheckin(op.row)
+  if (found.none) {
+    // it was there a moment ago and is gone now: once more
+    r = await insert()
+    if (!clashed(r)) return r
+    found = await findCheckin(op.row)
+  }
+  if (found.id === op.id) return { error: null, status: 200 }
+  if (found.id) return { ...r, adopt: found.id }
+  return { ...r, looked: !!found.none }
+}
+
+// A journal row; a newer column that isn't there yet is left out and the row
+// sent again (each group at most once), so the words themselves always go.
+async function sendJournal(op) {
+  let row = { ...op.row }
+  const groups = op.groups || []
+  let r = await ask(() => supabase.from('journal').insert(row))
+  for (let i = 0; r.error && i < groups.length; i++) {
+    const g = groups.find(names => names.some(n => n in row) && missingColumn(r.error, names))
+    if (!g) break
+    row = { ...row }
+    for (const n of g) delete row[n]
+    const next = row
+    r = await ask(() => supabase.from('journal').insert(next))
+  }
+  return r
+}
+
+/* One op to the server. The outbox has just seen that its person is signed
+   in. If the answer is "not allowed" and by then nobody is (the session ran
+   out in between, so the request went without them), that is not a refusal
+   of the thing itself: it waits. */
+export async function sendOp(op) {
+  const r = await sendKind(op)
+  const notAllowed = r.error && (r.status === 401 || r.status === 403 || String(r.error.code) === '42501')
+  if (notAllowed && !(await signedIn().catch(() => null))) return { threw: true }
+  return r
+}
+
+function sendKind(op) {
+  switch (op.kind) {
+    case 'checkin.add': return sendCheckin(op)
+    case 'checkin.remove': return ask(() => supabase.from('checkins').delete().eq('id', op.id))
+    case 'checkin.count': return ask(() => supabase.from('checkins').update({ count: op.count }).eq('id', op.id))
+    case 'checkin.detail': return ask(() => supabase.from('checkins').update({ detail: op.detail }).eq('id', op.id))
+    case 'mood.set': return ask(() => supabase.from('moods').upsert(op.row, { onConflict: 'user_id,date_key,prompt_time' }))
+    case 'journal.add': return sendJournal(op)
+    // a kind this build does not know (left by a newer one): not ours to send or drop
+    default: return Promise.resolve({ threw: true })
+  }
+}
+
+// who is signed in now; null when nobody, or when it cannot be told in time
+async function signedIn() {
+  const got = await Promise.race([
+    supabase.auth.getSession(),
+    new Promise(resolve => setTimeout(() => resolve(null), 5000)),
+  ])
+  return got?.data?.session?.user?.id || null
+}
+
+const listeners = { sent: new Set(), refused: new Set() }
+// on('sent', (op, adopt) => …) / on('refused', (op, why) => …) -> stop()
+export function onOutbox(what, fn) {
+  listeners[what].add(fn)
+  return () => listeners[what].delete(fn)
+}
+const tell = (what, ...args) => { for (const fn of [...listeners[what]]) { try { fn(...args) } catch { /* a listener's own trouble */ } } }
+const announce = (name, detail) => { try { globalThis.window?.dispatchEvent(new CustomEvent(name, { detail })) } catch { /* no window */ } }
+
+// ── words that were refused ──
+// A refused line goes back as the draft of the writing page when that is
+// empty. Otherwise (a draft is already there, or it was a bloom) the words
+// are set aside on the device, for the person to see and take.
+const asideKey = userId => `bloom.setAside.${userId}`
+export function readSetAside(userId) {
+  try { const list = JSON.parse(globalThis.localStorage?.getItem(asideKey(userId)) || '[]'); return Array.isArray(list) ? list : [] } catch { return [] }
+}
+export function clearSetAside(userId) {
+  try { globalThis.localStorage?.removeItem(asideKey(userId)) } catch { /* nothing kept there */ }
+  announce('maslow:set-aside', { count: 0 })
+}
+function keepWords(op) {
+  const userId = op.row.user_id
+  const row = op.local || op.row
+  const text = [row.entry, row.link_url].filter(Boolean).join('\n')
+  if (!text.trim()) return null
+  if (!row.kind && !row.quoted_text && !readLineDraft(userId)) {
+    writeLineDraft(userId, { text: row.entry, onToday: !!row.on_today, anchor: !!row.anchor, needId: row.need_id, custom: row.custom, continuesId: row.continues_id })
+    if (readLineDraft(userId)) return 'draft'
+  }
+  try {
+    globalThis.localStorage.setItem(asideKey(userId), JSON.stringify([...readSetAside(userId), { text, at: op.at }]))
+    announce('maslow:set-aside', { count: readSetAside(userId).length })
+    return 'aside'
+  } catch { return null }
+}
+
+export const outbox = createOutbox({
+  storage: () => globalThis.localStorage,
+  send: sendOp,
+  signedIn,
+  onSent: (op, adopt) => tell('sent', op, adopt),
+  onRefused: (op, why) => {
+    console.warn('[outbox] refused', op.kind, why.code, why.status)
+    const words = op.kind === 'journal.add' ? keepWords(op) : null
+    tell('refused', op, why)
+    if (op.kind === 'journal.add') announce('maslow:entry-deleted', { id: op.id })
+    announce('maslow:not-saved', { kind: op.kind, words })
+  },
+  onChange: () => announce('maslow:outbox', outbox.status()),
+  onFull: () => announce('maslow:outbox-full', {}),
+})
+
+// again when the app comes to the front and when the phone says it is online
+// (what the phone says is never used to decide whether to try)
+if (typeof window !== 'undefined') {
+  window.addEventListener('online', () => outbox.flush())
+  window.addEventListener('focus', () => outbox.flush())
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') outbox.flush() })
+}

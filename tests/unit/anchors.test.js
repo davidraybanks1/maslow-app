@@ -38,6 +38,8 @@ vi.mock('@sentry/capacitor', () => ({ captureException: () => {}, addBreadcrumb:
 
 const { addLine, addCapture, loadAnchors, markAnchorRead, setJournalAnchor, updateScrollItem, loadKeptForToday, todayKey } = await import('../../src/lib/store')
 const A = await import('../../src/lib/anchors')
+// (phase 45) a line or a bloom with no file is kept in the outbox and sent later
+const { sendWaiting } = await import('./helpers/sendWaiting')
 const { capturePayload, soundPayload, emptyDraft, restoreDraft } = await import('../../src/lib/capture')
 
 const TZ = process.env.TZ
@@ -194,6 +196,7 @@ describe('before the migration', () => {
   it('a line tagged an anchor saves as a plain line', async () => {
     const { data, error } = await addLine('u1', '2026-12-22', { entry: 'x', anchor: true })
     expect(error).toBeNull()
+    await sendWaiting('u1')
     const ins = calls.filter(c => c.op === 'insert')
     expect(ins[0].row.anchor).toBe(true)
     expect('anchor' in ins[1].row).toBe(false)
@@ -202,6 +205,8 @@ describe('before the migration', () => {
   it('a bloom tagged an anchor saves as a plain bloom', async () => {
     const { error } = await addCapture('u1', '2026-12-22', 'morning', { kind: 'quote', entry: 'x', anchor: true })
     expect(error).toBeNull()
+    const [answer] = await sendWaiting('u1')
+    expect(answer.error).toBeNull()
     expect('anchor' in calls.filter(c => c.op === 'insert').at(-1).row).toBe(false)
   })
   it('an edit with the tag saves the rest', async () => {

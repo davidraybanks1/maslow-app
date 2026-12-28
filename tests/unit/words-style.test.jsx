@@ -7,15 +7,14 @@ const selects = []
 let hasStyle = false
 const missing = name => ({ data: null, error: { code: '42703', message: `column journal.${name} does not exist` } })
 vi.mock('../../src/lib/supabase', () => {
-  const insert = row => ({
-    select: () => ({
-      single: async () => {
-        inserts.push(row)
-        if (!hasStyle && 'tile_bg' in row) return missing('tile_bg')
-        return { data: { id: 'new', ...row }, error: null }
-      },
-    }),
-  })
+  const insert = row => {
+    const res = async () => {
+      inserts.push(row)
+      if (!hasStyle && 'tile_bg' in row) return missing('tile_bg')
+      return { data: { ...row }, error: null }
+    }
+    return { then: (ok, bad) => res().then(ok, bad), select: () => ({ single: res }) }
+  }
   const select = cols => {
     selects.push(cols)
     const q = { eq: () => q, order: () => q, limit: async () => (!hasStyle && cols.includes('tile_bg') ? missing('tile_bg') : { data: [{ id: 'r', cols }], error: null }) }
@@ -26,6 +25,8 @@ vi.mock('../../src/lib/supabase', () => {
 vi.mock('@sentry/capacitor', () => ({ captureException: () => {}, addBreadcrumb: () => {}, withScope: () => {} }))
 
 const { addCapture, loadKeptForToday } = await import('../../src/lib/store')
+// (phase 45) words are kept in the outbox and sent later: these send them
+const { sendWaiting, waiting } = await import('./helpers/sendWaiting')
 const { capturePayload } = await import('../../src/lib/capture')
 const { storedBg, shownBg, onDark, lastBg, rememberBg, PALETTE } = await import('../../src/lib/wordsStyle')
 const { noteField } = await import('../../src/lib/scrollWall')
@@ -79,6 +80,8 @@ describe('saving words', () => {
     const { data, error } = await addCapture('u-1', '2026-12-20', null, { entry: 'one line.', tile_bg: 'pink' })
     expect(error).toBeFalsy()
     expect(data.entry).toBe('one line.')
+    const [answer] = await sendWaiting('u-1')
+    expect(answer.error).toBeNull()
     expect(inserts).toHaveLength(2)
     expect(inserts[1]).not.toHaveProperty('tile_bg')
   })
@@ -162,7 +165,9 @@ describe('the words screen', () => {
     fireEvent.change(screen.getByPlaceholderText('book, person, where you heard it'), { target: { value: 'a friend' } })
     hasStyle = true
     fireEvent.click(screen.getByRole('button', { name: 'keep it' }))
-    await waitFor(() => expect(inserts).toHaveLength(1))
+    await waitFor(() => expect(waiting('u-1')).toHaveLength(1))
+    await sendWaiting('u-1')
+    expect(inserts).toHaveLength(1)
     expect(inserts[0]).toMatchObject({ entry: 'you don’t have to be certain to begin.', kind: 'quote', link_title: 'a friend', on_today: true })
     expect(inserts[0]).not.toHaveProperty('tile_bg')
   })
@@ -172,8 +177,11 @@ describe('the words screen', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'your words' }), { target: { value: 'one line.' } })
     fireEvent.click(screen.getByRole('button', { name: 'on today' }))
     fireEvent.click(screen.getByRole('button', { name: 'keep it' }))
-    await waitFor(() => expect(inserts).toHaveLength(1))
-    expect(Object.keys(inserts[0]).sort()).toEqual(['date_key', 'entry', 'kind', 'slot', 'user_id'])
+    await waitFor(() => expect(waiting('u-1')).toHaveLength(1))
+    await sendWaiting('u-1')
+    expect(inserts).toHaveLength(1)
+    // (its id and its moment are made on the phone, phase 45)
+    expect(Object.keys(inserts[0]).sort()).toEqual(['created_at', 'date_key', 'entry', 'id', 'kind', 'slot', 'user_id'])
     expect(inserts[0].kind).toBe('entry')
   })
 })

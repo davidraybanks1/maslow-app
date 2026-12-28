@@ -15,7 +15,10 @@ vi.mock('../../src/lib/store', () => ({
   deleteAccount: (...a) => deleteAccount(...a),
   wipeLocalData: (...a) => wipeLocalData(...a),
   signOutEverywhere: (...a) => signOutEverywhere(...a),
+  unsentCount: () => unsent.count,
 }))
+// (phase 45) how many things made on this phone have not been sent yet
+const unsent = { count: 0 }
 vi.mock('../../src/lib/supabase', () => ({ supabase: { auth: { signOut: vi.fn(() => Promise.resolve()) } } }))
 vi.mock('../../src/lib/native', () => ({ isNative: () => false, checkNotifPermission: vi.fn(() => Promise.resolve('prompt')), requestNotifPermission: vi.fn() }))
 
@@ -198,6 +201,36 @@ describe('sign out', () => {
     fireEvent.click(within(sheet).getByRole('button', { name: 'sign out' }))
     await waitFor(() => expect(signOutEverywhere).toHaveBeenCalled())
     await waitFor(() => expect(where()).toBe('/signin'))
+  })
+
+  // phase 45: signing out loses what has not been sent, so that is asked
+  describe('with things not sent yet', () => {
+    afterEach(() => { unsent.count = 0 })
+    const ask = () => {
+      mount()
+      fireEvent.click(screen.getByRole('button', { name: /account, help/ }))
+      fireEvent.click(within(panel()).getByRole('button', { name: 'sign out' }))
+      return screen.getByRole('dialog', { name: 'sign out' })
+    }
+    it('says how many, and "stay" leaves everything as it is', () => {
+      unsent.count = 3
+      const sheet = ask()
+      expect(sheet.textContent).toContain('3 things haven’t been sent yet.')
+      expect(sheet.textContent).toContain('sign out and lose them?')
+      expect(sheet.textContent).not.toContain('sign out of this phone?')
+      fireEvent.click(within(sheet).getByRole('button', { name: 'stay' }))
+      expect(screen.queryByRole('dialog', { name: 'sign out' })).toBeNull()
+      expect(signOutEverywhere).not.toHaveBeenCalled()
+    })
+    it('"sign out" signs out; one thing reads as one', async () => {
+      unsent.count = 1
+      const sheet = ask()
+      expect(sheet.textContent).toContain('1 thing hasn’t been sent yet.')
+      expect(sheet.textContent).toContain('sign out and lose it?')
+      fireEvent.click(within(sheet).getByRole('button', { name: 'sign out' }))
+      await waitFor(() => expect(signOutEverywhere).toHaveBeenCalled())
+      await waitFor(() => expect(where()).toBe('/signin'))
+    })
   })
 })
 

@@ -25,7 +25,8 @@ vi.mock('../../src/lib/supabase', () => {
         select: cols => { const filters = []; calls.push({ op: 'select', table, cols, filters }); return chain(cols, filters) },
         insert: row => {
           calls.push({ op: 'insert', table, row })
-          return { select: () => ({ single: async () => (db.noContinues && 'continues_id' in row ? { data: null, error: missing } : { data: { id: 'new', ...row }, error: null }) }) }
+          const res = async () => (db.noContinues && 'continues_id' in row ? { data: null, error: missing, status: 400 } : { data: { ...row }, error: null, status: 201 })
+          return { then: (ok, bad) => res().then(ok, bad), select: () => ({ single: res }) }
         },
       }),
     },
@@ -35,6 +36,8 @@ vi.mock('@sentry/capacitor', () => ({ captureException: () => {}, addBreadcrumb:
 
 const store = await import('../../src/lib/store')
 const { addLine, loadDayLines } = store
+// (phase 45) a line is kept in the outbox and sent later: these send it
+const { sendWaiting, UUID } = await import('./helpers/sendWaiting')
 const { firstWords, splitDay, continuesLabel, timeLabel, readLineDraft, writeLineDraft } = await import('../../src/lib/dayLines')
 const { moodForSlot } = await import('../../src/lib/frequency')
 
@@ -116,8 +119,16 @@ describe('the line draft (this device only)', () => {
 
 describe('addLine', () => {
   it('a plain line: kind null, the stamp, no on_today or continues_id', async () => {
-    await addLine('u1', '2026-12-22', { entry: 'a quiet morning.', slot: 'morning', moodBand: 'good', moodFeeling: null })
+    const { data, error } = await addLine('u1', '2026-12-22', { entry: 'a quiet morning.', slot: 'morning', moodBand: 'good', moodFeeling: null })
+    // it is answered at once, before anything is sent, with an id made here
+    expect(error).toBeNull()
+    expect(calls.filter(c => c.op === 'insert')).toHaveLength(0)
+    expect(data.id).toMatch(UUID)
+    expect(data).toMatchObject({ entry: 'a quiet morning.', kind: null, on_today: false })
+    await sendWaiting('u1')
     const { row } = calls.find(c => c.op === 'insert')
+    expect(row.id).toBe(data.id)
+    expect(row.created_at).toBe(data.created_at)
     expect(row).toMatchObject({ user_id: 'u1', date_key: '2026-12-22', entry: 'a quiet morning.', slot: 'morning', mood_band: 'good', mood_feeling: null, need_id: null, custom: null })
     expect(row).not.toHaveProperty('kind')
     expect(row).not.toHaveProperty('on_today')
@@ -125,17 +136,20 @@ describe('addLine', () => {
   })
   it('the tags and continues_id when set', async () => {
     await addLine('u1', '2026-12-22', { entry: 'more.', slot: 'midday', needId: 'rest', custom: 'walks', onToday: true, continuesId: 'l0' })
+    await sendWaiting('u1')
     expect(calls.find(c => c.op === 'insert').row).toMatchObject({ need_id: 'rest', custom: 'walks', on_today: true, continues_id: 'l0' })
   })
   it('before the migration: saved again as a plain line without continues_id', async () => {
     db.noContinues = true
     const { data, error } = await addLine('u1', '2026-12-22', { entry: 'more.', slot: 'midday', continuesId: 'l0' })
+    const [answer] = await sendWaiting('u1')
     const inserts = calls.filter(c => c.op === 'insert')
     expect(inserts).toHaveLength(2)
     expect(inserts[1].row).not.toHaveProperty('continues_id')
     expect(inserts[1].row.entry).toBe('more.')
+    expect(inserts[1].row.id).toBe(data.id)
+    expect(answer.error).toBeNull()
     expect(error).toBeNull()
-    expect(data.id).toBe('new')
   })
 })
 

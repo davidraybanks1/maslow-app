@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { isNative, checkNotifPermission, requestNotifPermission } from '../lib/native'
-import { deleteAccount, wipeLocalData, signOutEverywhere } from '../lib/store'
+import { deleteAccount, wipeLocalData, signOutEverywhere, unsentCount } from '../lib/store'
 import { formatTimeOfDay } from '../lib/formatTime'
 import { GRID_SIZE } from '../lib/mandala'
 import { ANCHOR_WORD } from '../lib/anchors'
@@ -490,15 +490,28 @@ const ProfileMenu = forwardRef(function ProfileMenu({
   )
 
   // ── the two confirm sheets ──
+  // (phase 45) things made on this phone and not sent yet would be lost by
+  // signing out, so that is asked first, with the number
+  const unsent = confirmSignOut ? unsentCount() : 0
   const signOutSheet = confirmSignOut && (
     <Sheet variant="flush" label="sign out" onClose={() => setConfirmSignOut(false)}>
-      <div className={styles.sheetBody} data-sheet="sign-out">
-        <span className={styles.label}>sign out</span>
-        <h2 className={styles.sheetHead}>sign out of this phone?</h2>
-        <p className={styles.sheetText}>your scroll stays on your account. sign back in any time and it is all there.</p>
-        <button type="button" className={styles.solid} onClick={handleSignOut}>sign out</button>
-        <button type="button" className={styles.plain} onClick={() => setConfirmSignOut(false)}>not now</button>
-      </div>
+      {unsent > 0 ? (
+        <div className={styles.sheetBody} data-sheet="sign-out" data-unsent={unsent}>
+          <span className={styles.label}>sign out</span>
+          <h2 className={styles.sheetHead}>{unsent === 1 ? '1 thing hasn’t been sent yet.' : `${unsent} things haven’t been sent yet.`}</h2>
+          <p className={styles.sheetText}>sign out and lose {unsent === 1 ? 'it' : 'them'}?</p>
+          <button type="button" className={styles.solid} onClick={() => setConfirmSignOut(false)}>stay</button>
+          <button type="button" className={styles.plain} onClick={handleSignOut}>sign out</button>
+        </div>
+      ) : (
+        <div className={styles.sheetBody} data-sheet="sign-out">
+          <span className={styles.label}>sign out</span>
+          <h2 className={styles.sheetHead}>sign out of this phone?</h2>
+          <p className={styles.sheetText}>your scroll stays on your account. sign back in any time and it is all there.</p>
+          <button type="button" className={styles.solid} onClick={handleSignOut}>sign out</button>
+          <button type="button" className={styles.plain} onClick={() => setConfirmSignOut(false)}>not now</button>
+        </div>
+      )}
     </Sheet>
   )
 

@@ -6,7 +6,11 @@ import { TIME_RE, setCustomNeeds, MAX_CUSTOM_NEEDS, MAX_CUSTOM_NEED_NAME, allNee
 import { sanitizeConfig } from './practiceTypes'
 import { cleanTagLabel, OWN_TAG_MAX } from './threads'
 import { localDateKey, isReadToday, ANCHOR_DAILY_MAX } from './anchors'
+import { newId, overlayState, overlayRows, outboxKey } from './outbox'
+import { outbox, onOutbox, missingColumn, needsSignal, notKept } from './sync'
 import * as Sentry from '@sentry/capacitor'
+
+export { missingColumn }
 
 const STORAGE_KEY = 'maslow_state'
 const STATE_VERSION = 2
@@ -127,7 +131,9 @@ function migrateState(saved) {
 
 export function initialState() {
   const saved = loadState()
-  if (saved) return migrateState(saved)
+  // what is still waiting to be sent is laid over the saved copy (phase 45):
+  // the copy is written a moment after the outbox, so it can be one tap behind
+  if (saved) { const s = migrateState(saved); return s.userId ? overlayState(s, outbox.waiting(s.userId)) : s }
   return {
     _version: STATE_VERSION,
     onboarded: false,
@@ -184,6 +190,7 @@ const PRACTICE_COLS = 'id, label, need_id, kind, config, created_at, archived_at
 
 async function restoreFromSupabase(userId, email) {
   try {
+    const began = Date.now()
     const { data: user } = await supabase.from('users').select('*').eq('email', email).single()
     if (!user) return null
 
@@ -221,7 +228,10 @@ async function restoreFromSupabase(userId, email) {
       })
     }
     const canvas = sanitizeCanvas(user.canvas)
-    return {
+    // The server's copy, with what this phone has not sent yet (and what it
+    // sent while this was loading) laid over it, every time (phase 45):
+    // without that, a load would take back what the person just did.
+    return overlayState({
       _version: STATE_VERSION,
       onboarded: user.onboarded,
       userId: user.id,
@@ -240,7 +250,7 @@ async function restoreFromSupabase(userId, email) {
       moodReminders: user.mood_reminders || { morning: { on: true, time: '09:00' }, midday: { on: true, time: '13:00' }, evening: { on: true, time: '19:00' } },
       reminderOffersDeclined: user.reminder_offers_declined ?? 0,
       notifTypes: user.practice_notif_types || { streaks: true, skips: true, plain: true },
-    }
+    }, outbox.ops(user.id, began))
   } catch (e) {
     console.error('restoreFromSupabase error', e)
     return null
@@ -335,7 +345,14 @@ export function useAppState(onSignIn) {
       }
       if (event === 'SIGNED_OUT') {
         Sentry.setUser(null)
-        clearLocalSession()
+        // A session that ended by itself (expired, revoked) keeps what that
+        // person had not sent yet, and nothing else, until they sign in
+        // again. A sign-out they asked for clears that too (they were asked).
+        const kept = signOutAsked ? null : userIdRef.current
+        outbox.use(null)
+        // (cleared now, not a moment later, so the state below starts empty)
+        clearStorage({ keepOutboxOf: kept })
+        cancelAllNotifications()
         setState(initialState())
       }
     })
@@ -344,6 +361,44 @@ export function useAppState(onSignIn) {
   }, [])
 
   useEffect(() => { saveState(state) }, [state])
+
+  // ── the outbox (phase 45) ──────────────────────────────────────────────────
+  // Whose it is, and what happens here when the server answers.
+  useEffect(() => { outbox.use(state.userId || null) }, [state.userId])
+
+  // one day's checks, changed in place
+  function changeDay(date, fn) {
+    setState(prev => {
+      const next = { ...prev.checkins, [date]: fn(prev.checkins[date] || []) }
+      checkinsRef.current = next
+      return { ...prev, checkins: next }
+    })
+  }
+
+  useEffect(() => {
+    // another device had already made this check: ours takes the server's id
+    const offSent = onOutbox('sent', (op, adopt) => {
+      if (op.kind !== 'checkin.add' || !adopt) return
+      changeDay(op.row.date_key, day => (day.some(e => e.id === adopt)
+        ? day.filter(e => e.id !== op.id)
+        : day.map(e => (e.id === op.id ? { ...e, id: adopt } : e))))
+    })
+    // the server will never take it: the screen goes back to what is true
+    // (the person is told by the maslow:not-saved event)
+    const offRefused = onOutbox('refused', op => {
+      if (op.kind === 'checkin.add') changeDay(op.row.date_key, day => day.filter(e => e.id !== op.id))
+      else if (op.kind === 'checkin.remove') changeDay(op.dateKey, day => (!op.was || day.some(e => e.id === op.id) ? day : [...day, op.was]))
+      else if (op.kind === 'checkin.count') changeDay(op.dateKey, day => day.map(e => (e.id === op.id ? { ...e, count: op.was || 1 } : e)))
+      else if (op.kind === 'checkin.detail') changeDay(op.dateKey, day => day.map(e => (e.id === op.id ? { ...e, detail: op.was || null } : e)))
+      else if (op.kind === 'mood.set') {
+        setState(prev => {
+          const rest = (prev.moods || []).filter(m => !(m.date_key === op.row.date_key && m.prompt_time === op.row.prompt_time))
+          return { ...prev, moods: op.was ? [op.was, ...rest] : rest }
+        })
+      }
+    })
+    return () => { offSent(); offRefused() }
+  }, [])
 
   function updateCanvas(needId, mode) {
     if (mode == null && UNIVERSAL_NEEDS.includes(needId)) return Promise.resolve()
@@ -603,9 +658,15 @@ export function useAppState(onSignIn) {
       return
     }
 
+    // (phase 45) The check goes in the outbox, on the phone, before anything
+    // is sent, and the phone makes its id: the day and the time are the ones
+    // of the tap, whenever it is sent, and sending it twice makes one row.
+    // Nothing here takes it off again because of the connection.
     const completedAt = new Date().toISOString()
-    const tempId = `pending_${Date.now()}_${Math.random()}`
-    const newEntry = { id: tempId, need_id: needId, practice_text: practiceText, practice_id: practiceId, mode: mode || null, completed_at: completedAt, count: 1, detail }
+    const id = newId()
+    const row = { id, user_id: uid, date_key: date, need_id: needId, practice_text: practiceText, practice_id: practiceId, mode: mode || null, completed_at: completedAt, count: 1, ...(detail ? { detail } : {}) }
+    if (!outbox.add({ kind: 'checkin.add', id, row }, uid)) return
+    const newEntry = { id, need_id: needId, practice_text: practiceText, practice_id: practiceId, mode: mode || null, completed_at: completedAt, count: 1, detail }
 
     const newCheckins = {
       ...checkinsRef.current,
@@ -613,30 +674,15 @@ export function useAppState(onSignIn) {
     }
     checkinsRef.current = newCheckins
     setState(prev => ({ ...prev, checkins: newCheckins }))
+  }
 
-    supabase.from('checkins')
-      .insert({ user_id: uid, date_key: date, need_id: needId, practice_text: practiceText, practice_id: practiceId, mode: mode || null, completed_at: completedAt, count: 1, ...(detail ? { detail } : {}) })
-      .select('id, practice_id').single()
-      .then(({ data, error }) => {
-        if (error) {
-          logSupabaseError('checkIn', error)
-          setState(prev => {
-            const day = (prev.checkins[date] || []).filter(e => e.id !== tempId)
-            const reverted = { ...prev.checkins, [date]: day }
-            checkinsRef.current = reverted
-            return { ...prev, checkins: reverted }
-          })
-        } else if (data) {
-          setState(prev => {
-            const day = (prev.checkins[date] || []).map(e =>
-              e.id === tempId ? { ...e, id: data.id, practice_id: data.practice_id || e.practice_id } : e
-            )
-            const updated = { ...prev.checkins, [date]: day }
-            checkinsRef.current = updated
-            return { ...prev, checkins: updated }
-          })
-        }
-      })
+  // A check that has a row to take off on the server: it has an id, and not
+  // the kind an older build gave a check whose save had not come back.
+  const sendable = e => !!e?.id && !String(e.id).startsWith('pending_')
+  // Queue taking these checks off; -> the ones that are now off (all of
+  // them, unless the phone would not keep the change).
+  function takeOff(uid, date, entries) {
+    return entries.filter(e => !uid || !sendable(e) || outbox.add({ kind: 'checkin.remove', id: e.id, dateKey: date, was: e }, uid))
   }
 
   function removeCheckin(needId, date = todayKey()) {
@@ -650,25 +696,14 @@ export function useAppState(onSignIn) {
     }
     if (lastIdx === -1) return
 
+    // (a check whose own save has not gone yet is taken off here too: both
+    // wait in the outbox in order, or cancel out if neither was ever sent)
     const removed = existing[lastIdx]
+    if (!takeOff(uid, date, [removed]).length) return
     const updated = existing.filter((_, i) => i !== lastIdx)
     const newCheckins = { ...checkinsRef.current, [date]: updated }
     checkinsRef.current = newCheckins
     setState(prev => ({ ...prev, checkins: newCheckins }))
-
-    // Pending entries (not yet saved) have no real DB row to delete
-    if (!uid || !removed.id || String(removed.id).startsWith('pending_')) return
-
-    supabase.from('checkins').delete().eq('id', removed.id).then(({ error }) => {
-      if (error) {
-        logSupabaseError('removeCheckin', error)
-        setState(prev => {
-          const reverted = { ...prev.checkins, [date]: [...(prev.checkins[date] || []), removed] }
-          checkinsRef.current = reverted
-          return { ...prev, checkins: reverted }
-        })
-      }
-    })
   }
 
   function clearPracticeCheckins(needId, practiceText, date = todayKey()) {
@@ -678,112 +713,50 @@ export function useAppState(onSignIn) {
     const toRemove = existing.filter(e => e.need_id === needId && e.practice_text === practiceText)
     if (toRemove.length === 0) return
 
-    const kept = existing.filter(e => !(e.need_id === needId && e.practice_text === practiceText))
+    const off = new Set(takeOff(uid, date, toRemove))
+    if (!off.size) return
+    const kept = existing.filter(e => !off.has(e))
     const newCheckins = { ...checkinsRef.current, [date]: kept }
     checkinsRef.current = newCheckins
     setState(prev => ({ ...prev, checkins: newCheckins }))
-
-    const realIds = toRemove.map(e => e.id).filter(id => id && !String(id).startsWith('pending_'))
-    if (!uid || realIds.length === 0) return
-
-    supabase.from('checkins').delete().in('id', realIds).then(({ error }) => {
-      if (error) {
-        logSupabaseError('clearPracticeCheckins', error)
-        setState(prev => {
-          const reverted = { ...prev.checkins, [date]: [...(prev.checkins[date] || []), ...toRemove] }
-          checkinsRef.current = reverted
-          return { ...prev, checkins: reverted }
-        })
-      }
-    })
   }
 
   function incrementCheckinCount(entryId, date = todayKey()) {
     const uid = userIdRef.current
-    setState(prev => {
-      const day = (prev.checkins[date] || []).map(e =>
-        e.id === entryId ? { ...e, count: 2 } : e
-      )
-      const updated = { ...prev.checkins, [date]: day }
-      checkinsRef.current = updated
-      if (uid && entryId && !String(entryId).startsWith('pending_')) {
-        supabase.from('checkins').update({ count: 2 }).eq('id', entryId).then(({ error }) => {
-          if (error) {
-            logSupabaseError('incrementCheckinCount', error)
-            setState(p => {
-              const d = (p.checkins[date] || []).map(e =>
-                e.id === entryId ? { ...e, count: 1 } : e
-              )
-              const rev = { ...p.checkins, [date]: d }
-              checkinsRef.current = rev
-              return { ...p, checkins: rev }
-            })
-          }
-        })
-      }
-      return { ...prev, checkins: updated }
-    })
+    const entry = (checkinsRef.current[date] || []).find(e => e.id === entryId)
+    if (!entry) return
+    if (uid && sendable(entry) && !outbox.add({ kind: 'checkin.count', id: entryId, dateKey: date, count: 2, was: entry.count || 1 }, uid)) return
+    changeDay(date, day => day.map(e => (e.id === entryId ? { ...e, count: 2 } : e)))
   }
 
   // Replace the detail on an existing check-in (a tick toggled, a stretch
-  // level changed). Optimistic, reverted if the write fails.
+  // level changed). Kept on the phone and sent when it can be.
   function setCheckinDetail(entryId, detail, date = todayKey()) {
     const uid = userIdRef.current
-    let previous = null
-    setState(prev => {
-      const day = (prev.checkins[date] || []).map(e => {
-        if (e.id !== entryId) return e
-        previous = e.detail || null
-        return { ...e, detail }
-      })
-      const updated = { ...prev.checkins, [date]: day }
-      checkinsRef.current = updated
-      return { ...prev, checkins: updated }
-    })
-    if (!uid || !entryId || String(entryId).startsWith('pending_')) return
-    supabase.from('checkins').update({ detail }).eq('id', entryId).then(({ error }) => {
-      if (error) {
-        logSupabaseError('setCheckinDetail', error)
-        setState(p => {
-          const d = (p.checkins[date] || []).map(e => e.id === entryId ? { ...e, detail: previous } : e)
-          const rev = { ...p.checkins, [date]: d }
-          checkinsRef.current = rev
-          return { ...p, checkins: rev }
-        })
-      }
-    })
+    const entry = (checkinsRef.current[date] || []).find(e => e.id === entryId)
+    if (!entry) return
+    if (uid && sendable(entry) && !outbox.add({ kind: 'checkin.detail', id: entryId, dateKey: date, detail, was: entry.detail || null }, uid)) return
+    changeDay(date, day => day.map(e => (e.id === entryId ? { ...e, detail } : e)))
   }
 
+  // The answer for a day and a part of it. Kept on the phone and sent when
+  // it can be; only the last answer for that day and part is ever sent.
   async function logMood(userId, promptTime, mood, note, date, feeling) {
     if (!userId) return { error: 'Not authenticated' }
-    const previous = (state.moods || []).find(
+    const previous = (stateRef.current.moods || []).find(
       m => m.date_key === date && m.prompt_time === promptTime
     ) || null
+    const row = { user_id: userId, date_key: date, prompt_time: promptTime, mood, note: note || null, feeling: feeling || null }
+    if (!outbox.add({ kind: 'mood.set', row, was: previous }, userId)) return { error: notKept() }
 
     setState(prev => {
       const filtered = (prev.moods || []).filter(
         m => !(m.date_key === date && m.prompt_time === promptTime)
       )
       // created_at mirrors the row's: set on the first answer, kept on later ones
-      return { ...prev, moods: [{ user_id: userId, date_key: date, prompt_time: promptTime, mood, note: note || null, feeling: feeling || null, created_at: previous?.created_at || new Date().toISOString() }, ...filtered] }
+      return { ...prev, moods: [{ ...row, created_at: previous?.created_at || new Date().toISOString() }, ...filtered] }
     })
-
-    const { error } = await supabase
-      .from('moods')
-      .upsert({ user_id: userId, date_key: date, prompt_time: promptTime, mood, note: note || null, feeling: feeling || null },
-        { onConflict: 'user_id,date_key,prompt_time' })
-
-    if (error) {
-      logSupabaseError('logMood', error)
-      setState(prev => {
-        const filtered = (prev.moods || []).filter(
-          m => !(m.date_key === date && m.prompt_time === promptTime)
-        )
-        return { ...prev, moods: previous ? [previous, ...filtered] : filtered }
-      })
-    }
-
-    return { error }
+    return { error: null }
   }
 
   function completeOnboarding(canvas, practices, profile, seededRows) {
@@ -1023,7 +996,38 @@ async function insertFallback(row, groups, insert) {
   return res
 }
 
+/* (phase 45) A journal row with no file (a written line, words, a quote, a
+   link) is kept on the phone and sent when it can be. The phone makes its id
+   and stamps the moment, so it is on the day it was written whenever it is
+   sent, and sending it twice makes one row. -> { data, error }: data is the
+   row as the screens read it, at once; error only when the phone would not
+   keep it. groups: the newer columns the sender may leave out (see
+   insertFallback). */
+const LOCAL_ROW = { kind: null, on_today: false, favorite: false, revisit: false, image_url: null }
+function keepJournalRow(userId, row, groups) {
+  const id = newId()
+  const full = { id, ...row, created_at: new Date().toISOString() }
+  const local = { ...LOCAL_ROW, ...full }
+  if (!outbox.add({ kind: 'journal.add', id, row: full, local, groups }, userId)) return { data: null, error: notKept() }
+  return { data: local, error: null }
+}
+// A change to a row that is still waiting to be sent cannot be made yet:
+// there is no row on the server to change, and the change would be lost
+// without a word. -> an error to show, or null when the row can be changed.
+const stillWaiting = id => (outbox.has(id) ? needsSignal() : null)
+// The journal rows waiting to be sent (and those sent since a load began),
+// laid over what the load brought: keep says which belong, newestFirst how
+// they are ordered.
+function withWaiting(rows, userId, began, keep, newestFirst) {
+  const all = overlayRows(rows, outbox.ops(userId, began), keep)
+  if (all === rows) return rows
+  const t = r => new Date(r.created_at).getTime()
+  return [...all].sort((a, b) => (newestFirst ? t(b) - t(a) : t(a) - t(b)))
+}
+
 export async function addJournalEntry(userId, dateKey, fields) {
+  // (a photo's row still needs a connection: its file does)
+  if (!fields?.imageUrl) return keepJournalRow(userId, journalRow(userId, dateKey, fields), [ANCHOR_NAMES])
   const { data, error } = await insertFallback(journalRow(userId, dateKey, fields), [ANCHOR_NAMES], r => supabase
     .from('journal')
     .insert(r)
@@ -1045,9 +1049,7 @@ export async function addLine(userId, dateKey, { entry, slot, moodBand, moodFeel
   const row = journalRow(userId, dateKey, { entry, slot, moodBand, moodFeeling, needId, custom, anchor })
   if (onToday) row.on_today = true
   if (continuesId) row.continues_id = continuesId
-  const { data, error } = await insertFallback(row, [CONTINUES, ANCHOR_NAMES], r => supabase.from('journal').insert(r).select('*').single())
-  if (error) logSupabaseError('addLine', error)
-  return { data, error }
+  return keepJournalRow(userId, row, [CONTINUES, ANCHOR_NAMES])
 }
 
 // The day's lines (kind null), oldest first; continues_id and the anchor
@@ -1061,6 +1063,7 @@ const ANCHOR_NAMES = ['anchor', 'anchor_read_at']
 const ANCHOR_GROUP = { cols: 'anchor, anchor_read_at', names: ANCHOR_NAMES }
 export async function loadDayLines(userId, dateKey) {
   if (!userId || !dateKey) return []
+  const began = Date.now()
   const run = cols => supabase
     .from('journal')
     .select(cols)
@@ -1069,8 +1072,9 @@ export async function loadDayLines(userId, dateKey) {
     .is('kind', null)
     .order('created_at', { ascending: true })
   const { data, error } = await selectOptional(run, LINE_COLS, [CONTINUES_GROUP, ANCHOR_GROUP])
-  if (error) { logSupabaseError('loadDayLines', error); return [] }
-  return data || []
+  if (error) logSupabaseError('loadDayLines', error)
+  // (the lines still waiting to be sent show too, also when the load failed)
+  return withWaiting(error ? [] : data || [], userId, began, r => r.date_key === dateKey && !r.kind, false)
 }
 
 // The day of some rows, by id: [{ id, date_key, created_at }]. "your day"
@@ -1120,6 +1124,8 @@ export async function loadRecentDrafts(userId, limit = 12) {
 }
 
 export async function toggleJournalFavorite(id, favorite) {
+  const waits = stillWaiting(id)
+  if (waits) return { error: waits }
   const { error } = await supabase.from('journal').update({ favorite }).eq('id', id)
   if (error) logSupabaseError('toggleJournalFavorite', error)
   return { error }
@@ -1130,6 +1136,8 @@ export async function toggleJournalRevisit(id, revisit, question) {
   const patch = revisit
     ? { revisit: true, revisit_marked_at: new Date().toISOString(), revisit_question: q || null }
     : { revisit: false, revisit_marked_at: null, revisit_question: null }
+  const waits = stillWaiting(id)
+  if (waits) return { error: waits }
   const { error } = await supabase.from('journal').update(patch).eq('id', id)
   if (error) logSupabaseError('toggleJournalRevisit', error)
   return { error }
@@ -1177,6 +1185,8 @@ export async function updateJournalEntryTags(id, { needId, customLabel, moodBand
   if (customLabel !== undefined) updates.custom       = customLabel
   if (moodBand !== undefined)    updates.mood_band    = moodBand
   if (moodFeeling !== undefined) updates.mood_feeling = moodFeeling
+  const waits = stillWaiting(id)
+  if (waits) return { error: waits }
   const { error } = await supabase.from('journal').update(updates).eq('id', id)
   if (error) logSupabaseError('updateJournalEntryTags', error)
   return { error }
@@ -1204,6 +1214,7 @@ const SOUND_GROUP = { cols: SOUND_COLS, names: SOUND_NAMES }
 
 export async function loadKeptForToday(userId) {
   if (!userId) return []
+  const began = Date.now()
   const kept = cols => supabase
     .from('journal')
     .select(cols)
@@ -1214,8 +1225,8 @@ export async function loadKeptForToday(userId) {
   // the newer columns are asked for first; any not there yet are dropped
   // (before migration 20261219000001 that is the sizes too)
   const { data, error } = await selectOptional(kept, KEPT_COLS, [SIZE_GROUP, STYLE_GROUP, SOUND_GROUP, ANCHOR_GROUP])
-  if (error) { console.warn('[loadKeptForToday] not available yet', error.message); return [] }
-  return data || []
+  if (error) console.warn('[loadKeptForToday] not available yet', error.message)
+  return withWaiting(error ? [] : data || [], userId, began, r => !!r.on_today, true)
 }
 
 // Ask for base plus the optional column groups; when the request fails
@@ -1259,6 +1270,10 @@ async function everyPage(page) {
 // groups: before its migration the rows come without it.
 export async function loadScroll(userId) {
   if (!userId) return { rows: [], bloom: false }
+  const began = Date.now()
+  // what is waiting to be sent shows too (phase 45). failed: nothing could
+  // be loaded at all, so a screen can say so over what is waiting.
+  const out = (rows, bloom, failed) => ({ rows: withWaiting(rows, userId, began, () => true, true), bloom, ...(failed ? { failed: true } : {}) })
   const scroll = cols => everyPage((from, to) => supabase
     .from('journal')
     .select(cols)
@@ -1267,10 +1282,10 @@ export async function loadScroll(userId) {
     .order('id', { ascending: true })
     .range(from, to))
   const full = await selectOptional(scroll, `${SCROLL_BASE}, kind, on_today, link_url, link_title, overlay`, [STYLE_GROUP, SOUND_GROUP, ANCHOR_GROUP, CONTINUES_GROUP])
-  if (!full.error) return { rows: full.data || [], bloom: true }
+  if (!full.error) return out(full.data || [], true)
   const base = await scroll(SCROLL_BASE)
   if (base.error) logSupabaseError('loadScroll', base.error)
-  return { rows: base.data || [], bloom: false }
+  return out(base.data || [], false, !!base.error)
 }
 
 // One captured thing, edited from the scroll: its words (or a link's own
@@ -1297,6 +1312,8 @@ export async function updateScrollItem(id, { text, linkTitle, needId, onToday, c
   if (needId !== undefined)    updates.need_id    = needId
   if (onToday !== undefined)   updates.on_today   = !!onToday
   if (!Object.keys(updates).length) return { error: null }
+  const waits = stillWaiting(id)
+  if (waits) return { error: waits }
   let { error } = await supabase.from('journal').update(updates).eq('id', id)
   if (error && 'anchor' in updates && missingColumn(error, ANCHOR_NAMES)) {
     const rest = { ...updates }
@@ -1315,6 +1332,9 @@ export async function updateScrollItem(id, { text, linkTitle, needId, onToday, c
 // A photo's image_w / image_h come with migration 20261219000001; until it has
 // been run the insert is tried again without them, so nothing is lost.
 export async function addCapture(userId, dateKey, slot, row) {
+  // (phase 45) words, a quote or a link: no file, so it is kept on the phone
+  // and sent when it can be. A photo or a sound still needs a connection.
+  if (!row.image_url && !row.audio_path) return keepJournalRow(userId, { user_id: userId, date_key: dateKey, slot: slot || null, ...row }, [STYLE_NAMES, ANCHOR_NAMES])
   const insert = r => supabase
     .from('journal')
     .insert({ user_id: userId, date_key: dateKey, slot: slot || null, ...r })
@@ -1327,11 +1347,8 @@ export async function addCapture(userId, dateKey, slot, row) {
   return { data, error }
 }
 
-// Whether a request failed because one of these columns isn't there yet.
-export function missingColumn(error, names) {
-  const text = `${error?.code || ''} ${error?.message || ''} ${error?.details || ''}`
-  return /42703|PGRST204|column/i.test(text) && names.some(n => text.includes(n))
-}
+// (missingColumn, whether a request failed because a column isn't there yet,
+// lives in lib/sync.js now and is exported from here as before)
 
 // ── Bloom Scroll: the mandala and rewrites ─────────────────────────────────
 // users.mandala and the rewrites table come with migration
@@ -1392,6 +1409,8 @@ export async function loadRewriteFor(userId, itemId) {
 // Put a journal row on today or take it off. Only on_today changes: its need
 // (need_id) is a separate tag and stays as it is.
 export async function setJournalOnToday(id, on) {
+  const waits = stillWaiting(id)
+  if (waits) return { error: waits }
   const { error } = await supabase.from('journal').update({ on_today: !!on }).eq('id', id)
   if (error) logSupabaseError('setJournalOnToday', error)
   return { error }
@@ -1422,7 +1441,8 @@ export async function loadAnchors(userId) {
 // only touches a row last read before today began on this clock.
 export async function markAnchorRead(userId, id, { readAt } = {}) {
   const now = new Date()
-  if (isReadToday({ anchor_read_at: readAt }, localDateKey(now))) return { error: null, readAt, changed: false }
+  // (a row still waiting to be sent has nothing on the server to mark yet)
+  if (isReadToday({ anchor_read_at: readAt }, localDateKey(now)) || outbox.has(id)) return { error: null, readAt, changed: false }
   const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString()
   const at = now.toISOString()
   const { data, error } = await supabase
@@ -1440,12 +1460,16 @@ export async function markAnchorRead(userId, id, { readAt } = {}) {
 // Tag a journal row an anchor or take the tag off. Only anchor changes:
 // anchor_read_at is left as it is either way.
 export async function setJournalAnchor(userId, id, on) {
+  const waits = stillWaiting(id)
+  if (waits) return { error: waits }
   const { error } = await supabase.from('journal').update({ anchor: !!on }).eq('id', id).eq('user_id', userId)
   if (error) logSupabaseError('setJournalAnchor', error)
   return { error }
 }
 
 export async function updateJournalEntryText(id, text) {
+  const waits = stillWaiting(id)
+  if (waits) return { error: waits }
   const { error } = await supabase.from('journal').update({ entry: text }).eq('id', id)
   if (error) logSupabaseError('updateJournalEntryText', error)
   return { error }
@@ -1532,6 +1556,8 @@ export async function loadCustomTagUsageCounts(userId) {
 export async function deleteJournalEntry(id, imageUrl, audioPath) {
   // the deleted row comes back with source_note_id: a row copied from the old
   // notes shares its photo file with the note older builds still show
+  const waits = stillWaiting(id)
+  if (waits) return { error: waits }
   const { data, error } = await supabase
     .from('journal')
     .delete()
@@ -1806,7 +1832,9 @@ export async function seedStarterContent(userId, canvasObj, overrides = {}, note
     let anchors = []
     const { data: existingEntries, error: eErr } = await supabase
       .from('journal').select('id').eq('user_id', userId).limit(1)
-    if (!eErr && (!existingEntries || existingEntries.length === 0)) {
+    // (nor when some are already waiting to be sent from this phone)
+    const waitingHere = outbox.waiting(userId).some(o => o.kind === 'journal.add')
+    if (!eErr && !waitingHere && (!existingEntries || existingEntries.length === 0)) {
       const chosen = (notes || []).map(t => (t || '').trim()).filter(Boolean).slice(0, ANCHOR_DAILY_MAX)
       const texts = chosen.length > 0 ? chosen : STARTER_NOTES
       const dateKey = todayKey()
@@ -1853,7 +1881,9 @@ export async function deleteAccount() {
 }
 
 export async function wipeLocalData() {
-  // Clear localStorage entirely (maslow_state + all sb-* auth keys)
+  // Clear localStorage entirely (maslow_state + all sb-* auth keys, and what
+  // was waiting to be sent: the account it was for is gone)
+  outbox.use(null)
   try { localStorage.clear() } catch {}
 
   // Clear all IndexedDB databases
@@ -1897,30 +1927,52 @@ export const SIGN_OUT_KEEP_KEYS = [
 // them here could cut across a sign-out that is still in flight.
 const AUTH_KEY_PREFIX = 'sb-'
 
-function clearStorageArea(area) {
+function clearStorageArea(area, keep = null) {
   try {
     const s = area()
     if (!s) return
     for (const k of Object.keys(s)) {
-      if (SIGN_OUT_KEEP_KEYS.includes(k) || k.startsWith(AUTH_KEY_PREFIX)) continue
+      if (SIGN_OUT_KEEP_KEYS.includes(k) || k.startsWith(AUTH_KEY_PREFIX) || k === keep) continue
       s.removeItem(k)
     }
   } catch { /* storage unavailable: nothing was kept there either */ }
 }
 
+// keepOutboxOf: the one person whose unsent things stay on the device
+// (phase 45: a session that ended by itself). Stored under their id, so
+// nobody else ever sees or sends them.
+function clearStorage({ keepOutboxOf = null } = {}) {
+  clearStorageArea(() => globalThis.localStorage, keepOutboxOf ? outboxKey(keepOutboxOf) : null)
+  clearStorageArea(() => globalThis.sessionStorage)
+}
+
 // Everything on this device that belongs to the signed-in person, short of the
 // auth session itself (which signOut removes): cached state, every draft
-// (theirs by key or not), today's progress, and their scheduled reminders.
-export async function clearLocalSession() {
-  clearStorageArea(() => globalThis.localStorage)
-  clearStorageArea(() => globalThis.sessionStorage)
+// (theirs by key or not), today's progress, what was waiting to be sent, and
+// their scheduled reminders.
+export async function clearLocalSession(options) {
+  clearStorage(options)
   await cancelAllNotifications()
 }
+
+// How many things this person has made that have not been sent yet: asked
+// before signing out, which loses them.
+export const unsentCount = () => outbox.count()
+
+// true while a sign-out the person asked for is under way: the SIGNED_OUT it
+// causes then clears everything, their unsent things included.
+let signOutAsked = false
 
 // Sign out so that it works with no connection too. A normal sign-out has to reach
 // the server; when it cannot, the session would stay on the phone, so drop it locally.
 export async function signOutEverywhere() {
-  const { error } = await supabase.auth.signOut()
-  if (error) await supabase.auth.signOut({ scope: 'local' }).catch(() => {})
-  await clearLocalSession()
+  signOutAsked = true
+  try {
+    const { error } = await supabase.auth.signOut()
+    if (error) await supabase.auth.signOut({ scope: 'local' }).catch(() => {})
+    outbox.use(null)
+    await clearLocalSession()
+  } finally {
+    signOutAsked = false
+  }
 }

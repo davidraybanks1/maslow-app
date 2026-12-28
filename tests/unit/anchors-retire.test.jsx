@@ -54,6 +54,8 @@ const store = await import('../../src/lib/store')
 const { default: ProfileMenu } = await import('../../src/components/ProfileMenu')
 const { STARTER_NOTES, STARTER_PRACTICES } = await import('../../src/lib/starterContent')
 const { isAnchorPractice } = await import('../../src/lib/anchors')
+// (phase 45) a bloom with no file is kept in the outbox and sent later
+const { sendWaiting } = await import('./helpers/sendWaiting')
 
 const ROOT = join(__dirname, '../..')
 const src = p => readFileSync(join(ROOT, p), 'utf8')
@@ -158,6 +160,8 @@ describe('onboarding seeds anchors, not deck cards', () => {
     window.addEventListener('maslow:entry-added', heard)
     const out = await store.seedStarterContent('u', { reflection: 'appreciation' }, {}, ['take up space.', '  ', 'slower is not behind.'])
     window.removeEventListener('maslow:entry-added', heard)
+    // (phase 45) they are kept in the outbox and sent when they can be
+    await sendWaiting('u')
     expect(calls.some(c => c.table === 'note_deck')).toBe(false)
     const rows = inserts().map(c => c.row)
     expect(rows.map(r => r.entry)).toEqual(['take up space.', 'slower is not behind.'])
@@ -169,9 +173,11 @@ describe('onboarding seeds anchors, not deck cards', () => {
 
   it('none chosen: the starter three; never more than five', async () => {
     await store.seedStarterContent('u', {}, {}, [])
+    await sendWaiting('u')
     expect(inserts().map(c => c.row.entry)).toEqual(STARTER_NOTES)
     calls.length = 0
     await store.seedStarterContent('u', {}, {}, ['a', 'b', 'c', 'd', 'e', 'f', 'g'])
+    await sendWaiting('u')
     expect(inserts()).toHaveLength(5)
   })
 
