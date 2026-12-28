@@ -9,6 +9,7 @@ import {
   threadEntries, gapWords, gapBack, answerGroups, shortDay, dayOf,
 } from '../../lib/lookBack'
 import { useIsDesktop } from '../../lib/useIsDesktop'
+import { fitHeadline } from '../mandala/MandalaFocus'
 import { Chip, Headline, Label } from '../../components/bloom/index.jsx'
 import MoodMark from '../../components/bloom/MoodMark'
 import KeptForToday from '../today/KeptForToday'
@@ -117,14 +118,45 @@ export default function TagPage({ state, profileMenu, profileMenuRef }) {
   const writeRow = writing ? rows.find(r => r.id === writing) : null
   // the writing view starts at the top of the page
   useLayoutEffect(() => { if (writeRow) { const el = document.querySelector('[data-scroll]'); if (el) el.scrollTop = 0 } }, [!!writeRow])
+  // Coming back from writing ("add" or "close ✕"): to the entry, in view just
+  // under the top bar, with focus on it and its new answer under it. Past
+  // the first twenty, enough is shown to include it. The order, the picked
+  // word and any added tags are as they were.
+  const [back, setBack] = useState(null)
+  const leaveWriting = () => { setBack(writing); setWriting(null) }
+  useLayoutEffect(() => {
+    if (!back || writeRow) return
+    const at = thread.findIndex(x => x.row.id === back)
+    if (at < 0) { setBack(null); return }
+    if (at >= shown) { setShown(Math.ceil((at + 1) / AT_A_TIME) * AT_A_TIME); return } // and again once they are drawn
+    const el = [...document.querySelectorAll('[data-thread] [data-entry]')].find(e => e.dataset.entry === back)
+    const scroller = document.querySelector('[data-scroll]')
+    if (el && scroller) {
+      const bar = [...document.querySelectorAll('[data-top-bar]')].find(b => b.getBoundingClientRect().height > 0)
+      const under = bar ? bar.getBoundingClientRect().bottom : scroller.getBoundingClientRect().top
+      scroller.scrollTop += el.getBoundingClientRect().top - under - 12
+      el.querySelector('button')?.focus({ preventScroll: true })
+    }
+    setBack(null)
+  }, [back, shown, !!writeRow, thread])
 
   const year = dk => (dk && dk.slice(0, 4) !== today.slice(0, 4) ? ` ${dk.slice(0, 4)}` : '')
-  const side = <Headline plain size={name.length > 12 ? 56 : 88} className={s.deskHeadline}>{name}</Headline>
+  const side = <Headline plain size={fitHeadline(name, 428, 88)} className={s.deskHeadline}>{name}</Headline>
+
+  // its blooms as a wall. A need's page opens on them (people open a need to
+  // get ideas for meeting it): name, blooms, then the months and the rest.
+  // On an own tag, a feeling or the anchors the months come first.
+  const wallFirst = type === 'need'
+  const wall = blooms.length > 0 && (
+    <section className={`${s.pageWall} ${wallFirst ? s.pageWallFirst : ''}`} aria-label="blooms" data-tag-blooms="">
+      <KeptForToday rows={blooms} onlyToday={false} bare scroll desk={isDesktop} userId={userId} canvas={state.canvas} onToggle={toggleToday} mood />
+    </section>
+  )
 
   if (writeRow) {
     return (
       <ThreadsFrame state={state} profileMenu={profileMenu} profileMenuRef={profileMenuRef} side={side}>
-        <WriteBack row={writeRow} userId={userId} desk={isDesktop} onClose={() => setWriting(null)} onSaved={() => setWriting(null)} />
+        <WriteBack row={writeRow} userId={userId} desk={isDesktop} onClose={leaveWriting} onSaved={leaveWriting} />
       </ThreadsFrame>
     )
   }
@@ -167,6 +199,7 @@ export default function TagPage({ state, profileMenu, profileMenuRef }) {
           <p className={s.quiet} data-nothing="">{type === 'anchor' ? 'no anchors here. tag a line or a bloom an anchor and it shows here.' : 'nothing here now.'}</p>
         ) : (
           <>
+            {wallFirst && wall}
             {entryRows.length > 0 && (
               <>
                 <Months cols={cols} />
@@ -196,11 +229,7 @@ export default function TagPage({ state, profileMenu, profileMenuRef }) {
               </>
             )}
 
-            {blooms.length > 0 && (
-              <section className={s.pageWall} aria-label="blooms" data-tag-blooms="">
-                <KeptForToday rows={blooms} onlyToday={false} bare scroll desk={isDesktop} userId={userId} canvas={state.canvas} onToggle={toggleToday} mood />
-              </section>
-            )}
+            {!wallFirst && wall}
 
             {entryRows.length > 0 && (
               <section aria-labelledby="tag-page-wrote" data-thread="">

@@ -20,7 +20,7 @@ vi.mock('../../src/lib/store', () => ({
   loadScroll: vi.fn(() => Promise.resolve({ rows: served.rows, bloom: true })),
   loadCustomTags: vi.fn(() => Promise.resolve([])),
   addOwnTag: vi.fn(),
-  addLine: vi.fn(),
+  addLine: vi.fn(async (_u, day, f) => ({ data: { id: 'new1', kind: null, entry: f.entry, date_key: day, created_at: `${day}T10:00:00`, slot: f.slot, mood_band: null, mood_feeling: null, need_id: f.needId, custom: f.custom, continues_id: f.continuesId, on_today: false }, error: null })),
   loadRowDays: vi.fn(() => Promise.resolve([])),
   setJournalOnToday: vi.fn(() => Promise.resolve({ error: null })),
   setJournalAnchor: vi.fn(() => Promise.resolve({ error: null })),
@@ -418,6 +418,119 @@ describe('accounts of every size', () => {
       expect(document.querySelectorAll('[data-need-cell]')).toHaveLength(6)
     })
   }
+})
+
+describe('phase 44: four small fixes', () => {
+  const order = () => [...document.querySelectorAll('h1, [data-tag-blooms], [data-months], [data-key], [data-written], [data-thread]')].map(e => (e.tagName === 'H1' ? 'name' : Object.keys(e.dataset)[0]))
+  it('a need’s page opens on its blooms: name, blooms, months, key, "written", then what was written', async () => {
+    served.rows = [entry(3, { need_id: 'rest' }), bloom(4, { need_id: 'rest' }), entry(9, { need_id: 'rest', slot: 'evening' })]
+    await tagPage('need', 'rest')
+    expect(order()).toEqual(['name', 'tagBlooms', 'months', 'key', 'written', 'thread'])
+    expect(screen.getByRole('heading', { level: 2, name: 'what you wrote' })).toBeTruthy()
+  })
+  it('an own tag, a feeling and the anchors keep the months first; with no blooms nothing changes', async () => {
+    const rows = () => [entry(3, { custom: 'kids', anchor: true }), bloom(4, { custom: 'kids', anchor: true, mood_feeling: 'calm' }), entry(9, { custom: 'kids' })]
+    for (const [type, k] of [['tag', 'kids'], ['mood', 'calm'], ['anchor', 'anchors']]) {
+      served.rows = rows(); forgetThreadsData()
+      await tagPage(type, k)
+      expect(order().filter(x => x !== 'key'), type).toEqual(['name', 'months', 'written', 'tagBlooms', 'thread'])
+      cleanup()
+    }
+    served.rows = [entry(3, { need_id: 'rest' })]; forgetThreadsData()
+    await tagPage('need', 'rest')
+    expect(order()).toEqual(['name', 'months', 'key', 'written', 'thread'])
+  })
+
+  // (jsdom lays nothing out: each entry is given a place, 100px apart, under a 60px bar)
+  const places = () => vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function () {
+    const z = { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0 }
+    if (this.hasAttribute?.('data-top-bar')) return { ...z, bottom: 60, height: 60 }
+    if (this.dataset?.entry) { const i = [...document.querySelectorAll('[data-thread] [data-entry]')].indexOf(this); return { ...z, top: 400 + i * 100, bottom: 480 + i * 100, height: 80 } }
+    return z
+  })
+  const thirty = () => { served.rows = Array.from({ length: 30 }, (_, i) => entry(100 - i, { custom: 'kids', entry: i % 2 ? `harbour ${i}` : `plain ${i}` })) }
+  for (const how of ['add', 'close ✕']) {
+    it(`back from writing by "${how}": the entry just under the top bar, focus on it; order, word and tags as they were`, async () => {
+      thirty()
+      await tagPage('tag', 'kids')
+      fireEvent.click(screen.getByRole('button', { name: 'newest' }))
+      const wordBtn = () => within(screen.getByRole('group', { name: 'words you used again' })).getByRole('button', { name: /^harbour/ })
+      fireEvent.click(wordBtn())
+      const before = listed()
+      const id = before[6]
+      fireEvent.click(document.querySelector(`[data-entry="${id}"] button`))
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'what do you see now?' }))
+      expect(document.querySelector('[data-scroll]').scrollTop).toBe(0)
+      const spy = places()
+      if (how === 'add') {
+        fireEvent.change(screen.getByRole('textbox'), { target: { value: 'looking at it now' } })
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'add' })) })
+      } else fireEvent.click(screen.getByRole('button', { name: 'close ✕' }))
+      await waitFor(() => expect(document.querySelector('[data-thread]')).toBeTruthy())
+      const el = document.querySelector(`[data-entry="${id}"]`)
+      // 400 + 6 × 100 down the page, less the 60px bar and 12px of air
+      expect(document.querySelector('[data-scroll]').scrollTop).toBe(400 + 600 - 60 - 12)
+      expect(document.activeElement).toBe(el.querySelector('button'))
+      expect(listed()).toEqual(before)
+      expect(screen.getByRole('button', { name: 'newest' }).getAttribute('aria-pressed')).toBe('true')
+      expect(wordBtn().getAttribute('aria-pressed')).toBe('true')
+      if (how === 'add') expect(el.textContent).toContain('looking at it now')
+      spy.mockRestore()
+    })
+  }
+  it('past the first twenty, enough is shown to include it', async () => {
+    thirty()
+    await tagPage('tag', 'kids')
+    fireEvent.click(screen.getByRole('button', { name: 'show more' }))
+    const id = listed()[24]
+    fireEvent.click(document.querySelector(`[data-entry="${id}"] button`))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'what do you see now?' }))
+    // (to open it here it had to be shown already, so this checks it is still
+    // listed and focused; the widening itself is the line matched below)
+    const spy = places()
+    fireEvent.click(screen.getByRole('button', { name: 'close ✕' }))
+    await waitFor(() => expect(document.querySelector('[data-thread]')).toBeTruthy())
+    expect(listed()).toContain(id)
+    expect(listed().length).toBeGreaterThanOrEqual(25)
+    expect(document.activeElement).toBe(document.querySelector(`[data-entry="${id}"] button`))
+    expect(src('screens/threads/TagPage.jsx')).toMatch(/if \(at >= shown\) \{ setShown\(Math\.ceil\(\(at \+ 1\) \/ AT_A_TIME\) \* AT_A_TIME\)/)
+    spy.mockRestore()
+  })
+
+  it('a need’s tile made of words keeps them clear of its label; a photo fills the tile', async () => {
+    const long = 'a long text bloom that goes on and on about the allotment, the shed and the rain barrel. '.repeat(3).trim()
+    served.rows = [
+      bloom(1, { need_id: 'rest', entry: long }),
+      bloom(2, { need_id: 'play', kind: 'link', entry: '', link_url: 'https://example.test/a', link_title: 'the unreasonably long title of an article about slow mornings and why nobody has them any more' }),
+      bloom(3, { need_id: 'beauty', kind: 'photo', entry: '', image_url: 'p.jpg' }),
+    ]
+    mount('/threads/blooms')
+    await waitFor(() => expect(document.querySelector('[data-blooms-count]')).toBeTruthy())
+    const tile = id => document.querySelector(`[data-need-cell="${id}"] > div`)
+    expect(tile('rest').className).toMatch(/_needWords_/)
+    expect(tile('play').className).toMatch(/_needWords_/)
+    expect(tile('beauty').className).not.toMatch(/_needWords_/)
+    // the words are all there for the styles to cut, at no size of the tile's own choosing
+    expect(tile('rest').textContent).toBe(long)
+    expect(tile('rest').querySelector('p').style.fontSize).toBe('')
+    const css = src('screens/threads/LookBack.module.css').replace(/\/\*[\s\S]*?\*\//g, '')
+    // they start at the top and stop above the label's room; long ones end in an ellipsis
+    expect(css).toMatch(/\.needWords \[class\*='tileOpen'\] \{[^}]*justify-content: flex-start;[^}]*padding: 9px 9px 36px;[^}]*overflow: hidden/)
+    expect(css).toMatch(/\.needWords p\[class\*='tileText'\], \.needCell \.needWords span\[class\*='tileLine'\] \{[^}]*-webkit-line-clamp: 5;[^}]*overflow: hidden;[^}]*font: 600 14px/)
+    // a narrow phone (320): fewer lines, so they still end above it
+    expect(css).toMatch(/@media \(max-width: 375px\) \{\s*\.needCell \.needWords p\[class\*='tileText'\] \{ -webkit-line-clamp: 4; \}\s*\.needCell \.needWords span\[class\*='tileLine'\] \{ -webkit-line-clamp: 2; \}/)
+  })
+
+  it('the desktop headline is sized to its panel, as Data’s is', async () => {
+    const { fitHeadline } = await import('../../src/screens/mandala/MandalaFocus')
+    expect(src('screens/Threads.jsx')).toMatch(/<Headline size=\{fitHeadline\('threads', 428, 104\)\}/)
+    expect(fitHeadline('threads', 428, 104)).toBe(80)
+    expect(fitHeadline('threads', 428, 104)).toBeLessThan(104)
+  })
+
+  it('the wall sets its width only when it has changed', () => {
+    expect(src('screens/today/KeptForToday.jsx')).toMatch(/if \(!w \|\| w === last\.current\) return/)
+  })
 })
 
 describe('what went, and the words: 43d', () => {

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { updateScrollItem } from '../../lib/store'
 import { isBloom } from '../../lib/threads'
 import { gridCells, placeNeeds } from '../../lib/mandala'
-import { needsWithPractices } from '../../lib/todayBloom'
+import { needsWithPractices, tileKind } from '../../lib/todayBloom'
 import { threadPath } from '../../lib/lookBack'
 import { useIsDesktop } from '../../lib/useIsDesktop'
 import { Chip, Headline, Label } from '../../components/bloom/index.jsx'
@@ -14,7 +14,11 @@ import ThreadsFrame, { BackToThreads } from './ThreadsFrame'
 import { BloomTile } from './ThreeBlooms'
 import s from './LookBack.module.css'
 
-const newestFirst = (a, b) => String(b.created_at || '').localeCompare(String(a.created_at || ''))
+// Tiles made of words. On a need's tile their words start at the top and end
+// above the need's label, cut with an ellipsis when they are long; a photo
+// (and a sound's wave) fills the tile as it is.
+const WORDY = ['entry', 'quote', 'link', 'note']
+const newestFirst =(a, b) => String(b.created_at || '').localeCompare(String(a.created_at || ''))
 export const bloomsCount = n => `${n} ${n === 1 ? 'bloom' : 'blooms'}`
 export const noNeedLine = n => (n === 1 ? '1 bloom has no need yet' : `${n} blooms have no need yet`)
 // a need can be asked for by the add flow (AddFlow listens)
@@ -105,7 +109,9 @@ export default function BloomsPage({ state, profileMenu, profileMenuRef }) {
                   )
                   return (
                     <Link key={need.id} to={threadPath('need', need.id)} state={{ from: 'blooms' }} className={s.needCell} data-need-cell={need.id} aria-label={`${need.name}, ${bloomsCount(list.length)}`}>
-                      <BloomTile row={list[0]} shape="S" className={s.needTile} />
+                      {WORDY.includes(tileKind(list[0]))
+                        ? <BloomTile row={list[0]} fitted={false} className={`${s.needTile} ${s.needWords}`} />
+                        : <BloomTile row={list[0]} shape="S" className={s.needTile} />}
                       <span className={s.needName}>{need.name} <span>{list.length}</span></span>
                     </Link>
                   )

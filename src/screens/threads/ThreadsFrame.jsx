@@ -30,7 +30,7 @@ export default function ThreadsFrame({ state, profileMenu, profileMenuRef, side 
         </BloomDesk>
       ) : (
         <div className={s.phone}>
-          <div className={s.phoneTop}>
+          <div className={s.phoneTop} data-top-bar="">
             <BloomMark />
             <span className={s.phoneTopRight}><Label faint>{nowLabel}</Label>{account}</span>
           </div>

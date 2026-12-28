@@ -8,6 +8,7 @@ import { tileKind } from '../lib/todayBloom'
 import { threeBlooms, answerGroups, isEntry } from '../lib/lookBack'
 import { BloomDesk, BloomMark, Headline, Label } from '../components/bloom/index.jsx'
 import OpenCard from './today/OpenCard'
+import { fitHeadline } from './mandala/MandalaFocus'
 import { playRow } from './today/SoundOpen'
 import * as player from '../lib/soundPlayer'
 import { useThreadsData, threadsVisit, readLastBlooms, writeLastBlooms } from './threads/useThreadsData'
@@ -176,7 +177,7 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
     <div className={s.root} data-threads="">
       {cloneElement(profileMenu, { hideTrigger: true })}
       {isDesktop ? (
-        <BloomDesk current="threads" account={account} head={<><Headline size={104} className={s.deskHeadline}>threads</Headline>{field}</>}>
+        <BloomDesk current="threads" account={account} head={<><Headline size={fitHeadline('threads', 428, 104)} className={s.deskHeadline}>threads</Headline>{field}</>}>
           <div className={s.main}>
             <Label faint as="p" className={s.deskDate}>{nowLabel}</Label>
             {body}

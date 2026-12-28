@@ -23,10 +23,12 @@ function faceLabel(row) {
    it is only the picture, for something else to be the control.
      shape   the wall shape whose type sizes its words take ('T': one column,
              two rows, the nearest to a tall narrow tile) */
-export function BloomTile({ row, onOpen, shape = 'T', className = '', style }) {
+//   fitted  false: the words keep the type the caller's own styles give them
+//           (a need's tile on all blooms, where they end above its label)
+export function BloomTile({ row, onOpen, shape = 'T', className = '', style, fitted = true }) {
   const [cut, setCut] = useState(false)
   const kind = tileKind(row)
-  const fitType = TYPE[kind]?.[shape] || (kind === 'quote' ? TYPE.entry[shape] : undefined)
+  const fitType = fitted ? (TYPE[kind]?.[shape] || (kind === 'quote' ? TYPE.entry[shape] : undefined)) : undefined
   return (
     <Tile
       kind={kind}

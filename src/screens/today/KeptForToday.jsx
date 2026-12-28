@@ -279,10 +279,20 @@ function useDeskCols(on) {
 function useWallWidth(on, desk) {
   const ref = useRef(null)
   const [width, setWidth] = useState(() => (typeof window !== 'undefined' && !desk ? window.innerWidth + 26 : 760))
+  const last = useRef(width)
   useLayoutEffect(() => {
     const el = ref.current
     if (!on || !el) return
-    const fit = () => { if (el.clientWidth) setWidth(el.clientWidth) }
+    // Only a width that has changed is set (phase 44). This runs after every
+    // draw, and setting the same width again right after another change
+    // (a long entry found to fit, then not) made the wall draw again each
+    // time, without end, until the page stopped.
+    const fit = () => {
+      const w = el.clientWidth
+      if (!w || w === last.current) return
+      last.current = w
+      setWidth(w)
+    }
     fit()
     if (typeof ResizeObserver === 'undefined') return
     const ro = new ResizeObserver(fit)
