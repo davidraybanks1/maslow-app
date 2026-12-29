@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, forwardRef, useImperativeHandle } from 're
 import { createPortal } from 'react-dom'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
-import { isNative, checkNotifPermission, requestNotifPermission } from '../lib/native'
+import { isNative, checkNotifPermission, requestNotifPermission, openPage, COULD_NOT_OPEN } from '../lib/native'
 import { deleteAccount, wipeLocalData, signOutEverywhere, unsentCount } from '../lib/store'
 import { formatTimeOfDay } from '../lib/formatTime'
 import { GRID_SIZE } from '../lib/mandala'
@@ -117,6 +117,15 @@ const ProfileMenu = forwardRef(function ProfileMenu({
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState(null)
   const [notifPermission, setNotifPermission] = useState('prompt')
+  // privacy and terms open as any page does (native.js openPage, phase 47):
+  // Apple's Safari view over the app on an iPhone (no reader mode: they are
+  // pages of ours, shown as they are), a new tab on the web
+  const [docSaid, setDocSaid] = useState(null)
+  const openDoc = async e => {
+    e.preventDefault()
+    setDocSaid(null)
+    if (!(await openPage(e.currentTarget.href, { reader: false }))) setDocSaid(COULD_NOT_OPEN)
+  }
   const navigate = useNavigate()
   const location = useLocation()
   const avatarRef = useRef(null)
@@ -402,12 +411,13 @@ const ProfileMenu = forwardRef(function ProfileMenu({
         <a className={styles.row} href={`mailto:${FEEDBACK_EMAIL}?subject=The%20Bloom%20Scroll%20feedback`} onClick={() => close()}>
           <span className={styles.rowName}>suggest something</span><span className={styles.label} aria-hidden="true">↗</span>
         </a>
-        <a className={styles.row} href="https://loamdaybook.com/privacy" target="_blank" rel="noopener noreferrer">
+        <a className={styles.row} href="https://loamdaybook.com/privacy" target="_blank" rel="noopener noreferrer" onClick={openDoc}>
           <span className={styles.rowName}>privacy</span><span className={styles.label} aria-hidden="true">↗</span>
         </a>
-        <a className={styles.row} href="https://loamdaybook.com/terms" target="_blank" rel="noopener noreferrer">
+        <a className={styles.row} href="https://loamdaybook.com/terms" target="_blank" rel="noopener noreferrer" onClick={openDoc}>
           <span className={styles.rowName}>terms</span><span className={styles.label} aria-hidden="true">↗</span>
         </a>
+        {docSaid && <p className={styles.label} role="alert">{docSaid}</p>}
         <div className={styles.row} data-account-row="version">
           <span className={styles.rowName}>version</span>
           <span className={`${styles.label} ${styles.rowValue}`}>{APP_VERSION}</span>

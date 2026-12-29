@@ -53,7 +53,9 @@ describe('one card for every kind, drawn into <body>', () => {
       expect(container.contains(c)).toBe(false)
       expect(c.dataset.openCard).toBe(row.id)
       expect(c.getAttribute('aria-modal')).toBe('true')
-      const [top, body, foot] = c.children
+      // (a link has "read it" between its words and the foot: phase 47)
+      const [top, body] = c.children
+      const foot = c.lastElementChild
       expect(top.textContent).toBe(`${HEADS[row.id].split(' · ')[0]}close ✕`)
       expect(c.textContent.split(HEADS[row.id].split(' · ')[1])).toHaveLength(2) // the date once
       expect(document.getElementById(c.getAttribute('aria-labelledby')).textContent).toBe(HEADS[row.id].split(' · ')[0])
@@ -63,7 +65,12 @@ describe('one card for every kind, drawn into <body>', () => {
       expect(within(c).queryByRole('button', { name: 'edit' })).toBeNull()
       // the thing itself
       if (row.kind === 'photo') { expect(body.querySelector('figure')).toBeTruthy(); expect(body.querySelector('figcaption').textContent).toBe('the long way home.') }
-      if (row.kind === 'link') expect(within(body).getByRole('link').getAttribute('href')).toBe('https://example.test/slow')
+      if (row.kind === 'link') {
+        // its title and its site; the whole address is in "edit" only (47)
+        expect(body.textContent).toBe('a slow pageexample.test')
+        expect(within(c).queryByRole('link')).toBeNull()
+        expect(within(c).getByRole('button', { name: 'read it, example.test' })).toBeTruthy()
+      }
       if (row.kind === 'sound') { expect(within(body).getByRole('slider', { name: 'the sound' })).toBeTruthy(); expect(body.textContent).toContain('rain on the roof') }
       if (row.kind === 'quote') expect(body.textContent).toContain('“begin where you are.”')
       if (row.kind === 'entry') expect(body.textContent).toContain('rest is part of the work.')
@@ -149,9 +156,11 @@ describe('a tap closes the card', () => {
     const onToggle = vi.fn()
     render(<Wall onToggle={onToggle} />)
     let c = open('b4')
-    within(c).getByRole('link').addEventListener('click', e => e.preventDefault())
-    touch(within(c).getByRole('link'))
+    const opened = vi.spyOn(window, 'open').mockImplementation(() => null)
+    touch(within(c).getByRole('button', { name: 'read it, example.test' }))
     expect(card()).toBeTruthy()
+    expect(opened).toHaveBeenCalledWith('https://example.test/slow', '_blank', 'noopener,noreferrer')
+    opened.mockRestore()
     fireEvent.click(within(c).getByRole('button', { name: 'close ✕' }))
     c = open('b5')
     touch(within(c).getByRole('button', { name: /^(play|pause)$/ }))
@@ -339,7 +348,7 @@ describe('the card with its edit options always on (Threads, a need’s page): 4
   it('the need page and Threads open it this way', () => {
     expect(src('screens/mandala/MandalaFocus.jsx')).toMatch(/<OpenCard[\s\S]{0,200}editable/)
     // the rule is in the card, not in what opens it
-    expect(src('screens/today/OpenCard.jsx')).toMatch(/useTapToClose\(\{ on: !editing, bodyRef, onClose \}\)/)
+    expect(src('screens/today/OpenCard.jsx')).toMatch(/useTapToClose\(\{ on: !editing && !adding, bodyRef, onClose \}\)/)
   })
 })
 

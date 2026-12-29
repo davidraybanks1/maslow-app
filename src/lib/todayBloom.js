@@ -1,5 +1,6 @@
 import { marksForTrimmed } from './wordsStyle'
 import { isBloom } from './threads'
+import { siteName } from './capture'
 // Today (Bloom Scroll): the pure parts, kept apart from the screen so they can
 // be tested. Nothing here reads or writes the database.
 import { allNeeds, MODE_ORDER, MODE_MAX_BUBBLES } from './constants'
@@ -55,10 +56,23 @@ export function tileKind(row) {
   return 'entry'
 }
 
+/* What a link shows, wherever it is drawn (phase 47): the words kept from the
+   page, its title, and the site (worked out from the address, never
+   stored). Any of them may be ''. The words lead; with none the title does;
+   with neither, the site. `own` is the person's own words about it (not
+   shown again when they only repeat the title, as older links did). */
+export function linkFace(row = {}) {
+  const words = String(row.quoted_text || '').trim()
+  const title = String(row.link_title || '').trim()
+  const site = siteName(row.link_url)
+  const entry = String(row.entry || '').trim()
+  return { words, title, site, own: entry && entry !== title ? entry : '', lead: words || title || site || String(row.link_url || '').trim() }
+}
+
 // The text a tile shows for a journal row.
 export function tileText(row) {
   const kind = tileKind(row)
-  if (kind === 'link') return row.link_title || row.link_url || ''
+  if (kind === 'link') return linkFace(row).lead
   if (kind === 'quote') return (row.entry || '').trim() || row.quoted_text || ''
   return (row.entry || '').trim()
 }

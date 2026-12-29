@@ -4,6 +4,7 @@ import { Capacitor } from '@capacitor/core'
 import { TIME_RE } from './constants'
 import { practiceNotifCopy, checklistItemNotifCopy } from './notifCopy'
 import { configOf, MAX_ITEM_REMINDERS } from './practiceTypes'
+import { wallSeed } from './wallSeed'
 
 export function isNative() {
   if (import.meta.env.DEV && typeof window !== 'undefined' && window.__nativeForTest) return true
@@ -21,6 +22,7 @@ export function isNative() {
    not (the caller says "couldn’t open that page."). The address is never
    written to the console. */
 export const COULD_NOT_OPEN = 'couldn’t open that page.'
+let closeHeard = false // the reader's "closed" is listened for once
 export async function openPage(url, { reader = true } = {}) {
   let u
   try { u = new URL(String(url || '')) } catch { return false }
@@ -30,11 +32,19 @@ export async function openPage(url, { reader = true } = {}) {
     try {
       // (with "noopener" the browser returns null whether or not it opened)
       window.open(href, '_blank', 'noopener,noreferrer')
+      wallSeed.stay('once') // coming back from that tab leaves Today's wall as it was
       return true
     } catch { return false }
   }
   try {
     const { InAppBrowser, DefaultSystemBrowserOptions, iOSViewStyle, DismissStyle } = await import('@capacitor/inappbrowser')
+    // Today's wall stays as it was however long the page is read: until
+    // the reader says it is closed
+    if (!closeHeard) {
+      closeHeard = true
+      Promise.resolve(InAppBrowser.addListener?.('browserClosed', () => wallSeed.stay(false))).catch(() => { closeHeard = false })
+    }
+    wallSeed.stay(true)
     await InAppBrowser.openInSystemBrowser({
       url: href,
       options: {
@@ -43,7 +53,7 @@ export async function openPage(url, { reader = true } = {}) {
       },
     })
     return true
-  } catch { return false }
+  } catch { wallSeed.stay(false); return false }
 }
 
 /* What was copied, read only when "paste" is tapped (phase 47): never on

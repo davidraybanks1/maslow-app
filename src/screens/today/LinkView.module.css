@@ -1,0 +1,121 @@
+/* A link, opened (phase 47): the words kept from it large, in quote marks; a
+   rule; its title; its site. With none, the title large and a quiet box to
+   add them. */
+.view { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.words {
+  margin: 0;
+  font-family: var(--bloom-font);
+  font-weight: 800;
+  letter-spacing: -.06em;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+/* large for a short line, smaller in steps so a page still fits */
+.type_xl { font-size: 54px; line-height: .98; }
+.type_l { font-size: 42px; line-height: 1; }
+.type_m { font-size: 32px; line-height: 1.04; letter-spacing: -.045em; }
+.type_s { font-size: 24px; line-height: 1.12; letter-spacing: -.03em; }
+.type_xs { font-size: 19px; line-height: 1.25; letter-spacing: -.02em; font-weight: 600; }
+@media (min-width: 900px) {
+  .view:not(.small) .type_xl { font-size: 76px; }
+  .view:not(.small) .type_l { font-size: 56px; }
+}
+.small .type_xl { font-size: 34px; line-height: 1; }
+.small .type_l { font-size: 28px; line-height: 1.04; }
+.small .type_m { font-size: 22px; line-height: 1.1; }
+.small .type_s { font-size: 19px; line-height: 1.2; }
+.small .type_xs { font-size: 16.5px; line-height: 1.35; }
+
+.rule { width: 100%; height: 0; margin: 10px 0 4px; border: 0; border-top: var(--bloom-rule-open); }
+.title { margin: 0; font: 600 18px/1.25 var(--bloom-font); letter-spacing: -.02em; overflow-wrap: anywhere; }
+.site {
+  margin: 0;
+  font: 400 var(--bloom-label)/1.4 var(--bloom-mono);
+  letter-spacing: var(--bloom-track-label);
+  opacity: .8;
+  overflow-wrap: anywhere;
+}
+.own { margin: 8px 0 0; font: 500 17px/1.4 var(--bloom-font); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* "+ words from it": quiet, on the ground */
+.box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  width: 100%;
+  min-height: 64px;
+  margin-top: 14px;
+  padding: 14px;
+  border: 1px solid var(--bloom-hair-strong);
+  border-radius: var(--bloom-radius);
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.boxHead { font: 600 16px/1.2 var(--bloom-font); letter-spacing: -.02em; }
+.boxHint { font: 400 var(--bloom-label)/1.4 var(--bloom-mono); letter-spacing: var(--bloom-track-label); opacity: .75; }
+.box:focus-visible, .keep:focus-visible, .cancel:focus-visible, .read:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset: 3px; }
+
+.add { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; cursor: auto; }
+.addLabel { font: 400 var(--bloom-label)/1.4 var(--bloom-mono); letter-spacing: var(--bloom-track-label); }
+.area {
+  width: 100%;
+  min-height: 112px;
+  padding: 12px;
+  border: 1.5px solid var(--bloom-ink);
+  border-radius: var(--bloom-radius);
+  background: var(--bloom-field-white);
+  color: var(--bloom-ink);
+  font: 500 17px/1.4 var(--bloom-font);
+  resize: vertical;
+}
+.area:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset: 2px; }
+.addRow { display: flex; align-items: center; gap: 12px; }
+.keep {
+  min-height: 44px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: var(--bloom-radius);
+  background: var(--bloom-ink);
+  color: var(--bloom-ground);
+  font: 700 15px/1 var(--bloom-font);
+  letter-spacing: -.02em;
+  cursor: pointer;
+}
+.keep:disabled { opacity: .45; cursor: default; }
+.cancel {
+  min-height: 44px;
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: 400 var(--bloom-label)/1 var(--bloom-mono);
+  letter-spacing: var(--bloom-track-label);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.said { margin: 0; font: 400 var(--bloom-label)/1.4 var(--bloom-mono); letter-spacing: var(--bloom-track-label); }
+
+/* "read it": the one solid button, the full width */
+.readWrap { display: flex; flex-direction: column; gap: 8px; cursor: auto; }
+.read {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: var(--bloom-radius);
+  background: var(--bloom-ink);
+  color: var(--bloom-ground);
+  font: 700 17px/1 var(--bloom-font);
+  letter-spacing: -.02em;
+  text-align: left;
+  cursor: pointer;
+}
+.readArrow { font: 800 22px/1 var(--bloom-font); }

@@ -16,6 +16,7 @@ import ImageWithOverlay from '../../components/bloom/ImageWithOverlay'
 import { Chip, Label, markedText } from '../../components/bloom/index.jsx'
 import { useScrollEdit, ScrollEditForm, PictureActions } from '../scroll/ScrollEditForm'
 import SoundOpen from './SoundOpen'
+import LinkView, { ReadIt } from './LinkView'
 import styles from './TodayBloom.module.css'
 
 // a field (or a chosen background) on an opened card
@@ -30,7 +31,7 @@ const WHAT = { photo: 'the photo', link: 'the link', quote: 'the quote', entry: 
 /* A card opened in place on a desktop wall, across the full width: everything
    saved on it. (On a phone every tile opens full screen instead: OpenCard,
    phase 37.) Its date and time at the top (the only place they show); the photo with its own words ("view photo" for the old full-screen
-   view), the link's address ("open link →") and the person's line, a
+   view), a link as it opens everywhere (LinkView and "read it"), a
    quote and its source, or the whole entry, or a sound (SoundOpen: it plays
    from the tap that opened it); the person's own "in my words" line (a
    sound's own line, or a rewrite's that pinned it); its "on today" chip (a
@@ -117,13 +118,8 @@ export default function KeptOpen({ row, id, userId, canvas, onToggle, onImage, o
           )}
           {kind === 'link' && (
             <>
-              {row.link_title && <p className={styles.openText}>{row.link_title}</p>}
-              {row.link_url && <p className={styles.openUrl}>{row.link_url}</p>}
-              {row.link_url && (
-                <div className={styles.openActions}>
-                  <a className={styles.openAction} href={row.link_url} target="_blank" rel="noopener noreferrer">open link →</a>
-                </div>
-              )}
+              <LinkView row={row} canAdd={editable} small />
+              <ReadIt row={row} />
             </>
           )}
           {kind === 'sound' ? (
@@ -134,7 +130,7 @@ export default function KeptOpen({ row, id, userId, canvas, onToggle, onImage, o
               {text && row.quoted_text && row.quoted_text !== text && <blockquote className={styles.openQuote}>{row.quoted_text}</blockquote>}
               {row.link_title && <Label faint as="p">{row.link_title}</Label>}
             </>
-          ) : (
+          ) : kind === 'link' ? null : (
             <>
               {kind === 'entry' && row.quoted_text && <blockquote className={styles.openQuote}>{row.quoted_text}</blockquote>}
               {text && onBg(<p className={styles.openText}>{markedText(text, tileMarks(row))}</p>)}

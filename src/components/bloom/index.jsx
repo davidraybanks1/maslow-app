@@ -60,20 +60,58 @@ function useFitText(ref, range, onCut, deps) {
   }, [lo, hi, ...deps])
 }
 
-/* A link's title on the wall (phase 45c): the tile has its shape's height, so
-   a long title was cut through the middle of a line. As many whole lines as
-   the tile has room for show, and the last ends in an ellipsis. */
-function useWholeLines(ref, on, deps) {
+/* A link's face (phase 47; whole lines since 45c): the tile has its shape's
+   height, whatever is on it. The words kept from the page are set as a
+   quote, at the largest size in the range for the tile's width at which
+   they all fit above the title and the site; if they don't fit at the
+   least, as many whole lines as there is room for show and the last ends in
+   an ellipsis (never a line cut through). The title under them has one line
+   (two when there is room to spare). With no words the title leads, in the
+   whole lines that fit. When there is no room for even one line, the title
+   goes first, then the site; the arrow always stays. */
+const LINK_TYPE = [[300, [16, 24]], [150, [14, 18]], [0, [13, 15]]] // [least width, [least, most] px]
+function useLinkFit(ref, on, deps) {
   useLayoutEffect(() => {
-    const el = ref.current
-    const box = el?.parentElement
-    if (!el || !box || !on) return undefined
+    const box = ref.current
+    if (!box || !on) return undefined
+    const part = name => box.querySelector(`[data-link-${name}]`)
     const fit = () => {
-      const room = box.clientHeight - (parseFloat(getComputedStyle(box).paddingBottom) || 0) - el.offsetTop
-      const line = parseFloat(getComputedStyle(el).lineHeight)
-      // (nothing is laid out: leave the words whole)
-      if (!(room > 0) || !(line > 0)) return
-      el.style.webkitLineClamp = String(Math.max(1, Math.floor((room + 1) / line)))
+      const words = part('words'), title = part('title'), site = part('site'), foot = part('foot')
+      const H = box.clientHeight
+      // (nothing is laid out: leave it whole)
+      if (!(H > 0) || !foot) return
+      const px = (el, prop) => parseFloat(getComputedStyle(el)[prop]) || 0
+      const gap = px(box, 'rowGap')
+      const show = (el, yes) => { if (el) el.style.display = yes ? '' : 'none' }
+      const whole = el => { el.style.webkitLineClamp = 'unset'; return el.scrollHeight }
+      const lines = (el, room) => Math.floor((room + 1) / px(el, 'lineHeight'))
+      show(title, true); show(site, true)
+      const under = () => foot.offsetHeight + gap
+      if (words) {
+        const [lo, hi] = LINK_TYPE.find(([w]) => box.clientWidth >= w)[1]
+        const titleLine = title ? px(title, 'lineHeight') : 0
+        if (title) title.style.webkitLineClamp = '1'
+        let room = H - under() - (title ? titleLine + gap : 0)
+        let fits = false
+        for (let s = hi; s >= lo; s--) {
+          words.style.fontSize = `${s}px`
+          if (whole(words) <= room + 1) { fits = true; break }
+        }
+        if (fits) {
+          // room to spare: a title that needs two lines gets them
+          if (title && room - words.scrollHeight >= titleLine) title.style.webkitLineClamp = '2'
+          return
+        }
+        let n = lines(words, room)
+        if (n < 1 && title) { show(title, false); room = H - under(); n = lines(words, room) }
+        if (n < 1 && site) { show(site, false); room = H - under(); n = lines(words, room) }
+        words.style.webkitLineClamp = String(Math.max(1, n))
+        return
+      }
+      if (!title) return
+      const n = lines(title, H - under())
+      if (n < 1) show(title, false) // the site leads
+      else title.style.webkitLineClamp = String(n)
     }
     fit()
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null
@@ -185,6 +223,10 @@ export function Ruled({ children, strong = false, onClick, className = '', ...re
               length (small, top left), the waveform, and its line if it has
               one (text, heavy, bottom left); never a play button
      meta     the mono line at the foot ("oct 2"), after the kind
+     link     a link's face, { words, title, site } (lib/todayBloom
+              linkFace): the words kept from the page lead, in quote marks;
+              under them its title; then the site, small, and the arrow at
+              the bottom right. No words: the title leads. Neither: the site
    On the scroll grid (Today's kept for today):
      fit      'small' (one cell: smaller type) | 'row' (one row, wider: two
               lines) | 'long' (a long entry: its
@@ -198,7 +240,7 @@ export function Ruled({ children, strong = false, onClick, className = '', ...re
               id of what it opens
      bare     only the content on the face: no date, kind or "read
               more" label and no shade on a photo; a photo keeps the words and
-              marks the person put on it, a link its own line. label names the
+              marks the person put on it. label names the
               tile for a screen reader instead.
      field, parts  a bare note is a text treatment: bold type on its field
               (a palette key: lib/wordsStyle), with the person's own marks
@@ -234,11 +276,13 @@ export function AnchorMark({ variant = 'hollow', size = 18, className = '' }) {
   )
 }
 
-export function Tile({ kind = 'entry', bg, marks, text, peaks, ms, imageUrl, overlay, meta, onToday, onToggleToday, onOpen, todayLabel, fit, narrow = false, edgeL = false, edgeR = false, dark = false, expanded, controls, bare = false, label, field, parts, whole = false, fitType, onCut, cut = false, anchor, className = '', style }) {
+export function Tile({ kind = 'entry', bg, marks, text, link, peaks, ms, imageUrl, overlay, meta, onToday, onToggleToday, onOpen, todayLabel, fit, narrow = false, edgeL = false, edgeR = false, dark = false, expanded, controls, bare = false, label, field, parts, whole = false, fitType, onCut, cut = false, anchor, className = '', style }) {
   const textRef = useRef(null)
   useFitText(textRef, fitType, onCut, [text, parts, marks?.length ? JSON.stringify(marks) : null])
-  const lineRef = useRef(null)
-  useWholeLines(lineRef, !!bare && kind === 'link' && !!text, [text])
+  // a link's face: the words kept from it, its title, its site (47)
+  const face = kind === 'link' ? (link || { words: '', title: text || '', site: '' }) : null
+  const linkRef = useRef(null)
+  useLinkFit(linkRef, !!face, [face?.words, face?.title, face?.site])
   const word = kind === 'quote' ? 'quote' : kind === 'note' ? 'note to self' : kind === 'link' ? 'link' : kind === 'sound' ? 'sound' : ''
   const foot = narrow && meta
     ? meta // one column: the date alone
@@ -268,7 +312,16 @@ export function Tile({ kind = 'entry', bg, marks, text, peaks, ms, imageUrl, ove
     <>
       {/* the picture with its text and marks, cropped to the tile */}
       {onImage && <ImageWithOverlay src={imageUrl} overlay={overlay} fit="cover" className={styles.tileImg} />}
-      {kind === 'link' && <span className={styles.tileArrow} aria-hidden="true">↗</span>}
+      {face && (
+        <span ref={linkRef} className={styles.linkFace} data-link-face={face.words ? 'words' : face.title ? 'title' : 'site'}>
+          {face.words && <span className={styles.linkWords} data-link-words="">“{face.words}”</span>}
+          {face.title && <span className={`${styles.linkTitle} ${face.words ? '' : styles.linkLead}`} data-link-title="">{face.title}</span>}
+          <span className={styles.linkFoot} data-link-foot="">
+            {face.site && <span className={`${styles.linkSite} ${face.words || face.title ? '' : styles.linkSiteLead}`} data-link-site="">{face.site}</span>}
+            <span className={styles.tileArrow} aria-hidden="true">↗</span>
+          </span>
+        </span>
+      )}
       {kind === 'sound' && (
         <>
           <span className={styles.soundTime}>{formatTime((ms || 0) / 1000)}</span>
@@ -282,16 +335,13 @@ export function Tile({ kind = 'entry', bg, marks, text, peaks, ms, imageUrl, ove
         : (kind === 'entry' || kind === 'note') && text && <p ref={long ? undefined : textRef} className={styles.tileText}>{markedText(text, marks)}</p>}
       {kind === 'quote' && text && <p ref={textRef} className={`${styles.tileText} ${styles.tileQuote}`}>“{markedText(text, marks)}”</p>}
       {cut && !long && <span className={styles.tileFade} aria-hidden="true" />}
-      {/* a link is named by the person's own line */}
       {long ? (whole ? null : (
         <>
           <span className={styles.tileFade} aria-hidden="true" />
           <span className={styles.tileMore}><b aria-hidden="true">+</b> read more</span>
         </>
-      )) : bare ? (
-        kind === 'link' && text ? <span ref={lineRef} className={styles.tileLine}>{text}</span> : null
-      ) : (
-        <span className={styles.tileFoot}>{kind === 'link' && text ? text : foot}</span>
+      )) : bare || face ? null : (
+        <span className={styles.tileFoot}>{foot}</span>
       )}
       {/* an anchor not read yet: a hollow mark in the corner */}
       {anchor && <AnchorMark variant="hollow" size={18} className={styles.anchorMark} />}

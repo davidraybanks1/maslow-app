@@ -166,10 +166,39 @@ button.tileOpen { cursor: pointer; }
   pointer-events: none;
 }
 .tilePhoto .tileFoot { position: relative; z-index: 1; margin-top: auto; opacity: 1; }
-.tileLink .tileFoot { text-transform: none; letter-spacing: 0; font-size: 13px; }
 .tileLink { background: var(--bloom-ink); color: var(--bloom-ground); }
-.tileLink .tileFoot { opacity: .85; }
-.tileArrow { margin-top: 14px; font: 800 28px/1 var(--bloom-font); }
+/* a link's face (47): the words kept from it lead, in quote marks; its title
+   under them; the site, small, and the arrow along the bottom. The tile
+   sets the words' size and how many whole lines of each show (useLinkFit). */
+.linkFace { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
+.linkWords, .linkTitle {
+  flex: 0 0 auto;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.linkWords { font: 800 18px/1.1 var(--bloom-font); letter-spacing: -.045em; }
+.linkTitle { margin-top: auto; font: 600 14px/1.2 var(--bloom-font); letter-spacing: -.02em; -webkit-line-clamp: 1; }
+.linkLead { margin-top: 0; font-size: 16px; line-height: 1.15; -webkit-line-clamp: 3; }
+.linkFoot { flex: 0 0 auto; display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; min-width: 0; }
+.linkTitle + .linkFoot { margin-top: 0; }
+.linkLead + .linkFoot, .linkFoot:first-child { margin-top: auto; }
+.linkSite {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 400 var(--bloom-label)/1.4 var(--bloom-mono);
+  letter-spacing: var(--bloom-track-label);
+  opacity: .8;
+}
+.linkSiteLead { font: 600 15px/1.3 var(--bloom-font); letter-spacing: -.02em; opacity: 1; }
+.tileArrow { flex: 0 0 auto; margin-left: auto; font: 800 22px/1 var(--bloom-font); }
+.tileSmall .linkFace { gap: 4px; }
+.tileSmall .linkLead { font-size: 13px; line-height: 1.2; }
+.tileSmall .linkTitle:not(.linkLead) { font-size: 12px; }
+.tileSmall .tileArrow { font-size: 18px; }
 
 /* on the scroll grid (Today): one cell, a long entry, the edges, a dark quote */
 .tileSmall .tileOpen { padding: 9px; gap: 4px; }
@@ -215,13 +244,8 @@ button.tileOpen { cursor: pointer; }
 /* bare: the face is only the content; a photo gets no shade (its own words
    and marks are the only layer on it) */
 .tileBare.tilePhoto .tileOpen::after { display: none; }
-.tileBare .tileArrow { margin-top: 2px; font-size: 24px; }
 /* on the wall a tile is as tall as its words: nothing is cut short */
 .tileBare:not(.tileLong) .tileText { display: block; -webkit-line-clamp: unset; overflow: visible; overflow-wrap: anywhere; }
-/* a link's title: the whole lines that fit, then an ellipsis (the tile
-   counts the lines it has room for and sets the clamp) */
-.tileBare .tileLine { -webkit-line-clamp: unset; overflow-wrap: anywhere; }
-.tileLine { font: 600 15px/1.2 var(--bloom-font); letter-spacing: -.02em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
 /* a note on the wall: bold, tight type on white, pink or blue, like the
    onboarding type cards, with the person's own marks and nothing else */
@@ -303,7 +327,7 @@ button.tileOpen { cursor: pointer; }
    clear of it */
 .anchorMark { position: absolute; top: 9px; right: 9px; z-index: 2; pointer-events: none; }
 .tileEdgeR .anchorMark { right: 26px; }
-.tile.tileAnchor .tileText, .tile.tileAnchor .tileLine, .tile.tileAnchor .soundTime { padding-right: 24px; }
+.tile.tileAnchor .tileText, .tile.tileAnchor .linkWords, .tile.tileAnchor .linkLead, .tile.tileAnchor .soundTime { padding-right: 24px; }
 .tile.tileAnchor.tileBare.tileFit .tileText { padding-right: 26px; }
 /* one column wide: a single word can be wider than the room beside the
    mark, so the words start under it */

@@ -3,7 +3,6 @@ import { shortDate } from '../../lib/bloom'
 import { formatClock } from '../../lib/formatTime'
 import { hasClock } from '../../lib/dayLines'
 import { needName } from '../../lib/constants'
-import { normalizeUrl } from '../../lib/capture'
 import { PALETTE, shownBg, onDark } from '../../lib/wordsStyle'
 import { tileKind, tileText, tileMarks, anchorKindWord } from '../../lib/todayBloom'
 import { isBloom } from '../../lib/threads'
@@ -14,6 +13,7 @@ import { Chip, ImageWithOverlay, markedText } from '../../components/bloom/index
 import { useImageRatios } from '../../lib/imageRatio'
 import OverBody from '../../components/OverBody'
 import SoundOpen from './SoundOpen'
+import LinkView, { ReadIt } from './LinkView'
 import { KeptEdit, LineActions } from './KeptOpen'
 import { useSheet } from './useSheet'
 import styles from './OpenCard.module.css'
@@ -78,8 +78,9 @@ function cardBg(row) {
    bottom bar (drawn into <body>, phase 32b), on the tile's own colour. One
    card for an anchor and for an ordinary bloom or tagged line. On top, what
    it is and "close ✕"; the thing itself large (words and quotes with the
-   person's marks, a photo whole with its words, a link's title and address,
-   a sound's waveform and player, a line whole); at the foot one or two mono
+   person's marks, a photo whole with its words, a link (LinkView: the words
+   kept from it, its title and site, and "read it" above the foot, always in
+   view), a sound's waveform and player, a line whole); at the foot one or two mono
    lines. A tap anywhere on it but a control closes it (useTapToClose; not
    while the editor is open); so do "close ✕" (which stays for a
    keyboard and a screen reader), Escape and a swipe down on the top: all
@@ -117,8 +118,9 @@ function cardBg(row) {
 export default function OpenCard({ row, onClose, desk = false, anchor = false, read = false, editable: mayEdit = false, asLine = false, userId, canvas, onToggle, id, answers = null, todayKey = null, onAnswer = null, mood = false }) {
   const editable = mayEdit && !anchor && !asLine // the bloom editor is never a line's
   const [editing, setEditing] = useState(false)
+  const [adding, setAdding] = useState(false) // a link's "+ words from it" field is open
   const editingRef = useRef(false)
-  editingRef.current = editing
+  editingRef.current = editing || adding
   // (while the editor is open it cancels itself first, as in place)
   const { headRef, drag, pull } = useSheet({ onClose, onEscape: () => { if (!editingRef.current) onClose() }, desk })
   const editRef = useRef(null)
@@ -145,7 +147,6 @@ export default function OpenCard({ row, onClose, desk = false, anchor = false, r
   const dark = bg && onDark(bg)
   const isLine = row.kind == null
   const text = isLine ? (row.entry || '').trim() : tileText(row)
-  const href = kind === 'link' ? normalizeUrl(row.link_url) : null
   const date = shortDate(row.date_key || row.created_at)
   // the top label is the kind alone: the date is in the foot, once (40b)
   const head = anchor ? `${ANCHOR_WORD.replace(/s$/, '')} · ${word}` : word
@@ -168,7 +169,9 @@ export default function OpenCard({ row, onClose, desk = false, anchor = false, r
   // their own taps. Once the editor is showing, a stray touch must not lose
   // what is being changed: only "close ✕" and its own save or cancel leave.
   const bodyRef = useRef(null)
-  const tap = useTapToClose({ on: !editing, bodyRef, onClose })
+  // (nor while a link's "+ words from it" field is open: what is typed there
+  // is not lost to a stray tap)
+  const tap = useTapToClose({ on: !editing && !adding, bodyRef, onClose })
   // (into <body>: inside the page's scroll container the bottom bar paints
   // over it on an iPhone; see OverBody)
   return (
@@ -185,7 +188,7 @@ export default function OpenCard({ row, onClose, desk = false, anchor = false, r
       data-anchor-open={anchor ? row.id : undefined}
       data-open-line={asLine ? '' : undefined}
     >
-      <div className={styles.top} {...(editing ? {} : pull)}>
+      <div className={styles.top} {...(editing || adding ? {} : pull)}>
         <span ref={headRef} tabIndex={-1} id="open-card-head" className={styles.label}>{head}</span>
         <button type="button" className={styles.close} onClick={onClose}>close ✕</button>
       </div>
@@ -212,13 +215,7 @@ export default function OpenCard({ row, onClose, desk = false, anchor = false, r
                 {own && <figcaption className={styles.caption}>{own}</figcaption>}
               </figure>
             )}
-            {kind === 'link' && (
-              <>
-                <p className={`${styles.words} ${styles[`type_${openTypeStep(row.link_title || row.link_url)}`]}`}>{row.link_title || row.link_url}</p>
-                {href && <a className={styles.link} href={href} target="_blank" rel="noopener noreferrer">{row.link_url} ↗</a>}
-                {own && own !== (row.link_title || '').trim() && <p className={styles.caption}>{own}</p>}
-              </>
-            )}
+            {kind === 'link' && <LinkView row={row} canAdd={editable} onAdding={setAdding} />}
             {kind === 'sound' && (
               <div className={styles.sound}>
                 {own && <p className={`${styles.words} ${styles.type_m}`}>{own}</p>}
@@ -238,6 +235,8 @@ export default function OpenCard({ row, onClose, desk = false, anchor = false, r
               </div>
             )}
           </div>
+          {/* under the scrolling words, so it is in view however long they are */}
+          {kind === 'link' && <ReadIt row={row} className={styles.read} />}
           <div className={`${styles.foot} ${tools ? styles.footTools : ''}`}>
             <span className={styles.label}>{foot}</span>
             {anchor && !read && <span className={styles.label}>tap to close, and it counts as read</span>}

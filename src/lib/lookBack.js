@@ -278,7 +278,8 @@ export function mostActive(rows = [], { needs = [], todayKey } = {}) {
 // The first line of a row's words, for a thread's newest row. With no words:
 // "a photo", "a sound", or what kind of thing it is.
 export function firstLine(row) {
-  const text = String(row?.entry || row?.link_title || row?.quoted_text || '').trim()
+  // (a link: the words kept from it, then its title, then the person's own)
+  const text = String((row?.kind === 'link' ? row?.quoted_text || row?.link_title || row?.entry : row?.entry || row?.link_title || row?.quoted_text) || '').trim()
   if (text) return text.split('\n')[0].trim()
   const kind = row?.kind
   if (kind === 'photo' || kind === 'screenshot') return 'a photo'

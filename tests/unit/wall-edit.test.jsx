@@ -190,13 +190,14 @@ describe('edit off: an opened card is read-only', () => {
     expect(onImage).not.toHaveBeenCalled()
   })
 
-  it('link: its title, its address as the link, no edit options', () => {
+  it('link: its title, its site and "read it", no edit options and no box to add words (47)', () => {
     render(<Wall />)
     fireEvent.click(tile('c'))
     const card = openCard()
     expect(card.textContent).toContain('a page worth keeping')
     noOptions(card)
-    expect(within(card).getByRole('link', { name: 'https://example.test/a ↗' })).toBeTruthy()
+    expect(within(card).getByRole('button', { name: 'read it, example.test' })).toBeTruthy()
+    expect(within(card).queryByRole('button', { name: /words from it/ })).toBeNull()
   })
 
   it('"close ✕" and Escape close it, and focus goes back to its tile', async () => {

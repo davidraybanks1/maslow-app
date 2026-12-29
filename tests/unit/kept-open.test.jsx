@@ -85,11 +85,11 @@ describe('kept for today: a long entry opens full screen', () => {
     expect(screen.getByRole('dialog').dataset.openCard).toBe('c')
   })
 
-  it('shows a link only as its pointer and the person’s own line', () => {
+  it('shows a link as its title, its site and the arrow, never the whole address (47)', () => {
     mount()
     const link = screen.getByText(/my own line/).parentElement
-    expect(link.textContent).toContain('↗')
-    expect(link.textContent).not.toContain('example.test')
+    expect(link.textContent).toBe('my own lineexample.test↗')
+    expect(link.textContent).not.toContain('https://')
   })
 })
 
@@ -214,15 +214,16 @@ describe('any card opens full screen: everything saved on it', () => {
     expect(onImage).not.toHaveBeenCalled()
   })
 
-  it('a link: its title, its address, and the control that opens it', () => {
+  it('a link: its title, its site, and "read it", which opens it (47)', () => {
     mount()
     fireEvent.click(tileOf('c'))
     const card = screen.getByRole('dialog')
     expect(card.textContent).toContain('my own line')
-    const a = within(card).getByRole('link', { name: 'https://example.test/a ↗' })
-    expect(a.getAttribute('href')).toBe('https://example.test/a')
-    expect(a.getAttribute('target')).toBe('_blank')
-    expect(a.getAttribute('rel')).toContain('noopener')
+    expect(card.textContent).not.toContain('https://')
+    const opened = vi.spyOn(window, 'open').mockImplementation(() => null)
+    fireEvent.click(within(card).getByRole('button', { name: 'read it, example.test' }))
+    expect(opened).toHaveBeenCalledWith('https://example.test/a', '_blank', 'noopener,noreferrer')
+    opened.mockRestore()
   })
 
   it('words and a quote: the whole text on its own background, with the person’s marks', () => {
@@ -409,7 +410,7 @@ describe('a desktop wall still opens a bloom in place', () => {
     const region = screen.getByRole('region', { name: 'the link' })
     expect(container.contains(region)).toBe(true)
     expect(screen.queryByRole('dialog')).toBeNull()
-    expect(within(region).getByRole('link', { name: 'open link →' })).toBeTruthy()
+    expect(within(region).getByRole('button', { name: 'read it, example.test' })).toBeTruthy()
     fireEvent.click(within(region).getByRole('button', { name: 'fold ↑' }))
     expect(screen.queryByRole('region', { name: 'the link' })).toBeNull()
     expect(container.querySelectorAll('[data-wall]').length).toBe(1)

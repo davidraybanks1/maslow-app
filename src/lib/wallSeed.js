@@ -28,6 +28,7 @@ export function createWallSeed({ now = () => Date.now(), random = () => Math.ran
   const opened = () => ({ seed: fresh(), first: [], read: [], readDay: null })
   let state = opened()
   let leftAt = null
+  let reading = false // false | true | 'once' (see stay)
   const subs = new Set()
   const set = next => { state = next; subs.forEach(f => f()) }
   return {
@@ -37,8 +38,16 @@ export function createWallSeed({ now = () => Date.now(), random = () => Math.ran
       if (leftAt == null) return
       const gone = now() - leftAt
       leftAt = null
+      // away reading a page opened from a card: however long it took, the
+      // wall is as it was left (phase 47)
+      if (reading) { if (reading === 'once') reading = false; return }
       if (gone >= AWAY_MS) set(opened())
     },
+    // A page was opened from the app (native.js openPage): time away reading
+    // it never makes a new seed. true: until stay(false) (the iPhone's
+    // reader says when it is closed); 'once': the next time back (a browser
+    // tab, which never says).
+    stay(on) { reading = on === 'once' ? 'once' : !!on },
     added(id) {
       if (!id || state.first[0] === id) return
       set({ ...state, first: [id, ...state.first.filter(x => x !== id)] })

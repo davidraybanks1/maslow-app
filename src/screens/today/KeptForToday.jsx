@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { shortDate } from '../../lib/bloom'
-import { keptForToday, isLine, tileKind, tileText, tileMarks, anchorItems, anchorKindWord } from '../../lib/todayBloom'
+import { keptForToday, isLine, tileKind, tileText, tileMarks, anchorItems, anchorKindWord, linkFace } from '../../lib/todayBloom'
 import { packWall, TYPE, shuffleWall } from '../../lib/scrollWall'
 import { useImageRatios } from '../../lib/imageRatio'
 import { weaveAnchors, ANCHOR_WORD } from '../../lib/anchors'
@@ -77,6 +77,7 @@ export default function KeptForToday({ rows, onToggle, onImage, onOpen, error, n
       bg={it.row.tile_bg || undefined}
       marks={tileMarks(it.row)}
       text={tileText(it.row)}
+      link={tileKind(it.row) === 'link' ? linkFace(it.row) : undefined}
       imageUrl={it.row.image_url || undefined}
       overlay={it.row.overlay || undefined}
       peaks={it.row.audio_peaks || undefined}
@@ -256,7 +257,7 @@ export default function KeptForToday({ rows, onToggle, onImage, onOpen, error, n
 // not, and its words as the tile shows them.
 function anchorLabel(item, read) {
   const row = item.source
-  const words = read ? '' : item.row.kind === 'link' ? (row.link_title || '') : (item.row.entry || '').trim()
+  const words = read ? '' : item.row.kind === 'link' ? linkFace(row).lead : (item.row.entry || '').trim()
   return [`${ANCHOR_WORD.replace(/s$/, '')}, ${anchorKindWord(row)}`, read ? 'read' : 'not read yet', words].filter(Boolean).join(', ')
 }
 

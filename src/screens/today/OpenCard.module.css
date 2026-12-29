@@ -87,17 +87,9 @@
 .photoBox { position: relative; width: 100%; max-height: 62vh; flex: 0 0 auto; }
 .caption { margin: 0; font: 500 17px/1.4 var(--bloom-font); overflow-wrap: anywhere; }
 
-.link {
-  align-self: flex-start;
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  font: 400 var(--bloom-label)/1.4 var(--bloom-mono);
-  letter-spacing: var(--bloom-track-label);
-  color: inherit;
-  overflow-wrap: anywhere;
-}
-.link:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+/* a link's "read it": the full width, between the words and the foot */
+.read { flex: 0 0 auto; padding: 6px 22px 4px; }
+@media (min-width: 900px) { .read { padding: 6px max(22px, calc((100vw - 760px) / 2)) 4px; } }
 
 /* a sound: its line, and the player; on a dark card the player sits on the
    ground so its controls read */

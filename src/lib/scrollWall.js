@@ -12,7 +12,7 @@
 //   note     S, W, T or M: a shape its words fit at that shape's least type
 //   entry    the same; a long one L (its first lines, a fade, "+ read more")
 //   quote    F, the full width (F2 if it needs two rows)
-//   link     W
+//   link     W; with words kept from the page, a quote's F (or F2)
 //   sound    A (2 columns, one row) or, with the person's own line, AL (4
 //            columns, 124px on a phone: a row and a quarter). Never grows.
 // A text tile is as tall as its shape, not its words: the words take the
@@ -34,7 +34,7 @@
 // and the fewest faults in its mix, is kept. If nothing fits, the gap stays.
 // Tiles stand 8px apart both ways; the bottom edge may be uneven.
 import { isBg } from './wordsStyle'
-import { tileKind, tileText } from './todayBloom'
+import { tileKind, tileText, linkFace } from './todayBloom'
 
 export const GAP = 8
 export const LONG_CHARS = 160
@@ -43,6 +43,8 @@ const SLACK = 24 // px of extra space under a tile that reads as spacing, not a 
 const TEXT_CAP = 1.25 // a text tile is at most this times the height its words need (or its shape's base, if more)
 const PHOTO_CAP = 1.12 // a photo may grow this much to close a gap (a little more of it cropped in the tile)
 const LINK_CAP = 1.25 // a link's tile, likewise
+const LINK_FOOT = 52 // px under a link's words: its title and its site, and the space between
+const LINK_LH = 1.1 // the line height a link's words are set at (bloom.module.css .linkWords)
 const STRETCH_WAIT = 240 // px of growing (summed over columns) worth taking another tile first
 
 // A note's field off the wall: the background the person chose (tile_bg, any
@@ -238,7 +240,14 @@ export function shapesFor(item, { cols = 4, colW = 98, gap = GAP, ratio = 1 } = 
   const full = w => Math.max(1, Math.min(w, cols))
   if (kind === 'add' || kind === 'edit') return ['S']
   if (kind === 'long') return ['L']
-  if (kind === 'link') return ['W']
+  if (kind === 'link') {
+    // with words kept from the page it is a quote of that length: the full
+    // width, one row if they fit above its title and site, else two (47)
+    const words = linkFace(item.row).words
+    if (!words) return ['W']
+    const width = cols * colW + (cols - 1) * gap
+    return [fitsAt(words, width, Math.round(colW) - LINK_FOOT, TYPE.quote.F[0], { ...FACE.quote, lh: LINK_LH }) ? 'F' : 'F2']
+  }
   if (kind === 'sound') return [String(item.row?.entry || '').trim() ? 'AL' : 'A']
   if (kind === 'photo') {
     let ws

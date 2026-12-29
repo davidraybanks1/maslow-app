@@ -6,6 +6,7 @@ import ImageWithOverlay from '../../components/bloom/ImageWithOverlay'
 import { Label } from '../../components/bloom/index.jsx'
 import OverBody from '../../components/OverBody'
 import { useScrollEdit, ScrollEditForm, PictureActions } from './ScrollEditForm'
+import LinkView, { ReadIt } from '../today/LinkView'
 import styles from './Scroll.module.css'
 
 const KIND_WORD = { photo: 'photo', link: 'link', quote: 'quote', entry: 'entry' }
@@ -47,7 +48,14 @@ export default function ScrollDetail({ row, state, bloom, onSaved, onDeleted, on
             <PictureActions edit={edit} />
           </div>
         )}
-        {row.quoted_text && <blockquote className={styles.sheetQuote}>{row.quoted_text}</blockquote>}
+        {/* a link as it opens everywhere (47): what is kept of it, and "read
+            it"; its fields are in the form under it */}
+        {kind === 'link' ? (
+          <div className={styles.sheetLink}>
+            <LinkView row={row} small />
+            <ReadIt row={row} />
+          </div>
+        ) : row.quoted_text && <blockquote className={styles.sheetQuote}>{row.quoted_text}</blockquote>}
 
         <ScrollEditForm edit={edit} canvas={state.canvas} userId={state.userId} withAnchor />
       </div>

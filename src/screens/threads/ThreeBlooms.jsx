@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { shortDate } from '../../lib/bloom'
-import { tileKind, tileText, tileMarks } from '../../lib/todayBloom'
+import { tileKind, tileText, tileMarks, linkFace } from '../../lib/todayBloom'
 import { TYPE } from '../../lib/scrollWall'
 import { overlayText } from '../../lib/overlay'
 import { Tile, openAdd } from '../../components/bloom/index.jsx'
@@ -35,6 +35,7 @@ export function BloomTile({ row, onOpen, shape = 'T', className = '', style, fit
       bg={row.tile_bg || undefined}
       marks={tileMarks(row)}
       text={tileText(row)}
+      link={kind === 'link' ? linkFace(row) : undefined}
       imageUrl={row.image_url || undefined}
       overlay={row.overlay || undefined}
       peaks={row.audio_peaks || undefined}
