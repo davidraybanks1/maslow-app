@@ -13,7 +13,7 @@ function goWrite(navigate, desk) {
 }
 
 /* "add", app-wide (App renders it once, outside the routes). The bottom
-   bar's add cell and the side panel's "+ add" dispatch `maslow:open-add`.
+   bar's round plus and the side panel's "+ add" dispatch `maslow:open-add`.
    It asks first (AddChooser): write goes to the journal (goWrite); bloom
    opens "add to your scroll" (AddSheet), whose tiles open the capture: on a
    desktop a photo or a link goes to the /capture page, anything else (and

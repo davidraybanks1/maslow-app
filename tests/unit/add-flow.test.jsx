@@ -16,16 +16,31 @@ const mountFlow = (props = {}) => render(
   </MemoryRouter>,
 )
 
-describe('the add cell (24a)', () => {
-  it('is first in the bottom bar, a button named add that asks first, never current', () => {
+describe('add in the bottom bar (24a; a round plus since 48)', () => {
+  it('comes after the three words: a button named add that asks first, never current, with no word', () => {
     render(<MemoryRouter initialEntries={['/today']}><BloomTabBar /></MemoryRouter>)
     const bar = screen.getByRole('navigation', { name: 'Primary' })
-    const first = bar.firstElementChild
-    expect(first.tagName).toBe('BUTTON')
-    expect(first.getAttribute('aria-label')).toBe('add')
-    expect(first.getAttribute('aria-haspopup')).toBe('dialog')
-    expect(first.hasAttribute('aria-current')).toBe(false)
-    expect(first.textContent).toBe('+add')
+    const stops = [...bar.querySelectorAll('a, button')]
+    expect(stops.map(s => s.tagName)).toEqual(['A', 'A', 'A', 'BUTTON'])
+    const add = stops[3]
+    expect(add).toBe(bar.lastElementChild)
+    expect(add.getAttribute('aria-label')).toBe('add')
+    expect(add.getAttribute('aria-haspopup')).toBe('dialog')
+    expect(add.hasAttribute('aria-current')).toBe(false)
+    expect(add.textContent).toBe('')
+    // the plus is drawn: 23px, 2.4px strokes, in the button's own colour
+    const svg = add.querySelector('svg')
+    expect([svg.getAttribute('width'), svg.getAttribute('height'), svg.getAttribute('aria-hidden')]).toEqual(['23', '23', 'true'])
+    expect(svg.querySelector('path').getAttribute('stroke-width')).toBe('2.4')
+    expect(svg.querySelector('path').getAttribute('stroke')).toBe('currentColor')
+  })
+  it('the one you are on is the current page, and each word keeps the room its bold self takes', () => {
+    render(<MemoryRouter initialEntries={['/data']}><BloomTabBar /></MemoryRouter>)
+    const bar = screen.getByRole('navigation', { name: 'Primary' })
+    const links = [...bar.querySelectorAll('a')]
+    expect(links.map(a => a.textContent)).toEqual(['today', 'threads', 'data'])
+    expect(links.map(a => a.getAttribute('aria-current'))).toEqual([null, null, 'page'])
+    expect(links.map(a => a.firstElementChild.dataset.word)).toEqual(['today', 'threads', 'data'])
   })
 
   it('dispatches maslow:open-add', () => {

@@ -108,11 +108,11 @@ describe('make it yours (/you, 24b)', () => {
 })
 
 describe('the bar without the mandala (24b)', () => {
-  it('add, today, threads, data; no mandala', () => {
+  it('today, threads, data, then add (48); no mandala', () => {
     expect(BLOOM_TABS.map(t => t.key)).toEqual(['today', 'threads', 'data'])
     render(<MemoryRouter initialEntries={['/today']}><BloomTabBar /></MemoryRouter>)
     const bar = screen.getByRole('navigation', { name: 'Primary' })
-    expect([...bar.children].map(c => c.getAttribute('aria-label') || c.textContent)).toEqual(['add', 'today', 'threads', 'data'])
+    expect([...bar.querySelectorAll('a, button')].map(c => c.getAttribute('aria-label') || c.textContent)).toEqual(['today', 'threads', 'data', 'add'])
     expect(within(bar).queryByText('mandala')).toBeNull()
   })
 

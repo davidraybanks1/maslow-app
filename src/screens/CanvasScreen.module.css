@@ -125,7 +125,7 @@
 }
 
 /* bounce-back note */
-.live { position: fixed; left: 0; right: 0; bottom: calc(var(--safe-bottom) + 84px); z-index: 250; display: flex; justify-content: center; pointer-events: none; padding: 0 16px; }
+.live { position: fixed; left: 0; right: 0; bottom: calc(var(--safe-bottom) + 92px); z-index: 250; display: flex; justify-content: center; pointer-events: none; padding: 0 16px; }
 .notice { max-width: 340px; padding: 11px 16px; background: var(--bloom-ink); color: var(--bloom-ground); font-family: var(--bloom-mono); font-size: 13px; line-height: 1.45; text-align: center; }
 /* a notice with a next step (phase 41): the page's width, the words on the
    left, the step on the right, and a way to put it away. It stays, so the

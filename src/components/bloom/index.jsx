@@ -394,25 +394,38 @@ export function openAdd() {
 }
 
 /* ── Phone shell ───────────────────────────────────────────────────────────
-   Along the bottom: add (a flush ink cell, first, never current), then the
-   places (BLOOM_TABS), sharing the rest of the width. Phone only. */
+   Along the bottom (phase 48): the places (BLOOM_TABS) as three words,
+   centred on the phone's width; the one you are on is bold and underlined
+   (each word keeps the room its bold self needs, so choosing one moves
+   nothing). Then add: a round ink plus at the right, its middle on the
+   bar's top rule, inside a ring of the ground colour. It is part of the
+   bar, so it goes when the bar goes and is covered by whatever covers the
+   bar. Phone only. */
 export function BloomTabBar() {
   const { pathname } = useLocation()
   const current = bloomTabFor(pathname)
   return (
     <nav className={styles.tabBar} aria-label="Primary" data-tour="nav">
-      <button type="button" className={styles.addCell} aria-label="add" aria-haspopup="dialog" onClick={openAdd}>
-        <span className={styles.addCellPlus} aria-hidden="true">+</span>
-        <span className={styles.addCellWord} aria-hidden="true">add</span>
+      <div className={styles.tabs}>
+        {BLOOM_TABS.map(t => (
+          <NavLink
+            key={t.key}
+            to={t.to}
+            className={`${styles.tab} ${current === t.key ? styles.tabOn : ''}`}
+            aria-current={current === t.key ? 'page' : undefined}
+          ><span className={styles.tabWord} data-word={t.label}>{t.label}</span></NavLink>
+        ))}
+      </div>
+      <button type="button" className={styles.addPlus} aria-label="add" aria-haspopup="dialog" data-add-plus="" onClick={e => {
+        // (Safari does not focus a button it is tapped on: the sheet gives
+        // focus back to whatever had it, so the plus takes it first)
+        e.currentTarget.focus({ preventScroll: true })
+        openAdd()
+      }}>
+        <svg width="23" height="23" viewBox="0 0 23 23" aria-hidden="true" focusable="false">
+          <path d="M11.5 0V23M0 11.5H23" fill="none" stroke="currentColor" strokeWidth="2.4" />
+        </svg>
       </button>
-      {BLOOM_TABS.map(t => (
-        <NavLink
-          key={t.key}
-          to={t.to}
-          className={`${styles.tab} ${current === t.key ? styles.tabOn : ''}`}
-          aria-current={current === t.key ? 'page' : undefined}
-        >{t.label}</NavLink>
-      ))}
     </nav>
   )
 }

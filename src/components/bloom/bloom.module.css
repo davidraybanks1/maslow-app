@@ -347,57 +347,98 @@ button.tileOpen { cursor: pointer; }
 .anchorMarkRead { align-self: flex-end; }
 
 /* ── phone shell ── */
-/* add takes a quarter; the places share the rest, however many there are */
+/* (phase 48) a 46px row of three words centred on the phone's width, then
+   the safe area (6px where there is none); add is a round plus at the right,
+   its middle on the bar's top rule */
 .tabBar { display: none; }
 @media (max-width: 899px) {
   .tabBar {
     position: fixed;
     left: 0; right: 0; bottom: 0;
     z-index: 50;
-    display: grid;
-    grid-template-columns: 25%;
-    grid-auto-columns: minmax(0, 1fr);
-    grid-auto-flow: column;
-    height: calc(70px + var(--safe-bottom));
-    padding-bottom: calc(12px + var(--safe-bottom));
+    display: block;
+    padding-bottom: max(6px, var(--safe-bottom));
     border-top: var(--bloom-rule-open);
     background: var(--bloom-ground);
   }
 }
+.tabs { display: flex; justify-content: center; height: 46px; }
+/* a word is touched over the whole row and half the gap on each side of it
+   (34px between words: never under 44px wide) */
 .tab {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-width: 0;
-  font: 500 14px/1 var(--bloom-font);
-  letter-spacing: -.01em;
+  flex: 0 0 auto;
+  height: 100%;
+  min-width: 44px;
+  padding: 0 17px;
+  font: 500 16px/1 var(--bloom-font);
+  letter-spacing: -.025em;
   color: var(--bloom-ink);
   text-decoration: none;
 }
-.tabOn { box-shadow: inset 0 3px 0 var(--bloom-ink); font-weight: 700; }
-/* add: a flush ink cell, down through the safe area, no radius, no gap */
-.addCell {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  min-width: 0;
-  margin: 0 0 calc(-12px - var(--safe-bottom));
-  padding: 0 0 calc(12px + var(--safe-bottom));
+.tab:focus-visible { outline-offset: -4px; }
+/* the word, in the room its bold self takes, so choosing it moves nothing */
+.tabWord { position: relative; display: inline-grid; justify-items: center; opacity: .65; white-space: nowrap; }
+.tabWord::after {
+  content: attr(data-word);
+  content: attr(data-word) / '';
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-weight: 700;
+  pointer-events: none;
+  user-select: none;
+}
+.tabOn { font-weight: 700; }
+.tabOn .tabWord { opacity: 1; }
+/* the one you are on: a 2px rule as wide as the word, 7px under it */
+.tabOn .tabWord::before {
+  content: '';
+  position: absolute;
+  left: 0; right: 0;
+  top: calc(100% + 7px);
+  height: 2px;
+  background: var(--bloom-ink);
+}
+/* add: a 58px ink circle, 22px from the right, half of it above the bar; the
+   4px ring in the ground colour keeps it off what is behind it and breaks
+   the bar's rule */
+.addPlus {
+  position: absolute;
+  right: 22px;
+  top: -30px; /* its middle on the 1.5px rule above the row */
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  padding: 0;
   border: 0;
-  border-radius: 0;
+  border-radius: 50%;
   background: var(--bloom-ink);
   color: var(--bloom-ground);
+  box-shadow: 0 0 0 4px var(--bloom-ground);
   cursor: pointer;
+  transition: transform .12s ease;
 }
-.addCellPlus { font: 200 34px/.7 var(--bloom-font); }
-.addCellWord {
-  font: 500 var(--bloom-label)/1 var(--bloom-mono);
-  letter-spacing: .1em;
-  text-transform: uppercase;
+.addPlus svg { display: block; }
+.addPlus:active { transform: scale(.96); }
+.addPlus:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset: 4px; }
+@media (prefers-reduced-motion: reduce) {
+  .addPlus { transition: none; }
+  .addPlus:active { transform: none; }
 }
-.addCell:focus-visible { outline: 2px solid var(--bloom-ground); outline-offset: -5px; }
+/* a narrow phone: "data" never touches the ring. Under 360px the words are
+   smaller and closer and the plus is 14px from the edge. From 360 to 374px
+   the words as they are would meet the ring (measured: under 1px over at
+   360), so there the plus alone moves to 14px. */
+@media (max-width: 374px) {
+  .addPlus { right: 14px; }
+}
+@media (max-width: 359px) {
+  .tab { padding: 0 10px; font-size: 15px; }
+}
 /* the desktop's "+ add", first in the side panel's nav */
 .deskAdd {
   padding: 7px 10px;
