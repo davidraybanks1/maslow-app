@@ -89,24 +89,37 @@ export function addOp(list = [], op, busySeq = null) {
               (adopt) it counts as sent. Without it: tried again, unless the
               sender looked and found no such row twice (looked), which is
               refused so it cannot wait for ever
-     retry    no connection, a timeout, 408, 429, 5xx, an expired session
-     refused  anything else: it will never go, so it must not block the rest
+     retry    no connection, a timeout, an expired session, the database
+              not ready, and any answer that is not the database's own
+     refused  the database itself said no: it will never go, so it must not
+              block the rest
+   Only the database can refuse something (phase 45c). Its answers carry a
+   code: five characters such as 23514, or PGRST and a number from its API.
+   An error with no such code (a 402, 403 or 404 from something in between:
+   a project over its quota, a gateway, a filter on someone's wifi) is not
+   the database saying no, whatever its status: it waits.
    result: { error, status, threw, timedOut, adopt, looked } */
+// a code of the database (SQLSTATE) or of its API
+export const DB_CODE = /^((?=[0-9A-Z]*[0-9])[0-9A-Z]{5}|PGRST[0-9]+)$/
+// codes of its API that pass by themselves: no connection to the database
+// (PGRST0xx), its picture of the tables out of date (PGRST2xx, as PGRST204
+// and PGRST205), the session (PGRST3xx)
+const PASSES = /^PGRST[023]/
 export function classify({ error = null, status = 0, threw = false, timedOut = false, adopt = null, looked = false } = {}) {
   if (timedOut || threw) return 'retry'
   if (!error) return 'sent'
   const code = String(error.code || '')
   const text = `${error.message || ''} ${error.details || ''}`
+  // (this also covers no answer at all: the data client reports that with
+  // no code and status 0)
+  if (!DB_CODE.test(code)) return 'retry'
   if (code === '23505') {
     if (/_pkey\b/.test(text)) return 'sent'
     if (text.includes(CLASH)) return adopt ? 'clash' : looked ? 'refused' : 'retry'
     return 'refused'
   }
-  // no answer from the server at all (the request never got there): the
-  // data client reports that as status 0
-  if (!status) return 'retry'
   if (status === 401 || status === 408 || status === 429 || status >= 500) return 'retry'
-  if (code === 'PGRST301' || code === 'PGRST303' || /\bjwt\b/i.test(text)) return 'retry'
+  if (PASSES.test(code) || /\bjwt\b/i.test(text)) return 'retry'
   return 'refused'
 }
 
@@ -154,16 +167,18 @@ export function overlayRows(rows = [], ops = [], keep = () => true) {
 
 /* ── the outbox ─────────────────────────────────────────────────────────── */
 
-/* createOutbox({ storage, send, signedIn, onSent, onRefused, onChange, onFull, timers, now })
+/* createOutbox({ storage, send, signedIn, hold, onSent, onRefused, onChange, onFull, timers, now })
      storage     getItem / setItem / removeItem (localStorage)
-     send(op)    -> { error, status, adopt } ; may throw or never answer
+     send(op, { signal })  -> { error, status, adopt } ; may throw or never
+                 answer. signal is aborted when the send is given up on.
+     hold(op)    -> true while this op must not be sent yet (optional)
      signedIn()  -> the id of the user signed in now, or null (may be async)
      onSent(op, adopt)      the server has it (adopt: the server's id for it)
      onRefused(op, why)     it will never go: taken out. why: { code, status }
      onChange()             the list changed, or the sender started or stopped
      onFull()               it could not be written to the device
    -> { use, user, add, waiting, ops, has, count, flush, status } */
-export function createOutbox({ storage, send, signedIn, onSent, onRefused, onChange, onFull, timers = { set: (fn, ms) => setTimeout(fn, ms), clear: id => clearTimeout(id) }, now = () => Date.now() }) {
+export function createOutbox({ storage, send, signedIn, hold, onSent, onRefused, onChange, onFull, timers = { set: (fn, ms) => setTimeout(fn, ms), clear: id => clearTimeout(id) }, now = () => Date.now() }) {
   let userId = null
   let running = false
   let again = false
@@ -229,9 +244,16 @@ export function createOutbox({ storage, send, signedIn, onSent, onRefused, onCha
   const count = (id = userId) => read(id).length
   const status = () => { const list = read(userId); return { count: list.length, oldest: list[0]?.at || null, failing, sending: running } }
 
-  const timed = promise => new Promise(resolve => {
-    const t = timers.set(() => resolve({ timedOut: true }), TIMEOUT_MS)
-    Promise.resolve(promise).then(r => { timers.clear(t); resolve(r || {}) }, () => { timers.clear(t); resolve({ threw: true }) })
+  // One send, given up on after TIMEOUT_MS. Giving up stops the request
+  // too (phase 45c: send is handed a signal and must pass it on), so it
+  // cannot land later, over something newer.
+  const timed = op => new Promise(resolve => {
+    let stop = null
+    try { stop = new AbortController() } catch { /* none here: it is only given up on */ }
+    const t = timers.set(() => { try { stop?.abort() } catch { /* already over */ } resolve({ timedOut: true }) }, TIMEOUT_MS)
+    let sending
+    try { sending = Promise.resolve(send(op, { signal: stop?.signal })) } catch { sending = Promise.reject(new Error('send')) }
+    sending.then(r => { timers.clear(t); resolve(r || {}) }, () => { timers.clear(t); resolve({ threw: true }) })
   })
 
   // Send what waits, oldest first, one at a time, until the list is empty or
@@ -253,11 +275,18 @@ export function createOutbox({ storage, send, signedIn, onSent, onRefused, onCha
         const op = read(mine)[0]
         if (!op) { fails = 0; failing = false; break }
         if (who !== mine) { fails++; failing = true; later(); break }
+        // not yet: it waits for something else to be saved first (a check
+        // on a practice whose own save has not come back). It has not been
+        // handed to send, so it can still be taken out whole. Whoever holds
+        // it calls flush() when that is over; the timer is only in case.
+        let held = false
+        try { held = !!hold?.(op) } catch { held = false }
+        if (held) { later(); break }
         busySeq = op.seq
         // counted before it goes, so it is never taken for unsent afterwards
         write(mine, read(mine).map(o => (o.seq === op.seq ? { ...o, tries: (o.tries || 0) + 1 } : o)))
         let res
-        try { res = await timed(send(op)) } catch { res = { threw: true } }
+        try { res = await timed(op) } catch { res = { threw: true } }
         busySeq = null
         const what = classify(res)
         if (what === 'retry') { fails++; failing = true; if (userId === mine) later(); break }

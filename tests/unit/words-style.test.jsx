@@ -11,7 +11,7 @@ vi.mock('../../src/lib/supabase', () => {
     const res = async () => {
       inserts.push(row)
       if (!hasStyle && 'tile_bg' in row) return missing('tile_bg')
-      return { data: { ...row }, error: null }
+      return { data: { ...row }, error: null, status: 201 }
     }
     return { then: (ok, bad) => res().then(ok, bad), select: () => ({ single: res }) }
   }

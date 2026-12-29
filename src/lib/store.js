@@ -6,8 +6,8 @@ import { TIME_RE, setCustomNeeds, MAX_CUSTOM_NEEDS, MAX_CUSTOM_NEED_NAME, allNee
 import { sanitizeConfig } from './practiceTypes'
 import { cleanTagLabel, OWN_TAG_MAX } from './threads'
 import { localDateKey, isReadToday, ANCHOR_DAILY_MAX } from './anchors'
-import { newId, overlayState, overlayRows, outboxKey } from './outbox'
-import { outbox, onOutbox, missingColumn, needsSignal, notKept, saidNoSignal } from './sync'
+import { newId, overlayState, overlayRows, outboxKey, TIMEOUT_MS } from './outbox'
+import { outbox, onOutbox, missingColumn, needsSignal, notKept, saidNoSignal, holdPractice, releasePractice, asideKey, readSetAside } from './sync'
 import * as Sentry from '@sentry/capacitor'
 
 export { missingColumn }
@@ -358,6 +358,7 @@ export function useAppState(onSignIn) {
         const kept = signOutAsked ? null : userIdRef.current
         outbox.use(null)
         // (cleared now, not a moment later, so the state below starts empty)
+        // (and the words of theirs the server refused, set aside for them)
         clearStorage({ keepOutboxOf: kept })
         cancelAllNotifications()
         setState(initialState())
@@ -524,33 +525,62 @@ export function useAppState(onSignIn) {
   function addPractice(needId, text, { kind = 'check', config = null } = {}) {
     if (!text.trim()) return
     const cleanConfig = sanitizeConfig(kind, config)
-    setState(prev => {
-      const current = prev.practices[needId] || []
-      if (current.length >= 10) return prev
-      const label = text.trim()
-      const previousPractices = prev.practices
-      const previousPracticesDB = prev.practicesDB
-      const newPractices = { ...prev.practices, [needId]: [...current, label] }
-      const tempId = `pending_${Date.now()}_${Math.random()}`
-      const tempRecord = { id: tempId, label, need_id: needId, kind, config: cleanConfig, created_at: new Date().toISOString(), archived_at: null, reminder_on: false, reminder_time: null, reminder_offered_at: null }
-      if (prev.userId) {
-        supabase.from('practices')
-          .insert({ user_id: prev.userId, label, need_id: needId, kind, config: cleanConfig })
-          .select(PRACTICE_COLS)
-          .single()
-          .then(({ data, error }) => {
-            if (error) {
-              saveFailed('addPractice', error)
-              setState(p => ({ ...p, practices: previousPractices, practicesDB: previousPracticesDB }))
-            } else if (data) {
-              // Replace temp record with real DB record
-              setState(p => ({ ...p, practicesDB: p.practicesDB.map(r => r.id === tempId ? data : r) }))
-            }
-            // Also sync the JSONB for backward compat
-            syncLegacyPractices(prev.userId, newPractices)
-          })
+    const label = text.trim()
+    const before = stateRef.current
+    if ((before.practices[needId] || []).length >= 10) return
+    /* (phase 45c) The phone makes the practice's id, as it does a check's,
+       so the practice has its real id from the first moment and a check on
+       it never goes out with an id the server cannot take. Adding a
+       practice still needs a signal. Until its save comes back, checks on
+       it wait in the outbox without being handed to send (holdPractice). */
+    const id = newId()
+    const record = { id, label, need_id: needId, kind, config: cleanConfig, created_at: new Date().toISOString(), archived_at: null, reminder_on: false, reminder_time: null, reminder_offered_at: null }
+    setState(prev => ({
+      ...prev,
+      practices: { ...prev.practices, [needId]: [...(prev.practices[needId] || []), label] },
+      practicesDB: [...prev.practicesDB, record],
+    }))
+    const uid = before.userId
+    if (!uid) return
+    holdPractice(id)
+    // (given up on, and stopped, after as long as the outbox gives a send:
+    // checks on it must not be held for ever)
+    let stop = null
+    try { stop = new AbortController() } catch { /* none here */ }
+    const giveUp = setTimeout(() => { try { stop?.abort() } catch { /* already over */ } }, TIMEOUT_MS)
+    let q = supabase.from('practices')
+      .insert({ id, user_id: uid, label, need_id: needId, kind, config: cleanConfig })
+      .select(PRACTICE_COLS)
+      .single()
+    if (stop && typeof q.abortSignal === 'function') q = q.abortSignal(stop.signal)
+    Promise.resolve(q).then(r => r, () => ({ data: null, error: { message: 'no answer' } })).then(({ data, error }) => {
+      clearTimeout(giveUp)
+      if (error) {
+        saveFailed('addPractice', error)
+        // Taken back off the screen, and its checks with it. None of them
+        // has been handed to send (they were held), so taking them off
+        // takes them out of the outbox whole; one that had been (the app
+        // was restarted meanwhile) is taken off the server when it can be.
+        const days = checkinsRef.current
+        let next = days
+        for (const date of Object.keys(days)) {
+          const off = new Set(takeOff(uid, date, (days[date] || []).filter(e => e.practice_id === id)))
+          if (off.size) next = { ...next, [date]: days[date].filter(e => !off.has(e)) }
+        }
+        checkinsRef.current = next
+        setState(p => {
+          const labels = [...(p.practices[needId] || [])]
+          const at = labels.lastIndexOf(label)
+          if (at !== -1) labels.splice(at, 1)
+          return { ...p, checkins: next, practices: { ...p.practices, [needId]: labels }, practicesDB: p.practicesDB.filter(r => r.id !== id) }
+        })
+      } else {
+        if (data) setState(p => ({ ...p, practicesDB: p.practicesDB.map(r => (r.id === id ? data : r)) }))
+        // Also sync the JSONB for backward compat
+        syncLegacyPractices(uid, stateRef.current.practices)
       }
-      return { ...prev, practices: newPractices, practicesDB: [...prev.practicesDB, tempRecord] }
+      // what was held goes now (or has just been taken out)
+      releasePractice(id)
     })
   }
 
@@ -596,7 +626,7 @@ export function useAppState(onSignIn) {
         const needArr = (prev.practices[record.need_id] || []).map(t => t === record.label ? nextLabel : t)
         newPractices = { ...prev.practices, [record.need_id]: needArr }
       }
-      if (prev.userId && !String(practiceId).startsWith('pending_')) {
+      if (prev.userId) {
         supabase.from('practices').update({ label: nextLabel, kind: nextKind, config: nextConfig }).eq('id', practiceId).then(({ error }) => {
           if (error) {
             saveFailed('updatePractice', error)
@@ -786,7 +816,11 @@ export function useAppState(onSignIn) {
     setState(prev => {
       if (prev.userId) {
         supabase.from('users').update({ reminders_enabled: value }).eq('id', prev.userId).then(({ error }) => {
-          if (error) saveFailed('updateRemindersEnabled', error)
+          if (error) {
+            saveFailed('updateRemindersEnabled', error)
+            // (phase 45c) not saved: the screen goes back to what is true
+            setState(p => ({ ...p, remindersEnabled: prev.remindersEnabled }))
+          }
         })
       }
       return { ...prev, remindersEnabled: value }
@@ -798,7 +832,10 @@ export function useAppState(onSignIn) {
       const updated = { ...prev.moodReminders, [slot]: { on, time } }
       if (prev.userId) {
         supabase.from('users').update({ mood_reminders: updated }).eq('id', prev.userId).then(({ error }) => {
-          if (error) saveFailed('updateMoodReminder', error)
+          if (error) {
+            saveFailed('updateMoodReminder', error)
+            setState(p => ({ ...p, moodReminders: { ...p.moodReminders, [slot]: prev.moodReminders?.[slot] } }))
+          }
         })
       }
       return { ...prev, moodReminders: updated }
@@ -810,7 +847,10 @@ export function useAppState(onSignIn) {
       const updated = { ...prev.notifTypes, [key]: value }
       if (prev.userId) {
         supabase.from('users').update({ practice_notif_types: updated }).eq('id', prev.userId).then(({ error }) => {
-          if (error) saveFailed('updateNotifType', error)
+          if (error) {
+            saveFailed('updateNotifType', error)
+            setState(p => ({ ...p, notifTypes: { ...p.notifTypes, [key]: prev.notifTypes?.[key] } }))
+          }
         })
       }
       return { ...prev, notifTypes: updated }
@@ -1003,13 +1043,6 @@ async function insertFallback(row, groups, insert) {
   return res
 }
 
-/* (phase 45) A journal row with no file (a written line, words, a quote, a
-   link) is kept on the phone and sent when it can be. The phone makes its id
-   and stamps the moment, so it is on the day it was written whenever it is
-   sent, and sending it twice makes one row. -> { data, error }: data is the
-   row as the screens read it, at once; error only when the phone would not
-   keep it. groups: the newer columns the sender may leave out (see
-   insertFallback). */
 /* The data client asks again by itself when a load gets no answer: three
    more times, after 1, 2 and 4 seconds. While the phone itself says it has
    no connection that is seven seconds of "loading…" for nothing, so then the
@@ -1019,6 +1052,13 @@ const askOnce = q => (typeof navigator !== 'undefined' && navigator.onLine === f
 // a failure with no answer from the server at all (its own refusals carry a code)
 const noAnswer = error => !!error && !error.code
 
+/* (phase 45) A journal row with no file (a written line, words, a quote, a
+   link) is kept on the phone and sent when it can be. The phone makes its id
+   and stamps the moment, so it is on the day it was written whenever it is
+   sent, and sending it twice makes one row. -> { data, error }: data is the
+   row as the screens read it, at once; error only when the phone would not
+   keep it. groups: the newer columns the sender may leave out (see
+   insertFallback). */
 const LOCAL_ROW = { kind: null, on_today: false, favorite: false, revisit: false, image_url: null }
 function keepJournalRow(userId, row, groups) {
   const id = newId()
@@ -1949,22 +1989,24 @@ export const SIGN_OUT_KEEP_KEYS = [
 // them here could cut across a sign-out that is still in flight.
 const AUTH_KEY_PREFIX = 'sb-'
 
-function clearStorageArea(area, keep = null) {
+function clearStorageArea(area, keep = []) {
   try {
     const s = area()
     if (!s) return
     for (const k of Object.keys(s)) {
-      if (SIGN_OUT_KEEP_KEYS.includes(k) || k.startsWith(AUTH_KEY_PREFIX) || k === keep) continue
+      if (SIGN_OUT_KEEP_KEYS.includes(k) || k.startsWith(AUTH_KEY_PREFIX) || keep.includes(k)) continue
       s.removeItem(k)
     }
   } catch { /* storage unavailable: nothing was kept there either */ }
 }
 
 // keepOutboxOf: the one person whose unsent things stay on the device
-// (phase 45: a session that ended by itself). Stored under their id, so
-// nobody else ever sees or sends them.
+// (phase 45: a session that ended by itself), and with them the words of
+// theirs the server refused, which were set aside for them to take (phase
+// 45c). Both are stored under their id, so nobody else ever sees or sends
+// them.
 function clearStorage({ keepOutboxOf = null } = {}) {
-  clearStorageArea(() => globalThis.localStorage, keepOutboxOf ? outboxKey(keepOutboxOf) : null)
+  clearStorageArea(() => globalThis.localStorage, keepOutboxOf ? [outboxKey(keepOutboxOf), asideKey(keepOutboxOf)] : [])
   clearStorageArea(() => globalThis.sessionStorage)
 }
 
@@ -1978,8 +2020,9 @@ export async function clearLocalSession(options) {
 }
 
 // How many things this person has made that have not been sent yet: asked
-// before signing out, which loses them.
-export const unsentCount = () => outbox.count()
+// before signing out, which loses them. Words the server refused and that
+// were set aside on the phone are counted too: they are nowhere else.
+export const unsentCount = () => outbox.count() + (outbox.user() ? readSetAside(outbox.user()).length : 0)
 
 // true while a sign-out the person asked for is under way: the SIGNED_OUT it
 // causes then clears everything, their unsent things included.

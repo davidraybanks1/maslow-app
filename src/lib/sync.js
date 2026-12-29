@@ -43,61 +43,86 @@ export function missingColumn(error, names) {
   return /42703|PGRST204|column/i.test(text) && names.some(n => text.includes(n))
 }
 
-// one request, as the outbox wants its answer
-async function ask(build) {
+/* One request, as the outbox wants its answer. signal: the outbox's, which
+   is aborted when it gives up on the send after 20 seconds, so that the
+   request is stopped and cannot land later (phase 45c). */
+async function ask(build, signal) {
   try {
-    const r = await build()
+    let q = build()
+    if (signal && typeof q?.abortSignal === 'function') q = q.abortSignal(signal)
+    const r = await q
     return { error: r?.error || null, status: r?.status || 0, data: r?.data ?? null }
   } catch {
     return { threw: true }
   }
 }
+/* An insert or the mood upsert counts as sent only with 200 or 201 (phase
+   45c). The data client turns a 404 with an empty body into "no error,
+   204", and such a 404 comes from something in between, not from the
+   database: nothing was saved, so it waits. */
+const made = r => (!r.threw && !r.error && r.status !== 200 && r.status !== 201 ? { threw: true } : r)
 const clashed = r => r.error && String(r.error.code) === '23505' && `${r.error.message || ''} ${r.error.details || ''}`.includes(CLASH)
 
 // The check another device already made for this practice on this day:
 // { id } | { none: true } | { failed: true }
-async function findCheckin(row) {
+// (checkins_user_date_practice_key is unique on user_id, date_key,
+// practice_id, and a trigger fills practice_id from the label when it is
+// null: so by practice_id first, then by the label.)
+async function findCheckin(row, signal) {
   const base = () => supabase.from('checkins').select('id').eq('user_id', row.user_id).eq('date_key', row.date_key)
   const ways = [q => q.eq('need_id', row.need_id).eq('practice_text', row.practice_text || '')]
   if (row.practice_id) ways.unshift(q => q.eq('practice_id', row.practice_id))
   for (const way of ways) {
     // (asked once: the outbox does its own trying again)
-    const r = await ask(() => { const q = way(base()).limit(1); return typeof q.retry === 'function' ? q.retry(false) : q })
+    const r = await ask(() => { const q = way(base()).limit(1); return typeof q.retry === 'function' ? q.retry(false) : q }, signal)
     if (r.threw || r.error) return { failed: true }
     if (r.data?.[0]?.id) return { id: r.data[0].id }
   }
   return { none: true }
 }
 
-async function sendCheckin(op) {
-  const insert = () => ask(() => supabase.from('checkins').insert(op.row))
+async function sendCheckin(op, signal) {
+  const insert = async () => made(await ask(() => supabase.from('checkins').insert(op.row), signal))
   let r = await insert()
   if (!clashed(r)) return r
-  let found = await findCheckin(op.row)
+  let found = await findCheckin(op.row, signal)
   if (found.none) {
     // it was there a moment ago and is gone now: once more
     r = await insert()
     if (!clashed(r)) return r
-    found = await findCheckin(op.row)
+    found = await findCheckin(op.row, signal)
   }
   if (found.id === op.id) return { error: null, status: 200 }
   if (found.id) return { ...r, adopt: found.id }
   return { ...r, looked: !!found.none }
 }
 
+// the line this one answers is gone (deleted since): the database refuses
+// the row for its continues_id
+const answersNothing = (error, row) => !!row.continues_id && String(error?.code) === '23503' && `${error.message || ''} ${error.details || ''}`.includes('continues_id')
+
 // A journal row; a newer column that isn't there yet is left out and the row
 // sent again (each group at most once), so the words themselves always go.
-async function sendJournal(op) {
+// An answer to a line that has been deleted is sent once more as an
+// ordinary entry (phase 45c): refused, it would come back as a draft that
+// still answers the same line, and be refused again for ever.
+async function sendJournal(op, signal) {
   let row = { ...op.row }
   const groups = op.groups || []
-  let r = await ask(() => supabase.from('journal').insert(row))
-  for (let i = 0; r.error && i < groups.length; i++) {
+  const insert = async () => { const now = row; return made(await ask(() => supabase.from('journal').insert(now), signal)) }
+  let r = await insert()
+  let plain = false
+  for (let i = 0; r.error && i <= groups.length; i++) {
     const g = groups.find(names => names.some(n => n in row) && missingColumn(r.error, names))
-    if (!g) break
-    row = { ...row }
-    for (const n of g) delete row[n]
-    const next = row
-    r = await ask(() => supabase.from('journal').insert(next))
+    if (g) {
+      row = { ...row }
+      for (const n of g) delete row[n]
+    } else if (!plain && answersNothing(r.error, row)) {
+      plain = true
+      row = { ...row }
+      delete row.continues_id
+    } else break
+    r = await insert()
   }
   return r
 }
@@ -106,25 +131,38 @@ async function sendJournal(op) {
    in. If the answer is "not allowed" and by then nobody is (the session ran
    out in between, so the request went without them), that is not a refusal
    of the thing itself: it waits. */
-export async function sendOp(op) {
-  const r = await sendKind(op)
+export async function sendOp(op, { signal } = {}) {
+  const r = await sendKind(op, signal)
   const notAllowed = r.error && (r.status === 401 || r.status === 403 || String(r.error.code) === '42501')
   if (notAllowed && !(await signedIn().catch(() => null))) return { threw: true }
   return r
 }
 
-function sendKind(op) {
+async function sendKind(op, signal) {
   switch (op.kind) {
-    case 'checkin.add': return sendCheckin(op)
-    case 'checkin.remove': return ask(() => supabase.from('checkins').delete().eq('id', op.id))
-    case 'checkin.count': return ask(() => supabase.from('checkins').update({ count: op.count }).eq('id', op.id))
-    case 'checkin.detail': return ask(() => supabase.from('checkins').update({ detail: op.detail }).eq('id', op.id))
-    case 'mood.set': return ask(() => supabase.from('moods').upsert(op.row, { onConflict: 'user_id,date_key,prompt_time' }))
-    case 'journal.add': return sendJournal(op)
+    case 'checkin.add': return sendCheckin(op, signal)
+    case 'checkin.remove': return ask(() => supabase.from('checkins').delete().eq('id', op.id), signal)
+    case 'checkin.count': return ask(() => supabase.from('checkins').update({ count: op.count }).eq('id', op.id), signal)
+    case 'checkin.detail': return ask(() => supabase.from('checkins').update({ detail: op.detail }).eq('id', op.id), signal)
+    case 'mood.set': return made(await ask(() => supabase.from('moods').upsert(op.row, { onConflict: 'user_id,date_key,prompt_time' }), signal))
+    case 'journal.add': return sendJournal(op, signal)
     // a kind this build does not know (left by a newer one): not ours to send or drop
-    default: return Promise.resolve({ threw: true })
+    default: return { threw: true }
   }
 }
+
+/* A practice whose own save has not come back yet (phase 45c). A check on
+   it waits in the outbox, not handed to send, until the save is over: then
+   it goes (the practice is there), or it is taken out whole with the
+   practice (the save failed). Only in memory: after a restart nothing is
+   held. */
+const unsavedPractices = new Set()
+export function holdPractice(id) { unsavedPractices.add(id) }
+export function releasePractice(id) {
+  unsavedPractices.delete(id)
+  outbox.flush()
+}
+const held = op => op.kind === 'checkin.add' && !!op.row?.practice_id && unsavedPractices.has(op.row.practice_id)
 
 // who is signed in now; null when nobody, or when it cannot be told in time
 async function signedIn() {
@@ -148,7 +186,7 @@ const announce = (name, detail) => { try { globalThis.window?.dispatchEvent(new 
 // A refused line goes back as the draft of the writing page when that is
 // empty. Otherwise (a draft is already there, or it was a bloom) the words
 // are set aside on the device, for the person to see and take.
-const asideKey = userId => `bloom.setAside.${userId}`
+export const asideKey = userId => `bloom.setAside.${userId}`
 export function readSetAside(userId) {
   try { const list = JSON.parse(globalThis.localStorage?.getItem(asideKey(userId)) || '[]'); return Array.isArray(list) ? list : [] } catch { return [] }
 }
@@ -176,6 +214,7 @@ export const outbox = createOutbox({
   storage: () => globalThis.localStorage,
   send: sendOp,
   signedIn,
+  hold: held,
   onSent: (op, adopt) => tell('sent', op, adopt),
   onRefused: (op, why) => {
     console.warn('[outbox] refused', op.kind, why.code, why.status)

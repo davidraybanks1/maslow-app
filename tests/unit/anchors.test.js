@@ -24,7 +24,7 @@ vi.mock('../../src/lib/supabase', () => {
         },
         insert: row => {
           const rec = { op: 'insert', table, row, filters: [] }; calls.push(rec)
-          return chain(rec, () => (db.noAnchor && hasAnchor(Object.keys(row)) ? { data: null, error: { code: 'PGRST204', message: "Could not find the 'anchor' column of 'journal' in the schema cache" } } : { data: { id: 'new', ...row }, error: null }))
+          return chain(rec, () => (db.noAnchor && hasAnchor(Object.keys(row)) ? { data: null, error: { code: 'PGRST204', message: "Could not find the 'anchor' column of 'journal' in the schema cache" } } : { data: { id: 'new', ...row }, error: null, status: 201 }))
         },
         update: row => {
           const rec = { op: 'update', table, row, filters: [] }; calls.push(rec)

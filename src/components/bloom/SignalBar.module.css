@@ -6,14 +6,17 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  /* (the ✕ has its own 12px before its mark) */
+  gap: 0;
   min-height: 42px;
   margin: 0 -22px;
   padding: 0 0 0 22px;
   background: var(--bloom-ink);
   color: var(--bloom-ground);
+  /* No letter-spacing here (phase 45c): the words are one line at 393 with
+     a two-digit number, using the width up to the ✕. At 320 they may wrap. */
   font: 400 var(--bloom-label)/1.35 var(--bloom-mono);
-  letter-spacing: var(--bloom-track-label);
+  letter-spacing: 0;
 }
 .desk { margin: 0 0 22px; padding-left: 16px; }
 .words { padding: 10px 0; min-width: 0; }

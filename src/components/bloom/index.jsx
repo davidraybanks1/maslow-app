@@ -60,6 +60,30 @@ function useFitText(ref, range, onCut, deps) {
   }, [lo, hi, ...deps])
 }
 
+/* A link's title on the wall (phase 45c): the tile has its shape's height, so
+   a long title was cut through the middle of a line. As many whole lines as
+   the tile has room for show, and the last ends in an ellipsis. */
+function useWholeLines(ref, on, deps) {
+  useLayoutEffect(() => {
+    const el = ref.current
+    const box = el?.parentElement
+    if (!el || !box || !on) return undefined
+    const fit = () => {
+      const room = box.clientHeight - (parseFloat(getComputedStyle(box).paddingBottom) || 0) - el.offsetTop
+      const line = parseFloat(getComputedStyle(el).lineHeight)
+      // (nothing is laid out: leave the words whole)
+      if (!(room > 0) || !(line > 0)) return
+      el.style.webkitLineClamp = String(Math.max(1, Math.floor((room + 1) / line)))
+    }
+    fit()
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null
+    ro?.observe(box)
+    let live = true
+    document.fonts?.ready?.then(() => { if (live) fit() })
+    return () => { live = false; ro?.disconnect() }
+  }, [on, ...deps])
+}
+
 /* The Bloom Scroll's shared pieces (design/bloom-scroll). Import this file by
    its full path (components/bloom/index.jsx): components/Bloom.jsx, the old
    orb shapes, has the same name on a case-insensitive disk. Paper, ink and one
@@ -213,6 +237,8 @@ export function AnchorMark({ variant = 'hollow', size = 18, className = '' }) {
 export function Tile({ kind = 'entry', bg, marks, text, peaks, ms, imageUrl, overlay, meta, onToday, onToggleToday, onOpen, todayLabel, fit, narrow = false, edgeL = false, edgeR = false, dark = false, expanded, controls, bare = false, label, field, parts, whole = false, fitType, onCut, cut = false, anchor, className = '', style }) {
   const textRef = useRef(null)
   useFitText(textRef, fitType, onCut, [text, parts, marks?.length ? JSON.stringify(marks) : null])
+  const lineRef = useRef(null)
+  useWholeLines(lineRef, !!bare && kind === 'link' && !!text, [text])
   const word = kind === 'quote' ? 'quote' : kind === 'note' ? 'note to self' : kind === 'link' ? 'link' : kind === 'sound' ? 'sound' : ''
   const foot = narrow && meta
     ? meta // one column: the date alone
@@ -263,7 +289,7 @@ export function Tile({ kind = 'entry', bg, marks, text, peaks, ms, imageUrl, ove
           <span className={styles.tileMore}><b aria-hidden="true">+</b> read more</span>
         </>
       )) : bare ? (
-        kind === 'link' && text ? <span className={styles.tileLine}>{text}</span> : null
+        kind === 'link' && text ? <span ref={lineRef} className={styles.tileLine}>{text}</span> : null
       ) : (
         <span className={styles.tileFoot}>{kind === 'link' && text ? text : foot}</span>
       )}

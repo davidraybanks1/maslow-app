@@ -6,7 +6,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 // person, word and number here is made up.
 
 const db = { users: [], checkins: [], moods: [], journal: [], practices: [] }
-const net = { mode: 'on', session: null, refuse: null, writes: [] }
+const net = { mode: 'on', session: null, refuse: null, writes: [], gate: null, body: null }
 let authListener = null
 let made = 0
 
@@ -14,8 +14,13 @@ const OFFLINE = () => ({ data: null, error: { message: 'TypeError: Failed to fet
 const dup = name => ({ data: null, error: { code: '23505', message: `duplicate key value violates unique constraint "${name}"`, details: '' }, status: 409 })
 
 function run(q) {
+  // (phase 45c) a request that was stopped never reaches the server
+  if (q.signal?.aborted) return { data: null, error: { message: 'AbortError: stopped', details: '', hint: '', code: '' }, status: 0 }
   if (net.mode === 'off') return OFFLINE()
-  if (typeof net.mode === 'number') return { data: null, error: { message: 'no' }, status: net.mode }
+  if (typeof net.mode === 'number') return { data: null, error: { message: net.body || 'no' }, status: net.mode }
+  // something in between answers 404 with nothing in it: the data client
+  // makes that "no error, 204", and nothing was saved
+  if (net.mode === 'empty404') return { data: null, error: null, status: 204 }
   const rows = db[q.table]
   const match = r => q.filters.every(f => f(r))
   if (q.op === 'insert') {
@@ -75,7 +80,9 @@ vi.mock('../../src/lib/supabase', () => {
       limit: n => { q.limit = n; return api },
       single: () => { q.single = true; return api },
       maybeSingle: () => { q.single = true; return api },
-      then: (ok, bad) => Promise.resolve().then(() => run(q)).then(ok, bad),
+      abortSignal: s => { q.signal = s; return api },
+      // net.gate(q): a promise the answer waits for (a slow connection)
+      then: (ok, bad) => Promise.resolve().then(() => net.gate?.(q)).then(() => run(q)).then(ok, bad),
     }
     return api
   }
@@ -138,7 +145,7 @@ beforeEach(() => {
   at(2026, 3, 2, 10, 0)
   for (const t of Object.keys(db)) db[t] = []
   db.users = [person('u1', 'one@example.test'), person('u2', 'two@example.test')]
-  net.mode = 'on'; net.session = session('u1', 'one@example.test'); net.refuse = null; net.writes = []
+  net.mode = 'on'; net.session = session('u1', 'one@example.test'); net.refuse = null; net.writes = []; net.gate = null; net.body = null
   made = 0
   reported.length = 0
   localStorage.clear(); sessionStorage.clear()
@@ -647,5 +654,300 @@ describe('nothing from the outbox reaches the console or Sentry', () => {
     expect(all).not.toContain('plum')
     // what is said is a kind and codes
     expect(said.some(a => a[0] === '[outbox] refused' && a[1] === 'journal.add' && a[2] === '23514' && a[3] === 400)).toBe(true)
+  })
+})
+
+// ── phase 45c ────────────────────────────────────────────────────────────────
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
+const waitingOps = () => JSON.parse(localStorage.getItem(KEY) || '[]')
+const count = what => net.writes.filter(w => w === what).length
+
+describe('a practice only just added, checked at once', () => {
+  // the practice's save is out on a slow connection: open() lets it land
+  const slow = () => {
+    let open = () => {}
+    net.gate = q => (q.table === 'practices' && q.op === 'insert' ? new Promise(resolve => { open = resolve; q.signal?.addEventListener('abort', resolve) }) : null)
+    return () => open()
+  }
+  const addAndCheck = async () => {
+    app.rtl.act(() => { app.do.addPractice('rest', 'a made-up practice') })
+    const practice = app.s.practicesDB.at(-1)
+    app.rtl.act(() => { app.do.checkIn('rest', practice.label, 'nourishment', '2026-03-02', practice.id) })
+    await settle()
+    return practice
+  }
+
+  it('the practice and the check are both on the server, once, linked', async () => {
+    await openApp()
+    const open = slow()
+    const practice = await addAndCheck()
+    // its id is a real one from the first moment, and so is the check's link
+    expect(practice.id).toMatch(UUID)
+    expect(app.s.checkins['2026-03-02'].map(e => e.practice_id)).toEqual([practice.id])
+    // the check waits, not handed to send, until the practice is saved
+    expect(db.practices).toEqual([])
+    expect(count('insert checkins')).toBe(0)
+    expect(waitingOps().map(o => [o.kind, o.tries, o.row.practice_id])).toEqual([['checkin.add', 0, practice.id]])
+    open()
+    await settle(12)
+    expect(db.practices.map(p => [p.id, p.user_id, p.label, p.need_id])).toEqual([[practice.id, 'u1', 'a made-up practice', 'rest']])
+    expect(db.checkins.map(c => [c.practice_id, c.practice_text, c.date_key])).toEqual([[practice.id, 'a made-up practice', '2026-03-02']])
+    expect([count('insert practices'), count('insert checkins')]).toEqual([1, 1])
+    expect(waitingOps()).toEqual([])
+    expect(app.s.practicesDB.filter(p => p.id === practice.id)).toHaveLength(1)
+    expect(app.s.checkins['2026-03-02']).toHaveLength(1)
+    await flush()
+    expect([db.practices.length, db.checkins.length]).toEqual([1, 1])
+  })
+
+  it('no id of the old kind is made any more, for the practice or the check', async () => {
+    await openApp()
+    const open = slow()
+    await addAndCheck()
+    expect(JSON.stringify([app.s.practicesDB, app.s.checkins, waitingOps()])).not.toContain('pending_')
+    open()
+    await settle(12)
+    expect(JSON.stringify(db)).not.toContain('pending_')
+  })
+
+  it('the practice’s save fails: both are gone, and nothing waits', async () => {
+    await openApp()
+    const open = slow()
+    const practice = await addAndCheck()
+    const told = vi.fn()
+    window.addEventListener('maslow:needs-signal', told)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    net.refuse = table => (table === 'practices' ? OFFLINE() : null)
+    open()
+    await settle(12)
+    expect(app.s.practicesDB.some(p => p.id === practice.id)).toBe(false)
+    expect(app.s.practices.rest || []).not.toContain('a made-up practice')
+    expect(app.s.checkins['2026-03-02']).toEqual([])
+    expect(waitingOps()).toEqual([])
+    expect(told).toHaveBeenCalledTimes(1)
+    // the check was never sent, then or later
+    net.refuse = null
+    await flush()
+    await app.rtl.act(async () => { await vi.advanceTimersByTimeAsync(400000) })
+    expect(count('insert checkins')).toBe(0)
+    expect([db.practices, db.checkins]).toEqual([[], []])
+  })
+
+  it('the practice’s save never answers: given up on after 20 seconds, stopped, and both are gone', async () => {
+    await openApp()
+    slow()
+    const practice = await addAndCheck()
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    // other things made meanwhile wait behind the check, in order
+    await app.store.addLine('u1', '2026-03-02', { entry: 'made-up words', slot: 'morning' })
+    await app.rtl.act(async () => { await vi.advanceTimersByTimeAsync(19000) })
+    expect(app.s.practicesDB.some(p => p.id === practice.id)).toBe(true)
+    expect(db.journal).toEqual([])
+    await app.rtl.act(async () => { await vi.advanceTimersByTimeAsync(1100) })
+    await settle(12)
+    expect(app.s.practicesDB.some(p => p.id === practice.id)).toBe(false)
+    expect(app.s.checkins['2026-03-02']).toEqual([])
+    // the practice never landed, the check never went, the line did
+    expect([db.practices, db.checkins]).toEqual([[], []])
+    expect(db.journal.map(r => r.entry)).toEqual(['made-up words'])
+    expect(waitingOps()).toEqual([])
+  })
+
+  it('other checks made meanwhile are not taken off with it', async () => {
+    await openApp()
+    const open = slow()
+    await addAndCheck()
+    app.rtl.act(() => { app.do.checkIn('movement', 'a walk', 'survival', '2026-03-02', 'p1') })
+    await settle()
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    net.refuse = table => (table === 'practices' ? OFFLINE() : null)
+    open()
+    await settle(12)
+    expect(app.s.checkins['2026-03-02'].map(e => e.practice_id)).toEqual(['p1'])
+    expect(db.checkins.map(c => c.practice_id)).toEqual(['p1'])
+    expect(waitingOps()).toEqual([])
+  })
+})
+
+describe('only the database can refuse something', () => {
+  const PAGE = '<!doctype html><html><body>not here</body></html>'
+  const make3 = async () => {
+    app.rtl.act(() => { app.do.checkIn('rest', 'a walk', 'nourishment', '2026-03-02', 'p1') })
+    await app.store.addLine('u1', '2026-03-02', { entry: 'made-up kept words', slot: 'morning' })
+    await app.rtl.act(async () => { await app.do.logMood('u1', 'morning', 4, null, '2026-03-02', null) })
+    await settle()
+  }
+  it.each([
+    [402, null], [403, null], [404, null],
+    [402, PAGE], [403, PAGE], [404, PAGE],
+  ])('%i from something in between (body: %s): kept, then sent when the server is back', async (status, body) => {
+    await openApp()
+    const told = vi.fn()
+    window.addEventListener('maslow:not-saved', told)
+    net.mode = status
+    net.body = body
+    await make3()
+    await flush()
+    expect(waitingKinds()).toEqual(['checkin.add', 'journal.add', 'mood.set'])
+    expect(told).not.toHaveBeenCalled()
+    expect(app.s.checkins['2026-03-02']).toHaveLength(1)
+    expect(app.lines.readLineDraft('u1')).toBeNull()
+    net.mode = 'on'
+    await flush()
+    expect([db.checkins.length, db.journal.length, db.moods.length]).toEqual([1, 1, 1])
+    expect(waitingKinds()).toEqual([])
+    window.removeEventListener('maslow:not-saved', told)
+  })
+
+  it.each([['23514', 400], ['22P02', 400], ['42501', 403]])('%s from the database, while signed in: refused', async (code, status) => {
+    await openApp()
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    net.mode = 'off'
+    await make3()
+    const told = []
+    const hear = e => told.push(e.detail.kind)
+    window.addEventListener('maslow:not-saved', hear)
+    net.refuse = () => ({ data: null, error: { code, message: 'the database says no', details: '' }, status })
+    net.mode = 'on'
+    await flush()
+    expect(told).toEqual(['checkin.add', 'journal.add', 'mood.set'])
+    expect(waitingKinds()).toEqual([])
+    expect(app.s.checkins['2026-03-02']).toEqual([])
+    expect(app.s.moods).toEqual([])
+    expect([db.checkins, db.journal, db.moods]).toEqual([[], [], []])
+    window.removeEventListener('maslow:not-saved', hear)
+  })
+
+  it('an empty 404 on an insert or on the answer is not "sent": kept, then sent', async () => {
+    await openApp()
+    const told = vi.fn()
+    window.addEventListener('maslow:not-saved', told)
+    net.mode = 'empty404'
+    await make3()
+    await flush()
+    expect(waitingKinds()).toEqual(['checkin.add', 'journal.add', 'mood.set'])
+    expect(app.sync.outbox.status().failing).toBe(true)
+    expect([db.checkins, db.journal, db.moods]).toEqual([[], [], []])
+    net.mode = 'on'
+    await flush()
+    expect([db.checkins.length, db.journal.length, db.moods.length]).toEqual([1, 1, 1])
+    expect(waitingKinds()).toEqual([])
+    expect(told).not.toHaveBeenCalled()
+    window.removeEventListener('maslow:not-saved', told)
+  })
+})
+
+describe('words that were set aside', () => {
+  const ASIDE = 'bloom.setAside.u1'
+  const setAside = async () => {
+    await openApp()
+    localStorage.setItem(ASIDE, JSON.stringify([{ text: 'made-up set-aside words', at: 1 }, { text: 'more of them', at: 2 }]))
+  }
+  it('are counted in what signing out would lose, with what waits', async () => {
+    await setAside()
+    expect(app.store.unsentCount()).toBe(2)
+    net.mode = 'off'
+    app.rtl.act(() => { app.do.checkIn('rest', 'a walk', 'nourishment', '2026-03-02', 'p1') })
+    await settle()
+    expect(app.store.unsentCount()).toBe(3)
+  })
+  it('the session ends by itself: they are kept for that person, with their outbox', async () => {
+    await setAside()
+    net.mode = 'off'
+    app.rtl.act(() => { app.do.checkIn('rest', 'a walk', 'nourishment', '2026-03-02', 'p1') })
+    await settle()
+    net.session = null
+    await app.rtl.act(async () => { authListener('SIGNED_OUT', null) })
+    await settle()
+    expect(Object.keys(localStorage).sort()).toEqual([KEY, ASIDE, 'maslow_state'].sort())
+    expect(app.sync.readSetAside('u1').map(x => x.text)).toEqual(['made-up set-aside words', 'more of them'])
+    // another person never sees them
+    expect(app.sync.readSetAside('u2')).toEqual([])
+  })
+  it('a sign-out the person asked for takes them too', async () => {
+    await setAside()
+    await app.rtl.act(async () => { await app.store.signOutEverywhere() })
+    await settle()
+    expect(localStorage.getItem(ASIDE)).toBeNull()
+    expect(app.store.unsentCount()).toBe(0)
+  })
+})
+
+describe('an answer to an entry that has been deleted', () => {
+  // the journal's rule: what a line continues must be there
+  const rule = () => {
+    net.refuse = (table, row) => (table === 'journal' && row.continues_id && !db.journal.some(r => r.id === row.continues_id)
+      ? { data: null, error: { code: '23503', message: 'insert or update on table "journal" violates foreign key constraint "journal_continues_id_fkey"', details: 'Key (continues_id)=(gone) is not present in table "journal".' }, status: 409 }
+      : null)
+  }
+  it('is saved as an ordinary entry, not refused for ever', async () => {
+    await openApp()
+    rule()
+    const { data: one } = await app.store.addLine('u1', '2026-03-02', { entry: 'made-up first line', slot: 'morning' })
+    await flush()
+    expect(db.journal).toHaveLength(1)
+    net.mode = 'off'
+    await app.store.addLine('u1', '2026-03-02', { entry: 'made-up answer', slot: 'morning', continuesId: one.id })
+    await settle()
+    // meanwhile the first line is deleted (on another phone)
+    db.journal = []
+    const told = vi.fn()
+    window.addEventListener('maslow:not-saved', told)
+    net.mode = 'on'
+    await flush()
+    expect(db.journal.map(r => [r.entry, 'continues_id' in r])).toEqual([['made-up answer', false]])
+    expect(waitingKinds()).toEqual([])
+    expect(told).not.toHaveBeenCalled()
+    expect(app.lines.readLineDraft('u1')).toBeNull()
+    // sent twice: with what it answers, then without
+    expect(count('insert journal')).toBe(3)
+    window.removeEventListener('maslow:not-saved', told)
+  })
+  it('an answer whose entry is there keeps what it answers', async () => {
+    await openApp()
+    rule()
+    const { data: one } = await app.store.addLine('u1', '2026-03-02', { entry: 'made-up first line', slot: 'morning' })
+    await app.store.addLine('u1', '2026-03-02', { entry: 'made-up answer', slot: 'morning', continuesId: one.id })
+    await flush()
+    expect(db.journal.find(r => r.entry === 'made-up answer').continues_id).toBe(one.id)
+  })
+})
+
+describe('a reminder setting whose save fails goes back', () => {
+  const failing = async change => {
+    await openApp()
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const told = vi.fn()
+    window.addEventListener('maslow:needs-signal', told)
+    net.mode = 'off'
+    app.rtl.act(() => { change() })
+    await settle()
+    window.removeEventListener('maslow:needs-signal', told)
+    expect(told).toHaveBeenCalledTimes(1)
+  }
+  it('reminders on or off', async () => {
+    await failing(() => app.do.updateRemindersEnabled(true))
+    expect(app.s.remindersEnabled).toBeNull()
+  })
+  it('a part of the day’s reminder, and only that one', async () => {
+    await failing(() => app.do.updateMoodReminder('midday', { on: false, time: '14:30' }))
+    expect(app.s.moodReminders).toEqual({ morning: { on: true, time: '09:00' }, midday: { on: true, time: '13:00' }, evening: { on: true, time: '19:00' } })
+  })
+  it('a kind of notice, and only that one', async () => {
+    await failing(() => app.do.updateNotifType('skips', false))
+    expect(app.s.notifTypes).toEqual({ streaks: true, skips: true, plain: true })
+  })
+  it('saved, each stays as it was set', async () => {
+    await openApp()
+    app.rtl.act(() => {
+      app.do.updateRemindersEnabled(true)
+      app.do.updateMoodReminder('midday', { on: false, time: '14:30' })
+      app.do.updateNotifType('skips', false)
+    })
+    await settle()
+    expect(app.s.remindersEnabled).toBe(true)
+    expect(app.s.moodReminders.midday).toEqual({ on: false, time: '14:30' })
+    expect(app.s.notifTypes.skips).toBe(false)
+    expect(db.users[0]).toMatchObject({ reminders_enabled: true, practice_notif_types: { streaks: true, skips: false, plain: true } })
   })
 })

@@ -65,13 +65,14 @@ function clock() {
   return c
 }
 
-function make({ dev = device(), srv = server(), who = 'u1', use = 'u1' } = {}) {
+function make({ dev = device(), srv = server(), who = 'u1', use = 'u1', send = null, hold = undefined } = {}) {
   const c = clock()
   const heard = { sent: [], refused: [], full: 0, changes: 0 }
   const state = { who }
   const box = createOutbox({
     storage: () => dev,
-    send: op => srv.send(op),
+    send: send || (op => srv.send(op)),
+    hold,
     signedIn: async () => state.who,
     onSent: (op, adopt) => heard.sent.push([op.kind, op.id, adopt]),
     onRefused: (op, why) => heard.refused.push([op.kind, op.id, why]),
@@ -327,9 +328,26 @@ describe('each kind of error', () => {
     ['no error', { error: null, status: 201 }, 'sent'],
     ['a check that failed (400)', e(400, '23514', 'violates check constraint'), 'refused'],
     ['not allowed (403)', e(403, '42501', 'row-level security'), 'refused'],
-    ['not found (404)', e(404, 'PGRST205'), 'refused'],
     ['a parent that is gone (409)', e(409, '23503', 'violates foreign key constraint'), 'refused'],
     ['some other unique clash', e(409, '23505', 'duplicate key value violates unique constraint "something_else"'), 'refused'],
+    // (phase 45c) only the database can refuse something
+    ['a value of the wrong kind (22P02)', e(400, '22P02', 'invalid input syntax for type uuid'), 'refused'],
+    ['a rule of its own (P0001)', e(400, 'P0001', 'raised'), 'refused'],
+    ['a row its API cannot read (PGRST102)', e(400, 'PGRST102', 'bad body'), 'refused'],
+    ['402 with no code', e(402), 'retry'],
+    ['403 with no code', e(403), 'retry'],
+    ['404 with no code', e(404), 'retry'],
+    ['400 with no code', e(400), 'retry'],
+    ['402 with a page for a body', e(402, undefined, '<html><body>over quota</body></html>'), 'retry'],
+    ['403 with a page for a body', e(403, undefined, '<!doctype html><title>blocked</title>'), 'retry'],
+    ['404 with a page for a body', e(404, undefined, '<html>not found</html>'), 'retry'],
+    ['a code that is not the database’s', e(403, 'ERROR', 'blocked'), 'retry'],
+    ['another that is not', e(404, 'not_found', 'no such route'), 'retry'],
+    ['its tables not read yet (PGRST205)', e(404, 'PGRST205', 'could not find the table in the schema cache'), 'retry'],
+    ['a column not read yet (PGRST204)', e(400, 'PGRST204', 'could not find the column in the schema cache'), 'retry'],
+    ['its schema cache not loaded (PGRST002)', e(503, 'PGRST002', 'could not query the database for the schema cache'), 'retry'],
+    ['no connection to the database (PGRST000)', e(503, 'PGRST000'), 'retry'],
+    ['an expired session by its code alone (PGRST303)', e(400, 'PGRST303', 'x'), 'retry'],
   ])('%s', (_, res, what) => { expect(classify(res)).toBe(what) })
 
   it('what cannot go now stays, and stops the run so the order holds', async () => {
@@ -425,6 +443,114 @@ describe('slow, then back', () => {
     expect(box.count()).toBe(0)
     expect(c.retry()).toBeNull()
   })
+  // (phase 45c) given up on means stopped: it cannot land later
+  it('a mood that hangs for 20 seconds, then a newer mood: the newer one is what the server ends with', async () => {
+    const moods = new Map()
+    const out = [] // every request made: { op, signal, land }
+    // a server that takes a request whenever it lands, unless it was stopped
+    const send = (op, { signal } = {}) => new Promise(resolve => {
+      const land = () => {
+        if (signal?.aborted) return resolve({ error: { message: 'AbortError: stopped', code: '' }, status: 0 })
+        moods.set(`${op.row.date_key}|${op.row.prompt_time}`, op.row.mood)
+        resolve({ error: null, status: 201 })
+      }
+      out.push({ op, signal, land })
+    })
+    const { box, c } = make({ send })
+    box.add(mood(2))
+    await tick()
+    expect(out).toHaveLength(1)
+    expect(out[0].signal.aborted).toBe(false)
+    // a newer answer while the first is still out
+    box.add(mood(5))
+    await tick()
+    expect(out).toHaveLength(1)
+    await c.fire(TIMEOUT_MS)
+    // the first was stopped, not left running
+    expect(out[0].signal.aborted).toBe(true)
+    expect(box.count()).toBe(2)
+    // tried again in order, each landing at once
+    await c.fire(15000)
+    out[1].land(); await tick(20)
+    out[2].land(); await tick(20)
+    expect(out.map(o => o.op.row.mood)).toEqual([2, 2, 5])
+    expect(box.count()).toBe(0)
+    // and now the first request, 20 seconds late, gets through to the server
+    out[0].land(); await tick(20)
+    expect(moods.get('2026-03-02|morning')).toBe(5)
+  })
+  it('a check given up on and then taken off does not land afterwards', async () => {
+    const rows = new Set()
+    const out = []
+    const send = (op, { signal } = {}) => new Promise(resolve => {
+      out.push({ op, signal, land: () => {
+        if (signal?.aborted) return resolve({ threw: true })
+        if (op.kind === 'checkin.add') rows.add(op.id); else rows.delete(op.id)
+        resolve({ error: null, status: op.kind === 'checkin.add' ? 201 : 204 })
+      } })
+    })
+    const { box, c } = make({ send })
+    box.add(check('a'))
+    await tick()
+    await c.fire(TIMEOUT_MS)
+    box.add(off('a'))
+    await tick()
+    // (the add had been tried, so both are sent, in order)
+    out[1].land(); await tick(20)
+    out[2].land(); await tick(20)
+    expect(box.count()).toBe(0)
+    out[0].land(); await tick(20)
+    expect([...rows]).toEqual([])
+  })
+  it('every send is handed its own signal, and one that answers in time is never stopped', async () => {
+    const signals = []
+    const { box } = make({ send: async (op, { signal }) => { signals.push(signal); return { error: null, status: 201 } } })
+    box.add(line('j1'))
+    box.add(line('j2'))
+    await tick(30)
+    expect(signals).toHaveLength(2)
+    expect(signals[0]).not.toBe(signals[1])
+    expect(signals.map(s => s.aborted)).toEqual([false, false])
+  })
+
+  // (phase 45c) a check on a practice whose own save has not come back
+  it('what is held is not handed to send, so it can still be taken out whole; let go, it goes', async () => {
+    const holding = new Set(['p-new'])
+    const { box, srv, c } = make({ hold: op => op.kind === 'checkin.add' && holding.has(op.row.practice_id) })
+    box.add(check('a', 'p-new'))
+    await tick(20)
+    expect(srv.seen).toEqual([])
+    expect(box.waiting()[0].tries).toBe(0)
+    // taken off again: both are gone, and nothing was ever sent
+    box.add(off('a'))
+    await tick(20)
+    expect(box.count()).toBe(0)
+    expect(srv.seen).toEqual([])
+    // held again, then let go
+    box.add(check('b', 'p-new'))
+    box.add(line('j1'))
+    await tick(20)
+    expect(srv.seen).toEqual([])
+    holding.clear()
+    await box.flush()
+    await tick(30)
+    expect(srv.seen).toEqual(['checkin.add:b', 'journal.add:j1'])
+    expect(box.count()).toBe(0)
+    expect(c.retry()).toBeNull()
+  })
+  it('what is held is looked at again on the timer, in case nobody says it is over', async () => {
+    let on = true
+    const { box, srv, c } = make({ hold: () => on })
+    box.add(check('a'))
+    await tick(20)
+    expect(c.retry()).toBe(15000)
+    expect(box.status().failing).toBe(false)
+    on = false
+    await c.fire(15000)
+    await tick(20)
+    expect(srv.seen).toEqual(['checkin.add:a'])
+  })
+
   it('no timer runs when nothing waits', async () => {
     const { box, c } = make()
     box.add(line('j1'))
