@@ -422,6 +422,8 @@ button.practiceText { cursor: pointer; }
   border-radius: var(--bloom-radius);
   background: var(--bloom-ink);
   color: var(--bloom-ground);
+  /* a ring in the ground colour: over a black bloom it still has an edge */
+  box-shadow: 0 0 0 3px var(--bloom-ground);
   font: 500 14px/1.2 var(--bloom-font);
 }
 .undo button {

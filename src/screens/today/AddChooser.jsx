@@ -5,7 +5,7 @@ import { Label } from '../../components/bloom/index.jsx'
 import sheet from './AddSheet.module.css'
 import styles from './AddChooser.module.css'
 
-/* "add" (the bottom bar's round plus, the side panel's "+ add"): asks first,
+/* "add" (the bottom bar's plus, the side panel's "+ add"): asks first,
    write or bloom (design canvas board 47). Write is the common one, so its
    tile is ink. Nothing is saved here.
    A bottom sheet over a dim on a phone (closes by "close", the dim, a swipe

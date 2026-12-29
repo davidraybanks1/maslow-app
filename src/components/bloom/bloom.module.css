@@ -347,9 +347,10 @@ button.tileOpen { cursor: pointer; }
 .anchorMarkRead { align-self: flex-end; }
 
 /* ── phone shell ── */
-/* (phase 48) a 46px row of three words centred on the phone's width, then
-   the safe area (6px where there is none); add is a round plus at the right,
-   its middle on the bar's top rule */
+/* (phases 48, 48c) the ink rule, unbroken; under it 14px of air, a 40px row
+   (the plus at the left, the three words centred on the phone's width and
+   level with it), 6px, then the safe area (4px where there is none). Its
+   whole height is --bloom-bar-h (index.css), which the toasts stand on. */
 .tabBar { display: none; }
 @media (max-width: 899px) {
   .tabBar {
@@ -357,22 +358,23 @@ button.tileOpen { cursor: pointer; }
     left: 0; right: 0; bottom: 0;
     z-index: 50;
     display: block;
-    padding-bottom: max(6px, var(--safe-bottom));
+    padding: 14px 0 calc(6px + max(4px, var(--safe-bottom)));
     border-top: var(--bloom-rule-open);
     background: var(--bloom-ground);
   }
 }
-.tabs { display: flex; justify-content: center; height: 46px; }
-/* a word is touched over the whole row and half the gap on each side of it
-   (34px between words: never under 44px wide) */
+.tabs { display: flex; justify-content: center; height: 40px; }
+/* a word is touched from the rule down to the safe area and over half the
+   gap on each side of it (34px between words: never under 44px wide) */
 .tab {
   display: flex;
   align-items: center;
   justify-content: center;
   flex: 0 0 auto;
-  height: 100%;
+  height: 60px;
   min-width: 44px;
-  padding: 0 17px;
+  margin: -14px 0 -6px;
+  padding: 14px 17px 6px;
   font: 500 16px/1 var(--bloom-font);
   letter-spacing: -.025em;
   color: var(--bloom-ink);
@@ -402,42 +404,38 @@ button.tileOpen { cursor: pointer; }
   height: 2px;
   background: var(--bloom-ink);
 }
-/* add: a 58px ink circle, 22px from the right, half of it above the bar; the
-   4px ring in the ground colour keeps it off what is behind it and breaks
-   the bar's rule */
+/* add: a 40px ink circle, 22px from the left, in the row under the 14px of
+   air (nothing is behind it, so no ring). It is touched 4px past the circle
+   all round: 48px square. */
 .addPlus {
   position: absolute;
-  right: 22px;
-  top: -30px; /* its middle on the 1.5px rule above the row */
+  left: 22px;
+  top: 14px;
   display: grid;
   place-items: center;
-  width: 58px;
-  height: 58px;
+  width: 40px;
+  height: 40px;
   padding: 0;
   border: 0;
   border-radius: 50%;
   background: var(--bloom-ink);
   color: var(--bloom-ground);
-  box-shadow: 0 0 0 4px var(--bloom-ground);
   cursor: pointer;
   transition: transform .12s ease;
 }
+.addPlus::before { content: ''; position: absolute; inset: -4px; }
 .addPlus svg { display: block; }
 .addPlus:active { transform: scale(.96); }
-.addPlus:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset: 4px; }
+.addPlus:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) {
   .addPlus { transition: none; }
   .addPlus:active { transform: none; }
 }
-/* a narrow phone: "data" never touches the ring. Under 360px the words are
-   smaller and closer and the plus is 14px from the edge. From 360 to 374px
-   the words as they are would meet the ring (measured: under 1px over at
-   360), so there the plus alone moves to 14px. */
-@media (max-width: 374px) {
-  .addPlus { right: 14px; }
-}
+/* a narrow phone: the words are smaller and closer, and the plus is 14px
+   from the edge */
 @media (max-width: 359px) {
-  .tab { padding: 0 10px; font-size: 15px; }
+  .tab { padding: 14px 10px 6px; font-size: 15px; }
+  .addPlus { left: 14px; }
 }
 /* the desktop's "+ add", first in the side panel's nav */
 .deskAdd {

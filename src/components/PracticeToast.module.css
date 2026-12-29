@@ -7,6 +7,8 @@
   max-width: calc(100% - 32px);
   background: var(--ink);
   color: var(--card);
+  /* a ring in the ground colour: over a black bloom it still has an edge */
+  box-shadow: 0 0 0 3px var(--bloom-ground);
   font-family: var(--font-mono);
   font-size: 13px;
   line-height: 1.4;

@@ -109,12 +109,9 @@ export default function OnboardingTour({ markTourSeen }) {
     const { top, bottom, left, right } = match.rect
     const vh = window.innerHeight
 
-    // What is actually visible: below the status bar, above the tab bar and
-    // the plus that stands half above it (with its 4px ring).
+    // What is actually visible: below the status bar, above the tab bar.
     const nav = findLiveEl('nav')
-    const plus = nav?.el.querySelector('[data-add-plus]')?.getBoundingClientRect()
-    const barTop = nav && plus?.height ? Math.min(nav.rect.top, plus.top - 4) : nav?.rect.top
-    const floor = nav && nav.rect.top > vh / 2 ? barTop : vh
+    const floor = nav && nav.rect.top > vh / 2 ? nav.rect.top : vh
     const ceiling = safeInsetTop() + 12
     const inView = top >= ceiling && bottom <= floor - 12 && left >= 0 && right <= window.innerWidth
 

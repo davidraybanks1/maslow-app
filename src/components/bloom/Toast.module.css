@@ -1,10 +1,10 @@
-/* the toast: fixed just above the tab bar and its plus, whose ring reaches
-   79px above the safe area (on a desktop, at the foot) */
+/* the toast: fixed 14px above the tab bar's top line (on a desktop, at the
+   foot) */
 .region {
   position: fixed;
   left: 0;
   right: 0;
-  bottom: calc(92px + var(--safe-bottom));
+  bottom: calc(var(--bloom-bar-h) + 14px);
   z-index: 55;
   display: flex;
   justify-content: center;
@@ -20,6 +20,8 @@
   border-radius: var(--bloom-radius);
   background: var(--bloom-ink);
   color: var(--bloom-ground);
+  /* a ring in the ground colour: over a black bloom it still has an edge */
+  box-shadow: 0 0 0 3px var(--bloom-ground);
   font: 500 14px/1.3 var(--bloom-font);
   pointer-events: auto;
   animation: toastIn 180ms ease both;

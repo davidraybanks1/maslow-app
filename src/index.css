@@ -180,6 +180,10 @@ button { touch-action: manipulation; }
   --bloom-font:      'Schibsted Grotesk', sans-serif;
   --bloom-mono:      'DM Mono', monospace;
   --bloom-radius:    2px;
+  /* the phone's bottom bar, top line to the foot of the screen: the 1.5px
+     rule, 14px of air, the 40px row, 6px, then the safe area (4px where
+     there is none). What stands on the bar (a toast) is placed from this. */
+  --bloom-bar-h:     calc(61.5px + max(4px, var(--safe-bottom)));
   /* type: headlines 800 at about -.055em; mono labels uppercase. The mock-ups
      set labels at 9.5-11px; here they sit on the app's 12px type floor. */
   --bloom-label:     12px;

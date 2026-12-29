@@ -16,22 +16,22 @@ const mountFlow = (props = {}) => render(
   </MemoryRouter>,
 )
 
-describe('add in the bottom bar (24a; a round plus since 48)', () => {
-  it('comes after the three words: a button named add that asks first, never current, with no word', () => {
+describe('add in the bottom bar (24a; a round plus since 48, inside the bar at the left since 48c)', () => {
+  it('comes before the three words: a button named add that asks first, never current, with no word', () => {
     render(<MemoryRouter initialEntries={['/today']}><BloomTabBar /></MemoryRouter>)
     const bar = screen.getByRole('navigation', { name: 'Primary' })
     const stops = [...bar.querySelectorAll('a, button')]
-    expect(stops.map(s => s.tagName)).toEqual(['A', 'A', 'A', 'BUTTON'])
-    const add = stops[3]
-    expect(add).toBe(bar.lastElementChild)
+    expect(stops.map(s => s.tagName)).toEqual(['BUTTON', 'A', 'A', 'A'])
+    const add = stops[0]
+    expect(add).toBe(bar.firstElementChild)
     expect(add.getAttribute('aria-label')).toBe('add')
     expect(add.getAttribute('aria-haspopup')).toBe('dialog')
     expect(add.hasAttribute('aria-current')).toBe(false)
     expect(add.textContent).toBe('')
-    // the plus is drawn: 23px, 2.4px strokes, in the button's own colour
+    // the plus is drawn: 17px, 2.2px strokes, in the button's own colour
     const svg = add.querySelector('svg')
-    expect([svg.getAttribute('width'), svg.getAttribute('height'), svg.getAttribute('aria-hidden')]).toEqual(['23', '23', 'true'])
-    expect(svg.querySelector('path').getAttribute('stroke-width')).toBe('2.4')
+    expect([svg.getAttribute('width'), svg.getAttribute('height'), svg.getAttribute('aria-hidden')]).toEqual(['17', '17', 'true'])
+    expect(svg.querySelector('path').getAttribute('stroke-width')).toBe('2.2')
     expect(svg.querySelector('path').getAttribute('stroke')).toBe('currentColor')
   })
   it('the one you are on is the current page, and each word keeps the room its bold self takes', () => {

@@ -1,7 +1,8 @@
 /**
- * Phase 48: the bottom bar on a phone. Three words centred on the phone's
- * width, and add as a round plus at the right, its middle on the bar's top
- * rule.
+ * Phases 48 and 48c: the bottom bar on a phone. Add is a round plus wholly
+ * inside the bar, at the left, with 14px of air under the bar's top rule;
+ * then three words centred on the phone's width, level with the plus.
+ * Nothing reaches above the bar.
  *
  * What is measured here needs a real layout, so it runs in a browser, in
  * both engines (WebKit is the engine the iOS app runs on). The two inset
@@ -32,7 +33,7 @@ const ROWS = Array.from({ length: 14 }, (_, i) => ({
   kind: i % 3 === 0 ? 'quote' : 'entry', entry: `a made-up line, number ${i}`, custom: 'kids', need_id: i % 4 === 1 ? 'rest' : null,
   mood_band: null, mood_feeling: null, on_today: true,
 }))
-// the pages whose end must scroll clear of the plus
+// the pages whose end must scroll clear of the bar
 const PAGES = [
   ['today', '/today'], ['threads', '/threads'], ['a tag’s page', '/threads/tag/tag/kids'], ['all blooms', '/threads/blooms'],
   ['data', '/data'], ['profile', '/you'], ['needs', '/canvas'], ['practices', '/practices'],
@@ -80,25 +81,21 @@ const measure = page => page.evaluate(() => {
     plus: box(plus), svg: box(svg), radius: cs.borderRadius, ring: cs.boxShadow,
     underline: line ? { height: parseFloat(line.height), top: parseFloat(line.top), width: parseFloat(line.width) } : null,
     order: [...nav.querySelectorAll('a, button')].map(el => el.getAttribute('aria-label') || el.textContent),
+    // a finger 3px outside the circle, on each side, still meets the plus
+    touch: (() => {
+      const r = plus.getBoundingClientRect()
+      const mx = r.left + r.width / 2
+      const my = r.top + r.height / 2
+      return [[r.left - 3, my], [r.right + 3, my], [mx, r.top - 3], [mx, r.bottom + 3], [r.left - 3, r.top - 3], [r.right + 3, r.bottom + 3]].map(([x, y]) => document.elementFromPoint(x, y)?.closest('button') === plus)
+    })(),
   }
 })
-// how far a box is from the ring round the plus (a circle 4px outside it)
-const clearOfRing = (box, plus) => {
-  const cx = (plus.left + plus.right) / 2
-  const cy = (plus.top + plus.bottom) / 2
-  const x = Math.max(box.left, Math.min(cx, box.right))
-  const y = Math.max(box.top, Math.min(cy, box.bottom))
-  return Math.hypot(cx - x, cy - y) - (plus.width / 2 + 4)
-}
 // is the bar, and the plus, what a finger would meet there?
 const barOnTop = page => page.evaluate(() => {
   const nav = document.querySelector('nav[aria-label="Primary"]')
   if (!nav) return { bar: false, plus: false }
   const at = el => { const r = el.getBoundingClientRect(); const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!hit && nav.contains(hit) }
-  const plus = nav.querySelector('button')
-  const r = plus.getBoundingClientRect()
-  const above = document.elementFromPoint(r.left + r.width / 2, r.top + 8) // the half above the bar
-  return { bar: at(nav.querySelector('a')), plus: at(plus) && !!above && nav.contains(above) }
+  return { bar: at(nav.querySelector('a')), plus: at(nav.querySelector('button')) }
 })
 
 for (const [browserName, engine] of [['chromium', chromium], ['webkit', webkit]]) {
@@ -119,15 +116,18 @@ for (const [browserName, engine] of [['chromium', chromium], ['webkit', webkit]]
           const m = await measure(page)
           const middle = (m.words[0].left + m.words[2].right) / 2
           expect(Math.abs(middle - m.vw / 2), `${name} chosen`).toBeLessThanOrEqual(1)
-          expect(m.order).toEqual(['today', 'threads', 'data', 'add'])
+          expect(m.order).toEqual(['add', 'today', 'threads', 'data'])
+          // level with the plus
+          const plusMiddle = (m.plus.top + m.plus.bottom) / 2
+          for (const w of m.words) expect(Math.abs((w.top + w.bottom) / 2 - plusMiddle)).toBeLessThanOrEqual(0.5)
           // the one chosen is bold with a 2px rule as wide as the word, 7px under it
           const i = TABS.findIndex(t => t[0] === name)
           expect(m.weights.map(Number)).toEqual([0, 1, 2].map(k => (k === i ? 700 : 500)))
           expect(m.underline.height).toBe(2)
           expect(Math.abs(m.underline.width - m.words[i].width)).toBeLessThanOrEqual(0.5)
           expect(Math.abs(m.underline.top - (m.words[i].height + 7))).toBeLessThanOrEqual(0.5)
-          // touched over the whole row, at least 44px wide; type never under 12px
-          for (const l of m.links) { expect(l.height).toBe(46); expect(l.width).toBeGreaterThanOrEqual(44) }
+          // touched from the rule down to the safe area, at least 44px wide; type never under 12px
+          for (const l of m.links) { expect(l.height).toBe(60); expect(l.width).toBeGreaterThanOrEqual(44) }
           const gap = width < 360 ? 20 : 34
           expect(Math.abs(m.words[1].left - m.words[0].right - gap)).toBeLessThanOrEqual(0.5)
           expect(Math.abs(m.words[2].left - m.words[1].right - gap)).toBeLessThanOrEqual(0.5)
@@ -137,49 +137,52 @@ for (const [browserName, engine] of [['chromium', chromium], ['webkit', webkit]]
         for (const later of seen.slice(1)) later.forEach((x, k) => expect(Math.abs(x - seen[0][k])).toBeLessThanOrEqual(0.05))
       })
 
-      test(`${width}px: with "data" chosen, the word and its underline stay 5px clear of the ring`, async ({ baseURL }) => {
+      test(`${width}px: with "today" chosen, at least 10px between the circle and the word`, async ({ baseURL }) => {
         page = await newPage(baseURL, width)
-        await open(page, '/data')
+        await open(page, '/today')
         const m = await measure(page)
-        const word = m.words[2]
-        const line = { left: word.left, right: word.right, top: word.bottom + 7, bottom: word.bottom + 9 }
-        expect(clearOfRing(word, m.plus)).toBeGreaterThanOrEqual(5)
-        expect(clearOfRing(line, m.plus)).toBeGreaterThanOrEqual(5)
-        // (from 360 to 374px the plus is at 14px too, or "data" would meet the ring)
-        expect(Math.abs(m.vw - m.plus.right - (width < 375 ? 14 : 22))).toBeLessThanOrEqual(0.5)
+        expect(m.words[0].left - m.plus.right).toBeGreaterThanOrEqual(10)
+        expect(Math.abs(m.plus.left - (width < 360 ? 14 : 22))).toBeLessThanOrEqual(0.5)
       })
     }
 
-    test('the bar: a 46px row under the rule, then the safe area (6px where there is none)', async ({ baseURL }) => {
+    test('the bar: the rule, 14px of air, the 40px plus, 6px, then the safe area (4px where there is none)', async ({ baseURL }) => {
       page = await newPage(baseURL)
       await open(page, '/today')
       let m = await measure(page)
       // (the 1.5px rule is drawn as 1px where a screen has one dot to the px)
       expect(m.rule).toBeGreaterThanOrEqual(1)
       expect(m.rule).toBeLessThanOrEqual(1.5)
-      expect(Math.abs(m.nav.height - (1.5 + 46 + BOTTOM))).toBeLessThanOrEqual(0.5)
+      // 94px under the rule on an iPhone with a home bar
+      expect(Math.abs(m.nav.height - (1.5 + 14 + 40 + 6 + BOTTOM))).toBeLessThanOrEqual(0.5)
       expect(m.nav.left).toBe(0)
       expect(m.nav.right).toBe(m.vw)
       expect(Math.abs(m.nav.bottom - m.vh)).toBeLessThanOrEqual(0.5)
+      // the air above the plus, and what is under it
+      expect(Math.abs(m.plus.top - (m.nav.top + m.rule) - 14)).toBeLessThanOrEqual(0.5)
+      expect(Math.abs(m.nav.bottom - m.plus.bottom - (6 + BOTTOM))).toBeLessThanOrEqual(0.5)
       await page.context().close()
       page = await newPage(baseURL)
       await open(page, '/today', 0)
       m = await measure(page)
-      expect(Math.abs(m.nav.height - (1.5 + 46 + 6))).toBeLessThanOrEqual(0.5)
+      expect(Math.abs(m.nav.height - (1.5 + 14 + 40 + 10))).toBeLessThanOrEqual(0.5)
+      expect(Math.abs(m.plus.top - (m.nav.top + m.rule) - 14)).toBeLessThanOrEqual(0.5)
     })
 
-    test('the plus is a 58px circle on the bar’s top rule, its drawing in the middle, inside a 4px ring', async ({ baseURL }) => {
+    test('the plus is a 40px circle wholly inside the bar, its drawing in the middle, with no ring, touched 48px square', async ({ baseURL }) => {
       page = await newPage(baseURL)
       await open(page, '/threads')
       const m = await measure(page)
-      expect(m.plus.width).toBe(58)
-      expect(m.plus.height).toBe(58)
+      expect(m.plus.width).toBe(40)
+      expect(m.plus.height).toBe(40)
       expect(m.radius).toBe('50%')
-      expect(m.ring).toMatch(/0px 0px 0px 4px/)
+      expect(m.ring).toBe('none')
+      expect(m.touch).toEqual(Array(6).fill(true))
       const middle = (m.plus.top + m.plus.bottom) / 2
-      expect(middle).toBeGreaterThanOrEqual(m.nav.top - 0.01)
-      expect(middle).toBeLessThanOrEqual(m.nav.top + m.rule + 0.01)
-      expect(m.svg.width).toBe(23)
+      // nothing of the bar reaches above its rule
+      expect(m.plus.top).toBeGreaterThan(m.nav.top + m.rule)
+      for (const l of m.links) expect(l.top).toBeGreaterThanOrEqual(m.nav.top + m.rule - 0.01)
+      expect(m.svg.width).toBe(17)
       expect(Math.abs((m.svg.left + m.svg.right) / 2 - (m.plus.left + m.plus.right) / 2)).toBeLessThanOrEqual(0.5)
       expect(Math.abs((m.svg.top + m.svg.bottom) / 2 - middle)).toBeLessThanOrEqual(0.5)
       expect(await barOnTop(page)).toEqual({ bar: true, plus: true })
@@ -237,7 +240,7 @@ for (const [browserName, engine] of [['chromium', chromium], ['webkit', webkit]]
     })
 
     for (const [name, path] of PAGES) {
-      test(`${name}: the end of the page scrolls clear of the plus and its ring`, async ({ baseURL }) => {
+      test(`${name}: the end of the page scrolls at least 16px clear of the bar`, async ({ baseURL }) => {
         // a short screen, so the page has to scroll
         page = await newPage(baseURL, 393, 600)
         await open(page, path)
@@ -267,23 +270,49 @@ for (const [browserName, engine] of [['chromium', chromium], ['webkit', webkit]]
             if (r.width <= 1 || r.height <= 1) continue
             if (r.bottom > last) { last = r.bottom; what = el.tagName }
           }
-          return { last, what, ringTop: plus.top - 4, things: document.querySelectorAll('#root *').length }
+          return { last, what, barTop: nav.getBoundingClientRect().top, things: document.querySelectorAll('#root *').length }
         })
         expect(m.things).toBeGreaterThan(20)
-        expect(m.last, `the last thing (${m.what})`).toBeLessThanOrEqual(m.ringTop)
+        expect(m.last, `the last thing (${m.what})`).toBeLessThanOrEqual(m.barTop - 16)
       })
     }
 
-    test('a toast sits clear of the ring', async ({ baseURL }) => {
+    for (const inset of [BOTTOM, 0]) {
+      test(`a toast stands 14px above the bar’s top line (safe area ${inset}px)`, async ({ baseURL }) => {
+        page = await newPage(baseURL)
+        await open(page, '/today', inset)
+        const m = await page.evaluate(() => {
+          const region = [...document.querySelectorAll('[role="status"][aria-live="polite"]')].find(el => getComputedStyle(el).position === 'fixed' && /region/.test(el.className))
+          return region ? { bottom: region.getBoundingClientRect().bottom, barTop: document.querySelector('nav[aria-label="Primary"]').getBoundingClientRect().top } : null
+        })
+        expect(m).not.toBeNull()
+        expect(Math.abs(m.barTop - m.bottom - 14)).toBeLessThanOrEqual(0.5)
+      })
+    }
+
+    test('what is ink and stands over the page has a 3px ring in the ground colour; the needs message stands 14px above the bar too', async ({ baseURL }) => {
       page = await newPage(baseURL)
       await open(page, '/today')
-      const m = await page.evaluate(() => {
-        const region = [...document.querySelectorAll('[role="status"][aria-live="polite"]')].find(el => getComputedStyle(el).position === 'fixed' && /region/.test(el.className))
-        const plus = document.querySelector('nav[aria-label="Primary"] button').getBoundingClientRect()
-        return region ? { bottom: region.getBoundingClientRect().bottom, ringTop: plus.top - 4 } : null
+      const rulesOf = () => page.evaluate(() => {
+        const out = []
+        const walk = list => {
+          for (const r of list) {
+            if (r.cssRules && !r.selectorText) walk(r.cssRules)
+            else if (r.selectorText && /^\._(toast|undo|notice|live)_[\w-]+$/.test(r.selectorText)) out.push({ name: r.selectorText.split('_')[1], shadow: r.style.boxShadow, bottom: r.style.bottom })
+          }
+        }
+        for (const s of document.styleSheets) { try { walk(s.cssRules) } catch { /* not ours */ } }
+        return out
       })
-      expect(m).not.toBeNull()
-      expect(m.ringTop - m.bottom).toBeGreaterThanOrEqual(8)
+      const today = await rulesOf()
+      // the toast, the practice toast and "checked · undo"
+      expect(today.filter(r => r.name === 'toast' && /3px/.test(r.shadow) && /bloom-ground/.test(r.shadow)).length).toBeGreaterThanOrEqual(2)
+      expect(today.some(r => r.name === 'undo' && /3px/.test(r.shadow) && /bloom-ground/.test(r.shadow))).toBe(true)
+      await page.goto('/canvas')
+      await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible()
+      const needs = await rulesOf()
+      expect(needs.some(r => r.name === 'notice' && /3px/.test(r.shadow) && /bloom-ground/.test(r.shadow))).toBe(true)
+      expect(needs.find(r => r.name === 'live')?.bottom).toBe('calc(var(--bloom-bar-h) + 14px)')
     })
 
     test('with reduced motion the plus does not shrink when pressed', async ({ baseURL }) => {
