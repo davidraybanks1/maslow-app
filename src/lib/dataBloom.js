@@ -81,8 +81,13 @@ export function startDay(checkins, moods) {
 // start is the person's first day (today, for someone with nothing yet, and
 // never later than today). Days before it are not theirs: they are 'before',
 // drawn blank and left out of every count.
-export function dataContext(state, todayKey = dkOf(new Date())) {
-  const began = startDay(state?.checkins, state?.moods)
+// floor (phase 46): the starts already known on this device ({ start,
+// starts }, lib/began.js). A start is never later than the one known: a day
+// can now be edited, and taking the only check off someone's first day must
+// not move when they, or a need, started.
+export function dataContext(state, todayKey = dkOf(new Date()), floor = null) {
+  const earlier = (a, b) => (b && b <= todayKey && (!a || b < a) ? b : a)
+  const began = earlier(startDay(state?.checkins, state?.moods), floor?.start)
   const start = began && began < todayKey ? began : todayKey
   const groups = placeNeeds(needsWithPractices(state))
   const db = state?.practicesDB || []
@@ -108,16 +113,22 @@ export function dataContext(state, todayKey = dkOf(new Date())) {
     }
   }
   const starts = {}
+  const known = { start: began || null, starts: {} }
   for (const g of groups) {
     const made = every[g.need.id]
       .map(p => (p.created_at ? new Date(p.created_at) : null))
       .filter(d => d && !Number.isNaN(d.getTime()))
       .map(dkOf)
-    const first = [firstCheck[g.need.id], ...made].filter(Boolean).sort()[0] || todayKey
+    const found = earlier([firstCheck[g.need.id], ...made].filter(Boolean).sort()[0] || null, floor?.starts?.[g.need.id])
+    if (found) known.starts[g.need.id] = found
+    const first = found || todayKey
     starts[g.need.id] = first < start ? start : first > todayKey ? todayKey : first
   }
   return {
     groups, every, todayKey, start, starts,
+    // the starts there is something to show for (not the "today" a person
+    // or a need with nothing yet is given): what lib/began.js keeps
+    known,
     checkins,
     // what today asks for: every placed need (a past day has its own total,
     // dayCount(ctx, dk).total)
@@ -405,6 +416,54 @@ export function dayRow(ctx, by, dk) {
     title: `${weekdayOf(dk)}, ${shortDay(dk)}${dk === ctx.todayKey ? ', so far' : ''}`,
     line: `${asked(ctx, d) ? `${d.done} of ${d.total}. ` : ''}${rows.length ? `${rows.map(c => c.word).join(', ')}.` : 'no check-ins.'}`,
   }
+}
+
+/* ── the month as a calendar (phase 46) ────────────────────────────────────
+   The same days as the chart, drawn as weeks, Monday to Sunday. A day with
+   nothing is a day with nothing: it has no state of its own here, no mark
+   and no count. */
+
+// Rows of seven: null for a place outside the month, else
+// { dk, day, own, future, before, today, done, total, share, marks }.
+//   own     the person's day: from their first day to today (it can be opened)
+//   share   done out of that day's own total, 0 to 1 (as the chart's line)
+//   marks   the day's check-ins as bands, good first
+export function monthCalendar(ctx, by, keys) {
+  if (!keys?.length) return []
+  const lead = (dateOf(keys[0]).getDay() + 6) % 7
+  const cells = [...Array.from({ length: lead }, () => null), ...keys.map(dk => {
+    const d = dayCount(ctx, dk)
+    const own = !d.future && !d.before
+    return {
+      dk, day: Number(dk.slice(8)), own, future: d.future, before: d.before, today: dk === ctx.todayKey,
+      done: own ? d.done : 0, total: own ? d.total : 0,
+      share: own && d.total ? Math.min(1, d.done / d.total) : 0,
+      marks: own ? dayCheckins(by, dk).map(c => c.band) : [],
+    }
+  })]
+  while (cells.length % 7) cells.push(null)
+  return Array.from({ length: cells.length / 7 }, (_, i) => cells.slice(i * 7, i * 7 + 7))
+}
+
+// Has the day anything at all: a practice checked or a check-in?
+export const dayHasAnything = (ctx, by, dk) => dayCount(ctx, dk).done > 0 || (by.get(dk) || []).length > 0
+
+// How many months back from today's a day's month is (0: this month).
+export function monthsBack(todayKey, dk) {
+  const [ty, tm] = todayKey.split('-').map(Number)
+  const [y, m] = dk.split('-').map(Number)
+  return Math.max(0, (ty - y) * 12 + (tm - m))
+}
+// How many weeks (Monday to Sunday) back from today's a day's week is.
+export function weeksBack(todayKey, dk) {
+  const monday = k => { const d = dateOf(k); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d }
+  return Math.max(0, Math.round((monday(todayKey) - monday(dk)) / (7 * 86400000)))
+}
+// The day before or after (dir -1 | 1), as a key.
+export function stepDay(dk, dir) {
+  const d = dateOf(dk)
+  d.setDate(d.getDate() + dir)
+  return dkOf(d)
 }
 
 /* ── an opened need, an opened day ─────────────────────────────────────── */

@@ -5,8 +5,10 @@ import { buildLadder } from '../../lib/ladder'
 import { buildInsights, checkinDays, MIN_DAYS } from '../../lib/insights'
 import {
   buildRange, dataContext, moodsByDay, needGrid, movers, compare, monthHeadline, weekHeadline,
-  checkedDays, firstCheckedDay, latestDayWithAnything, longDay, nineCounts, noticedCards, ownDays, NO_CHECKINS,
+  checkedDays, firstCheckedDay, latestDayWithAnything, longDay, nineCounts, noticedCards, ownDays, NO_CHECKINS, monthsBack,
 } from '../../lib/dataBloom'
+import { readBegan, keepBegan } from '../../lib/began'
+import DataCalendar from './DataCalendar'
 import { useIsDesktop } from '../../lib/useIsDesktop'
 import { BloomDesk, BloomMark, Headline, Label } from '../../components/bloom/index.jsx'
 import SectionHead from '../today/SectionHead'
@@ -35,9 +37,13 @@ export default function DataBloom({ state, profileMenu, profileMenuRef }) {
   const [offset, setOffset] = useState(0)
   const [picked, setPicked] = useState(null) // { at: the range it was picked in, dk }
   const [open, setOpen] = useState(null) // { need: id } | { day: dk }: the sheet that is open
-  // switching returns to the current period
-  const setPeriod = p => { setPeriodRaw(p); setOffset(0) }
+  // "practices and moods" drawn as the chart or as a calendar (phase 46). It
+  // opens on the chart; the calendar is always a month.
+  const [view, setView] = useState('chart')
+  // switching returns to the current period; "week" is the chart's
+  const setPeriod = p => { setPeriodRaw(p); setOffset(0); if (p === 'week') setView('chart') }
 
+  const userId = state?.userId
   const canvas = state?.canvas
   const checkins = state?.checkins
   const moods = state?.moods
@@ -45,7 +51,13 @@ export default function DataBloom({ state, profileMenu, profileMenuRef }) {
   const practices = state?.practices
 
   const range = useMemo(() => buildRange(period, offset), [period, offset])
-  const ctx = useMemo(() => dataContext({ canvas, checkins, practicesDB, practices, moods }, range.todayKey), [canvas, checkins, practicesDB, practices, moods, range.todayKey])
+  // when the person and each need started is never later than was known on
+  // this device (lib/began.js): what is found is kept, and is the floor
+  const ctx = useMemo(() => {
+    const data = { canvas, checkins, practicesDB, practices, moods }
+    const floor = keepBegan(userId, dataContext(data, range.todayKey, readBegan(userId)).known)
+    return dataContext(data, range.todayKey, floor)
+  }, [userId, canvas, checkins, practicesDB, practices, moods, range.todayKey])
   const by = useMemo(() => moodsByDay(moods), [moods])
   const grid = useMemo(() => needGrid(ctx, range.keys), [ctx, range])
   const moved = useMemo(() => movers(ctx, range), [ctx, range])
@@ -76,6 +88,19 @@ export default function DataBloom({ state, profileMenu, profileMenuRef }) {
   // the chosen day: the one picked in this period, or the latest with anything
   const chosen = picked?.at === rangeKey && ownDays(ctx, range.keys).includes(picked.dk) ? picked.dk : latestDayWithAnything(ctx, by, range)
   const choose = dk => setPicked({ at: rangeKey, dk })
+  // The calendar is always a month: chosen in the week view, it moves to
+  // that week's month (the chosen day's), with the same day chosen.
+  const showView = v => {
+    if (v === 'calendar' && period !== 'month') {
+      const dk = chosen || range.elapsed[range.elapsed.length - 1] || range.keys[0]
+      const back = monthsBack(range.todayKey, dk)
+      setPeriodRaw('month')
+      setOffset(back)
+      if (chosen) setPicked({ at: `month:${back}`, dk: chosen })
+    }
+    setView(v)
+  }
+  const calendar = view === 'calendar' && period === 'month'
 
   const unit = range.period
   const nowLabel = new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }).toLowerCase().replace(/,/g, ' ·')
@@ -109,8 +134,21 @@ export default function DataBloom({ state, profileMenu, profileMenuRef }) {
   // ── "practices and moods" ──
   const chart = (
     <section aria-labelledby="data-chart-head">
-      <SectionHead id="data-chart-head" desk={isDesktop} flush={isDesktop}>practices and moods</SectionHead>
-      <DataChart ctx={ctx} by={by} range={range} headline={headline} chosen={chosen} onChoose={choose} onOpenDay={dk => setOpen({ day: dk })} line={!early} />
+      <SectionHead
+        id="data-chart-head"
+        desk={isDesktop}
+        flush={isDesktop}
+        action={(
+          <div className={styles.views} role="group" aria-label="show the chart or the calendar">
+            {['chart', 'calendar'].map(v => (
+              <button key={v} type="button" className={styles.view} aria-pressed={(v === 'calendar') === calendar} onClick={() => showView(v)} data-view={v}><span>{v}</span></button>
+            ))}
+          </div>
+        )}
+      >practices and moods</SectionHead>
+      {calendar
+        ? <DataCalendar ctx={ctx} by={by} range={range} headline={headline} chosen={chosen} onChoose={choose} onOpenDay={dk => setOpen({ day: dk })} />
+        : <DataChart ctx={ctx} by={by} range={range} headline={headline} chosen={chosen} onChoose={choose} onOpenDay={dk => setOpen({ day: dk })} line={!early} />}
       {headline.split && (
         <div className={styles.stats}>
           <Stat value={headline.split.hi.pct} red>{headline.split.mixed ? 'of check-ins were good on days you did 60% or more' : `of check-ins were good on days with ${headline.split.full} or more`}</Stat>
