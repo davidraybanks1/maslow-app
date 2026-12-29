@@ -18,8 +18,10 @@
     "ios:open": "npx cap open ios"
   },
   "dependencies": {
+    "@capacitor/clipboard": "^7.0.4",
     "@capacitor/core": "^7.0.0",
     "@capacitor/haptics": "^7.0.0",
+    "@capacitor/inappbrowser": "^2.5.5",
     "@capacitor/ios": "^7.0.0",
     "@capacitor/local-notifications": "^7.0.0",
     "@capacitor/splash-screen": "^7.0.0",

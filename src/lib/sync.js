@@ -201,7 +201,9 @@ const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() +
 function keepWords(op) {
   const userId = op.row.user_id
   const row = op.local || op.row
-  const text = [row.entry, row.link_url].filter(Boolean).join('\n')
+  // (phase 47) a link's title and the words kept from its page are the
+  // person's too: all of it is set aside, the address last
+  const text = (row.kind === 'link' ? [row.link_title, row.quoted_text, row.entry, row.link_url] : [row.entry, row.link_url]).filter(Boolean).join('\n')
   if (!text.trim()) return null
   // (phase 47a) Today's draft is saved as today's: words written for a day
   // that has passed (phase 46) are set aside instead, never put there.

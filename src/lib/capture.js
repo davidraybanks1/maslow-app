@@ -6,9 +6,13 @@
 //               kind null: isBloom in threads.js)
 //   photo       a photo or a screenshot, with optional words   kind 'photo', image_url
 //               (older rows may say 'screenshot': read as a photo, never written)
-//   link        an address, the person's own line, and an optional preview
-//               image they chose. The app never fetches the page or keeps
-//               anything from it.                      kind 'link', link_url, link_title, image_url
+//   link        an address, its title, words from the page the person chose
+//               to keep, and words of their own (phase 47). On the iPhone
+//               the phone itself looks up the title (lib/linkTitle.js);
+//               nothing else comes from the page. A link from before then
+//               has the person's own line as its title and maybe a picture
+//               they chose: both stay as they are.
+//                                                      kind 'link', link_url, link_title, quoted_text, entry (, image_url)
 //   quote       the words, and an optional source line kind 'quote', entry, link_title (the source)
 //
 // Tags at save time, each on its own: on today (on_today), a need (need_id)
@@ -41,6 +45,49 @@ export function normalizeUrl(raw) {
   } catch { return null }
 }
 
+// The site a link is on, said short: its host without "www.". Worked out
+// from the address every time, never stored. '' when there is no address.
+export function siteName(url) {
+  const full = normalizeUrl(url)
+  if (!full) return ''
+  try { return new URL(full).hostname.replace(/^www\./i, '').toLowerCase() } catch { return '' }
+}
+// The address said short, for one small line: no scheme, no "www.", no
+// trailing slash.
+export function shortAddress(url) {
+  const full = normalizeUrl(url)
+  if (!full) return ''
+  return full.replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/$/, '')
+}
+
+// The web address in some text (what "paste" was given): the text itself
+// when it is one, else the first address inside it. null when there is none.
+const NAKED = /^([a-z0-9-]+\.)+[a-z]{2,}(:\d+)?([/?#]\S*)?$/i
+export function addressIn(text) {
+  const t = typeof text === 'string' ? text.trim() : ''
+  if (!t) return null
+  const strip = s => s.replace(/^[<([{"'“‘«]+/, '').replace(/[>)\]}"'”’».,;:!?]+$/, '')
+  const full = t.match(/https?:\/\/[^\s<>"]+/i)
+  if (full) { const u = normalizeUrl(strip(full[0])); if (u) return u }
+  for (const word of t.split(/\s+/)) {
+    const w = strip(word)
+    if (NAKED.test(w) && !w.includes('@')) { const u = normalizeUrl(w); if (u) return u }
+  }
+  return null
+}
+
+// Words kept from a page: trimmed, at most 2000 characters, and without the
+// quote marks someone pasted around the whole of them (the app draws its own).
+export const QUOTED_MAX = 2000
+const PAIRS = [['"', '"'], ['“', '”'], ['‘', '’'], ["'", "'"], ['«', '»'], ['„', '“']]
+export function cleanQuoted(raw) {
+  let t = typeof raw === 'string' ? raw.trim() : ''
+  for (const [a, b] of PAIRS) {
+    if (t.length >= 2 && t.startsWith(a) && t.endsWith(b) && !t.slice(1, -1).includes(a) && !t.slice(1, -1).includes(b)) { t = t.slice(1, -1).trim(); break }
+  }
+  return t.slice(0, QUOTED_MAX).trim()
+}
+
 // Is there enough to save? (The save button waits for this.)
 export function canSave(draft) {
   const kind = kindOf(draft?.kind)
@@ -67,8 +114,11 @@ export function capturePayload(draft, { moodBand = null, moodFeeling = null } = 
   } else if (kind === 'link') {
     row.kind = 'link'
     row.link_url = normalizeUrl(draft.linkUrl)
-    const line = clean(draft.linkTitle, 300)
-    if (line) row.link_title = line
+    const title = clean(draft.linkTitle, 300).replace(/\s+/g, ' ')
+    if (title) row.link_title = title
+    const words = cleanQuoted(draft.quotedText)
+    if (words) row.quoted_text = words
+    // (a picture is no longer offered; a draft from before that has one keeps it)
     if (draft.imageUrl) row.image_url = draft.imageUrl
   } else if (kind === 'quote') {
     row.kind = 'quote'
@@ -123,7 +173,7 @@ const pixels = n => Number.isInteger(n) && n > 0 && n < 100000
 
 // A draft with nothing in it.
 export function emptyDraft() {
-  return { kind: 'entry', text: '', needId: null, onToday: false, anchor: false, custom: null, imageUrl: null, imageW: null, imageH: null, linkUrl: '', linkTitle: '', source: '', overlay: null }
+  return { kind: 'entry', text: '', needId: null, onToday: false, anchor: false, custom: null, imageUrl: null, imageW: null, imageH: null, linkUrl: '', linkTitle: '', source: '', overlay: null, quotedText: '', linkSet: false, linkTitleFound: '' }
 }
 
 // Read back a saved draft, keeping only what a draft may hold (keys it no
@@ -147,10 +197,16 @@ export function restoreDraft(raw) {
     linkTitle: typeof raw.linkTitle === 'string' ? raw.linkTitle : '',
     source: typeof raw.source === 'string' ? raw.source : '',
     overlay: cleanOverlay(raw.overlay),
+    // a link (phase 47): words from the page, whether its address has been
+    // settled (the rest of the form is showing), and the title the phone
+    // found for it, so a title the person typed is told from one it found
+    quotedText: typeof raw.quotedText === 'string' ? raw.quotedText : '',
+    linkSet: !!raw.linkSet && !!normalizeUrl(raw.linkUrl),
+    linkTitleFound: typeof raw.linkTitleFound === 'string' ? raw.linkTitleFound : '',
   }
 }
 
 // Is a draft worth keeping on close?
 export function draftIsEmpty(d) {
-  return !d || (!clean(d.text, 1) && !d.imageUrl && !clean(d.linkUrl, 1) && !clean(d.linkTitle, 1) && !clean(d.source, 1))
+  return !d || (!clean(d.text, 1) && !d.imageUrl && !clean(d.linkUrl, 1) && !clean(d.linkTitle, 1) && !clean(d.source, 1) && !clean(d.quotedText, 1))
 }

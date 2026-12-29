@@ -967,6 +967,54 @@ describe('a reminder setting whose save fails goes back', () => {
   })
 })
 
+// Phase 47b: a link with its title, words from the page and words of the
+// person's own. Made-up sites and words.
+describe('a link, with no connection', () => {
+  const link = { kind: 'link', link_url: 'https://slowpaper.example/essays/slow-mornings', link_title: 'the case for slow mornings', quoted_text: 'the morning does not need you to win it.', entry: 'my own made-up words about it', on_today: true }
+  it('added, the app closed and opened, then sent: one row with everything', async () => {
+    await openApp()
+    net.mode = 'off'
+    const { data, error } = await app.store.addCapture('u1', '2026-03-02', 'morning', link)
+    expect(error).toBeNull()
+    await settle()
+    expect(db.journal).toEqual([])
+    expect(waitingKinds()).toEqual(['journal.add'])
+    await closeApp()
+    await openApp()
+    // it shows meanwhile, whole
+    const shown = (await app.store.loadScroll('u1')).rows
+    expect(shown).toHaveLength(1)
+    expect(shown[0]).toMatchObject({ id: data.id, ...link })
+    net.mode = 'on'
+    await flush()
+    expect(db.journal).toHaveLength(1)
+    expect(db.journal[0]).toMatchObject({ id: data.id, user_id: 'u1', date_key: '2026-03-02', ...link })
+    expect(waitingKinds()).toEqual([])
+    await flush()
+    expect(db.journal).toHaveLength(1)
+  })
+  it('refused: the title, the words from it, the person’s own words and the address are all set aside', async () => {
+    await openApp()
+    net.mode = 'off'
+    await app.store.addCapture('u1', '2026-03-02', 'morning', link)
+    await settle()
+    net.refuse = table => (table === 'journal' ? { data: null, error: { code: '23514', message: 'new row violates check constraint', details: '' }, status: 400 } : null)
+    net.mode = 'on'
+    await flush()
+    expect(db.journal).toEqual([])
+    expect(app.lines.readLineDraft('u1')).toBeNull()
+    expect(app.sync.readSetAside('u1').map(x => x.text)).toEqual(['the case for slow mornings\nthe morning does not need you to win it.\nmy own made-up words about it\nhttps://slowpaper.example/essays/slow-mornings'])
+  })
+  it('edited: its words from the page are saved like its title', async () => {
+    await openApp()
+    const { data } = await app.store.addCapture('u1', '2026-03-02', 'morning', { kind: 'link', link_url: link.link_url, link_title: 'my own line, from before', entry: '' })
+    await flush()
+    const { error } = await app.store.updateScrollItem(data.id, { quotedText: 'words added later', text: 'and mine' })
+    expect(error).toBeNull()
+    expect(db.journal[0]).toMatchObject({ link_title: 'my own line, from before', quoted_text: 'words added later', entry: 'and mine', link_url: link.link_url })
+  })
+})
+
 // Phase 46b: a day opened from Data and filled in afterwards. Today is March
 // 2; the days filled in are in February.
 describe('a day filled in afterwards', () => {

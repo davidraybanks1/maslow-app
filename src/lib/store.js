@@ -1400,8 +1400,10 @@ export async function loadScroll(userId) {
 // anchor: the anchor tag (migration 20261223000001); until the migration
 // has been run the rest of the edit is saved without it. Taking the tag off
 // leaves anchor_read_at as it is.
-export async function updateScrollItem(id, { text, linkTitle, needId, onToday, custom, overlay, tileBg, marks, anchor, moodBand, moodFeeling }) {
+export async function updateScrollItem(id, { text, linkTitle, quotedText, needId, onToday, custom, overlay, tileBg, marks, anchor, moodBand, moodFeeling }) {
   const updates = {}
+  // (a link's words from the page, phase 47: an original column)
+  if (quotedText !== undefined) updates.quoted_text = quotedText
   // (its mood: the card's editor on Threads, phase 43d; both are original columns)
   if (moodBand !== undefined)    updates.mood_band    = moodBand
   if (moodFeeling !== undefined) updates.mood_feeling = moodFeeling

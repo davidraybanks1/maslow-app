@@ -10,6 +10,67 @@ export function isNative() {
   return Capacitor.isNativePlatform()
 }
 
+/* Open a web page to read (phase 47): "read it" on a link, "open the page"
+   where one is added or edited, and the privacy and terms links.
+   In the iPhone app it is Apple's Safari view over the app, full screen with
+   "done", in reader mode when the page has one (reader: true). The app
+   cannot see what is read there. Never a web view of ours and never an
+   iframe: with those the app could see the page.
+   On the web: a new tab that cannot reach back to this one.
+   Only http and https addresses. -> true when it opened, false when it could
+   not (the caller says "couldn’t open that page."). The address is never
+   written to the console. */
+export const COULD_NOT_OPEN = 'couldn’t open that page.'
+export async function openPage(url, { reader = true } = {}) {
+  let u
+  try { u = new URL(String(url || '')) } catch { return false }
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') return false
+  const href = u.toString()
+  if (!isNative()) {
+    try {
+      // (with "noopener" the browser returns null whether or not it opened)
+      window.open(href, '_blank', 'noopener,noreferrer')
+      return true
+    } catch { return false }
+  }
+  try {
+    const { InAppBrowser, DefaultSystemBrowserOptions, iOSViewStyle, DismissStyle } = await import('@capacitor/inappbrowser')
+    await InAppBrowser.openInSystemBrowser({
+      url: href,
+      options: {
+        ...DefaultSystemBrowserOptions,
+        iOS: { ...DefaultSystemBrowserOptions.iOS, enableReadersMode: !!reader, viewStyle: iOSViewStyle.FULL_SCREEN, closeButtonText: DismissStyle.DONE },
+      },
+    })
+    return true
+  } catch { return false }
+}
+
+/* What was copied, read only when "paste" is tapped (phase 47): never on
+   opening a screen. -> { text } | { error: 'empty' | 'refused' }. In the
+   iPhone app the system's clipboard (iOS shows its own notice of the
+   paste); on the web the browser's, which may ask first. */
+export function canPaste() {
+  if (isNative()) return true
+  return typeof navigator !== 'undefined' && typeof navigator.clipboard?.readText === 'function'
+}
+export async function readClipboard() {
+  try {
+    let text = ''
+    if (isNative()) {
+      const { Clipboard } = await import('@capacitor/clipboard')
+      const got = await Clipboard.read()
+      text = typeof got?.value === 'string' && !/^image\//.test(got?.type || '') ? got.value : ''
+    } else {
+      text = await navigator.clipboard.readText()
+    }
+    return String(text || '').trim() ? { text: String(text) } : { error: 'empty' }
+  } catch (e) {
+    // (the plugin says "There is no data on the clipboard" by throwing)
+    return { error: /no data|empty/i.test(String(e?.message || '')) ? 'empty' : 'refused' }
+  }
+}
+
 /* Light haptic tick — used on practice check-ins. */
 export async function hapticTick() {
   if (!isNative()) return

@@ -8,7 +8,8 @@ import { failedWords } from '../../lib/sync'
 import OverlayEditor from '../../components/bloom/OverlayEditor'
 import { hasOverlay } from '../../lib/overlay'
 import { shownBg, storedBg } from '../../lib/wordsStyle'
-import { SOUND_LINE_MAX } from '../../lib/capture'
+import { SOUND_LINE_MAX, QUOTED_MAX, siteName } from '../../lib/capture'
+import { openPage, COULD_NOT_OPEN } from '../../lib/native'
 import { ANCHOR_WORD } from '../../lib/anchors'
 import { FEELINGS } from '../../lib/frequency'
 import { Chip, Label } from '../../components/bloom/index.jsx'
@@ -34,6 +35,9 @@ export function useScrollEdit(row, { bloom, onSaved, onDeleted, onClose }) {
   const kind = tileKind(row)
   const [text, setText] = useState(row.entry || '')
   const [linkTitle, setLinkTitle] = useState(row.link_title || '')
+  const [quotedText, setQuotedText] = useState(row.quoted_text || '') // a link's words from the page
+  const [openSaid, setOpenSaid] = useState(null)
+  const openLink = async () => { setOpenSaid(null); if (!(await openPage(row.link_url))) setOpenSaid(COULD_NOT_OPEN) }
   // the two tags, independent: a need (or none) and on today
   const [needId, setNeedId] = useState(row.need_id || '')
   const [onToday, setOnToday] = useState(!!row.on_today)
@@ -67,6 +71,7 @@ export function useScrollEdit(row, { bloom, onSaved, onDeleted, onClose }) {
       anchor,
       ...(mood !== undefined ? { moodFeeling: mood } : {}),
       ...(kind === 'link' || kind === 'quote' ? { linkTitle } : {}),
+      ...(kind === 'link' ? { quotedText } : {}),
       ...(bloom ? { overlay } : {}),
       ...(bloom && isBloom(row) ? { onToday } : {}),
       ...(bloom && words ? { tileBg: storedBg(kind, bgKey), marks } : {}),
@@ -95,7 +100,7 @@ export function useScrollEdit(row, { bloom, onSaved, onDeleted, onClose }) {
 
   return {
     row, kind, bloom, onClose,
-    text, setText, linkTitle, setLinkTitle, needId, setNeedId, onToday, setOnToday, anchor, setAnchor, custom, setCustom, mood, setMood,
+    text, setText, linkTitle, setLinkTitle, quotedText, setQuotedText, openSaid, openLink, needId, setNeedId, onToday, setOnToday, anchor, setAnchor, custom, setCustom, mood, setMood,
     overlay, setOverlay, showOriginal, setShowOriginal, editing, setEditing,
     words, sound, bgKey, setBgKey, marks, setMarks, marking, setMarking,
     busy, error, confirmDelete, blank, save, remove,
@@ -133,12 +138,25 @@ export function ScrollEditForm({ edit, canvas, userId = null, idPrefix = 'detail
     <>
       {kind === 'link' ? (
         <>
+          {/* the whole address is here, and only here (phase 47): the card
+              shows the site. It opens as "read it" does. */}
           {row.link_url && (
-            <a className={styles.sheetUrl} href={row.link_url} target="_blank" rel="noopener noreferrer">{row.link_url} ↗</a>
+            <>
+              <button type="button" className={styles.sheetUrl} onClick={edit.openLink} aria-label={`open the page, ${siteName(row.link_url) || 'the link'}`} data-link-address="">{row.link_url} <span aria-hidden="true">↗</span></button>
+              {edit.openSaid && <p className={styles.error} role="status">{edit.openSaid}</p>}
+            </>
           )}
           <label className={styles.field}>
-            <Label faint as="span">your line</Label>
+            <Label faint as="span">title</Label>
             <input className={styles.input} value={edit.linkTitle} maxLength={300} onChange={e => edit.setLinkTitle(e.target.value)} />
+          </label>
+          <label className={styles.field}>
+            <Label faint as="span">words from it (optional)</Label>
+            <textarea className={styles.textarea} value={edit.quotedText} rows={3} maxLength={QUOTED_MAX} onChange={e => edit.setQuotedText(e.target.value)} />
+          </label>
+          <label className={styles.field}>
+            <Label faint as="span">your own words (optional)</Label>
+            <textarea className={styles.textarea} value={edit.text} rows={2} maxLength={20000} onChange={e => edit.setText(e.target.value)} />
           </label>
         </>
       ) : kind === 'sound' ? (

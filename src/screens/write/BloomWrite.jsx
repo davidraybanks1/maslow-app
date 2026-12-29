@@ -7,7 +7,7 @@ import { formatClock } from '../../lib/formatTime'
 import { todayKey, addCapture, uploadNoteImage, loadJournalEntries } from '../../lib/store'
 import { capturePayload, canSave, emptyDraft, restoreDraft, draftIsEmpty } from '../../lib/capture'
 import { tileKind, tileText } from '../../lib/todayBloom'
-import SignedImg from '../../components/SignedImg'
+import LinkFields from './LinkFields'
 import ImageWithOverlay from '../../components/bloom/ImageWithOverlay'
 import OverlayEditor from '../../components/bloom/OverlayEditor'
 import { hasOverlay } from '../../lib/overlay'
@@ -54,8 +54,8 @@ const KIND_WORD = { photo: 'photo', link: 'link' }
    "+ words" here closes this and opens it. Everything
    saved lands on the scroll; tagged "today", it is kept on Today too.
    The draft is kept on this device as it is typed, and closing never loses it.
-   A link is only its address, the person's own line and a preview image they
-   chose: the app never opens the page.
+   A link (phase 47) is its address, its title, words from the page the
+   person chose to keep and words of their own (LinkFields).
      variant  'sheet' (phone: full sheet from "add to your scroll") | 'page' (desktop) */
 export default function BloomWrite({ state, variant = 'sheet', onClose, profileAccount, preset = null }) {
   const [draft, setDraft] = useState(() => readDraft(preset?.kind))
@@ -193,30 +193,11 @@ export default function BloomWrite({ state, variant = 'sheet', onClose, profileA
     </div>
   )
 
-  const linkBlock = kind === 'link' && (
-    <div className={styles.fields}>
-      <label className={styles.field}>
-        <Label faint as="span">the address</Label>
-        <input className={styles.input} type="url" inputMode="url" autoCapitalize="off" autoCorrect="off" spellCheck={false} placeholder="example.com/something" value={draft.linkUrl} maxLength={2048} onChange={e => set({ linkUrl: e.target.value })} />
-      </label>
-      <label className={styles.field}>
-        <Label faint as="span">your line</Label>
-        <input className={styles.input} placeholder="what it says to you, in your words" value={draft.linkTitle} maxLength={300} onChange={e => set({ linkTitle: e.target.value })} />
-      </label>
-      <div className={styles.field}>
-        <Label faint as="span">a preview image · optional, your own</Label>
-        {draft.imageUrl ? (
-          <div className={styles.previewRow}>
-            <SignedImg src={draft.imageUrl} alt="" className={styles.previewThumb} />
-            <button type="button" className={styles.textBtn} onClick={() => set({ imageUrl: null })}>remove</button>
-          </div>
-        ) : (
-          <button type="button" className={styles.textBtn} onClick={() => pickImage('preview')} disabled={uploading}>{uploading ? 'adding…' : '+ choose one'}</button>
-        )}
-      </div>
-      <Label faint as="p" className={styles.linkNote}>only the address and your line are kept. the app never opens the page.</Label>
-    </div>
-  )
+  // a link (phase 47): the address first, then the rest (LinkFields)
+  const isLink = kind === 'link'
+  const linkSet = isLink && !!draft.linkSet && canSave(draft)
+  const linkBlock = isLink && <LinkFields draft={draft} set={set} />
+  const head = isImage ? 'a photo' : 'a link'
 
   const body = (
     <>
@@ -234,16 +215,20 @@ export default function BloomWrite({ state, variant = 'sheet', onClose, profileA
           maxLength={20000}
         />
       )}
-      <div className={styles.adds} role="group" aria-label="add something">
-        {KIND_ADDS.filter(a => a.kind !== kind).map(a => (
-          <button key={a.kind} type="button" className={styles.add} onClick={() => chooseKind(a.kind)}>{a.label}</button>
-        ))}
-        <button type="button" className={styles.add} onClick={toWords}>+ words</button>
-      </div>
+      {/* (a link: only before there is an address) */}
+      {!linkSet && (
+        <div className={styles.adds} role="group" aria-label="add something else">
+          {KIND_ADDS.filter(a => a.kind !== kind).map(a => (
+            <button key={a.kind} type="button" className={styles.add} onClick={() => chooseKind(a.kind)}>{a.label}</button>
+          ))}
+          <button type="button" className={styles.add} onClick={toWords}>+ words</button>
+        </div>
+      )}
     </>
   )
 
-  const tags = <CaptureTags onToday={draft.onToday} needId={draft.needId} custom={draft.custom} needs={needs} userId={state.userId} set={set} withAnchor anchor={draft.anchor} anchorNote={ANCHOR_SHEET_NOTE} />
+  // (a link has nothing but its address until there is one)
+  const tags = isLink && !linkSet ? null : <CaptureTags onToday={draft.onToday} needId={draft.needId} custom={draft.custom} needs={needs} userId={state.userId} set={set} withAnchor anchor={draft.anchor} anchorNote={ANCHOR_SHEET_NOTE} />
 
   const saveButton = (
     <button type="button" className={styles.save} onClick={save} disabled={!ready || saving || uploading}>
@@ -279,7 +264,7 @@ export default function BloomWrite({ state, variant = 'sheet', onClose, profileA
         <BloomDesk
           current={null}
           account={profileAccount}
-          head={<Headline size={104} className={styles.deskHeadline}>{isImage ? 'a photo' : 'a link'}</Headline>}
+          head={<Headline size={104} className={styles.deskHeadline}>{head}</Headline>}
           foot={(
             <>
               <Label faint as="div">about tags</Label>
@@ -322,16 +307,25 @@ export default function BloomWrite({ state, variant = 'sheet', onClose, profileA
 
   return (
     <div className={styles.scrim}>
-      <div className={styles.sheet} role="dialog" aria-modal="true" aria-label={isImage ? 'a photo' : 'a link'} onKeyDown={onKeyDown}>
-        <div className={styles.sheetTop}>
-          <BloomMark />
-          <span className={styles.sheetTopRight}>
-            <Label faint>{formatClock(new Date()).toLowerCase()}</Label>
-            <button type="button" className={styles.close} onClick={onClose} aria-label="close (your draft is kept)">✕</button>
-          </span>
-        </div>
-        <Headline size={84} className={styles.sheetHeadline}>{isImage ? 'photo' : 'link'}</Headline>
-        <div className={styles.editor}>{body}</div>
+      <div className={styles.sheet} role="dialog" aria-modal="true" aria-label={head} onKeyDown={onKeyDown}>
+        {isLink ? (
+          <div className={styles.linkTop}>
+            <Headline size={46} plain className={styles.linkHeadline}>a link</Headline>
+            <button type="button" className={styles.closeWord} onClick={onClose} aria-label="close (what you typed is kept)">close ×</button>
+          </div>
+        ) : (
+          <>
+            <div className={styles.sheetTop}>
+              <BloomMark />
+              <span className={styles.sheetTopRight}>
+                <Label faint>{formatClock(new Date()).toLowerCase()}</Label>
+                <button type="button" className={styles.close} onClick={onClose} aria-label="close (your draft is kept)">✕</button>
+              </span>
+            </div>
+            <Headline size={84} className={styles.sheetHeadline}>photo</Headline>
+          </>
+        )}
+        <div className={`${styles.editor} ${isLink ? styles.editorLink : ''}`}>{body}</div>
         <div className={styles.sheetFoot}>
           {tags}
           {status}

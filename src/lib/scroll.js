@@ -1,6 +1,7 @@
 import { cleanOverlay } from './overlay'
 import { storedMarks } from './wordsStyle'
 import { FEELINGS } from './frequency'
+import { cleanQuoted } from './capture'
 
 // The Scroll (Bloom Scroll, phase 2): everything the person captured, a month
 // at a time, grouped by day. Pure, so it can be tested.
@@ -77,6 +78,11 @@ export function scrollChanges(row, draft) {
   }
   if (draft.text !== undefined && draft.text !== (row.entry || '')) out.text = draft.text
   if (draft.linkTitle !== undefined && draft.linkTitle !== (row.link_title || '')) out.linkTitle = draft.linkTitle || null
+  // a link's words from the page (phase 47): cleaned as where it is added
+  if (draft.quotedText !== undefined) {
+    const next = cleanQuoted(draft.quotedText) || null
+    if (next !== (row.quoted_text || null)) out.quotedText = next
+  }
   if (draft.needId !== undefined && (draft.needId || null) !== (row.need_id || null)) out.needId = draft.needId || null
   if (draft.onToday !== undefined && !!draft.onToday !== !!row.on_today) out.onToday = !!draft.onToday
   if (draft.anchor !== undefined && !!draft.anchor !== !!row.anchor) out.anchor = !!draft.anchor
@@ -108,6 +114,7 @@ export function applyChanges(row, c) {
     ...row,
     ...(c.text !== undefined ? { entry: c.text } : {}),
     ...(c.linkTitle !== undefined ? { link_title: c.linkTitle } : {}),
+    ...(c.quotedText !== undefined ? { quoted_text: c.quotedText } : {}),
     ...(c.needId !== undefined ? { need_id: c.needId } : {}),
     ...(c.onToday !== undefined ? { on_today: c.onToday } : {}),
     ...(c.anchor !== undefined ? { anchor: c.anchor } : {}),

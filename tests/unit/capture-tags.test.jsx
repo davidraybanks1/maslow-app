@@ -19,7 +19,17 @@ const STATE = { userId: 'u-1', canvas: { rest: 'function', movement: 'function' 
 
 afterEach(() => { cleanup(); localStorage.clear(); addCapture.mockClear() })
 
-const mount = preset => render(<MemoryRouter><BloomWrite state={STATE} variant="sheet" preset={preset} onClose={() => {}} /></MemoryRouter>)
+// (phase 47) a link has nothing but its address until there is one: the tags
+// come after it. address: typed and the field left, unless null.
+const mount = (preset, address = preset?.kind === 'link' ? 'example.test/a' : null) => {
+  const out = render(<MemoryRouter><BloomWrite state={STATE} variant="sheet" preset={preset} onClose={() => {}} /></MemoryRouter>)
+  if (address) {
+    const field = screen.getByPlaceholderText('paste or type it')
+    fireEvent.change(field, { target: { value: address } })
+    fireEvent.blur(field)
+  }
+  return out
+}
 
 describe('tags after the capture', () => {
   it('from the add square: on today on, + need, both kept together', async () => {
@@ -30,14 +40,13 @@ describe('tags after the capture', () => {
     fireEvent.click(screen.getByRole('button', { name: 'add a need' }))
     fireEvent.click(screen.getByRole('button', { name: 'rest' }))
     expect(screen.getByRole('button', { name: 'need: rest, change it' })).toBeTruthy()
-    fireEvent.change(screen.getByPlaceholderText('example.com/something'), { target: { value: 'example.test/a' } })
     fireEvent.click(screen.getByRole('button', { name: 'keep it' }))
     await waitFor(() => expect(addCapture).toHaveBeenCalled())
     expect(addCapture.mock.calls[0][3]).toMatchObject({ kind: 'link', on_today: true, need_id: 'rest' })
   })
 
   it('offers no screenshot of its own: a photo is chosen from the photos', () => {
-    mount({ kind: 'link', onToday: false, needId: null })
+    mount({ kind: 'link', onToday: false, needId: null }, null)
     expect(screen.queryByRole('button', { name: /screenshot/ })).toBeNull()
     expect(screen.getByRole('button', { name: '+ photo' })).toBeTruthy()
   })
@@ -56,7 +65,6 @@ describe('tags after the capture', () => {
 
   it('on today off, no need: neither column', async () => {
     mount({ kind: 'link', onToday: true, needId: null })
-    fireEvent.change(screen.getByPlaceholderText('example.com/something'), { target: { value: 'example.test/a' } })
     fireEvent.click(screen.getByRole('button', { name: 'on today' }))
     expect(screen.getByRole('button', { name: 'on today' }).getAttribute('aria-pressed')).toBe('false')
     fireEvent.click(screen.getByRole('button', { name: 'keep it' }))
@@ -75,7 +83,6 @@ describe('tags after the capture', () => {
     expect(screen.getByRole('button', { name: 'add a need' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'add a need' }))
     fireEvent.click(screen.getByRole('button', { name: 'rest' }))
-    fireEvent.change(screen.getByPlaceholderText('example.com/something'), { target: { value: 'example.test/b' } })
     fireEvent.click(screen.getByRole('button', { name: 'keep it' }))
     await waitFor(() => expect(addCapture).toHaveBeenCalled())
     expect(addCapture.mock.calls[0][3]).toMatchObject({ need_id: 'rest' })
@@ -95,7 +102,6 @@ describe('your own tag after the capture (23)', () => {
     expect(screen.getByRole('button', { name: 'your tag: quotes, change it' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'add a need' }))
     fireEvent.click(screen.getByRole('button', { name: 'rest' }))
-    fireEvent.change(screen.getByPlaceholderText('example.com/something'), { target: { value: 'example.test/c' } })
     fireEvent.click(screen.getByRole('button', { name: 'keep it' }))
     await waitFor(() => expect(addCapture).toHaveBeenCalled())
     expect(addCapture.mock.calls[0][3]).toMatchObject({ on_today: true, need_id: 'rest', custom: 'quotes' })
@@ -111,7 +117,6 @@ describe('your own tag after the capture (23)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'add' }))
     await screen.findByRole('button', { name: 'your tag: small joys, change it' })
     expect(addOwnTag).toHaveBeenCalledWith('u-1', 'small joys', expect.any(Array))
-    fireEvent.change(screen.getByPlaceholderText('example.com/something'), { target: { value: 'example.test/d' } })
     fireEvent.click(screen.getByRole('button', { name: 'keep it' }))
     await waitFor(() => expect(addCapture).toHaveBeenCalled())
     expect(addCapture.mock.calls[0][3]).toMatchObject({ custom: 'small joys' })
@@ -124,7 +129,6 @@ describe('your own tag after the capture (23)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'your tag: walks, change it' }))
     fireEvent.click(screen.getByRole('button', { name: 'walks' }))
     expect(screen.getByRole('button', { name: 'add your tag' })).toBeTruthy()
-    fireEvent.change(screen.getByPlaceholderText('example.com/something'), { target: { value: 'example.test/e' } })
     fireEvent.click(screen.getByRole('button', { name: 'keep it' }))
     await waitFor(() => expect(addCapture).toHaveBeenCalled())
     expect(addCapture.mock.calls[0][3]).not.toHaveProperty('custom')
