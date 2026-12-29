@@ -1,13 +1,19 @@
 PODS:
   - Capacitor (7.6.9):
     - CapacitorCordova
+  - CapacitorClipboard (7.0.4):
+    - Capacitor
   - CapacitorCordova (7.6.9)
   - CapacitorHaptics (7.0.5):
     - Capacitor
+  - CapacitorInappbrowser (2.5.5):
+    - Capacitor
+    - OSInAppBrowserLib (~> 2.3.2)
   - CapacitorLocalNotifications (7.0.7):
     - Capacitor
   - CapacitorSplashScreen (7.0.5):
     - Capacitor
+  - OSInAppBrowserLib (2.3.2)
   - Sentry (9.16.1):
     - Sentry/Core (= 9.16.1)
   - Sentry/Core (9.16.1)
@@ -17,23 +23,30 @@ PODS:
 
 DEPENDENCIES:
   - "Capacitor (from `../../node_modules/@capacitor/ios`)"
+  - "CapacitorClipboard (from `../../node_modules/@capacitor/clipboard`)"
   - "CapacitorCordova (from `../../node_modules/@capacitor/ios`)"
   - "CapacitorHaptics (from `../../node_modules/@capacitor/haptics`)"
+  - "CapacitorInappbrowser (from `../../node_modules/@capacitor/inappbrowser`)"
   - "CapacitorLocalNotifications (from `../../node_modules/@capacitor/local-notifications`)"
   - "CapacitorSplashScreen (from `../../node_modules/@capacitor/splash-screen`)"
   - "SentryCapacitor (from `../../node_modules/@sentry/capacitor`)"
 
 SPEC REPOS:
   trunk:
+    - OSInAppBrowserLib
     - Sentry
 
 EXTERNAL SOURCES:
   Capacitor:
     :path: "../../node_modules/@capacitor/ios"
+  CapacitorClipboard:
+    :path: "../../node_modules/@capacitor/clipboard"
   CapacitorCordova:
     :path: "../../node_modules/@capacitor/ios"
   CapacitorHaptics:
     :path: "../../node_modules/@capacitor/haptics"
+  CapacitorInappbrowser:
+    :path: "../../node_modules/@capacitor/inappbrowser"
   CapacitorLocalNotifications:
     :path: "../../node_modules/@capacitor/local-notifications"
   CapacitorSplashScreen:
@@ -43,13 +56,16 @@ EXTERNAL SOURCES:
 
 SPEC CHECKSUMS:
   Capacitor: 46067d1c8df89760dbed78780d436327d588c726
+  CapacitorClipboard: d1f123674cf413125db816a45e8f70e8770972fc
   CapacitorCordova: 2080fc0d6bfbc9dcc0e6d88e77fa624190d343ca
   CapacitorHaptics: 1b145fa83c622e5383a3bac04ea81e2514f0b0f5
+  CapacitorInappbrowser: b8e8fd7bf9c63728e1896347974a2bf5959c6a0f
   CapacitorLocalNotifications: 71124afe526ac00585314bff34651bd023f86e37
   CapacitorSplashScreen: 409eeaaeac603d264f209c0fcb718aa22fe1f7bb
+  OSInAppBrowserLib: c21c8fa3d886654d2f553b9f1bded9d27a0530c7
   Sentry: e5d82a3c1f2d951f75c04c57215a0abb1facbd51
   SentryCapacitor: 0561def7ada7e47d0437324e7aa3db60d52bfe40
 
-PODFILE CHECKSUM: 137ef357acce0fe7687c5a7361090d4d1033d2d5
+PODFILE CHECKSUM: cff9f521f63e4884479c546f3c1a3bf287542e58
 
 COCOAPODS: 1.17.0
