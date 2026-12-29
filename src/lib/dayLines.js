@@ -26,6 +26,15 @@ export function timeLabel(createdAt) {
   return `${h % 12 || 12}:${m}${h < 12 ? 'am' : 'pm'}`
 }
 
+// Whether the clock on a row is known (phase 47a). A written line (kind
+// null) with no part of the day was written afterwards for a day that had
+// passed (phase 46): its stamp carries the clock of the typing, which is not
+// when anything happened, so no time is shown for it anywhere. (A row read
+// without its slot at all says nothing either way, and keeps its clock.)
+export const hasClock = row => !!row && (!!row.kind || !!row.slot || !('slot' in row))
+// "2:14pm" for a row, '' when its clock is not known.
+export const rowClock = row => (hasClock(row) ? timeLabel(row?.created_at) : '')
+
 // { kept, today }: kept are lines on today from earlier days (newest first);
 // today are this date's lines (oldest first), on today or not. A line from
 // an earlier day that is not on today is in neither.
@@ -60,7 +69,7 @@ export function continuesLabel(row, rows = [], others = {}) {
     const [, m, d] = day.split('-').map(Number)
     return `added to ${SHORT_MONTHS[m - 1]} ${d}`
   }
-  const at = timeLabel(parent.created_at)
+  const at = rowClock(parent)
   return at ? `added to ${at}` : ''
 }
 

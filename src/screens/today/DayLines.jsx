@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { loadDayLines, loadRowDays, setJournalOnToday, setJournalAnchor } from '../../lib/store'
 import { failedWords, waitingRows } from '../../lib/sync'
 import { ANCHOR_WORD } from '../../lib/anchors'
-import { timeLabel, continuesLabel } from '../../lib/dayLines'
+import { rowClock, continuesLabel } from '../../lib/dayLines'
 import { needName } from '../../lib/constants'
 import { BAND_LABEL, normalizeBand } from '../../lib/frequency'
 import { Chip, Label } from '../../components/bloom/index.jsx'
@@ -110,7 +110,7 @@ export default function DayLines({ userId, dateKey }) {
   const n = all.length
   const row = r => {
     const open = more.has(r.id)
-    const at = timeLabel(r.created_at)
+    const at = rowClock(r)
     const meta = [at, moodWord(r), continuesLabel(r, all, others)].filter(Boolean).join(' · ')
     const panel = `day-line-${r.id}`
     return (

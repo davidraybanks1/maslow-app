@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { shortDate } from '../../lib/bloom'
 import { formatClock } from '../../lib/formatTime'
+import { hasClock } from '../../lib/dayLines'
 import ImageWithOverlay from '../../components/bloom/ImageWithOverlay'
 import { Label } from '../../components/bloom/index.jsx'
 import OverBody from '../../components/OverBody'
@@ -27,7 +28,7 @@ export default function ScrollDetail({ row, state, bloom, onSaved, onDeleted, on
     else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); edit.save() }
   }
 
-  const when = [KIND_WORD[kind], shortDate(row.date_key || row.created_at), row.created_at ? formatClock(row.created_at).toLowerCase() : ''].filter(Boolean).join(' · ')
+  const when = [KIND_WORD[kind], shortDate(row.date_key || row.created_at), row.created_at && hasClock(row) ? formatClock(row.created_at).toLowerCase() : ''].filter(Boolean).join(' · ')
 
   return (
     <OverBody>

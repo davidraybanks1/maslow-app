@@ -541,6 +541,21 @@ describe('a refusal', () => {
     expect(heard).toEqual([['maslow:entry-deleted', { id: data.id }], ['maslow:not-saved', { kind: 'journal.add', words: 'draft' }]])
     expect((await app.store.loadScroll('u1')).rows).toEqual([])
   })
+  it('refused words that were for a day that has passed are set aside, never made today’s draft (47a)', async () => {
+    await openApp()
+    net.mode = 'off'
+    await app.store.addLine('u1', '2026-02-20', { entry: 'made-up words for a past day', slot: null })
+    await settle()
+    const heard = []
+    window.addEventListener('maslow:not-saved', e => heard.push(e.detail))
+    refuseWords()
+    net.mode = 'on'
+    await flush()
+    expect(db.journal).toEqual([])
+    expect(app.lines.readLineDraft('u1')).toBeNull()
+    expect(app.sync.readSetAside('u1').map(x => x.text)).toEqual(['made-up words for a past day'])
+    expect(heard).toEqual([{ kind: 'journal.add', words: 'aside' }])
+  })
   it('with a draft already there the refused words are set aside, not written over it', async () => {
     await openApp()
     net.mode = 'off'

@@ -413,8 +413,14 @@ describe('what you wrote', () => {
     written.failed = true
     show()
     await open(dk(12, 10))
-    expect(within(page()).getByText('this needs a signal to load.')).toBeTruthy()
+    expect(page().querySelector('[data-needs-signal]').textContent).toContain('this needs a signal to load.')
     expect(within(page()).queryByText('nothing written that day.')).toBeNull()
+    // (47a) "try again" asks once more, and shows what comes back
+    written.failed = false
+    written.rows[dk(12, 10)] = [{ id: 'e9', date_key: dk(12, 10), entry: 'made-up words that loaded', kind: null, slot: 'morning', created_at: '2026-12-10T09:00:00' }]
+    await tap(within(page()).getByRole('button', { name: 'try again' }))
+    expect(page().querySelector('[data-needs-signal]')).toBeNull()
+    expect(page().textContent).toContain('made-up words that loaded')
   })
   it('"+ add an entry" opens the write screen for that day; back is the same day, on the same view', async () => {
     show()

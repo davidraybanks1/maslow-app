@@ -72,6 +72,21 @@ describe('timeLabel and continuesLabel', () => {
     expect(continuesLabel(rows[0], rows)).toBe('')
     expect(continuesLabel(rows[2], rows)).toBe('')
   })
+  // (phase 47a) a line written afterwards for a day that had passed has no
+  // part of the day, and the clock on it is the clock of the typing
+  it('a written line with no part of the day has no known time; a bloom, and a line with one, do', async () => {
+    const { hasClock, rowClock } = await import('../../src/lib/dayLines')
+    const late = { id: 'a', kind: null, slot: null, created_at: at(21, 40) }
+    expect(hasClock(late)).toBe(false)
+    expect(rowClock(late)).toBe('')
+    expect(rowClock({ ...late, slot: 'evening' })).toBe('9:40pm')
+    expect(rowClock({ ...late, kind: 'quote' })).toBe('9:40pm')
+    // read without its slot at all: nothing is known against its clock
+    expect(rowClock({ id: 'x', created_at: at(21, 40) })).toBe('9:40pm')
+    expect(hasClock(null)).toBe(false)
+    // what was added to it does not name a time either
+    expect(continuesLabel({ id: 'b', continues_id: 'a', created_at: at(22, 0) }, [late])).toBe('')
+  })
 })
 
 describe('splitDay', () => {

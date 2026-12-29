@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { shortDate } from '../../lib/bloom'
 import { formatClock } from '../../lib/formatTime'
+import { hasClock } from '../../lib/dayLines'
 import { needName } from '../../lib/constants'
 import { normalizeUrl } from '../../lib/capture'
 import { PALETTE, shownBg, onDark } from '../../lib/wordsStyle'
@@ -150,7 +151,7 @@ export default function OpenCard({ row, onClose, desk = false, anchor = false, r
   const head = anchor ? `${ANCHOR_WORD.replace(/s$/, '')} · ${word}` : word
   const foot = anchor
     ? [word, date, row.need_id ? needName(row.need_id) : ''].filter(Boolean).join(' · ')
-    : [date, row.created_at ? formatClock(row.created_at) : '', row.need_id ? needName(row.need_id) : '', row.custom || ''].filter(Boolean).join(' · ')
+    : [date, row.created_at && hasClock(row) ? formatClock(row.created_at) : '', row.need_id ? needName(row.need_id) : '', row.custom || ''].filter(Boolean).join(' · ')
   const style = {
     ...(bg ? { background: PALETTE.find(p => p.key === bg).hex } : {}),
     ...(drag ? { transform: `translateY(${drag}px)` } : {}),

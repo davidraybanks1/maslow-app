@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { BANDS, BAND_LABEL, normalizeBand } from '../../lib/frequency'
-import { timeLabel, ON_TODAY_LINE_NOTE } from '../../lib/dayLines'
+import { timeLabel, rowClock, ON_TODAY_LINE_NOTE } from '../../lib/dayLines'
 import { Chip, Label } from '../../components/bloom/index.jsx'
 import CaptureTags from './CaptureTags'
 import { useLineWriter } from './useLineWriter'
@@ -74,7 +74,7 @@ export default function LineWrite({ state, logMood }) {
   // (a day that has passed has no time, part of the day or mood of its own
   // here: only whose day it is)
   const stamp = past ? forDayLine(forDay) : [forDay ? forDayLine(forDay) : '', timeLabel(now), slot, moodWord(band, feeling)].filter(Boolean).join(' · ')
-  const parentStamp = continuing && [timeLabel(continuing.created_at), moodWord(continuing.mood_band, continuing.mood_feeling)].filter(Boolean).join(' · ')
+  const parentStamp = continuing && [rowClock(continuing), moodWord(continuing.mood_band, continuing.mood_feeling)].filter(Boolean).join(' · ')
 
   return (
     <div className={styles.screen} onKeyDown={onKeyDown}>

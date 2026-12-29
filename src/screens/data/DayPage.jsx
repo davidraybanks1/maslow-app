@@ -7,6 +7,7 @@ import { answerGroups, isEntry } from '../../lib/lookBack'
 import { isBloom } from '../../lib/threads'
 import { loadDayRows } from '../../lib/store'
 import { useSheet } from '../today/useSheet'
+import { NeedsSignal } from '../../components/bloom/SignalBar'
 import { Label } from '../../components/bloom/index.jsx'
 import SectionHead from '../today/SectionHead'
 import OpenCard from '../today/OpenCard'
@@ -68,6 +69,7 @@ export default function DayPage({ state, ctx, dk, onDay, onClose, onWrite, actio
 
   // ── what you wrote: that day's rows, and what waits to be sent for it ──
   const [written, setWritten] = useState({ dk: null, rows: [], failed: false })
+  const [again, setAgain] = useState(0) // "try again" after a load that failed
   useEffect(() => {
     if (!userId) { setWritten({ dk, rows: [], failed: false }); return undefined }
     let live = true
@@ -75,7 +77,8 @@ export default function DayPage({ state, ctx, dk, onDay, onClose, onWrite, actio
     const onDeleted = e => { const id = e.detail?.id; if (id) setWritten(w => ({ ...w, rows: w.rows.filter(r => r.id !== id) })) }
     window.addEventListener('maslow:entry-deleted', onDeleted)
     return () => { live = false; window.removeEventListener('maslow:entry-deleted', onDeleted) }
-  }, [userId, dk])
+  }, [userId, dk, again])
+  const retry = () => { setWritten(w => ({ ...w, dk: null })); setAgain(n => n + 1) }
   const loaded = written.dk === dk
   const rows = loaded ? written.rows : []
   const entries = rows.filter(r => isEntry(r) && String(r.entry || '').trim())
@@ -236,7 +239,7 @@ export default function DayPage({ state, ctx, dk, onDay, onClose, onWrite, actio
               <p className={styles.quiet} aria-live="polite">loading…</p>
             ) : (
               <>
-                {written.failed && <p className={styles.quiet} role="status">this needs a signal to load.</p>}
+                {written.failed && <NeedsSignal onRetry={retry} />}
                 {tops.length > 0 && <div className={styles.entries}>{tops.map(r => <EntryItem key={r.id} row={r} answers={under.get(r.id)} todayKey={ctx.todayKey} onOpen={setCard} />)}</div>}
                 {blooms.length > 0 && <div className={styles.blooms}>{blooms.map(r => <SmallBloom key={r.id} row={r} onOpen={setCard} />)}</div>}
                 {!written.failed && tops.length === 0 && blooms.length === 0 && <p className={styles.quiet}>nothing written that day.</p>}

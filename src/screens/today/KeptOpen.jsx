@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { shortDate } from '../../lib/bloom'
 import { formatClock } from '../../lib/formatTime'
+import { hasClock } from '../../lib/dayLines'
 import { needName } from '../../lib/constants'
 import { tileKind, tileMarks } from '../../lib/todayBloom'
 import { isBloom } from '../../lib/threads'
@@ -83,7 +84,7 @@ export default function KeptOpen({ row, id, userId, canvas, onToggle, onImage, o
   // never on the tile
   const when = [
     shortDate(row.date_key || row.created_at),
-    row.created_at ? formatClock(row.created_at) : '',
+    row.created_at && hasClock(row) ? formatClock(row.created_at) : '',
     row.need_id ? needName(row.need_id) : '',
     row.custom || '', // your own tag, after the need
   ].filter(Boolean).join(' · ')

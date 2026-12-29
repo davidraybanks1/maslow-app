@@ -99,6 +99,18 @@ describe('one card for every kind, drawn into <body>', () => {
 
 // 37b: a tap anywhere on the card closes it; a control, a drag, a long
 // press, a scroll or a selection does not; nor anything in edit mode.
+describe('a line written afterwards for a day that had passed (47a)', () => {
+  const line = { id: 'l1', kind: null, entry: 'made-up words for an earlier day.', slot: null, need_id: 'rest', created_at: '2026-12-10T21:40:00', date_key: '2026-12-10' }
+  it('its card shows the day and no clock; a line with a part of the day keeps its clock', () => {
+    render(<OpenCard row={line} onClose={() => {}} userId="u" />)
+    expect(card().lastElementChild.textContent).toMatch(/^dec 10 · rest/)
+    expect(card().textContent).not.toMatch(/\d{1,2}:\d\d ?[ap]m/i)
+    cleanup()
+    render(<OpenCard row={{ ...line, slot: 'evening' }} onClose={() => {}} userId="u" />)
+    expect(card().lastElementChild.textContent).toMatch(/^dec 10 · 9:40pm · rest/i)
+  })
+})
+
 describe('a tap closes the card', () => {
   const LINE = { id: 'l1', kind: null, entry: 'slower is not the same as behind.', on_today: true, anchor: false, created_at: '2026-12-21T21:00:00', date_key: '2026-12-21' }
   const Wall = ({ edit = false, onToggle = () => {} }) => (

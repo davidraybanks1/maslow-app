@@ -197,12 +197,16 @@ export function clearSetAside(userId) {
   try { globalThis.localStorage?.removeItem(asideKey(userId)) } catch { /* nothing kept there */ }
   announce('maslow:set-aside', { count: 0 })
 }
+const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 function keepWords(op) {
   const userId = op.row.user_id
   const row = op.local || op.row
   const text = [row.entry, row.link_url].filter(Boolean).join('\n')
   if (!text.trim()) return null
-  if (!row.kind && !row.quoted_text && !readLineDraft(userId)) {
+  // (phase 47a) Today's draft is saved as today's: words written for a day
+  // that has passed (phase 46) are set aside instead, never put there.
+  const todays = !row.date_key || row.date_key === localDay()
+  if (todays && !row.kind && !row.quoted_text && !readLineDraft(userId)) {
     writeLineDraft(userId, { text: row.entry, onToday: !!row.on_today, anchor: !!row.anchor, needId: row.need_id, custom: row.custom, continuesId: row.continues_id })
     if (readLineDraft(userId)) return 'draft'
   }
