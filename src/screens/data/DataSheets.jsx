@@ -1,15 +1,15 @@
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { modeWord } from '../../lib/constants'
-import { needDetail, dayDetail } from '../../lib/dataBloom'
+import { needDetail } from '../../lib/dataBloom'
 import { useSheet } from '../today/useSheet'
 import { Label } from '../../components/bloom/index.jsx'
-import MoodMark from '../../components/bloom/MoodMark'
 import SectionHead from '../today/SectionHead'
 import sheet from '../today/AddSheet.module.css'
 import styles from './DataBloom.module.css'
 
-/* The Data screen's two sheets: an opened need and an opened day. Each is a
+/* The Data screen's sheet: an opened need (an opened day is its own page,
+   DayPage, since phase 46). It is a
    bottom sheet over a dim on a phone (over the tab bar, clear of the safe
    area, scrolling when it is tall) and a centred panel on a desktop, as the
    add sheets are. Focus goes to the heading and back to what opened it;
@@ -80,51 +80,6 @@ export function NeedSheet({ ctx, range, needId, onClose, desk = false }) {
         </div>
       )}
       <Link to={`/mandala/${needId}`} className={styles.openNeed}><span>open {name}</span><span aria-hidden="true">→</span></Link>
-    </Sheet>
-  )
-}
-
-const BAND_SAYS = { good: 'good', mid: 'fine', bad: 'bad' }
-
-/* A day, read only: each need that had something with the practices checked
-   under it, then the check-ins in the day's order with the chart's own marks.
-   No journal text here. */
-export function DaySheet({ ctx, by, dk, onClose, desk = false }) {
-  const d = dayDetail(ctx, by, dk)
-  return (
-    <Sheet id="data-day-title" kicker={d.line} title={d.title} onClose={onClose} desk={desk}>
-      <SectionHead id="data-day-practices">practices</SectionHead>
-      {d.needs.length === 0 ? (
-        <p className={styles.quiet}>nothing checked that day.</p>
-      ) : (
-        <div role="list" aria-labelledby="data-day-practices">
-          {d.needs.map(n => (
-            <div key={n.need.id} role="listitem" className={styles.dayNeed}>
-              <span className={styles.madeName}>{n.need.name}</span>
-              <ul className={styles.dayPractices}>
-                {n.practices.map((label, i) => <li key={i}>{label}</li>)}
-              </ul>
-            </div>
-          ))}
-        </div>
-      )}
-      <SectionHead id="data-day-checkins">check-ins</SectionHead>
-      {d.checkins.length === 0 ? (
-        <p className={styles.quiet}>no check-ins that day.</p>
-      ) : (
-        <div role="list" aria-labelledby="data-day-checkins">
-          {d.checkins.map((c, i) => (
-            <div key={i} role="listitem" className={styles.dayCheckin}>
-              <Label faint className={styles.lower}>{c.slot || 'check-in'}</Label>
-              <span className={styles.dayFeeling}>
-                <MoodMark band={c.band} className={styles.mark} />
-                {c.word}
-                {c.feeling && <span className={styles.srOnly}>, {BAND_SAYS[c.band]}</span>}
-              </span>
-            </div>
-          ))}
-        </div>
-      )}
     </Sheet>
   )
 }

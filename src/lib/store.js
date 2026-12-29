@@ -398,7 +398,7 @@ export function useAppState(onSignIn) {
       else if (op.kind === 'checkin.remove') changeDay(op.dateKey, day => (!op.was || day.some(e => e.id === op.id) ? day : [...day, op.was]))
       else if (op.kind === 'checkin.count') changeDay(op.dateKey, day => day.map(e => (e.id === op.id ? { ...e, count: op.was || 1 } : e)))
       else if (op.kind === 'checkin.detail') changeDay(op.dateKey, day => day.map(e => (e.id === op.id ? { ...e, detail: op.was || null } : e)))
-      else if (op.kind === 'mood.set') {
+      else if (op.kind === 'mood.set' || op.kind === 'mood.clear') {
         setState(prev => {
           const rest = (prev.moods || []).filter(m => !(m.date_key === op.row.date_key && m.prompt_time === op.row.prompt_time))
           return { ...prev, moods: op.was ? [op.was, ...rest] : rest }
@@ -796,6 +796,18 @@ export function useAppState(onSignIn) {
     return { error: null }
   }
 
+  // (phase 46) That part of a day has no answer any more: a second tap on
+  // the chosen mood, on a day opened from Data. Kept on the phone and sent
+  // when it can be, like the answer itself; its note goes with it.
+  async function clearMood(userId, promptTime, date) {
+    if (!userId) return { error: 'Not authenticated' }
+    const previous = (stateRef.current.moods || []).find(m => m.date_key === date && m.prompt_time === promptTime) || null
+    if (!previous) return { error: null }
+    if (!outbox.add({ kind: 'mood.clear', row: { user_id: userId, date_key: date, prompt_time: promptTime }, was: previous }, userId)) return { error: notKept() }
+    setState(prev => ({ ...prev, moods: (prev.moods || []).filter(m => !(m.date_key === date && m.prompt_time === promptTime)) }))
+    return { error: null }
+  }
+
   function completeOnboarding(canvas, practices, profile, seededRows) {
     const { userId, email, ...profileData } = profile || {}
     setState(prev => ({
@@ -984,7 +996,7 @@ export function useAppState(onSignIn) {
     })
   }
 
-  return { state, authLoading, updateCanvas, replaceCanvas, createCustomNeed, renameCustomNeed, deleteCustomNeed, addPractice, renamePractice, updatePractice, archivePractice, removePractice, setPracticeReminder, stampReminderOffered, incrementOffersDeclined, checkIn, removeCheckin, clearPracticeCheckins, incrementCheckinCount, setCheckinDetail, logMood, completeOnboarding, updateRemindersEnabled, updateMoodReminder, updateNotifType, markNotifPrimed, markTourSeen, resetTour, syncCheckinDay }
+  return { state, authLoading, updateCanvas, replaceCanvas, createCustomNeed, renameCustomNeed, deleteCustomNeed, addPractice, renamePractice, updatePractice, archivePractice, removePractice, setPracticeReminder, stampReminderOffered, incrementOffersDeclined, checkIn, removeCheckin, clearPracticeCheckins, incrementCheckinCount, setCheckinDetail, logMood, clearMood, completeOnboarding, updateRemindersEnabled, updateMoodReminder, updateNotifType, markNotifPrimed, markTourSeen, resetTour, syncCheckinDay }
 }
 
 export function todayKey() {
@@ -1060,9 +1072,9 @@ const noAnswer = error => !!error && !error.code
    keep it. groups: the newer columns the sender may leave out (see
    insertFallback). */
 const LOCAL_ROW = { kind: null, on_today: false, favorite: false, revisit: false, image_url: null }
-function keepJournalRow(userId, row, groups) {
+function keepJournalRow(userId, row, groups, at = null) {
   const id = newId()
-  const full = { id, ...row, created_at: new Date().toISOString() }
+  const full = { id, ...row, created_at: at || new Date().toISOString() }
   const local = { ...LOCAL_ROW, ...full }
   if (!outbox.add({ kind: 'journal.add', id, row: full, local, groups }, userId)) return { data: null, error: notKept() }
   return { data: local, error: null }
@@ -1101,11 +1113,40 @@ export async function addJournalEntry(userId, dateKey, fields) {
 // 20261222000001; until it has been run the line is saved without it, as a
 // plain line.
 const CONTINUES = ['continues_id']
+/* (phase 46) An entry written for a day that has passed ("+ add an entry" on
+   a day opened from Data) is that day's in every way: its date_key, and its
+   created_at too, which is put on that day at the clock time it was typed
+   (dayStamp). Every list in the app, and in the older builds on the same
+   account, orders by created_at, so the entry sits with its day everywhere
+   and never at the top of a "newest" list as if it were written today. */
+export function dayStamp(dateKey, now = new Date()) {
+  const [y, m, d] = String(dateKey).split('-').map(Number)
+  if (!y || !m || !d) return now.toISOString()
+  const at = new Date(y, m - 1, d, now.getHours(), now.getMinutes(), now.getSeconds(), now.getMilliseconds())
+  return Number.isNaN(at.getTime()) ? now.toISOString() : at.toISOString()
+}
 export async function addLine(userId, dateKey, { entry, slot, moodBand, moodFeeling, needId, custom, onToday, continuesId, anchor }) {
   const row = journalRow(userId, dateKey, { entry, slot, moodBand, moodFeeling, needId, custom, anchor })
   if (onToday) row.on_today = true
   if (continuesId) row.continues_id = continuesId
-  return keepJournalRow(userId, row, [CONTINUES, ANCHOR_NAMES])
+  return keepJournalRow(userId, row, [CONTINUES, ANCHOR_NAMES], dateKey && dateKey < todayKey() ? dayStamp(dateKey) : null)
+}
+
+// Everything written or kept on one day (phase 46: a day opened from Data),
+// oldest first: its lines and its blooms. What is waiting to be sent for
+// that day shows too. -> { rows, failed }
+export async function loadDayRows(userId, dateKey) {
+  if (!userId || !dateKey) return { rows: [], failed: false }
+  const began = Date.now()
+  const run = cols => askOnce(supabase
+    .from('journal')
+    .select(cols)
+    .eq('user_id', userId)
+    .eq('date_key', dateKey)
+    .order('created_at', { ascending: true }))
+  const { data, error } = await selectOptional(run, `${SCROLL_BASE}, kind, on_today, link_url, link_title, overlay`, [STYLE_GROUP, SOUND_GROUP, ANCHOR_GROUP, CONTINUES_GROUP])
+  if (error) logSupabaseError('loadDayRows', error)
+  return { rows: withWaiting(error ? [] : data || [], userId, began, r => r.date_key === dateKey, false), failed: !!error }
 }
 
 // The day's lines (kind null), oldest first; continues_id and the anchor

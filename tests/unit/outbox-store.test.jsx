@@ -951,3 +951,181 @@ describe('a reminder setting whose save fails goes back', () => {
     expect(db.users[0]).toMatchObject({ reminders_enabled: true, practice_notif_types: { streaks: true, skips: false, plain: true } })
   })
 })
+
+// Phase 46b: a day opened from Data and filled in afterwards. Today is March
+// 2; the days filled in are in February.
+describe('a day filled in afterwards', () => {
+  const PAST = '2026-02-20'
+  const moodsOn = day => db.moods.filter(m => m.date_key === day).map(m => [m.prompt_time, m.mood, m.feeling, m.note])
+
+  it('a check for a past day: on, off, on again is one row with that day’s date, and today is not touched', async () => {
+    await openApp()
+    app.rtl.act(() => { app.do.checkIn('rest', 'a walk', 'nourishment', PAST, 'p1') })
+    await settle()
+    expect(db.checkins).toHaveLength(1)
+    expect(db.checkins[0]).toMatchObject({ date_key: PAST, need_id: 'rest', practice_id: 'p1', count: 1 })
+    expect(db.checkins[0].detail).toBeUndefined()
+    app.rtl.act(() => { app.do.clearPracticeCheckins('rest', 'a walk', PAST) })
+    await settle()
+    expect(db.checkins).toEqual([])
+    expect(app.s.checkins[PAST]).toEqual([])
+    app.rtl.act(() => { app.do.checkIn('rest', 'a walk', 'nourishment', PAST, 'p1') })
+    await settle()
+    expect(db.checkins.map(c => [c.date_key, c.practice_id, c.count])).toEqual([[PAST, 'p1', 1]])
+    expect(app.s.checkins[PAST]).toHaveLength(1)
+    expect(app.s.checkins['2026-03-02'] || []).toEqual([])
+    // when it was tapped is kept as the moment of the tap; the day is the date_key
+    expect(db.checkins[0].completed_at.slice(0, 10)).toBe('2026-03-02')
+  })
+
+  it('how a part of a past day felt: set, changed with its note kept, and cleared', async () => {
+    await openApp()
+    await app.rtl.act(async () => { await app.do.logMood('u1', 'evening', 'good', 'a made-up note', PAST, 'calm') })
+    await app.rtl.act(async () => { await app.do.logMood('u1', 'morning', 'mid', null, '2026-03-02', null) })
+    await settle()
+    expect(moodsOn(PAST)).toEqual([['evening', 'good', 'calm', 'a made-up note']])
+    // the page passes the note it found
+    const note = app.s.moods.find(m => m.date_key === PAST).note
+    await app.rtl.act(async () => { await app.do.logMood('u1', 'evening', 'bad', note, PAST, null) })
+    await settle()
+    expect(moodsOn(PAST)).toEqual([['evening', 'bad', null, 'a made-up note']])
+    await app.rtl.act(async () => { await app.do.clearMood('u1', 'evening', PAST) })
+    await settle()
+    expect(moodsOn(PAST)).toEqual([])
+    expect(app.s.moods.filter(m => m.date_key === PAST)).toEqual([])
+    expect(net.writes.at(-1)).toBe('delete moods')
+    // today's answer is still there, on the phone and on the server
+    expect(moodsOn('2026-03-02')).toEqual([['morning', 'mid', null, null]])
+    expect(app.s.moods.filter(m => m.date_key === '2026-03-02')).toHaveLength(1)
+    // clearing what is not there asks for nothing
+    const sent = net.writes.length
+    await app.rtl.act(async () => { await app.do.clearMood('u1', 'midday', PAST) })
+    await settle()
+    expect(net.writes).toHaveLength(sent)
+  })
+
+  it('cleared with no connection: gone on the phone, kept in the outbox, gone on the server when it is back', async () => {
+    await openApp()
+    await app.rtl.act(async () => { await app.do.logMood('u1', 'evening', 'good', null, PAST, null) })
+    await settle()
+    net.mode = 'off'
+    await app.rtl.act(async () => { await app.do.clearMood('u1', 'evening', PAST) })
+    await settle()
+    expect(app.s.moods.filter(m => m.date_key === PAST)).toEqual([])
+    expect(waitingKinds()).toEqual(['mood.clear'])
+    expect(moodsOn(PAST)).toHaveLength(1)
+    // closed and opened again: still cleared here
+    await closeApp()
+    await openApp()
+    expect(app.s.moods.filter(m => m.date_key === PAST)).toEqual([])
+    net.mode = 'on'
+    await flush()
+    expect(moodsOn(PAST)).toEqual([])
+    expect(waitingKinds()).toEqual([])
+  })
+
+  it('set and cleared before it was ever sent: nothing is left on the server', async () => {
+    await openApp()
+    net.mode = 'off'
+    await app.rtl.act(async () => { await app.do.logMood('u1', 'midday', 'good', null, PAST, null) })
+    await app.rtl.act(async () => { await app.do.clearMood('u1', 'midday', PAST) })
+    await settle()
+    expect(app.s.moods).toEqual([])
+    net.mode = 'on'
+    await flush()
+    expect(db.moods).toEqual([])
+    expect(waitingKinds()).toEqual([])
+  })
+
+  it('an entry written for a past day is that day’s everywhere: not in today’s "your day", and ordered by its day', async () => {
+    await openApp()
+    at(2026, 3, 2, 9, 0)
+    const mine = (await app.store.addLine('u1', '2026-03-02', { entry: 'made-up words today', slot: 'morning' })).data
+    at(2026, 3, 2, 14, 30)
+    const old = (await app.store.addLine('u1', PAST, { entry: 'made-up words for a past day', slot: null })).data
+    await settle()
+    const kept = db.journal.find(r => r.id === old.id)
+    expect(kept.date_key).toBe(PAST)
+    // made on that day, at the time on the clock when it was written
+    const made = new Date(kept.created_at)
+    expect([made.getFullYear(), made.getMonth() + 1, made.getDate(), made.getHours(), made.getMinutes()]).toEqual([2026, 2, 20, 14, 30])
+    expect(kept.slot ?? null).toBeNull()
+    expect(kept.mood_band ?? null).toBeNull()
+    // today's "your day" has today's line only
+    expect((await app.store.loadDayLines('u1', '2026-03-02')).map(r => r.id)).toEqual([mine.id])
+    expect((await app.store.loadDayRows('u1', PAST)).rows.map(r => r.id)).toEqual([old.id])
+    expect((await app.store.loadDayRows('u1', '2026-03-02')).rows.map(r => r.id)).toEqual([mine.id])
+    // newest first puts it after today's, though it was written later
+    expect((await app.store.loadScroll('u1')).rows.map(r => r.id)).toEqual([mine.id, old.id])
+    // an entry for today is stamped as it always was
+    expect(new Date(db.journal.find(r => r.id === mine.id).created_at).getDate()).toBe(2)
+  })
+
+  it('the stamp of a past day keeps the clock, whatever the day', async () => {
+    await openApp()
+    const s = new Date(app.store.dayStamp('2025-12-31', new Date(2026, 2, 2, 23, 59, 58)))
+    expect([s.getFullYear(), s.getMonth() + 1, s.getDate(), s.getHours(), s.getMinutes(), s.getSeconds()]).toEqual([2025, 12, 31, 23, 59, 58])
+  })
+
+  it('with no connection: two days filled in, the app closed and opened, then the connection back: all there, once', async () => {
+    await openApp()
+    net.mode = 'off'
+    const OTHER = '2026-02-21'
+    app.rtl.act(() => { app.do.checkIn('rest', 'a walk', 'nourishment', PAST, 'p1') })
+    app.rtl.act(() => { app.do.checkIn('movement', 'stretch', 'survival', PAST, 'p2') })
+    app.rtl.act(() => { app.do.checkIn('rest', 'a walk', 'nourishment', OTHER, 'p1') })
+    await app.rtl.act(async () => { await app.do.logMood('u1', 'morning', 'good', null, PAST, 'calm') })
+    await app.rtl.act(async () => { await app.do.logMood('u1', 'evening', 'bad', null, OTHER, null) })
+    const line = (await app.store.addLine('u1', PAST, { entry: 'made-up words with no signal', slot: null })).data
+    await settle()
+    expect(db.checkins).toEqual([])
+    // the day page's own list shows what waits, and says the rest could not load
+    const day = await app.store.loadDayRows('u1', PAST)
+    expect(day.failed).toBe(true)
+    expect(day.rows.map(r => r.id)).toEqual([line.id])
+    await closeApp()
+
+    await openApp()
+    expect(app.s.checkins[PAST].map(e => e.practice_id).sort()).toEqual(['p1', 'p2'])
+    expect(app.s.checkins[OTHER].map(e => e.practice_id)).toEqual(['p1'])
+    expect(app.s.moods.map(m => [m.date_key, m.prompt_time, m.mood]).sort()).toEqual([[PAST, 'morning', 'good'], [OTHER, 'evening', 'bad']])
+    expect((await app.store.loadDayRows('u1', PAST)).rows.map(r => r.id)).toEqual([line.id])
+
+    net.mode = 'on'
+    await flush()
+    expect(db.checkins.map(c => [c.date_key, c.practice_id]).sort()).toEqual([[PAST, 'p1'], [PAST, 'p2'], [OTHER, 'p1']])
+    expect(db.moods.map(m => [m.date_key, m.prompt_time, m.mood]).sort()).toEqual([[PAST, 'morning', 'good'], [OTHER, 'evening', 'bad']])
+    expect(db.journal.map(r => [r.id, r.date_key])).toEqual([[line.id, PAST]])
+    expect(waitingKinds()).toEqual([])
+    await flush()
+    expect(db.checkins).toHaveLength(3)
+    expect(db.journal).toHaveLength(1)
+    const again = await app.store.loadDayRows('u1', PAST)
+    expect(again).toMatchObject({ failed: false })
+    expect(again.rows.map(r => r.id)).toEqual([line.id])
+  })
+
+  it('a day edited here and on the old log page agree, either way round', async () => {
+    await openApp()
+    // the old page saves a check itself and hands the day to the app
+    const theirs = { id: 'srv-log-1', need_id: 'rest', practice_text: 'a walk', practice_id: 'p1', mode: 'nourishment', completed_at: new Date().toISOString(), count: 1 }
+    db.checkins.push({ ...theirs, user_id: 'u1', date_key: PAST })
+    app.rtl.act(() => { app.do.syncCheckinDay(PAST, [theirs]) })
+    // taken off here: off on the server too
+    app.rtl.act(() => { app.do.clearPracticeCheckins('rest', 'a walk', PAST) })
+    await settle()
+    expect(db.checkins).toEqual([])
+    expect(app.s.checkins[PAST]).toEqual([])
+    // put on here: the old page finds it by the same id, and its own delete takes it off
+    app.rtl.act(() => { app.do.checkIn('movement', 'stretch', 'survival', PAST, 'p2') })
+    await settle()
+    const mine = app.s.checkins[PAST][0]
+    expect(db.checkins.map(c => c.id)).toEqual([mine.id])
+    expect(await app.store.loadDayCheckins('u1', PAST)).toMatchObject([{ id: mine.id, practice_id: 'p2' }])
+    db.checkins = db.checkins.filter(c => c.id !== mine.id)
+    app.rtl.act(() => { app.do.syncCheckinDay(PAST, []) })
+    expect(app.s.checkins[PAST]).toEqual([])
+    await flush()
+    expect(db.checkins).toEqual([])
+  })
+})

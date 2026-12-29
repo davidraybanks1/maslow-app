@@ -15,7 +15,7 @@ export function notSavedWords({ kind, words } = {}) {
     if (words === 'aside') return 'something you wrote was not saved. it is kept on this phone.'
     return 'something you wrote was not saved.'
   }
-  if (kind === 'mood.set') return 'how you felt was not saved.'
+  if (kind === 'mood.set' || kind === 'mood.clear') return 'how you felt was not saved.'
   return 'a check was not saved.'
 }
 

@@ -145,6 +145,9 @@ async function sendKind(op, signal) {
     case 'checkin.count': return ask(() => supabase.from('checkins').update({ count: op.count }).eq('id', op.id), signal)
     case 'checkin.detail': return ask(() => supabase.from('checkins').update({ detail: op.detail }).eq('id', op.id), signal)
     case 'mood.set': return made(await ask(() => supabase.from('moods').upsert(op.row, { onConflict: 'user_id,date_key,prompt_time' }), signal))
+    // (phase 46) that part of a day has no answer any more; taking away one
+    // that is already gone is no error
+    case 'mood.clear': return ask(() => supabase.from('moods').delete().eq('user_id', op.row.user_id).eq('date_key', op.row.date_key).eq('prompt_time', op.row.prompt_time), signal)
     case 'journal.add': return sendJournal(op, signal)
     // a kind this build does not know (left by a newer one): not ours to send or drop
     default: return { threw: true }

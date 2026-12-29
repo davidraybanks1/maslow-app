@@ -8,6 +8,8 @@
      checkin.count   { id, dateKey, count, was }
      checkin.detail  { id, dateKey, detail, was }
      mood.set        { row, was }              the answer for a day and slot
+     mood.clear      { row, was }              that answer taken away (row:
+                                               user_id, date_key, prompt_time)
      journal.add     { id, row, local, groups } a written line, or a bloom with no file
    Every op also has seq (its own name in the list), at (when the person
    acted, ms) and tries (how many times it has been handed to send).
@@ -53,7 +55,10 @@ export function newId() {
 }
 
 const isAdd = op => op.kind === 'checkin.add' || op.kind === 'journal.add'
-const sameMood = (a, b) => a.kind === 'mood.set' && b.kind === 'mood.set' && a.row.date_key === b.row.date_key && a.row.prompt_time === b.row.prompt_time
+// an answer for a day and slot, or taking it away (phase 46): each simply
+// says what that part of the day is, so only the last one matters
+const isMood = op => op.kind === 'mood.set' || op.kind === 'mood.clear'
+const sameMood = (a, b) => isMood(a) && isMood(b) && a.row.date_key === b.row.date_key && a.row.prompt_time === b.row.prompt_time
 
 /* The list with one more change in it. busySeq: the op being sent right now
    (it is never touched). An op that has never been handed to send (tries 0)
@@ -79,7 +84,7 @@ export function addOp(list = [], op, busySeq = null) {
     if (add && unsent(add)) return rest.map(o => (o === add ? { ...o, row: { ...o.row, [field]: op[field] } } : o))
     return [...rest, op]
   }
-  if (op.kind === 'mood.set') return [...list.filter(o => !(sameMood(o, op) && free(o))), op]
+  if (isMood(op)) return [...list.filter(o => !(sameMood(o, op) && free(o))), op]
   return [...list, op]
 }
 
@@ -152,6 +157,8 @@ export function overlayState(state, ops = []) {
       const same = m => m.date_key === op.row.date_key && m.prompt_time === op.row.prompt_time
       const before = moods.find(same)
       moods = [{ ...op.row, created_at: before?.created_at || new Date(op.at).toISOString() }, ...moods.filter(m => !same(m))]
+    } else if (op.kind === 'mood.clear') {
+      moods = moods.filter(m => !(m.date_key === op.row.date_key && m.prompt_time === op.row.prompt_time))
     }
   }
   return { ...state, checkins, moods }

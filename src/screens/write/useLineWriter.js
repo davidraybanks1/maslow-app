@@ -37,15 +37,24 @@ const tagsOf = d => ({ onToday: !!d?.onToday, anchor: !!d?.anchor, needId: d?.ne
    -> { text, setText, tags, setTags, needs, continuesId, initial, slot,
         today, band, feeling, askMood, pickMood, saving, error, ready,
         save(), keepDraft(), round } */
-export function useLineWriter({ state, logMood, continuing = null, inPlace = false, onSaved }) {
+export function useLineWriter({ state, logMood, continuing = null, inPlace = false, onSaved, forDay = null }) {
   const userId = state.userId
   const today = todayKey()
+  /* (phase 46) forDay: the write screen opened from a day on Data, to add an
+     entry for that day. For a day that has passed:
+     - it saves with that day's date (addLine puts its time on that day too);
+     - it has no part of the day and no mood: those are now's, not that
+       day's, and the mood check is not shown;
+     - its draft is kept apart, under that day, so words begun for another
+       day never turn up in Today's field and get saved as today's. */
+  const past = !!forDay && forDay < today
+  const draftId = past ? `${userId}.for.${forDay}` : userId
   const [openedSlot] = useState(() => currentSlot())
-  const slot = inPlace ? currentSlot() : openedSlot
+  const slot = past ? null : inPlace ? currentSlot() : openedSlot
 
   // a draft waiting is restored (its text, tags and what it continues)
   const [initial] = useState(() => {
-    const d = readLineDraft(userId)
+    const d = readLineDraft(draftId)
     if (!d) return null
     if (inPlace) return d.continuesId ? null : d
     // (opened to add to a line, a draft for another line is not this one)
@@ -62,17 +71,17 @@ export function useLineWriter({ state, logMood, continuing = null, inPlace = fal
 
   // the mood check shows only if this part of the day had none when it was
   // first seen here; once picked it stays, so it can be changed
-  const slotMood = moodForSlot(state.moods, slot, today)
+  const slotMood = past ? null : moodForSlot(state.moods, slot, today)
   const asked = useRef({})
   if (!(slot in asked.current)) asked.current[slot] = !slotMood
-  const askMood = asked.current[slot]
+  const askMood = !past && asked.current[slot]
   const band = slotMood ? normalizeBand(slotMood.mood) : null
   const feeling = slotMood?.feeling || null
   const pickMood = b => logMood?.(userId, slot, b, slotMood?.note || null, today, band === b ? feeling : null)
 
   // In place, a draft that adds to an earlier line is /line's: leave it be.
-  const mayWrite = () => !inPlace || !readLineDraft(userId)?.continuesId
-  const putDraft = d => { if (mayWrite()) writeLineDraft(userId, d) }
+  const mayWrite = () => !inPlace || !readLineDraft(draftId)?.continuesId
+  const putDraft = d => { if (mayWrite()) writeLineDraft(draftId, d) }
 
   // kept as typed, about 400ms after the last key
   const draft = { text, ...tags, continuesId }
@@ -101,9 +110,9 @@ export function useLineWriter({ state, logMood, continuing = null, inPlace = fal
     setSaving(true); setError(null)
     // in place the page may have been open for hours: the day, the part of
     // it and its mood are the ones now
-    const day = inPlace ? todayKey() : today
-    const at = inPlace ? currentSlot() : slot
-    const mood = inPlace ? moodForSlot(state.moods, at, day) : slotMood
+    const day = past ? forDay : inPlace ? todayKey() : today
+    const at = past ? null : inPlace ? currentSlot() : slot
+    const mood = past ? null : inPlace ? moodForSlot(state.moods, at, day) : slotMood
     const { data, error: err } = await addLine(userId, day, {
       entry: text.trim(),
       slot: at,
@@ -127,5 +136,5 @@ export function useLineWriter({ state, logMood, continuing = null, inPlace = fal
     onSaved?.(data)
   }
 
-  return { text, setText, tags, setTags, needs, continuesId, initial, slot, today, band, feeling, askMood, pickMood, saving, error, ready, save, keepDraft, round }
+  return { text, setText, tags, setTags, needs, continuesId, initial, slot, today, band, feeling, askMood, pickMood, saving, error, ready, save, keepDraft, round, past }
 }

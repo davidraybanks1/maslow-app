@@ -6,7 +6,7 @@ import { MemoryRouter } from 'react-router-dom'
 
 // Phase 46a: "practices and moods" as a calendar. Made-up data. Today is
 // Thursday, December 17, 2026.
-vi.mock('../../src/lib/store', () => ({ todayKey: () => '2026-12-17', loadMandala: vi.fn(() => Promise.resolve({ mandala: {}, ready: true })) }))
+vi.mock('../../src/lib/store', () => ({ todayKey: () => '2026-12-17', loadMandala: vi.fn(() => Promise.resolve({ mandala: {}, ready: true })), loadDayRows: vi.fn(() => Promise.resolve({ rows: [], failed: false })) }))
 vi.mock('../../src/lib/supabase', () => ({ supabase: { auth: { signOut: vi.fn() } } }))
 vi.mock('../../src/lib/native', () => ({ isNative: () => false }))
 let desk = false

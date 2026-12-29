@@ -231,33 +231,35 @@ describe('opening a need', () => {
 })
 
 describe('opening a day', () => {
-  it('the chosen day\'s row opens the day, read only: practices by need, then check-ins in order', () => {
+  // (the page itself is in day-46.test.jsx)
+  it('the chosen day\'s row opens the day\'s page: its count, every need with its practices, and how it felt', () => {
     show()
     const row = document.querySelector('[data-day-row]')
     row.focus()
     fireEvent.click(row)
-    const sheet = screen.getByRole('dialog', { name: 'thursday, december 17' })
-    expect(within(sheet).getByText('9 of 13 practices')).toBeTruthy()
-    const needs = sheet.querySelector('[aria-labelledby="data-day-practices"]')
-    const checkins = sheet.querySelector('[aria-labelledby="data-day-checkins"]')
-    expect([...needs.children].map(li => li.firstChild.textContent)).toEqual(['beauty', 'community', 'play', 'reflection', 'money'])
-    expect(needs.children[0].textContent).toBe('beautybeauty abeauty bbeauty c')
-    expect(within(checkins).getAllByRole('listitem').map(li => li.textContent)).toEqual(['morningcalm, good', 'eveningcalm, good'])
-    expect(sheet.querySelectorAll('input, textarea, [contenteditable]')).toHaveLength(0)
+    const page = screen.getByRole('dialog', { name: 'thursday, december 17' })
+    expect(within(page).getByText('9 of 13 practices')).toBeTruthy()
+    expect([...page.querySelectorAll('[data-need]')].map(n => n.getAttribute('data-need')).sort()).toEqual(Object.keys(canvas).sort())
+    const beauty = page.querySelector('[data-need="beauty"]')
+    expect([...beauty.querySelectorAll('[data-chip]')].map(c => [c.textContent, c.getAttribute('aria-pressed')])).toEqual([['beauty a', 'true'], ['beauty b', 'true'], ['beauty c', 'true']])
+    // today at ten in the morning: only the morning has begun
+    expect([...page.querySelectorAll('[data-slot]')].map(s => s.getAttribute('data-slot'))).toEqual(['morning'])
+    expect(page.querySelector('[data-slot="morning"] [data-band="good"]').getAttribute('aria-pressed')).toBe('true')
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(document.activeElement).toBe(row)
   })
-  it('a day with nothing says so', () => {
+  it('a day with nothing has no word for it: every chip off, and nothing asks for it', () => {
     const s = forty()
     delete s.checkins[dk(12, 17)]
     s.moods = s.moods.filter(m => m.date_key !== dk(12, 17))
     show(s)
     fireEvent.keyDown(chart(), { key: 'End' })
     fireEvent.click(document.querySelector('[data-day-row]'))
-    const sheet = screen.getByRole('dialog', { name: 'thursday, december 17' })
-    expect(within(sheet).getByText('nothing checked that day.')).toBeTruthy()
-    expect(within(sheet).getByText('no check-ins that day.')).toBeTruthy()
+    const page = screen.getByRole('dialog', { name: 'thursday, december 17' })
+    expect(within(page).getByText('0 of 13 practices')).toBeTruthy()
+    expect(page.querySelectorAll('[aria-pressed="true"]')).toHaveLength(0)
+    expect(page.textContent).not.toMatch(/missed|incomplete|catch up|nothing checked|no check-ins/)
   })
 })
 
@@ -553,7 +555,7 @@ describe('the look, in the source', () => {
     expect(reds(css)).toEqual(['.statBar'])
     // the marks are the shared component's (phase 43): Data and Threads draw the same ones
     expect(reds(readFileSync(join(process.cwd(), 'src/components/bloom/MoodMark.module.css'), 'utf8'))).toEqual(['.mark_good'])
-    for (const f of ['DataChart.jsx', 'DataSheets.jsx']) {
+    for (const f of ['DataChart.jsx', 'DataCalendar.jsx']) {
       const code = readFileSync(join(process.cwd(), 'src/screens/data', f), 'utf8')
       expect(code).toMatch(/<MoodMark /)
       expect(code).not.toMatch(/mark_\$\{/)

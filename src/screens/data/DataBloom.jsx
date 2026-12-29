@@ -1,11 +1,12 @@
-import { cloneElement, useMemo, useState } from 'react'
+import { cloneElement, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { needName, MODE_ORDER } from '../../lib/constants'
 import { BAND_LABEL } from '../../lib/frequency'
 import { buildLadder } from '../../lib/ladder'
 import { buildInsights, checkinDays, MIN_DAYS } from '../../lib/insights'
 import {
   buildRange, dataContext, moodsByDay, needGrid, movers, compare, monthHeadline, weekHeadline,
-  checkedDays, firstCheckedDay, latestDayWithAnything, longDay, nineCounts, noticedCards, ownDays, NO_CHECKINS, monthsBack,
+  checkedDays, firstCheckedDay, latestDayWithAnything, longDay, nineCounts, noticedCards, ownDays, NO_CHECKINS, monthsBack, weeksBack,
 } from '../../lib/dataBloom'
 import { readBegan, keepBegan } from '../../lib/began'
 import DataCalendar from './DataCalendar'
@@ -15,7 +16,8 @@ import SectionHead from '../today/SectionHead'
 import { fitHeadline } from '../mandala/MandalaFocus'
 import DataChart from './DataChart'
 import { Nine, Compare, Stat } from './DataParts'
-import { NeedSheet, DaySheet } from './DataSheets'
+import { NeedSheet } from './DataSheets'
+import DayPage from './DayPage'
 import { Feeling, Noticed, FirstWeeks } from './DataMore'
 import styles from './DataBloom.module.css'
 import SignalBar from '../../components/bloom/SignalBar'
@@ -31,15 +33,30 @@ import SignalBar from '../../components/bloom/SignalBar'
    practice changes a mood, gives advice or grades. Red marks a good check-in
    and the line under a percent that counts them; nothing else here is red.
    Self-care, not medical care. */
-export default function DataBloom({ state, profileMenu, profileMenuRef }) {
+// Where the page and anything inside it that scrolls stand, and putting them
+// back there: for the way back from writing an entry for a day.
+const scrollers = root => [root?.closest?.('[data-scroll]'), ...(root ? root.querySelectorAll('*') : [])].filter(Boolean)
+const readScroll = root => scrollers(root).map((el, i) => [i, el.scrollTop]).filter(([, top]) => top > 0)
+const putScroll = (root, tops = []) => { const els = scrollers(root); for (const [i, top] of tops) if (els[i]) els[i].scrollTop = top }
+
+export default function DataBloom({ state, profileMenu, profileMenuRef, checkIn, clearPracticeCheckins, logMood, clearMood }) {
   const isDesktop = useIsDesktop()
-  const [period, setPeriodRaw] = useState('month')
-  const [offset, setOffset] = useState(0)
-  const [picked, setPicked] = useState(null) // { at: the range it was picked in, dk }
-  const [open, setOpen] = useState(null) // { need: id } | { day: dk }: the sheet that is open
+  const location = useLocation()
+  const navigate = useNavigate()
+  const rootRef = useRef(null)
+  // Back from writing an entry for a day (phase 46): the screen as it was
+  // left, with that day open again. It was left on this page's own place in
+  // the history, so nothing but the way back finds it.
+  const left = useRef(location.state?.dataVisit || null).current
+  const [period, setPeriodRaw] = useState(left?.period === 'week' ? 'week' : 'month')
+  const [offset, setOffset] = useState(left?.offset || 0)
+  const [picked, setPicked] = useState(left?.picked || null) // { at: the range it was picked in, dk }
+  const [open, setOpen] = useState(left?.day ? { day: left.day } : null) // { need: id } | { day: dk }: what is open
   // "practices and moods" drawn as the chart or as a calendar (phase 46). It
   // opens on the chart; the calendar is always a month.
-  const [view, setView] = useState('chart')
+  const [view, setView] = useState(left?.view === 'calendar' ? 'calendar' : 'chart')
+  useLayoutEffect(() => { if (left?.scroll) putScroll(rootRef.current, left.scroll) }, [left])
+  useEffect(() => { if (left) navigate(location.pathname, { replace: true, state: null }) }, []) // once, on the way back
   // switching returns to the current period; "week" is the chart's
   const setPeriod = p => { setPeriodRaw(p); setOffset(0); if (p === 'week') setView('chart') }
 
@@ -101,6 +118,24 @@ export default function DataBloom({ state, profileMenu, profileMenuRef }) {
     setView(v)
   }
   const calendar = view === 'calendar' && period === 'month'
+
+  // ── a day, opened (phase 46) ──
+  // Closing leaves the screen as it was, with that day chosen: after the
+  // page's arrows that may be another week or month, and the switch follows.
+  const closeDay = () => {
+    const dk = open?.day
+    setOpen(null)
+    if (!dk) return
+    const back = period === 'month' ? monthsBack(range.todayKey, dk) : weeksBack(range.todayKey, dk)
+    setOffset(back)
+    setPicked({ at: `${period}:${back}`, dk })
+  }
+  // "+ add an entry": the write screen for that day, and this screen kept
+  // for the way back
+  const writeFor = dk => {
+    navigate(location.pathname, { replace: true, state: { dataVisit: { period, offset, view, picked, day: dk, scroll: readScroll(rootRef.current) } } })
+    navigate('/line', { state: { forDay: dk } })
+  }
 
   const unit = range.period
   const nowLabel = new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }).toLowerCase().replace(/,/g, ' ·')
@@ -197,10 +232,21 @@ export default function DataBloom({ state, profileMenu, profileMenuRef }) {
   )
 
   return (
-    <div className={styles.root}>
+    <div className={styles.root} ref={rootRef}>
       {profileMenu && cloneElement(profileMenu, { hideTrigger: true })}
       {open?.need && <NeedSheet ctx={ctx} range={range} needId={open.need} desk={isDesktop} onClose={() => setOpen(null)} />}
-      {open?.day && <DaySheet ctx={ctx} by={by} dk={open.day} desk={isDesktop} onClose={() => setOpen(null)} />}
+      {open?.day && (
+        <DayPage
+          state={state}
+          ctx={ctx}
+          dk={open.day}
+          desk={isDesktop}
+          onDay={dk => setOpen({ day: dk })}
+          onClose={closeDay}
+          onWrite={writeFor}
+          actions={{ checkIn, clearPracticeCheckins, logMood, clearMood }}
+        />
+      )}
       {isDesktop ? (
         <BloomDesk
           current="data"

@@ -6,6 +6,7 @@ import { Chip, Label } from '../../components/bloom/index.jsx'
 import CaptureTags from './CaptureTags'
 import { useLineWriter } from './useLineWriter'
 import { ANCHOR_LINE_NOTE } from '../../lib/anchors'
+import { forDayLine } from '../../lib/dayPage'
 import styles from './LineWrite.module.css'
 
 // the stamped mood's word: its feeling if it has one, else its band's
@@ -33,11 +34,16 @@ export default function LineWrite({ state, logMood }) {
   // the words, tags, draft, mood and save are useLineWriter's, shared with
   // the section at the end of Today; after a save this screen goes to Today
   const continuing = location.state?.continues || null
-  const { text, setText, tags, setTags, needs, continuesId, slot, band, feeling, askMood, pickMood, saving, error, ready, save, keepDraft } = useLineWriter({
+  // (phase 46) opened from a day on Data ("+ add an entry"): the entry is
+  // that day's, the top says so, and saving goes back to that day
+  const forDay = /^\d{4}-\d{2}-\d{2}$/.test(location.state?.forDay || '') ? location.state.forDay : null
+  const back = () => { if (location.key && location.key !== 'default') navigate(-1); else navigate(forDay ? '/data' : '/today') }
+  const { text, setText, tags, setTags, needs, continuesId, slot, band, feeling, askMood, pickMood, saving, error, ready, save, keepDraft, past } = useLineWriter({
     state,
     logMood,
     continuing,
-    onSaved: row => navigate('/today', { state: { lineSaved: row.id } }),
+    forDay,
+    onSaved: row => (forDay ? back() : navigate('/today', { state: { lineSaved: row.id } })),
   })
 
   const fieldRef = useRef(null)
@@ -57,8 +63,7 @@ export default function LineWrite({ state, logMood }) {
   function close() {
     // words typed stay as the draft; nothing typed, nothing kept
     keepDraft()
-    if (location.key && location.key !== 'default') navigate(-1)
-    else navigate('/today')
+    back()
   }
 
   function onKeyDown(e) {
@@ -66,7 +71,9 @@ export default function LineWrite({ state, logMood }) {
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); save() }
   }
 
-  const stamp = [timeLabel(now), slot, moodWord(band, feeling)].filter(Boolean).join(' · ')
+  // (a day that has passed has no time, part of the day or mood of its own
+  // here: only whose day it is)
+  const stamp = past ? forDayLine(forDay) : [forDay ? forDayLine(forDay) : '', timeLabel(now), slot, moodWord(band, feeling)].filter(Boolean).join(' · ')
   const parentStamp = continuing && [timeLabel(continuing.created_at), moodWord(continuing.mood_band, continuing.mood_feeling)].filter(Boolean).join(' · ')
 
   return (
@@ -76,7 +83,7 @@ export default function LineWrite({ state, logMood }) {
         <button type="button" className={styles.save} onClick={save} disabled={!ready}>{saving ? 'adding…' : 'add'}</button>
       </div>
       <div className={styles.body}>
-        <Label faint as="div" className={styles.stamp}>{stamp}</Label>
+        <Label faint as="div" className={styles.stamp} data-for-day={forDay || undefined}>{stamp}</Label>
         {continuing ? (
           <div className={styles.parent}>
             <Label faint as="div">adding to · {parentStamp}</Label>
