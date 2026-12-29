@@ -9,7 +9,7 @@ export const NOT_AN_ADDRESS = 'that isn’t a web address.'
 export const NOTHING_COPIED = 'nothing is copied to paste.'
 export const PASTE_REFUSED = 'couldn’t read what you copied.'
 export const NO_TITLE = 'no title found. add your own.'
-// what is kept, said where a link is added
+// what is kept, said under the address on the first step only
 export const KEPT_NATIVE = 'your phone looks up the title. nothing else from the page is kept.'
 export const KEPT_WEB = 'only what you add here is kept.'
 
@@ -227,7 +227,6 @@ export default function LinkFields({ draft, set, native = isNative(), ask = null
         <button type="button" className={styles.lineBtn} onClick={open}>open the page<span aria-hidden="true"> ↗</span></button>
       </div>
       {openSaid && <p className={styles.fieldSaid} role="status">{openSaid}</p>}
-      {kept}
     </div>
   )
 }

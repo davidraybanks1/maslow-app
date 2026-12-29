@@ -293,6 +293,20 @@ describe('reading', () => {
     expect(card()).toBeTruthy() // still on the same card
     expect(src('lib/native.js')).not.toMatch(/openInWebView\(|<iframe/)
   })
+  it('47d: an address with a "#" part is opened whole, and 16px is kept clear of the rule under "read it" when "edit" is there', async () => {
+    window.__nativeForTest = true
+    const part = 'https://www.slowpaper.example/essays/slow-mornings#:~:text=the%20morning'
+    render(<Card row={{ ...WITH, link_url: part }} editable />)
+    const read = within(card()).getByRole('button', { name: 'read it, slowpaper.example' })
+    await act(async () => { fireEvent.click(read) })
+    await waitFor(() => expect(browser.open).toHaveBeenCalledTimes(1))
+    expect(options().url).toBe(part)
+    expect(read.parentElement.className).toMatch(/readTools/)
+    expect(src('screens/today/OpenCard.module.css')).toMatch(/\.read\.readTools \{ padding-bottom: 16px; \}/)
+    cleanup()
+    render(<Card row={WITH} />)
+    expect(within(card()).getByRole('button', { name: 'read it, slowpaper.example' }).parentElement.className).not.toMatch(/readTools/)
+  })
   it('privacy and terms open the same way, without reader mode', async () => {
     window.__nativeForTest = true
     expect(await openPage('https://loamdaybook.com/privacy', { reader: false })).toBe(true)

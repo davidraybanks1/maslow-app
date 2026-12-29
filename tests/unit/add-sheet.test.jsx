@@ -8,7 +8,7 @@ afterEach(cleanup)
 describe('ADD_TYPES and addPreset', () => {
   it('four ways in, in order: image, words, link, sound, each with its line', () => {
     expect(ADD_TYPES.map(t => t.type)).toEqual(['image', 'words', 'link', 'sound'])
-    expect(ADD_TYPES.map(t => t.line)).toEqual(['photo · screenshot', 'a line · a page · a quote', 'a pointer + your line', 'up to 30 seconds'])
+    expect(ADD_TYPES.map(t => t.line)).toEqual(['photo · screenshot', 'a line · a page · a quote', 'a page + the words worth keeping', 'up to 30 seconds'])
     expect(ADD_TYPES.every(t => t.glyph && t.label)).toBe(true)
   })
   it('no screenshot, write or quote way in', () => {
@@ -31,7 +31,7 @@ describe('AddSheet', () => {
     render(<AddSheet onClose={() => {}} onAdd={() => {}} />)
     const group = screen.getByRole('group', { name: 'what to add' })
     expect([...group.querySelectorAll('button')].map(b => b.textContent)).toEqual([
-      'imagephoto · screenshot', 'Aawordsa line · a page · a quote', '↗linka pointer + your line', '∿soundup to 30 seconds',
+      'imagephoto · screenshot', 'Aawordsa line · a page · a quote', '↗linka page + the words worth keeping', '∿soundup to 30 seconds',
     ])
     // the mock's glyphs: a drawn frame, hill and sun for image; "Aa" in heavy type for words
     const [image, words] = group.querySelectorAll('button')

@@ -236,7 +236,7 @@ export default function OpenCard({ row, onClose, desk = false, anchor = false, r
             )}
           </div>
           {/* under the scrolling words, so it is in view however long they are */}
-          {kind === 'link' && <ReadIt row={row} className={styles.read} />}
+          {kind === 'link' && <ReadIt row={row} className={`${styles.read} ${tools ? styles.readTools : ''}`} />}
           <div className={`${styles.foot} ${tools ? styles.footTools : ''}`}>
             <span className={styles.label}>{foot}</span>
             {anchor && !read && <span className={styles.label}>tap to close, and it counts as read</span>}

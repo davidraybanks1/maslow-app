@@ -90,6 +90,8 @@
 /* a link's "read it": the full width, between the words and the foot */
 .read { flex: 0 0 auto; padding: 6px 22px 4px; }
 @media (min-width: 900px) { .read { padding: 6px max(22px, calc((100vw - 760px) / 2)) 4px; } }
+/* with "edit" under it there is a rule below: 16px clear of it */
+.read.readTools { padding-bottom: 16px; }
 
 /* a sound: its line, and the player; on a dark card the player sits on the
    ground so its controls read */

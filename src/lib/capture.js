@@ -62,11 +62,25 @@ export function shortAddress(url) {
 
 // The web address in some text (what "paste" was given): the text itself
 // when it is one, else the first address inside it. null when there is none.
+// The whole of it an address: kept exactly as it is, whatever it ends in.
+// Inside a sentence, what the sentence put around it comes off; a closing
+// bracket only when its opening one is not in the address.
 const NAKED = /^([a-z0-9-]+\.)+[a-z]{2,}(:\d+)?([/?#]\S*)?$/i
+const OPENS = { ')': '(', ']': '[', '}': '{' }
+const count = (s, ch) => s.split(ch).length - 1
+function strip(word) {
+  let s = word.replace(/^[<([{"'“‘«]+/, '')
+  for (;;) {
+    const last = s.slice(-1)
+    if (last && '>"\'”’».,;:!?'.includes(last)) s = s.slice(0, -1)
+    else if (OPENS[last] && count(s, OPENS[last]) < count(s, last)) s = s.slice(0, -1)
+    else return s
+  }
+}
 export function addressIn(text) {
   const t = typeof text === 'string' ? text.trim() : ''
   if (!t) return null
-  const strip = s => s.replace(/^[<([{"'“‘«]+/, '').replace(/[>)\]}"'”’».,;:!?]+$/, '')
+  if (/^https?:\/\/\S+$/i.test(t) || (NAKED.test(t) && !t.includes('@'))) { const u = normalizeUrl(t); if (u) return u }
   const full = t.match(/https?:\/\/[^\s<>"]+/i)
   if (full) { const u = normalizeUrl(strip(full[0])); if (u) return u }
   for (const word of t.split(/\s+/)) {

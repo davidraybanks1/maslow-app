@@ -66,7 +66,6 @@ export default function BloomWrite({ state, variant = 'sheet', onClose, profileA
   const [overlayTab, setOverlayTab] = useState(null) // the text and marks editor, open on 'text' or 'highlight'
   const [earlier, setEarlier] = useState([])
   const fileRef = useRef(null)
-  const pickFor = useRef('photo') // 'photo' | 'preview'
   const textRef = useRef(null)
   const today = todayKey()
   const slot = currentSlot()
@@ -110,17 +109,15 @@ export default function BloomWrite({ state, variant = 'sheet', onClose, profileA
   function chooseKind(kind, source) {
     if (kind === 'photo') {
       if (draft.kind === 'photo' && draft.imageUrl) return
-      // a link's preview is not the photo
       set({ kind, imageUrl: null })
-      pickImage('photo', source)
+      pickImage(source)
       return
     }
     set({ kind, ...(draft.kind === 'photo' ? { imageUrl: null } : {}) })
   }
-  function pickImage(forWhat, source) {
+  function pickImage(source) {
     const input = fileRef.current
     if (!input) return
-    pickFor.current = forWhat
     if (source === 'camera') input.setAttribute('capture', 'environment')
     else input.removeAttribute('capture')
     input.click()
@@ -134,7 +131,7 @@ export default function BloomWrite({ state, variant = 'sheet', onClose, profileA
     const { url, width, height, error: err } = await uploadNoteImage(state.userId, file)
     setUploading(false)
     if (!url) { setError(failedWords(err, err?.message || 'couldn’t add that picture. try again.')); return }
-    set({ imageUrl: url, imageW: width || null, imageH: height || null, ...(pickFor.current === 'preview' ? {} : { overlay: null }) })
+    set({ imageUrl: url, imageW: width || null, imageH: height || null, overlay: null })
   }
 
   async function save() {
@@ -180,13 +177,13 @@ export default function BloomWrite({ state, variant = 'sheet', onClose, profileA
           </div>
           <div className={styles.imageActions}>
             <button type="button" className={styles.textBtn} onClick={() => setOverlayTab('highlight')}>highlight</button>
-            <button type="button" className={styles.textBtn} onClick={() => pickImage('photo')}>replace</button>
+            <button type="button" className={styles.textBtn} onClick={() => pickImage()}>replace</button>
             <button type="button" className={styles.textBtn} onClick={() => set({ imageUrl: null, overlay: null })}>remove</button>
           </div>
           <p className={styles.untouched}>your original stays untouched. text sits on top and can be edited any time.</p>
         </>
       ) : (
-        <button type="button" className={styles.pick} onClick={() => pickImage('photo')} disabled={uploading}>
+        <button type="button" className={styles.pick} onClick={() => pickImage()} disabled={uploading}>
           {uploading ? 'adding…' : 'choose a photo'}
         </button>
       )}

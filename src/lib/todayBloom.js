@@ -133,7 +133,7 @@ export function anchorItems(anchors = [], firstWords) {
 export const ADD_TYPES = [
   { type: 'image', label: 'image', glyph: 'svg:image', line: 'photo · screenshot' },
   { type: 'words', label: 'words', glyph: 'Aa', line: 'a line · a page · a quote' },
-  { type: 'link', label: 'link', glyph: '↗', line: 'a pointer + your line' },
+  { type: 'link', label: 'link', glyph: '↗', line: 'a page + the words worth keeping' },
   { type: 'sound', label: 'sound', glyph: '∿', line: 'up to 30 seconds' },
 ]
 const ADD_KIND = { image: 'photo', words: 'words', link: 'link', sound: 'sound' }

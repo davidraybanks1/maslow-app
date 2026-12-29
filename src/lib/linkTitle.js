@@ -4,7 +4,7 @@
 // nobody else: no server of ours and no preview service. On the web there is
 // no lookup at all (a browser does not allow one), and the title is typed.
 //
-// What is sent: one GET to the address, over https, with the phone's own
+// What is sent: one GET to the address (without its "#" part), over https, with the phone's own
 // network stack (CapacitorHttp, called directly: fetch is not patched). No
 // header is added here: no cookie, no referrer, no browser name.
 //
@@ -23,12 +23,44 @@ const tidy = s => String(s ?? '').replace(/\s+/g, ' ').trim()
 
 // Titles of a page that stands in front of the one asked for (a check, a
 // refusal, a sign-in): no title, and nothing is done to get past it.
-const NOT_THE_PAGE = [
-  /^just a moment/i, /^attention required/i, /access denied/i, /^(403|401)\b/, /\bforbidden\b/i,
-  /are you a (robot|human)/i, /verify(ing)? (that )?you are (a )?human/i, /robot check/i, /\bcaptcha\b/i,
-  /^(log|sign) ?in\b/i, /\b(log|sign) ?in (to|required)\b/i, /^please (log|sign) ?in/i,
-  /^(404|not found|page not found|error)\b/i, /^one moment/i, /^redirecting/i, /enable javascript/i,
+// The whole title is matched, never a word in it: the phrase alone, or with
+// a separator and a site's name before or after it ("log in | site"). A
+// title that only has such a word in it is a real one and is kept; so is
+// any title in doubt, since the person sees it and can change it.
+const PHRASES = [
+  'just a moment', 'one moment(?:,? please)?', 'attention required', 'access denied',
+  '(?:401|403)(?: (?:forbidden|unauthori[sz]ed|access denied))?', 'forbidden', 'unauthori[sz]ed',
+  'are you a (?:robot|human)', 'verify(?:ing)? (?:that )?you are (?:a )?human', 'robot check', 'captcha',
+  '(?:security|human) (?:check|verification)', 'checking your browser',
+  '(?:please )?(?:log|sign) ?in(?: required| to continue)?',
+  '(?:error )?404(?: error| not found| page not found)?', '(?:page )?not found', 'error',
+  'redirecting', '(?:please )?enable javascript',
 ]
+const BLOCKED = new RegExp(`^(?:${PHRASES.join('|')})[.!?…]*$`, 'i')
+const SEP = /\s+[|·–—-]\s+|:\s+/g
+// a site's name is a few words, not a sentence
+const few = s => s.trim().split(/\s+/).length <= 4
+export function notThePage(title) {
+  const t = tidy(title)
+  if (BLOCKED.test(t)) return true
+  const seps = [...t.matchAll(SEP)]
+  if (!seps.length) return false
+  const first = seps[0]
+  const last = seps[seps.length - 1]
+  const head = t.slice(0, first.index).trim()
+  const rest = t.slice(first.index + first[0].length).trim()
+  if (BLOCKED.test(head) && few(rest)) return true
+  const lead = t.slice(0, last.index).trim()
+  const end = t.slice(last.index + last[0].length).trim()
+  if (BLOCKED.test(end) && few(lead)) return true
+  // "sign in to site · site"
+  const to = head.match(/^(?:please )?(?:log|sign) ?in to (.+)$/i)
+  return !!to && to[1].trim().toLowerCase() === rest.toLowerCase()
+}
+
+// What is asked for: the address without its "#" part. That part never goes
+// to a site, and the iPhone would send it as "%23", a page that is not there.
+const asked = url => String(url).split('#')[0]
 
 /* The title in a page's html, or null.
    og:title, then twitter:title, then <title>: the first that says something.
@@ -56,7 +88,7 @@ export function titleFromHtml(html) {
       if (title.length > end.length && title.toLowerCase().endsWith(end.toLowerCase())) { title = tidy(title.slice(0, -end.length)); break }
     }
   }
-  if (!title || NOT_THE_PAGE.some(re => re.test(title))) return null
+  if (!title || notThePage(title)) return null
   return title.slice(0, TITLE_MAX).trim() || null
 }
 
@@ -96,14 +128,14 @@ export async function findTitle(url, { native = isNative(), get = nativeGet, ms 
   let timer
   const gaveUp = new Promise(resolve => { timer = setTimeout(() => resolve(null), ms) })
   const ask = async () => {
-    let at = url
+    let at = asked(url)
     for (let hop = 0; hop <= HOPS; hop++) {
       const res = await get(at)
       const status = Number(res?.status)
       if (status >= 300 && status < 400) {
         const to = header(res.headers, 'location')
         if (!to) return null
-        try { at = new URL(to, at).toString() } catch { return null }
+        try { at = asked(new URL(to, at).toString()) } catch { return null }
         if (!askable(at)) return null
         continue
       }

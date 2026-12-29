@@ -30,7 +30,7 @@ vi.mock('../../src/lib/store', () => ({
   loadJournalEntries: vi.fn(() => Promise.resolve([])),
 }))
 
-const { titleFromHtml, askable, findTitle, titleAsker, GIVE_UP_MS } = await import('../../src/lib/linkTitle')
+const { titleFromHtml, notThePage, askable, findTitle, titleAsker, GIVE_UP_MS } = await import('../../src/lib/linkTitle')
 const { addressIn, cleanQuoted, siteName, shortAddress, capturePayload, canSave, emptyDraft, restoreDraft, draftIsEmpty, normalizeUrl } = await import('../../src/lib/capture')
 const { scrollChanges, applyChanges } = await import('../../src/lib/scroll')
 const { readClipboard, canPaste } = await import('../../src/lib/native')
@@ -539,5 +539,104 @@ describe('the sheet: "a link"', () => {
     await waitFor(() => expect(addCapture).toHaveBeenCalled())
     expect(addCapture.mock.calls[0][3]).toEqual({ entry: 'my words', kind: 'link', link_url: 'https://slowpaper.example/a', link_title: 'a title i typed', quoted_text: 'words from it' })
     quiet('slowpaper', 'a title i typed', 'words from it', 'my words')
+  })
+})
+
+// Phase 47d: small fixes
+describe('47d: an address that ends in a bracket or a mark', () => {
+  it('the whole of what was pasted is an address: kept exactly, whatever it ends in', () => {
+    expect(addressIn('https://en.wikipedia.org/wiki/Loam_(disambiguation)')).toBe('https://en.wikipedia.org/wiki/Loam_(disambiguation)')
+    expect(addressIn('  https://en.wikipedia.org/wiki/Loam_(disambiguation)\n')).toBe('https://en.wikipedia.org/wiki/Loam_(disambiguation)')
+    expect(addressIn('https://slowpaper.example/essays/what-now!')).toBe('https://slowpaper.example/essays/what-now!')
+    expect(addressIn('https://slowpaper.example/essays/v1.')).toBe('https://slowpaper.example/essays/v1.')
+    expect(addressIn('https://slowpaper.example/essays/')).toBe('https://slowpaper.example/essays/')
+    expect(addressIn('slowpaper.example/essays/a_(b)')).toBe('https://slowpaper.example/essays/a_(b)')
+    expect(addressIn('https://slowpaper.example/a)')).toBe('https://slowpaper.example/a)')
+  })
+  it('inside a sentence a closing bracket comes off only when its opening one is not in the address', () => {
+    expect(addressIn('read this (https://a.com/b) now')).toBe('https://a.com/b')
+    expect(addressIn('(see https://en.wikipedia.org/wiki/Loam_(soil))')).toBe('https://en.wikipedia.org/wiki/Loam_(soil)')
+    expect(addressIn('see https://en.wikipedia.org/wiki/Loam_(soil). it is good')).toBe('https://en.wikipedia.org/wiki/Loam_(soil)')
+    expect(addressIn('it is at https://slowpaper.example/essays/ now')).toBe('https://slowpaper.example/essays/')
+    expect(addressIn('is it https://slowpaper.example/essays/what-now?!')).toBe('https://slowpaper.example/essays/what-now')
+    expect(addressIn('[see goodexits.example/party_(early)]')).toBe('https://goodexits.example/party_(early)')
+    expect(addressIn('one [https://slowpaper.example/a[1]] two')).toBe('https://slowpaper.example/a[1]')
+  })
+})
+
+describe('47d: the "#" part is never asked for', () => {
+  const PART = 'https://slowpaper.example/essays/slow-mornings#the-second-hour'
+  const MARKED = 'https://slowpaper.example/essays/slow-mornings#:~:text=the%20morning'
+  it('the first request leaves it off', async () => {
+    for (const url of [PART, MARKED, 'https://slowpaper.example/essays/slow-mornings#']) {
+      http.get.mockReset()
+      http.get.mockResolvedValue(ok(page('<title>the case for slow mornings</title>')))
+      expect(await findTitle(url, { native: true })).toBe('the case for slow mornings')
+      expect(http.get.mock.calls.map(c => c[0].url)).toEqual(['https://slowpaper.example/essays/slow-mornings'])
+    }
+    // what comes after "?" is part of the page and stays
+    http.get.mockReset()
+    http.get.mockResolvedValue(ok(page('<title>t</title>')))
+    await findTitle('https://slowpaper.example/a?b=1&c=2#top', { native: true })
+    expect(http.get.mock.calls[0][0].url).toBe('https://slowpaper.example/a?b=1&c=2')
+  })
+  it('and so does each request after a redirect', async () => {
+    http.get.mockReset()
+    http.get.mockResolvedValueOnce({ status: 301, headers: { Location: 'https://www.slowpaper.example/essays/slow-mornings#top' }, data: '' })
+    http.get.mockResolvedValueOnce({ status: 302, headers: { location: '/essays/slow-mornings/#:~:text=the%20morning' }, data: '' })
+    http.get.mockResolvedValueOnce(ok(page('<title>the case for slow mornings</title>')))
+    expect(await findTitle(PART, { native: true })).toBe('the case for slow mornings')
+    const asked = http.get.mock.calls.map(c => c[0].url)
+    expect(asked).toEqual(['https://slowpaper.example/essays/slow-mornings', 'https://www.slowpaper.example/essays/slow-mornings', 'https://www.slowpaper.example/essays/slow-mornings/'])
+    for (const a of asked) expect(a).not.toContain('#')
+  })
+  it('what is kept is the whole address: pasted, set, asked about by its whole self, and saved', async () => {
+    expect(addressIn(MARKED)).toBe(MARKED)
+    expect(normalizeUrl(PART)).toBe(PART)
+    expect(capturePayload({ ...emptyDraft(), kind: 'link', linkUrl: PART, linkSet: true }).link_url).toBe(PART)
+    expect(capturePayload({ ...emptyDraft(), kind: 'link', linkUrl: MARKED, linkSet: true }).link_url).toBe(MARKED)
+    http.get.mockReset()
+    http.get.mockResolvedValue(ok(page('<title>the case for slow mornings</title>')))
+    form({ ask: titleAsker({ native: true }) })
+    await leaveWith(PART)
+    await waitFor(() => expect(title().value).toBe('the case for slow mornings'))
+    expect(latest.linkUrl).toBe(PART)
+    expect(http.get.mock.calls.map(c => c[0].url)).toEqual(['https://slowpaper.example/essays/slow-mornings'])
+    quiet('slowpaper', 'slow mornings')
+  })
+})
+
+describe('47d: a real title is not taken for a blocked page', () => {
+  const titled = t => titleFromHtml(page(`<title>${t}</title>`))
+  it('a title that only has such a word in it is kept', () => {
+    for (const t of ['The Forbidden City at dawn', 'Error is how we learn', 'Sign in the window', '401 days of walking', 'Why captcha is dying', 'Not found: the year i stopped looking for a plan', 'A sign in the road | Slow Paper', 'Access denied, and what came after']) expect(titled(t)).toBe(t)
+  })
+  it('the phrase alone, or with a separator and a site’s name before or after it, is dropped', () => {
+    for (const t of [
+      'Access Denied', '403 Forbidden', 'Just a moment...', 'Attention Required! | Cloudflare', 'Log in | Site', 'Login - Site', 'Are you a robot?', '404 Not Found',
+      'Site · Sign in', 'Site: Log in', 'Sign in to continue', 'Page not found - Slow Paper', 'Error', 'Sign in to Slow Paper · Slow Paper',
+    ]) expect(titled(t)).toBeNull()
+    expect(notThePage('just a moment…')).toBe(true)
+    expect(notThePage('the case for slow mornings')).toBe(false)
+  })
+})
+
+describe('47d: the privacy line is on the first step only', () => {
+  it('under the address, and gone once there is one', async () => {
+    form({ ask: () => Promise.resolve(null) })
+    expect(document.querySelector('[data-link-fields="address"] [data-link-kept]').textContent).toBe(KEPT_NATIVE)
+    await leaveWith('slowpaper.example/a')
+    expect(document.querySelector('[data-link-fields="rest"]')).toBeTruthy()
+    expect(document.querySelector('[data-link-kept]')).toBeNull()
+    expect(document.body.textContent).not.toContain(KEPT_NATIVE)
+    // back to the first step: it is there again
+    fireEvent.click(screen.getByRole('button', { name: 'change the address' }))
+    expect(document.querySelector('[data-link-kept]').textContent).toBe(KEPT_NATIVE)
+  })
+  it('the same on the web', async () => {
+    form({ native: false })
+    expect(document.querySelector('[data-link-kept]').textContent).toBe(KEPT_WEB)
+    await leaveWith('slowpaper.example/a')
+    expect(document.querySelector('[data-link-kept]')).toBeNull()
   })
 })
