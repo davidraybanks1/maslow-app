@@ -107,6 +107,13 @@ export function sideMarkCss(id) {
     // (the ink runs 10px past the row all round, and on to the sidebar's right edge)
     `${row.join(', ')} { background: var(--bloom-ink); color: var(--bloom-ground); box-shadow: 0 0 0 10px var(--bloom-ink), 24px 0 0 10px var(--bloom-ink); }`,
     `${row.map(r => `${r} *`).join(', ')} { color: var(--bloom-ground); border-color: var(--bloom-ground); }`,
+    // a mood's mark on the ink (MoodMark): fine, bad and none are drawn in
+    // the ground colour; a good one stays red. Fine is at 45%. So is none:
+    // in these rows it is a bar the size of the others (not Data's small
+    // dot) and the same grey as fine, so at full strength it would read as
+    // the strongest mark of all.
+    `${row.map(r => `${r} [data-mood="mid"]`).join(', ')}, ${row.map(r => `${r} [data-mood="none"]`).join(', ')} { background: rgba(246, 245, 240, .45); }`,
+    `${row.map(r => `${r} [data-mood="bad"]`).join(', ')} { background: none; border-color: var(--bloom-ground); }`,
     `${tile.join(', ')} { outline: 2px solid var(--bloom-ink); outline-offset: 2px; }`,
   ].join('\n')
 }

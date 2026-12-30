@@ -228,6 +228,76 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
       await pageKept(page)
     })
 
+    test('"on today" in a card is drawn in the card’s own colours, with no box round it', async ({ baseURL }) => {
+      await open(baseURL, '/threads/blooms')
+      const read = () => card(page).evaluate(el => {
+        const group = el.querySelector('[role="group"][aria-label="today"]')
+        const chip = group.querySelector('button')
+        const edit = [...el.querySelectorAll('button')].find(b => b.textContent.trim() === 'edit')
+        const r = x => x.getBoundingClientRect()
+        const g = getComputedStyle(group)
+        const c = getComputedStyle(chip)
+        return {
+          pressed: chip.getAttribute('aria-pressed'), groupBg: g.backgroundColor, groupPad: g.padding, margin: c.margin,
+          sameBox: r(group).width === r(chip).width && r(group).height === r(chip).height,
+          level: Math.abs((r(chip).top + r(chip).bottom) / 2 - (r(edit).top + r(edit).bottom) / 2),
+          color: c.color, bg: c.backgroundColor, shadow: c.boxShadow,
+        }
+      })
+      const GROUND = 'rgb(246, 245, 240)'
+      const INK = 'rgb(12, 12, 16)'
+      // a dark card (ink): on is filled with the ground colour, ink words
+      await openBloom(page, 'b-quote')
+      let chip = await read()
+      expect(chip).toMatchObject({ pressed: 'true', groupBg: 'rgba(0, 0, 0, 0)', groupPad: '0px', margin: '0px', sameBox: true, color: INK, bg: GROUND })
+      expect(chip.level).toBeLessThanOrEqual(0.5)
+      // …and off is an outline and words in the ground colour
+      await card(page).getByRole('button', { name: 'take off today' }).click()
+      await expect(card(page).getByRole('button', { name: 'put on today' })).toBeVisible()
+      // (with reduced motion a change still takes a moment to be the computed one)
+      await expect.poll(async () => (await read()).bg).toBe('rgba(0, 0, 0, 0)')
+      chip = await read()
+      expect(chip).toMatchObject({ pressed: 'false', color: GROUND, bg: 'rgba(0, 0, 0, 0)', margin: '0px', sameBox: true })
+      expect(chip.shadow).toContain(GROUND)
+      // a light card (pink): as it is everywhere else
+      await openBloom(page, 'b-entry')
+      chip = await read()
+      expect(chip).toMatchObject({ pressed: 'true', groupBg: 'rgba(0, 0, 0, 0)', groupPad: '0px', margin: '0px', sameBox: true, color: GROUND, bg: INK })
+      await card(page).getByRole('button', { name: 'take off today' }).click()
+      await expect(card(page).getByRole('button', { name: 'put on today' })).toBeVisible()
+      await expect.poll(async () => (await read()).bg).toBe('rgba(0, 0, 0, 0)')
+      chip = await read()
+      expect(chip).toMatchObject({ pressed: 'false', color: INK, bg: 'rgba(0, 0, 0, 0)' })
+      expect(chip.shadow).toContain('rgba(12, 12, 16, 0.4)')
+    })
+
+    test('in the row that turns to ink every mood’s mark can still be seen, and a good one stays red', async ({ baseURL }) => {
+      await open(baseURL)
+      await byDay(page)
+      const marks = id => frame(page).locator(`[data-entry="${id}"]`).first().evaluate(el => [...el.querySelectorAll('[data-mood]')].map(m => {
+        const c = getComputedStyle(m)
+        return { mood: m.getAttribute('data-mood'), bg: c.backgroundColor, border: `${c.borderTopWidth} ${c.borderTopColor}` }
+      }))
+      // fine (and an answer under the row)
+      await openEntry(page, 'o-3')
+      for (const m of await marks('o-3')) expect(m).toMatchObject({ mood: 'mid', bg: 'rgba(246, 245, 240, 0.45)' })
+      expect((await marks('o-3')).length).toBeGreaterThanOrEqual(1)
+      // bad: hollow, in the ground colour
+      await openEntry(page, 'o-5')
+      expect((await marks('o-5'))[0]).toMatchObject({ mood: 'bad', bg: 'rgba(0, 0, 0, 0)' })
+      expect((await marks('o-5'))[0].border).toMatch(/^1(\.\d+)?px rgb\(246, 245, 240\)$/)
+      // good: red, as it is everywhere
+      await openEntry(page, 'o-4')
+      expect((await marks('o-4'))[0]).toMatchObject({ mood: 'good', bg: 'rgb(255, 59, 20)' })
+      // none given
+      await openEntry(page, 't-2')
+      expect((await marks('t-2'))[0]).toMatchObject({ mood: 'none', bg: 'rgba(246, 245, 240, 0.45)' })
+      // and closed again they are as they were
+      await page.keyboard.press('Escape')
+      await expect(pane(page)).toHaveCount(0)
+      await expect.poll(async () => (await marks('t-2'))[0].bg).toBe('rgba(12, 12, 16, 0.3)')
+    })
+
     test('an entry and a bloom are never open together', async ({ baseURL }) => {
       await open(baseURL)
       await byDay(page)
