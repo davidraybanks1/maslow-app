@@ -17,7 +17,7 @@ const { scrollChanges, applyChanges } = await import('../../src/lib/scroll')
 const { tileMarks } = await import('../../src/lib/todayBloom')
 const { Tile } = await import('../../src/components/bloom/index.jsx')
 const { default: MarkWords } = await import('../../src/components/bloom/MarkWords')
-const { default: KeptOpen } = await import('../../src/screens/today/KeptOpen')
+const { KeptEdit } = await import('../../src/screens/today/KeptOpen')
 
 afterEach(() => { cleanup(); updateScrollItem.mockClear() })
 
@@ -166,9 +166,8 @@ describe('edit saves the background and marks', () => {
     const heard = vi.fn()
     window.addEventListener('maslow:entry-updated', heard)
     const row = { id: 'a', entry: 'take up space.', on_today: true, created_at: '2026-12-19T07:40:00Z' }
-    render(<KeptOpen row={row} id="kept-open-a" userId="u-1" canvas={{}} onToggle={() => {}} onFold={() => {}} />)
-    const region = screen.getByRole('region', { name: 'the whole entry' })
-    fireEvent.click(within(region).getByRole('button', { name: 'edit' }))
+    // (the editor every opened card uses: KeptEdit, in OpenCard and the desktop's pane)
+    const region = render(<KeptEdit row={row} userId="u-1" canvas={{}} onDone={() => {}} />).container
     expect(within(region).getByRole('radio', { name: 'white' }).getAttribute('aria-checked')).toBe('true')
     fireEvent.click(within(region).getByRole('radio', { name: 'sage' }))
     fireEvent.click(within(region).getByRole('button', { name: 'mark words' }))
@@ -186,8 +185,8 @@ describe('edit saves the background and marks', () => {
 
   it('a photo’s editor has no background or mark words', () => {
     const row = { id: 'p', kind: 'photo', image_url: 'x.jpg', entry: '', on_today: true }
-    render(<KeptOpen row={row} id="kept-open-p" userId="u-1" canvas={{}} onToggle={() => {}} onFold={() => {}} />)
-    fireEvent.click(screen.getByRole('button', { name: 'edit' }))
+    render(<KeptEdit row={row} userId="u-1" canvas={{}} onDone={() => {}} />)
+    expect(screen.getByRole('button', { name: 'save' })).toBeTruthy()
     expect(screen.queryByRole('radiogroup')).toBeNull()
     expect(screen.queryByRole('button', { name: 'mark words' })).toBeNull()
   })
@@ -282,14 +281,14 @@ describe('a box on the first word is drawn whole (13e)', () => {
   })
 
   it('the opened card never clips its words', () => {
-    const open = rules(css('screens/today/TodayBloom.module.css'))
-      .filter(r => /noteOpen|openWords|openText|openDark/.test(r.sel))
-    expect(open.length).toBeGreaterThan(0)
+    // (the card every tile opens as: OpenCard. Its marked words drawn on it
+    // are in kept-open.test.jsx; the card that opened in place is gone, and
+    // its styles with it.)
+    const open = rules(css('screens/today/OpenCard.module.css'))
+      .filter(r => /^\.(words|type_\w+|quoted|caption|mineLine)$/.test(r.sel))
+    expect(open.length).toBeGreaterThan(5)
     for (const r of open) expect(r.body, r.sel).not.toMatch(/overflow(-[xy])?\s*:\s*(hidden|clip)/)
-    const t = 'Slower is not the same as behind.'
-    const row = { id: 'n', kind: 'entry', entry: t, tile_bg: 'pink', marks: [{ ...at(t, 'Slower'), k: 'box', t: 'Slower' }] }
-    render(<KeptOpen row={row} id="kept-open-n" userId="u-1" canvas={{}} onToggle={() => {}} onFold={() => {}} />)
-    const region = document.getElementById('kept-open-n')
-    expect(region.querySelector('[data-mark="box"]').textContent).toBe('Slower')
+    const gone = css('screens/today/TodayBloom.module.css')
+    expect(gone).not.toMatch(/noteOpen|openWords|openText|openDark|\.fold\b/)
   })
 })

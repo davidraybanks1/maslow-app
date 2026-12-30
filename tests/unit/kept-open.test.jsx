@@ -193,10 +193,18 @@ describe('a note whose words don’t all fit its tile', () => {
     expect(container.textContent).not.toMatch(/read more|note to self/)
   })
 
-  it('the old note card is gone from KeptOpen (26d: notes to self became anchors)', async () => {
+  it('the cards that opened in place are gone; what an opened card still takes from there is kept', async () => {
     const mod = await import('../../src/screens/today/KeptOpen')
+    // (26d: notes to self became anchors)
     expect(mod.NoteOpen).toBeUndefined()
     expect(mod.NoteEdit).toBeUndefined()
+    // (after phase 50 no wall drew KeptOpen: every tile opens as OpenCard)
+    expect(mod.default).toBeUndefined()
+    expect(Object.keys(mod).sort()).toEqual(['KeptEdit', 'LineActions'])
+    const { readFileSync } = await import('node:fs')
+    for (const f of ['screens/today/OpenCard.jsx', 'screens/page/PagePane.jsx', 'screens/today/KeptForToday.jsx']) {
+      expect(readFileSync(`${process.cwd()}/src/${f}`, 'utf8'), f).not.toMatch(/<KeptOpen\b|import KeptOpen\b/)
+    }
   })
 })
 

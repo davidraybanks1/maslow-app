@@ -378,7 +378,23 @@ button.tileOpen { cursor: pointer; }
 .tileEdgeL .roseFoot { padding-left: 28px; }
 /* read this visit: the foot empties to the ground with a red outline, and
    stripes go over the card but under its words. The content stays. */
-.tileRoseRead .roseFoot { background: var(--bloom-ground); box-shadow: inset 0 0 0 1.5px var(--bloom-signal); }
+.tileRoseRead .roseFoot {
+  background: var(--bloom-ground);
+  /* 1.5px of red all round: across the top all of it is drawn here; at the
+     sides and the bottom 1px of it is the tile's own edge (below) */
+  box-shadow: inset 0 1.5px 0 0 var(--bloom-signal), inset .5px 0 0 0 var(--bloom-signal), inset -.5px 0 0 0 var(--bloom-signal), inset 0 -.5px 0 0 var(--bloom-signal);
+}
+/* The tile's own 1px edge (a hairline on white, the card's colour on the
+   others) is red beside and under the foot, waiting or read: the foot's red
+   is the outermost line there on every background, never a rim of the
+   card's colour. Above the foot the edge is what it always was. */
+/* (.tile.tileRose: a wall's own `border` shorthand, which would clear this,
+   comes later with one class) */
+.tile.tileRose {
+  --rose-edge: var(--bloom-hair-strong);
+  border-image: linear-gradient(to bottom, var(--rose-edge) calc(100% - 31px), var(--bloom-signal) calc(100% - 31px)) 1;
+}
+.tileRose.fieldPink, .tileRose.fieldBlue, .tileRose.fieldGold, .tileRose.fieldSage, .tileRose.fieldGreen, .tileRose.fieldInk { --rose-edge: transparent; }
 .roseStripes {
   position: absolute;
   inset: 0;

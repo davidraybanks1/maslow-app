@@ -252,56 +252,12 @@ button.practiceText { cursor: pointer; }
 .bleedDesk { margin-right: -52px; overflow-x: clip; }
 .wall.wallDesk { margin-left: 0; width: calc(100% + 13px); }
 
-/* a card opened in place (a desktop wall only; a phone opens it full screen,
-   OpenCard): full width, an ink edge and an offset ink shadow; the wall
-   carries on below it */
-.open {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 16px 16px 14px;
-  border: 2px solid var(--bloom-ink);
-  border-radius: var(--bloom-radius);
-  background: var(--bloom-field-white);
-  box-shadow: 6px 6px 0 var(--bloom-ink);
-}
-.openHead { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-/* read-only (edit mode off): a tap on the card folds it */
-.openRead { cursor: pointer; }
-.fold {
-  min-height: 44px;
-  margin: -12px -8px -12px 0;
-  padding: 0 8px;
-  border: 0;
-  background: none;
-  font: 500 var(--bloom-label)/1 var(--bloom-mono);
-  letter-spacing: var(--bloom-track-label);
-  text-transform: uppercase;
-  color: var(--bloom-ink);
-  cursor: pointer;
-}
-.openText { margin: 0; font: 500 16.5px/1.4 var(--bloom-font); letter-spacing: -.015em; white-space: pre-wrap; overflow-wrap: anywhere; }
-/* the person's own line, from a rewrite that pinned this */
-.mine { padding: 12px 14px; background: #F2AE1A; color: var(--bloom-ink); }
-.mineLine { margin: 5px 0 0; font: 800 25px/.98 var(--bloom-font); letter-spacing: -.05em; }
+/* (The card that opened in place on a wall is gone: every tile opens as
+   OpenCard. What is left here is what OpenCard and the desktop's pane still
+   take from it: a line's chips and "add to this" (LineActions) and the
+   editor's photo (KeptEdit).) */
 .openChips { display: flex; flex-wrap: wrap; gap: 6px; }
-/* a note opened in place: its own field, its words large */
-.noteOpen { padding: 16px 18px 22px; }
-.noteOpenPink { background: var(--bloom-field-pink); }
-.noteOpenBlue { background: var(--bloom-field-blue); }
-.noteOpenGold { background: #F2AE1A; }
-.noteOpenSage { background: #A8BFA0; }
-.noteOpenGreen { background: #1E3B2E; }
-.noteOpenInk { background: var(--bloom-ink); }
-/* white words (and controls) on green and ink */
-.openDark { color: #FFFFFF; }
-.openDark .fold { color: #FFFFFF; }
-/* an entry's or quote's words on the background the person chose */
-.openWords { padding: 14px 14px 16px; }
-.noteOpenText { margin: 0; font: 800 30px/1.04 var(--bloom-font); letter-spacing: -.045em; word-spacing: .06em; overflow-wrap: break-word; }
-.openDot { color: var(--bloom-signal); }
-.openHeadActions { display: flex; align-items: center; gap: 14px; }
-/* a photo opened in place: whole, at its own proportions */
+/* a photo in the editor: whole, at its own proportions */
 .openImg { position: relative; width: 100%; height: min(62vh, 520px); background: var(--bloom-ink); }
 .openImgSized { height: auto; max-height: min(70vh, 560px); }
 .openActions { display: flex; flex-wrap: wrap; gap: 4px 18px; }
@@ -318,7 +274,6 @@ button.practiceText { cursor: pointer; }
   text-underline-offset: 3px;
   cursor: pointer;
 }
-.openQuote { margin: 0; padding-left: 12px; border-left: 2px solid var(--bloom-ink); font: 500 15px/1.35 var(--bloom-font); white-space: pre-wrap; }
 .openEdit { display: flex; flex-direction: column; }
 
 /* ── desktop ── */

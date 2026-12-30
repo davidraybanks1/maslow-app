@@ -663,6 +663,107 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
       expect((await hist(p)).path).toBe('/today')
     })
 
+    test('a desktop: leaving today from the sidebar with a rose open counts it as read, once; a reload does not', async ({ baseURL }) => {
+      const { seen, write } = watch()
+      const p = await desk(baseURL, '/today', { more: withAnchors(write) })
+      const order = await onScreen(p)
+      const a = order.find(id => ANCHORS.includes(id))
+      await openTile(p, a)
+      await expect(card(p)).toHaveAttribute('data-anchor-open', a)
+      // loaded again: it is open again, and has not been counted
+      await p.reload()
+      await expect.poll(() => shown(p)).toBe(a)
+      await p.waitForTimeout(300)
+      expect(seen.reads[a] || 0).toBe(0)
+      await expect(card(p).locator('[data-read-note]')).toHaveCount(1)
+      // another screen from the sidebar: that is leaving it
+      await p.locator('[data-frame] a[href="/threads"], [data-frame] [data-nav="threads"]').first().click()
+      await expect(card(p)).toHaveCount(0)
+      await expect.poll(() => seen.reads[a] || 0).toBe(1)
+      expect((await hist(p)).path).toBe('/threads')
+      // and on today again its tile is read; nothing more was written
+      await p.locator('[data-frame] a[href="/today"], [data-frame] [data-nav="today"]').first().click()
+      await expect.poll(() => mark(p, a)).toBe('read')
+      await p.waitForTimeout(250)
+      expect(seen.reads[a]).toBe(1)
+      // one that is not a rose, left the same way: nothing is written at all
+      const plain = order.find(id => !ANCHORS.includes(id) && id !== 'x-line')
+      await openTile(p, plain)
+      await p.locator('[data-frame] a[href="/threads"], [data-frame] [data-nav="threads"]').first().click()
+      await expect(card(p)).toHaveCount(0)
+      await p.waitForTimeout(250)
+      expect(Object.values(seen.reads).reduce((n, v) => n + v, 0)).toBe(1)
+    })
+
+    test('a swipe does not start with words selected; with the selection gone it does', async ({ baseURL }) => {
+      const p = await open(baseURL, '/today')
+      const order = await onScreen(p)
+      const i = order.indexOf('b-anchor')
+      expect(i).toBeGreaterThan(0)
+      expect(i).toBeLessThan(order.length - 1)
+      await openTile(p, 'b-anchor')
+      // the card's own words, selected (as a long press would)
+      const picked = await p.evaluate(() => {
+        const el = document.querySelector('[data-open-card]')
+        const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+        let best = null
+        for (let n = walk.nextNode(); n; n = walk.nextNode()) if (!n.parentElement.closest('button') && (!best || n.textContent.length > best.textContent.length)) best = n
+        const r = document.createRange()
+        r.selectNodeContents(best)
+        const sel = window.getSelection()
+        sel.removeAllRanges()
+        sel.addRange(r)
+        return !sel.isCollapsed
+      })
+      expect(picked).toBe(true)
+      for (const dx of [-220, 220]) {
+        await swipe(p, dx, { gap: 30, up: false })
+        // nothing came in beside it and it did not move
+        expect(await drawn(p)).toBe(1)
+        expect(await p.evaluate(() => document.querySelector('[data-open-card]').style.transform)).toBe('')
+        await letGo(p)
+        await p.waitForTimeout(120)
+        expect(await shown(p)).toBe('b-anchor')
+        expect(await p.evaluate(() => !window.getSelection().isCollapsed)).toBe(true)
+      }
+      await p.evaluate(() => window.getSelection().removeAllRanges())
+      await next(p, order[i + 1])
+    })
+
+    test('a phone: a swipe does not start while the editor is open; closed again, it does', async ({ baseURL }) => {
+      // (all blooms: "edit" is always on the card there)
+      const p = await open(baseURL, '/threads/blooms', { motion: 'no-preference' })
+      await expect(p.locator('[data-wall-id]').first()).toBeVisible()
+      const order = await onScreen(p)
+      const id = 'b-entry'
+      const i = order.indexOf(id)
+      expect(i).toBeGreaterThanOrEqual(0)
+      await openTile(p, id)
+      await card(p).getByRole('button', { name: 'edit', exact: true }).click()
+      await expect(card(p)).toHaveAttribute('data-editing', '')
+      await expect(card(p).getByRole('textbox').first()).toBeVisible()
+      // from the top line, from the words' field and from the middle of the card
+      const places = await p.evaluate(() => {
+        const c = document.querySelector('[data-open-card]')
+        const mid = el => { const r = el.getBoundingClientRect(); return { x: Math.min(Math.max(r.left + r.width / 2, 60), 330), y: r.top + r.height / 2 } }
+        return [mid(c.querySelector('[data-card-head]')), mid(c.querySelector('textarea, input')), { x: 200, y: Math.min(c.getBoundingClientRect().bottom - 30, window.innerHeight - 30) }]
+      })
+      for (const from of places) for (const dx of [-220, 220]) {
+        await swipe(p, dx, { gap: 30, up: false, from })
+        expect(await drawn(p)).toBe(1)
+        expect(await p.evaluate(() => document.querySelector('[data-open-card]').style.transform)).toBe('')
+        await letGo(p)
+        await p.waitForTimeout(100)
+        expect(await shown(p)).toBe(id)
+        await expect(card(p)).toHaveAttribute('data-editing', '')
+      }
+      // the editor closed: the same finger goes on
+      await card(p).getByRole('button', { name: 'cancel', exact: true }).click()
+      await expect(card(p)).not.toHaveAttribute('data-editing', '')
+      if (i < order.length - 1) await next(p, order[i + 1])
+      else await prev(p, order[i - 1])
+    })
+
     test('crossing 900px with one open: it stays open, and it is still one step', async ({ baseURL }) => {
       const p = await open(baseURL, '/today', { size: [800, 900] })
       const order = await onScreen(p)

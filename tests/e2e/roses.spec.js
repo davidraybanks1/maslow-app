@@ -13,6 +13,7 @@
  * few made-up rows of this file's own). Nothing typed or shown is ever logged.
  */
 
+import { inflateSync } from 'node:zlib'
 import { test, expect, chromium, webkit } from 'playwright/test'
 import { samplePage, jrow, PICTURE, UID } from './lib/phoneSample.js'
 import { SCENES } from './lib/phoneScenes.js'
@@ -110,6 +111,31 @@ const footTaps = page => page.evaluate(() => [...document.querySelectorAll('[dat
   const at = document.elementFromPoint(x, r.top + r.height / 2)
   return !!at && (at === button || button.contains(at))
 }))
+// a screenshot's pixels (a PNG of 8 bits a channel, RGB or RGBA, not interlaced)
+const pixels = png => {
+  let at = 8, width = 0, height = 0, type = 0
+  const data = []
+  while (at < png.length) {
+    const len = png.readUInt32BE(at), name = png.toString('latin1', at + 4, at + 8), body = png.subarray(at + 8, at + 8 + len)
+    if (name === 'IHDR') { width = body.readUInt32BE(0); height = body.readUInt32BE(4); type = body[9] }
+    if (name === 'IDAT') data.push(body)
+    at += 12 + len
+  }
+  const n = type === 6 ? 4 : 3
+  const raw = inflateSync(Buffer.concat(data))
+  const row = width * n
+  const out = Buffer.alloc(row * height)
+  for (let y = 0; y < height; y++) {
+    const f = raw[y * (row + 1)]
+    for (let i = 0; i < row; i++) {
+      const a = i >= n ? out[y * row + i - n] : 0, b = y ? out[(y - 1) * row + i] : 0, c = y && i >= n ? out[(y - 1) * row + i - n] : 0
+      const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c)
+      const add = f === 0 ? 0 : f === 1 ? a : f === 2 ? b : f === 3 ? (a + b) >> 1 : pa <= pb && pa <= pc ? a : pb <= pc ? b : c
+      out[y * row + i] = (raw[y * (row + 1) + 1 + i] + add) & 255
+    }
+  }
+  return { width, height, at: (x, y) => [out[(y * width + x) * n], out[(y * width + x) * n + 1], out[(y * width + x) * n + 2]] }
+}
 // one second of a quiet tone, as a .wav (8kHz, 16-bit, one channel)
 const tone = () => {
   const rate = 8000, n = rate
@@ -381,6 +407,52 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
       expect(moved.bg).toBe(SIGNAL)
       expect(Math.abs(moved.bottom)).toBeLessThanOrEqual(0.5)
     })
+
+    // The red is the outermost line of the foot, at its sides and under it,
+    // on every background, waiting and read: never a rim of the card's own
+    // colour (or its hairline) outside it. Read off the screen's own pixels.
+    for (const wall of Object.keys(WALLS)) {
+      test(`the foot's red is its outermost line, ${wall}: waiting and read`, async ({ baseURL }) => {
+        page = await samplePage(browser, baseURL, { scale: 2, more: wallOf(wall) })
+        await ready(page)
+        const ids = WALLS[wall].map(r => r.id)
+        const edges = async state => {
+          for (const id of ids) {
+            const foot = page.locator(`[data-wall-id="${id}"] [data-rose-foot]`)
+            await foot.evaluate(el => el.scrollIntoView({ block: 'center' }))
+            await page.waitForTimeout(60)
+            const box = await page.locator(`[data-wall-id="${id}"]`).evaluate(el => {
+              const t = el.getBoundingClientRect(), f = el.querySelector('[data-rose-foot]').getBoundingClientRect()
+              return { left: t.left, right: t.right, bottom: t.bottom, midY: f.top + f.height / 2, midX: f.left + f.width / 2 }
+            })
+            // a strip from 3px outside the tile to 4px inside it, at each side and under it
+            const strips = [
+              ['left', { x: box.left - 3, y: Math.floor(box.midY), width: 7, height: 1 }, 'x', 1],
+              ['right', { x: box.right - 4, y: Math.floor(box.midY), width: 7, height: 1 }, 'x', -1],
+              ['bottom', { x: Math.floor(box.midX), y: box.bottom - 4, width: 1, height: 7 }, 'y', -1],
+            ]
+            for (const [name, clip, axis, dir] of strips) {
+              // (a tile at the screen's edge has nothing outside it there)
+              if (clip.x < 0 || clip.x + clip.width > 393) continue
+              const img = pixels(await page.screenshot({ clip }))
+              const line = axis === 'x' ? Array.from({ length: img.width }, (_, i) => img.at(i, 0)) : Array.from({ length: img.height }, (_, i) => img.at(0, i))
+              if (dir < 0) line.reverse()
+              // from outside in: the first pixel that is not what is outside the tile
+              const out = line[0]
+              const far = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2])
+              const first = line.find(px => far(px, out) > 24)
+              expect(first, `${id} ${state} ${name}: something is drawn`).toBeTruthy()
+              expect(far(first, [255, 59, 20]), `${id} ${state} ${name}: the first line is the red`).toBeLessThanOrEqual(24)
+            }
+          }
+        }
+        await edges('waiting')
+        for (const id of ids) { await openRose(page, id); await page.keyboard.press('Escape'); await expect(page.locator('[data-open-card]')).toHaveCount(0) }
+        await expect(page.locator('[data-rose="read"]')).toHaveCount(ids.length)
+        await page.waitForTimeout(300)
+        await edges('read')
+      })
+    }
 
     test('in Threads a rose has no foot; the roses’ own page shows the mark beside its name', async ({ baseURL }) => {
       page = await samplePage(browser, baseURL, { more: wallOf('light') })

@@ -267,16 +267,8 @@ describe('a link, opened', () => {
     expect(onClose).not.toHaveBeenCalled()
     opened.mockRestore()
   })
-  it('the same view in the card that opens in place (KeptOpen), and in the older sheet', async () => {
-    // (phase 50: no wall opens one in place any more; the component is as it was)
-    const { default: KeptOpen } = await import('../../src/screens/today/KeptOpen')
-    const { MemoryRouter } = await import('react-router-dom')
-    render(<MemoryRouter><KeptOpen row={WITH} id="kept-open-w" onToggle={() => {}} onFold={() => {}} userId="u" /></MemoryRouter>)
-    const region = screen.getByRole('region', { name: 'the link' })
-    expect(region.querySelector('[data-link-open-words]').textContent).toBe(`“${WORDS}”`)
-    expect(region.textContent.split('read this twice.')).toHaveLength(2) // the person's words once
-    expect(within(region).getByRole('button', { name: 'read it, slowpaper.example' })).toBeTruthy()
-    expect(region.textContent).not.toContain('https://')
+  it('the same view in the older sheet (the card that opened in place is gone)', async () => {
+    expect((await import('../../src/screens/today/KeptOpen')).default).toBeUndefined()
     expect(src('screens/scroll/ScrollDetail.jsx')).toMatch(/<LinkView row=\{row\} small \/>\s*<ReadIt row=\{row\} \/>/)
   })
 })

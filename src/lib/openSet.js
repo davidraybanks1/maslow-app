@@ -109,6 +109,16 @@ export function useOpenSet({ rowOf, has = null, onLeft = null }) {
     }, 0)
   }, [close])
 
+  // The screen itself went with one still open (on a desktop: another
+  // screen chosen in the sidebar). That is leaving it too. A reload is not:
+  // nothing here runs then, and the one that was open opens again.
+  useEffect(() => () => {
+    const o = ref.current
+    if (!o) return
+    ref.current = null
+    fns.current.onLeft?.(o.id)
+  }, [])
+
   // deleted: the next one, or the one before, or nothing
   const row = open ? rowOf(open.id) : null
   useEffect(() => {
