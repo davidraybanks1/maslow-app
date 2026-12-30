@@ -7,6 +7,7 @@ import { rowClock, continuesLabel } from '../../lib/dayLines'
 import { needName } from '../../lib/constants'
 import { BAND_LABEL, normalizeBand } from '../../lib/frequency'
 import { Chip, Label } from '../../components/bloom/index.jsx'
+import { usePageSide } from '../../lib/pageSide'
 import styles from './DayLines.module.css'
 
 const moodWord = r => r.mood_feeling || (r.mood_band ? BAND_LABEL[normalizeBand(r.mood_band)] || r.mood_band : '')
@@ -28,6 +29,7 @@ const newestFirst = rows => [...rows].sort((a, b) => made(b) - made(a))
    Nothing at all when there are no lines. */
 export default function DayLines({ userId, dateKey }) {
   const navigate = useNavigate()
+  const side = usePageSide()
   const [today, setToday] = useState([])
   const [more, setMore] = useState(() => new Set()) // the lines whose "more" is open
   const [error, setError] = useState(null)
@@ -99,6 +101,8 @@ export default function DayLines({ userId, dateKey }) {
   const toggleAnchor = row => toggle(row, 'anchor', on => setJournalAnchor(userId, row.id, on))
 
   function addTo(row) {
+    // (phase 49c) on a desktop it opens on the right, the line above the writer
+    if (side) { side.openPane({ kind: 'entry', mode: 'adds', row, answers: today.filter(r => r.continues_id === row.id) }); return }
     navigate('/line', { state: { continues: { id: row.id, entry: row.entry, created_at: row.created_at, mood_band: row.mood_band || null, mood_feeling: row.mood_feeling || null } } })
   }
   const flip = id => setMore(prev => {

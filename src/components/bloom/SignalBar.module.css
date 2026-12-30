@@ -47,6 +47,12 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+/* On a desktop nothing but the sidebar and the page scrolls. Left where it
+   falls, this one pixel sits under the window's height and lets the window
+   itself move by a pixel, so the lines stop meeting (phase 49c). */
+@media (min-width: 900px) {
+  .said { top: 0; left: 0; }
+}
 
 /* "this needs a signal to load." with "try again" */
 .needs { margin: 16px 0; font: 500 15px/1.35 var(--bloom-font); color: var(--bloom-ink); }

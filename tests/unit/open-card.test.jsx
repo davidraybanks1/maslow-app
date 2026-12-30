@@ -348,7 +348,8 @@ describe('the card with its edit options always on (Threads, a need’s page): 4
   it('the need page and Threads open it this way', () => {
     expect(src('screens/mandala/MandalaFocus.jsx')).toMatch(/<OpenCard[\s\S]{0,200}editable/)
     // the rule is in the card, not in what opens it
-    expect(src('screens/today/OpenCard.jsx')).toMatch(/useTapToClose\(\{ on: !editing && !adding, bodyRef, onClose \}\)/)
+    // (not on a desktop's right side either, phase 49c: a click there is not a tap to close)
+    expect(src('screens/today/OpenCard.jsx')).toMatch(/useTapToClose\(\{ on: !editing && !adding && !side, bodyRef, onClose \}\)/)
   })
 })
 

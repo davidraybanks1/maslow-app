@@ -75,8 +75,16 @@ export default function DayPage({ state, ctx, dk, onDay, onClose, onWrite, actio
     let live = true
     loadDayRows(userId, dk).then(r => { if (live) setWritten({ dk, rows: r.rows || [], failed: !!r.failed }) })
     const onDeleted = e => { const id = e.detail?.id; if (id) setWritten(w => ({ ...w, rows: w.rows.filter(r => r.id !== id) })) }
+    // (phase 49c) an entry added for this day while it is open (a desktop
+    // writes it on the right, with this page still beside it)
+    const onAdded = e => {
+      const row = e.detail?.entry
+      if (!row?.id || (e.detail?.dateKey || row.date_key) !== dk) return
+      setWritten(w => (w.dk !== dk || w.rows.some(r => r.id === row.id) ? w : { ...w, rows: [...w.rows, { ...row, date_key: row.date_key || dk }] }))
+    }
     window.addEventListener('maslow:entry-deleted', onDeleted)
-    return () => { live = false; window.removeEventListener('maslow:entry-deleted', onDeleted) }
+    window.addEventListener('maslow:entry-added', onAdded)
+    return () => { live = false; window.removeEventListener('maslow:entry-deleted', onDeleted); window.removeEventListener('maslow:entry-added', onAdded) }
   }, [userId, dk, again])
   const retry = () => { setWritten(w => ({ ...w, dk: null })); setAgain(n => n + 1) }
   const loaded = written.dk === dk

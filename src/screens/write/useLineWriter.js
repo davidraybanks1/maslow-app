@@ -26,8 +26,10 @@ const tagsOf = d => ({ onToday: !!d?.onToday, anchor: !!d?.anchor, needId: d?.ne
                       and is not the screen that adds to a line:
                       - the time, the part of the day and its mood are read
                         when the line is saved, not when the page opened;
-                      - it never adds to an earlier line (an addition has
-                        its own draft, under that line);
+                      - (Today's field and the desktop's page never add to
+                        an earlier line; a desktop's right side does, in
+                        place, with `continuing`: phase 49c. An addition
+                        has its own draft, under that line.)
                       - the draft is written at once when the section goes
                         away, and a save empties the field and the tags
                         rather than leaving the screen.
@@ -50,7 +52,7 @@ export function useLineWriter({ state, logMood, continuing = null, inPlace = fal
   /* (phase 49b2) An addition to an earlier line has its own draft too, under
      that line: it never reads, overwrites or clears the page's words, and
      "add to this" on the same line brings its unfinished words back. */
-  const continuesId = !inPlace && continuing?.id ? continuing.id : null
+  const continuesId = continuing?.id || null
   const draftId = past ? `${userId}.for.${forDay}` : continuesId ? addsDraftId(userId, continuesId) : userId
   const [openedSlot] = useState(() => currentSlot())
   const slot = past ? null : inPlace ? currentSlot() : openedSlot

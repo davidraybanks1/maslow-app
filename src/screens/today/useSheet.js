@@ -7,7 +7,11 @@ import { useEscapeLayer } from '../../lib/escape'
    top (past 80px) calls onClose.
      -> { headRef, drag, pull }: the heading's ref, the drag in px (move the
         sheet by it), and the handlers for the top */
-export function useSheet({ onClose, onEscape = onClose, desk = false }) {
+export function useSheet({ onClose, onEscape = onClose, desk = false, giveBack = true }) {
+  // (giveBack false: on the right side of a desktop the focus goes back to
+  // the page for words, not to the tile that opened this: phase 49c)
+  const giveBackRef = useRef(giveBack)
+  giveBackRef.current = giveBack
   const [drag, setDrag] = useState(0)
   const headRef = useRef(null)
   const start = useRef(null)
@@ -22,6 +26,7 @@ export function useSheet({ onClose, onEscape = onClose, desk = false }) {
     const opener = document.activeElement
     headRef.current?.focus({ preventScroll: true })
     return () => {
+      if (!giveBackRef.current) return
       try { opener?.focus?.({ preventScroll: true }) } catch { /* gone */ }
     }
   }, [])

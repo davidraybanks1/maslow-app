@@ -31,6 +31,9 @@ import ProfileMenu from './components/ProfileMenu'
 import { OverHostContext } from './lib/overHost'
 import { useFrameFocusTrap } from './lib/frameFocus'
 import DeskPage from './screens/page/DeskPage'
+import PagePane from './screens/page/PagePane'
+import { useSide, sideMarkCss } from './screens/page/useSide'
+import { PageSideContext, writeForDay } from './lib/pageSide'
 import { DeskChromeProvider } from './lib/deskChrome'
 import Write from './screens/Write'
 import { BloomTabBar } from './components/bloom/index.jsx'
@@ -81,6 +84,22 @@ function Protected({ children, onboarded, userId }) {
   if (!onboarded) return <Navigate to="/onboarding" replace />
   if (!userId) return <Navigate to="/signin" replace />
   return children
+}
+
+/* /line on a desktop (phase 49c). Nothing in the sidebar writes journal
+   words there: a line is written on the page at the right. Opened to add to
+   a line, or for a day that has passed (a link from before, or the window
+   went wide with the write screen open), that opens on the right, and the
+   sidebar shows the screen it came from. */
+function LineToSide({ side, state }) {
+  const forDay = /^\d{4}-\d{2}-\d{2}$/.test(state?.forDay || '') ? state.forDay : null
+  const continues = state?.continues?.id ? state.continues : null
+  useEffect(() => {
+    if (!side) return
+    if (forDay) writeForDay(side, forDay, todayKey())
+    else if (continues) side.openPane({ kind: 'entry', mode: 'adds', row: continues, answers: [] })
+  }, []) // (once, when it opens)
+  return <Navigate to={forDay ? '/data' : '/today'} replace />
 }
 
 const PREFERS_REDUCED_MOTION = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -187,6 +206,15 @@ function AppInner() {
   useFrameFocusTrap(frame)
   // the page's focus mode: the sidebar leaves (the page turns it on and off)
   const [pageFocus, setPageFocus] = useState(false)
+  // (phase 49c) what is open on the right, over the page: an entry with room
+  // to write under it, a past day's page, or a bloom's card
+  const { side, pane, openId, covered, closeAll } = useSide({ frame })
+  // "write" from the add sheet is the page itself: what is over it closes
+  useEffect(() => {
+    if (!frame) return undefined
+    window.addEventListener('maslow:focus-page', closeAll)
+    return () => window.removeEventListener('maslow:focus-page', closeAll)
+  }, [frame, closeAll])
 
   // Dismiss once the ritual timer elapses. A cached session is enough to enter
   // the app — we never make a returning user wait on the auth round-trip.
@@ -319,6 +347,9 @@ function AppInner() {
   return (
     <HeaderSlotContext.Provider value={setHeaderSlot}>
     <OverHostContext.Provider value={hosts}>
+    <PageSideContext.Provider value={side}>
+    {/* (what is open on the right is marked in the sidebar) */}
+    {frame && openId && <style data-side-mark="">{sideMarkCss(openId)}</style>}
     {/* On a desktop (phase 49) this shell, the phone app, is the sidebar
         (data-frame: App.module.css), and the page for words is beside it. */}
     <div className={styles.shell} style={{ '--kb': kbInset + 'px' }} {...(state.onboarded && { 'data-tabbar': '' })} {...(headerSlot && { 'data-appheader': '' })} {...(frame && { 'data-frame': '', role: 'region', 'aria-label': 'the app' })} {...(frame && pageFocus && { 'data-away': '' })}>
@@ -343,8 +374,8 @@ function AppInner() {
           {/* (a desktop writes a line on the page at the right; the write
               screen is still where a line is added to, or written for a
               day that has passed) */}
-          <Route path="/line" element={frame && !location.state?.continues && !location.state?.forDay
-            ? <Navigate to="/today" replace />
+          <Route path="/line" element={frame
+            ? <LineToSide side={side} state={location.state} />
             : <Protected onboarded={state.onboarded} userId={state.userId}><LineWrite state={state} logMood={logMood} /></Protected>} />
           <Route path="/rewrite" element={<Protected onboarded={state.onboarded} userId={state.userId}><Rewrite state={state} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
           {/* two old links: ?mode=inspo is all blooms now, ?filter=anchors the anchors' page */}
@@ -406,12 +437,16 @@ function AppInner() {
         or blocked by what is open in the sidebar. */}
     {frame && (
       <main className={styles.page} aria-label="your page" data-page="">
-        <DeskPage key={state.userId} state={state} logMood={logMood} focus={pageFocus} setFocus={setPageFocus}>
-          {/* the one thing from the app that needs room, the photo editor */}
+        <DeskPage key={state.userId} state={state} logMood={logMood} focus={pageFocus} setFocus={setPageFocus} covered={covered}>
+          {/* what opens over the page: an entry or a past day's page */}
+          {pane && <PagePane key={pane.key} pane={pane} state={state} logMood={logMood} onClose={closeAll} />}
+          {/* what a screen draws on this side: a bloom's card, and the one
+              thing from the app that needs room, the photo editor */}
           <div ref={setPageHost} data-page-host="" />
         </DeskPage>
       </main>
     )}
+    </PageSideContext.Provider>
     </OverHostContext.Provider>
     </HeaderSlotContext.Provider>
   )

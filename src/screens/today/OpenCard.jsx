@@ -16,6 +16,7 @@ import SoundOpen from './SoundOpen'
 import LinkView, { ReadIt } from './LinkView'
 import { KeptEdit, LineActions } from './KeptOpen'
 import { useSheet } from './useSheet'
+import { usePageSide, useSideCard } from '../../lib/pageSide'
 import styles from './OpenCard.module.css'
 
 // The words' size by how many there are: large for a short line, smaller in
@@ -115,14 +116,40 @@ function cardBg(row) {
      onAnswer  "what do you see now?" in the foot: the screen opens its
                writing view for this entry
      mood      the editor offers its mood too (the twelve feelings, or none) */
-export default function OpenCard({ row, onClose, desk = false, anchor = false, read = false, editable: mayEdit = false, asLine = false, userId, canvas, onToggle, id, answers = null, todayKey = null, onAnswer = null, mood = false }) {
+/* On a desktop (phase 49c) what is opened shows on the right side, over the
+   page for words, and the sidebar stays as it is:
+   - a written line (an entry) opens there with room to write under it; that
+     is App's own (lib/pageSide: openPane), so this card only hands it over
+     and closes. From Threads, a tag's page, search and a day it is written
+     back to (as WriteBack); a line on the wall is added to (as "add to
+     this").
+   - a bloom, and an anchor, is this card, drawn on the right in its own
+     colour (styles.side): "back to your page ✕" and Escape close it; a
+     click on it does not. */
+export default function OpenCard(props) {
+  const side = usePageSide()
+  const { row, anchor = false, asLine = false, answers = null, onClose } = props
+  const toPane = !!side && !!row && row.kind == null && !anchor
+  const rowId = row?.id
+  useEffect(() => {
+    if (!toPane) return
+    side.openPane({ kind: 'entry', mode: asLine ? 'adds' : 'answer', row, answers: answers || [] })
+    onClose?.()
+  }, [toPane, rowId])
+  if (toPane) return null
+  return <Card {...props} side={side} />
+}
+
+function Card({ row, onClose, side = null, desk = false, anchor = false, read = false, editable: mayEdit = false, asLine = false, userId, canvas, onToggle, id, answers = null, todayKey = null, onAnswer = null, mood = false }) {
   const editable = mayEdit && !anchor && !asLine // the bloom editor is never a line's
   const [editing, setEditing] = useState(false)
   const [adding, setAdding] = useState(false) // a link's "+ words from it" field is open
   const editingRef = useRef(false)
   editingRef.current = editing || adding
+  // (on a desktop's right side it is the one thing open there: App knows)
+  useSideCard(side ? row.id : null, onClose)
   // (while the editor is open it cancels itself first, as in place)
-  const { headRef, drag, pull } = useSheet({ onClose, onEscape: () => { if (!editingRef.current) onClose() }, desk })
+  const { headRef, drag, pull } = useSheet({ onClose, onEscape: () => { if (!editingRef.current) onClose() }, desk: desk || !!side, giveBack: !side })
   const editRef = useRef(null)
   const was = useRef(false)
   // edit mode turned off while the editor is open: back to the card as saved
@@ -171,18 +198,18 @@ export default function OpenCard({ row, onClose, desk = false, anchor = false, r
   const bodyRef = useRef(null)
   // (nor while a link's "+ words from it" field is open: what is typed there
   // is not lost to a stray tap)
-  const tap = useTapToClose({ on: !editing && !adding, bodyRef, onClose })
+  const tap = useTapToClose({ on: !editing && !adding && !side, bodyRef, onClose })
   // (into <body>: inside the page's scroll container the bottom bar paints
-  // over it on an iPhone; see OverBody)
+  // over it on an iPhone; see OverBody. On a desktop: the right side.)
   return (
-    <OverBody>
+    <OverBody side={side ? 'page' : undefined}>
     <div
-      className={`${styles.card} ${dark ? styles.dark : ''} ${editing ? styles.editing : styles.taps}`}
+      className={`${styles.card} ${dark ? styles.dark : ''} ${editing ? styles.editing : side ? '' : styles.taps} ${side ? styles.side : ''}`}
       {...tap.handlers}
       style={style}
       id={id}
       role="dialog"
-      aria-modal="true"
+      aria-modal={side ? 'false' : 'true'}
       aria-labelledby="open-card-head"
       data-open-card={row.id}
       data-anchor-open={anchor ? row.id : undefined}
@@ -190,7 +217,7 @@ export default function OpenCard({ row, onClose, desk = false, anchor = false, r
     >
       <div className={styles.top} {...(editing || adding ? {} : pull)}>
         <span ref={headRef} tabIndex={-1} id="open-card-head" className={styles.label}>{head}</span>
-        <button type="button" className={styles.close} onClick={onClose}>close ✕</button>
+        <button type="button" className={styles.close} onClick={onClose}>{side ? 'back to your page ✕' : 'close ✕'}</button>
       </div>
       {editing ? (
         <div className={styles.body}>
@@ -239,7 +266,7 @@ export default function OpenCard({ row, onClose, desk = false, anchor = false, r
           {kind === 'link' && <ReadIt row={row} className={`${styles.read} ${tools ? styles.readTools : ''}`} />}
           <div className={`${styles.foot} ${tools ? styles.footTools : ''}`}>
             <span className={styles.label}>{foot}</span>
-            {anchor && !read && <span className={styles.label}>tap to close, and it counts as read</span>}
+            {anchor && !read && <span className={styles.label}>{side ? 'go back to your page, and it counts as read' : 'tap to close, and it counts as read'}</span>}
             {asLine && <LineActions row={row} userId={userId} onToggle={onToggle} />}
             {mayAnswer && <button type="button" className={styles.see} onClick={onAnswer}>what do you see now?</button>}
             {editable && (

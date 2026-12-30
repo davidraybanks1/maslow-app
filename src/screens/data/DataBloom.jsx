@@ -19,6 +19,7 @@ import DayPage from './DayPage'
 import { Feeling, Noticed, FirstWeeks } from './DataMore'
 import styles from './DataBloom.module.css'
 import SignalBar from '../../components/bloom/SignalBar'
+import { usePageSide, writeForDay } from '../../lib/pageSide'
 
 /* Data, "what's doing" (Bloom Scroll, phase 39). Thin and quiet: hairlines,
    5px lines, 9px squares, no boxes round numbers.
@@ -129,7 +130,11 @@ export default function DataBloom({ state, profileMenu, profileMenuRef, checkIn,
   }
   // "+ add an entry": the write screen for that day, and this screen kept
   // for the way back
+  // (phase 49c) on a desktop the right side becomes that day's page, and
+  // the day stays open here beside it
+  const side = usePageSide()
   const writeFor = dk => {
+    if (side) { writeForDay(side, dk, range.todayKey); return }
     navigate(location.pathname, { replace: true, state: { dataVisit: { period, offset, view, picked, day: dk, scroll: readScroll(rootRef.current) } } })
     navigate('/line', { state: { forDay: dk } })
   }

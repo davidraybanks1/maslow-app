@@ -19,6 +19,7 @@ import { Answers } from './OldEntry'
 import { Marked, wordRanges } from './Entries'
 import s from './LookBack.module.css'
 import { NeedsSignal } from '../../components/bloom/SignalBar'
+import { usePageSide } from '../../lib/pageSide'
 
 const AT_A_TIME = 20
 const count = (n, one, many) => `${n} ${n === 1 ? one : many}`
@@ -122,6 +123,16 @@ export default function TagPage({ state, profileMenu, profileMenuRef }) {
   // word and any added tags are as they were.
   const [back, setBack] = useState(null)
   const leaveWriting = () => { setBack(writing); setWriting(null) }
+  // (phase 49c) on a desktop an entry is written back to on the right side
+  // (OpenCard hands it over). The window going wide with the writing view
+  // open moves it there too.
+  const side = usePageSide()
+  useLayoutEffect(() => {
+    if (!side || !writing) return
+    const row = rows.find(r => r.id === writing)
+    if (row) side.openPane({ kind: 'entry', mode: 'answer', row, answers: under.get(row.id) || [] })
+    setWriting(null)
+  }, [!!side, writing])
   useLayoutEffect(() => {
     if (!back || writeRow) return
     const at = thread.findIndex(x => x.row.id === back)

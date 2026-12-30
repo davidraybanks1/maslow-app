@@ -39,9 +39,14 @@ const layout = page => page.evaluate(() => {
 })
 
 // everything fixed to the screen, and every dialog, that is showing and is
-// not inside the sidebar's box
+// not inside the sidebar's box. (phase 49c) What opens on the right side (a
+// bloom's card) is drawn in the page and stays inside the page's box: that
+// is its place, and it must not reach over the sidebar either.
 const outsideFrame = page => page.evaluate(() => {
   const frame = document.querySelector('[data-frame]').getBoundingClientRect()
+  const pageEl = document.querySelector('[data-page]')
+  const side = pageEl.getBoundingClientRect()
+  const within = (r, b) => r.left >= b.left - 0.5 && r.right <= b.right + 0.5 && r.top >= b.top - 0.5 && r.bottom <= b.bottom + 0.5
   const out = []
   for (const el of document.querySelectorAll('#root *, body > :not(#root):not(script)')) {
     const cs = getComputedStyle(el)
@@ -49,7 +54,8 @@ const outsideFrame = page => page.evaluate(() => {
     if (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0) continue
     const r = el.getBoundingClientRect()
     if (r.width < 1 || r.height < 1) continue
-    if (r.left < frame.left - 0.5 || r.right > frame.right + 0.5 || r.top < frame.top - 0.5 || r.bottom > frame.bottom + 0.5) {
+    if (pageEl.contains(el) && within(r, side)) continue
+    if (!within(r, frame)) {
       out.push(`${el.tagName.toLowerCase()}.${String(el.className).slice(0, 40)} ${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)}`)
     }
   }
@@ -154,6 +160,15 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
           expect(l.scrollers).toBe(1)
           expect(l.inBody).toEqual([])
           expect(await outsideFrame(page)).toEqual([])
+          // (phase 49c) a bloom or an anchor that is opened is on the right
+          // side, filling it, and not in the sidebar
+          if (/^bloom-open-|^today-anchor-open$/.test(name)) {
+            await expect(page.locator('[data-frame] [data-open-card]')).toHaveCount(0)
+            const card = await page.locator('[data-page] [data-open-card]').boundingBox()
+            expect(Math.abs(card.x - l.page.left)).toBeLessThanOrEqual(0.5)
+            expect(Math.abs(card.width - l.page.width)).toBeLessThanOrEqual(0.5)
+            expect(Math.abs(card.height - height)).toBeLessThanOrEqual(0.5)
+          }
         })
       }
     }

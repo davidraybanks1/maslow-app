@@ -17,6 +17,7 @@ import Looking from './threads/Looking'
 import { FindField, FindResults } from './threads/FindWord'
 import s from './threads/LookBack.module.css'
 import SignalBar, { NeedsSignal } from '../components/bloom/SignalBar'
+import { usePageSide } from '../lib/pageSide'
 
 // the page's scroll container (.content in App)
 const scroller = () => (typeof document === 'undefined' ? null : document.querySelector('[data-scroll]'))
@@ -51,6 +52,17 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
   const setStep = n => { visit.step = n; setStepState(n) }
   const [writing, setWriting] = useState(null) // the id of the entry being written back to
   const [openId, setOpenId] = useState(null) // the card that is open
+  // (phase 49c) on a desktop an entry is written back to on the right side,
+  // and this page stays as it is (lib/pageSide). The window going wide with
+  // the writing view open moves it there too.
+  const side = usePageSide()
+  const writeOnSide = row => side.openPane({ kind: 'entry', mode: 'answer', row, answers: answerGroups(rows).under.get(row.id) || [] })
+  useLayoutEffect(() => {
+    if (!side || !writing) return
+    const row = rows.find(r => r.id === writing)
+    if (row) writeOnSide(row)
+    setWriting(null)
+  }, [!!side, writing])
 
   // where the page is, kept while it is the page that shows (not the
   // writing view), and put back on coming back
@@ -168,7 +180,7 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
         todayKey={today}
         step={step}
         onStep={setStep}
-        onWrite={row => setWriting(row.id)}
+        onWrite={row => (side ? writeOnSide(row) : setWriting(row.id))}
         startKey={state.onboardedAt}
       />
       {error && <p className={s.error} role="alert">{error}</p>}

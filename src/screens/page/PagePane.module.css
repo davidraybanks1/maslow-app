@@ -1,0 +1,80 @@
+/* What opens on the right side of a desktop, over the page for words (phase
+   49c). It covers the page and uses its top line, column and foot
+   (DeskPage.module.css), so the lines stay level with the sidebar's. */
+.pane {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  color: var(--bloom-ink);
+  font: 400 16px/1.5 var(--bloom-font);
+  -webkit-font-smoothing: antialiased;
+}
+.column { padding-top: 44px; }
+
+.mono, .ask, .editBtn {
+  font: 400 var(--bloom-label)/1.3 var(--bloom-mono);
+  letter-spacing: var(--bloom-track-label);
+  color: rgba(12, 12, 16, .62);
+}
+
+/* the entry: large, down in steps for a long one; the column scrolls */
+.entry {
+  margin: 0;
+  font-family: var(--bloom-font);
+  font-weight: 600;
+  letter-spacing: -.025em;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  cursor: text;
+}
+.big { font-size: 29px; line-height: 1.24; }
+.mid { font-size: 24px; line-height: 1.3; letter-spacing: -.02em; }
+.small { font-size: 20px; line-height: 1.38; letter-spacing: -.015em; }
+.least { font-size: 18px; line-height: 1.45; letter-spacing: -.01em; font-weight: 500; }
+
+/* what already answers it: a rule at its left */
+.answer { margin-top: 22px; padding: 2px 0 2px 16px; border-left: 1.5px solid var(--bloom-ink); cursor: text; }
+.answerText { margin: 6px 0 0; font: 400 19px/1.45 var(--bloom-font); letter-spacing: -.015em; white-space: pre-wrap; overflow-wrap: break-word; }
+
+.editBtn {
+  align-self: flex-start;
+  margin-top: 18px;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.editBtn:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset: 3px; }
+.rule { width: 100%; height: 0; margin: 22px 0 18px; border: 0; border-top: 1.5px solid var(--bloom-ink); }
+.ask { display: block; margin-bottom: 14px; }
+/* the scroll's own editor, on the white */
+.edit { margin-bottom: 24px; padding-bottom: 24px; border-bottom: 1.5px solid var(--bloom-ink); }
+
+.field {
+  display: block;
+  width: 100%;
+  min-height: 132px;
+  flex: 1 0 auto;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline: 0;
+  resize: none;
+  overflow: hidden;
+  background: transparent;
+  color: var(--bloom-ink);
+  caret-color: var(--bloom-ink);
+  font: 400 22px/1.5 var(--bloom-font);
+  letter-spacing: -.015em;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+.field::placeholder { color: rgba(12, 12, 16, .35); opacity: 1; }
+.field::selection { background: rgba(12, 12, 16, .16); }

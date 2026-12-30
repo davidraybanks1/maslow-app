@@ -6,6 +6,7 @@ import { useImageRatios } from '../../lib/imageRatio'
 import { weaveAnchors, ANCHOR_WORD } from '../../lib/anchors'
 import { firstWords } from '../../lib/dayLines'
 import { frameSize } from '../../lib/overHost'
+import { focusBackOnTile } from '../../lib/pageSide'
 import { Tile, Label } from '../../components/bloom/index.jsx'
 import KeptOpen from './KeptOpen'
 import OpenCard from './OpenCard'
@@ -110,8 +111,8 @@ export default function KeptForToday({ rows, onToggle, onImage, onOpen, error, n
   const openDom = it => `kept-open-${it.id}`
   const fold = id => {
     setOpenId(null)
-    // focus back on the tile it opened from
-    requestAnimationFrame(() => document.querySelector(`[data-wall-id="${id}"] button`)?.focus({ preventScroll: true }))
+    // focus back on the tile it opened from (on a desktop, on the page)
+    focusBackOnTile(id)
   }
   const ratios = useImageRatios(rows)
   // a sound plays from the tap that opens it: its URL is signed ahead; and

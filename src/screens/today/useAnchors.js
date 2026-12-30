@@ -5,6 +5,7 @@ import { failedWords } from '../../lib/sync'
 import { pickAnchors, anchorProgress, isReadToday, findAnchorPractice, practiceChecked } from '../../lib/anchors'
 import { wallSeed, useWallSeed, readThisVisit } from '../../lib/wallSeed'
 import { hapticTick } from '../../lib/native'
+import { focusBackOnTile } from '../../lib/pageSide'
 
 const markedKey = userId => `bloom.anchorPractice.${userId}`
 const readMarked = userId => { try { return localStorage.getItem(markedKey(userId)) } catch { return null } }
@@ -93,8 +94,8 @@ export function useAnchors({ userId, today, state, checked = [], checkIn, keeper
     lastOpen.current = openId
     if (!was || was === openId) return
     markRead(was)
-    // focus back on its tile
-    requestAnimationFrame(() => document.querySelector(`[data-wall-id="${was}"] button`)?.focus({ preventScroll: true }))
+    // focus back on its tile (on a desktop, on the page)
+    focusBackOnTile(was)
   }, [openId])
 
   async function markRead(id) {

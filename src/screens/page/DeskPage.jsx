@@ -70,7 +70,7 @@ export const short = name => {
    (phase 49b2) When the window is narrow the word count leaves first; if the
    tags still do not fit, their row scrolls sideways inside itself. The
    button never shrinks or moves. */
-function PageTags({ tags, setTags, needs, userId }) {
+export function PageTags({ tags, setTags, needs, userId }) {
   const [open, setOpen] = useState(null) // 'need' | 'tag' | null
   const own = useOwnTags(userId)
   const boxRef = useRef(null)
@@ -137,8 +137,14 @@ function PageTags({ tags, setTags, needs, userId }) {
    brings it all back. Escape never turns focus on. ⌘↵ adds, in or out of it.
 
      focus, setFocus   App's: it is the one that moves the sidebar away
-     children          the host for what needs the right side (the editor) */
-export default function DeskPage({ state, logMood, focus, setFocus, children }) {
+     covered           something is open over the page (phase 49c: an entry,
+                       a past day's page, a bloom). The page stays as it is
+                       underneath, words, tags and the place of the cursor,
+                       but takes no keys; when it is uncovered the cursor is
+                       back where it was.
+     children          what is over the page, and the host for what a screen
+                       draws on this side */
+export default function DeskPage({ state, logMood, focus, setFocus, covered = false, children }) {
   const userId = state.userId
   // words left on the old desktop page come along, once, before the draft is read
   useState(() => moveOldPageDraft(userId))
@@ -232,9 +238,20 @@ export default function DeskPage({ state, logMood, focus, setFocus, children }) 
   // ⌘. turns focus on and off; Escape only ever turns it off
   const focusRef = useRef(focus)
   focusRef.current = focus
+  const coveredRef = useRef(covered)
+  coveredRef.current = covered
+  // covered: focus goes (the sidebar comes back). Uncovered: the cursor is
+  // in the page again, where it was (the field was never taken away).
+  const wasCovered = useRef(false)
+  useEffect(() => {
+    if (covered) setFocus(false)
+    else if (wasCovered.current) fieldRef.current?.focus({ preventScroll: true })
+    wasCovered.current = covered
+  }, [covered, setFocus])
   useEffect(() => {
     const onKey = e => {
       if (e.key === '.' && (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey) {
+        if (coveredRef.current) return
         e.preventDefault()
         setFocus(!focusRef.current)
         fieldRef.current?.focus({ preventScroll: true })
@@ -250,8 +267,11 @@ export default function DeskPage({ state, logMood, focus, setFocus, children }) 
   useEffect(() => () => setFocus(false), [setFocus])
 
   function onKeyDown(e) {
+    // (not a key from what is over the page: that is its own to add)
+    if (covered || e.target.closest?.('[data-page-pane], [data-page-host]')) return
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); w.save() }
   }
+  const away = covered ? { inert: '' } : {}
   // a click anywhere on the white is a click on the page
   function onPaperDown(e) {
     if (e.target.closest('textarea, button, input, a, [role="group"]')) return
@@ -276,7 +296,7 @@ export default function DeskPage({ state, logMood, focus, setFocus, children }) 
       onPointerMove={() => { if (quiet) setQuiet(false) }}
       onKeyDown={onKeyDown}
     >
-      <div className={styles.top} data-page-top="">
+      <div className={styles.top} data-page-top="" {...away}>
         <span className={styles.stamp} data-page-stamp="">{stamp}</span>
         <button type="button" className={styles.word} aria-pressed={focus} onClick={() => { setFocus(true); fieldRef.current?.focus({ preventScroll: true }) }}>
           focus <kbd className={styles.kbd}>⌘.</kbd>
@@ -285,7 +305,7 @@ export default function DeskPage({ state, logMood, focus, setFocus, children }) 
       {focus && (
         <button type="button" className={styles.esc} onClick={() => { setFocus(false); fieldRef.current?.focus({ preventScroll: true }) }} aria-label="leave focus">esc</button>
       )}
-      <div className={styles.scroll} onMouseDown={onPaperDown} data-page-scroll="">
+      <div className={styles.scroll} onMouseDown={onPaperDown} data-page-scroll="" {...away}>
         <div className={styles.column} data-page-column="">
           <Words
             text={text}
@@ -298,7 +318,7 @@ export default function DeskPage({ state, logMood, focus, setFocus, children }) 
           />
         </div>
       </div>
-      <div className={styles.foot} data-page-foot="">
+      <div className={styles.foot} data-page-foot="" {...away}>
         <PageTags key={w.round} tags={tags} setTags={setTags} needs={w.needs} userId={userId} />
         {/* the count takes what room is left, and is not drawn when it does not fit */}
         <div className={styles.room} data-page-room="">

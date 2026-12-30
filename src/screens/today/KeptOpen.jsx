@@ -17,6 +17,7 @@ import { Chip, Label, markedText } from '../../components/bloom/index.jsx'
 import { useScrollEdit, ScrollEditForm, PictureActions } from '../scroll/ScrollEditForm'
 import SoundOpen from './SoundOpen'
 import LinkView, { ReadIt } from './LinkView'
+import { usePageSide } from '../../lib/pageSide'
 import styles from './TodayBloom.module.css'
 
 // a field (or a chosen background) on an opened card
@@ -165,6 +166,7 @@ export default function KeptOpen({ row, id, userId, canvas, onToggle, onImage, o
 // phone, OpenCard, draws the same.)
 export function LineActions({ row, userId, onToggle }) {
   const navigate = useNavigate()
+  const side = usePageSide()
   const [error, setError] = useState(null)
   async function toggleAnchor() {
     const next = !row.anchor
@@ -174,6 +176,8 @@ export function LineActions({ row, userId, onToggle }) {
     window.dispatchEvent(new CustomEvent('maslow:entry-updated', { detail: { entry: { ...row, anchor: next } } }))
   }
   function addTo() {
+    // (phase 49c) on a desktop it opens on the right, the line above the writer
+    if (side) { side.openPane({ kind: 'entry', mode: 'adds', row, answers: [] }); return }
     navigate('/line', { state: { continues: { id: row.id, entry: row.entry, created_at: row.created_at, mood_band: row.mood_band || null, mood_feeling: row.mood_feeling || null } } })
   }
   return (
