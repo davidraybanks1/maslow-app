@@ -59,7 +59,7 @@ export default function NotesScreen({ notes, onChange, onDone }) {
     <ScreenLayout cta={{ label: 'continue', disabled: total < NOTES_NEEDED, onClick: onDone }}>
       <div className={`${styles.cardStage} ${styles.introStage} ${styles.notesStage}`}>
         <div className={styles.conceptLabel}>Last step</div>
-        <div className={styles.conceptTitle} style={{ fontSize: 30 }}>Anchors</div>
+        <div className={styles.conceptTitle} style={{ fontSize: 30 }}>Roses</div>
         <div className={styles.hookBody}>
           {splitSentences(BODY).map(s => <span key={s} className={styles.sent}>{s}</span>)}
         </div>

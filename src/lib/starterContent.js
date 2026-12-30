@@ -1,5 +1,5 @@
 export const STARTER_PRACTICES = {
-  reflection:  ['One journal entry', '10 minutes of quiet', 'Read anchors'],
+  reflection:  ['One journal entry', '10 minutes of quiet', 'Read roses'],
   movement:    ['Walk', 'Run', 'Lift'],
   nutrition:   ['Cook a meal', 'Eat something green', '8 cups of water'],
   rest:        ['7 hours', 'Nap', 'No screens before bed'],

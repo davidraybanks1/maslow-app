@@ -360,10 +360,10 @@ export const monthEntries = (days, monthKey) => [...days.values()].reduce((n, d)
 // Where two links to the old Threads go now, from the address's search:
 // ?mode=inspo (the blooms) -> all blooms; ?filter=anchors (the profile's
 // link) -> the anchors' page. Anything else: null (Threads itself).
-export const ANCHORS_PAGE = '/threads/tag/anchor/anchors'
+export const ANCHORS_PAGE = '/threads/tag/anchor/roses'
 export function oldThreadsLink(search = '') {
   const q = new URLSearchParams(search)
-  if (q.get('filter') === 'anchors') return ANCHORS_PAGE
+  if (q.get('filter') === 'anchors' || q.get('filter') === 'roses') return ANCHORS_PAGE
   if (q.get('mode') === 'inspo') return '/threads/blooms'
   return null
 }

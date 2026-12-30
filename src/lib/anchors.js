@@ -9,8 +9,11 @@
 // memory beside the wall's seed (wallSeed.js), never stored.
 // Pure: no store, no supabase.
 
-// The word for the tag everywhere it is shown. A working name: change it here.
-export const ANCHOR_WORD = 'anchors'
+// The word for the tag everywhere it is shown (phase 51: a rose). Only the
+// word: what is stored stays `anchor` and `anchor_read_at`, which older app
+// versions read, and the names in the code stay with it.
+export const ANCHOR_WORD = 'roses'
+export const ANCHOR_ONE = 'rose'
 
 // The small line under the tag: in a capture sheet, under the write screen's
 // tag row, and in the retag sheet. One note, under both names.
@@ -26,9 +29,10 @@ export const ANCHOR_DAILY_MAX = 5
 // working; the starter is what a new reflection practice is called. An
 // optional "read" before either: the starter practice seeded at onboarding
 // (starterContent.js) is "Read anchors"; accounts seeded before were given
-// "Read notes to self".
-export const ANCHOR_PRACTICE_RE = /^(read )?(anchors?|notes? to self)$/i
-export const ANCHOR_PRACTICE_STARTER = 'anchors'
+// "Read notes to self". Phase 51: "roses", "rose", "read roses" and "read
+// your roses" too; a practice someone already has keeps the name it has.
+export const ANCHOR_PRACTICE_RE = /^(read )?(anchors?|notes? to self|(your )?roses?)$/i
+export const ANCHOR_PRACTICE_STARTER = 'roses'
 
 // "2026-12-22" for a moment, on the person's own clock: the same key
 // todayKey() makes (and every row's date_key). '' for nothing or nonsense.

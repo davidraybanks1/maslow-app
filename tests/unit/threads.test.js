@@ -13,7 +13,7 @@ describe('threads: the tab', () => {
   })
 
   it('a tag’s page and all blooms are under it (43d)', () => {
-    for (const p of ['/threads/blooms', '/threads/tag/tag/kids', '/threads/tag/anchor/anchors']) {
+    for (const p of ['/threads/blooms', '/threads/tag/tag/kids', '/threads/tag/anchor/anchors', '/threads/tag/anchor/roses']) {
       expect(bloomTabFor(p)).toBe('threads')
       expect(isBloomPath(p)).toBe(true)
     }

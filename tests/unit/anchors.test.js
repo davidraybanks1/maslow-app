@@ -50,12 +50,12 @@ const local = (y, mo, d, h, mi = 0) => new Date(y, mo - 1, d, h, mi).toISOString
 
 describe('the word and the numbers', () => {
   it('keeps the word in one place, and five a day', () => {
-    expect(A.ANCHOR_WORD).toBe('anchors')
+    expect(A.ANCHOR_WORD).toBe('roses')
     expect(A.ANCHOR_DAILY_MAX).toBe(5)
-    expect(A.ANCHOR_PRACTICE_STARTER).toBe('anchors')
+    expect(A.ANCHOR_PRACTICE_STARTER).toBe('roses')
   })
   it('matches the practice by its label, old name included', () => {
-    for (const l of ['anchors', 'Anchor', 'notes to self', 'Note to self', '  anchors ', 'Read notes to self', 'read anchors']) expect(A.isAnchorPractice(l)).toBe(true)
+    for (const l of ['anchors', 'Anchor', 'notes to self', 'Note to self', '  anchors ', 'Read notes to self', 'read anchors', 'Read anchors', 'roses', 'rose', 'Read roses', 'read your roses', ' Roses ']) expect(A.isAnchorPractice(l)).toBe(true)
     for (const l of ['read my notes to self', 'anchors daily', 'journal', 'read', '', null]) expect(A.isAnchorPractice(l)).toBe(false)
   })
 })

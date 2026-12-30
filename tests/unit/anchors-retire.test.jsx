@@ -86,18 +86,18 @@ describe('the profile: an anchors tile', () => {
   it('counts the anchors, on the tile and under the name; no notes to self anywhere', () => {
     mount(7)
     const tile = document.querySelector('[data-profile-anchors]')
-    expect(tile.getAttribute('aria-label')).toBe('anchors, 7, open in threads')
-    expect(document.body.textContent).toContain('9 needs · 7 anchors')
+    expect(tile.getAttribute('aria-label')).toBe('roses, 7, open in threads')
+    expect(document.body.textContent).toContain('9 needs · 7 roses')
     expect(document.body.textContent).not.toMatch(/notes? to self/i)
     cleanup()
     mount(1)
-    expect(document.body.textContent).toContain('9 needs · 1 anchor')
+    expect(document.body.textContent).toContain('9 needs · 1 rose')
   })
 
   it('opens threads on the anchors chip', async () => {
     mount(3)
     fireEvent.click(document.querySelector('[data-profile-anchors]'))
-    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/threads?filter=anchors'))
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/threads?filter=roses'))
   })
 })
 
@@ -187,6 +187,6 @@ describe('onboarding seeds anchors, not deck cards', () => {
   })
 
   it('the starter reflection practice is the anchors one', () => {
-    expect(STARTER_PRACTICES.reflection.filter(isAnchorPractice)).toEqual(['Read anchors'])
+    expect(STARTER_PRACTICES.reflection.filter(isAnchorPractice)).toEqual(['Read roses'])
   })
 })

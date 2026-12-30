@@ -64,10 +64,10 @@ describe('the profile view', () => {
     mount()
     const p = panel()
     expect(within(p).getByRole('heading', { level: 2 }).textContent).toBe('sam')
-    expect(p.textContent).toContain('9 needs · 7 anchors')
+    expect(p.textContent).toContain('9 needs · 7 roses')
     const grid = within(p).getByRole('group', { name: 'customize' })
     expect(within(grid).getAllByRole('button').map(b => b.getAttribute('aria-label'))).toEqual([
-      'needs, 9 of 9, the nine', 'practices, 42, by type', 'anchors, 7, open in threads', 'tags, 3, your own',
+      'needs, 9 of 9, the nine', 'practices, 42, by type', 'roses, 7, open in threads', 'tags, 3, your own',
     ])
     const slots = within(p).getByRole('group', { name: 'check-in times' })
     const cells = within(slots).getAllByRole('button')
@@ -91,11 +91,11 @@ describe('the profile view', () => {
     mount({ name: 'alexandra-catherine of the hills', needCount: 1, anchorCount: 1 })
     const h = within(panel()).getByRole('heading', { level: 2 })
     expect(h.className).toMatch(/nameS/)
-    expect(panel().textContent).toContain('1 need · 1 anchor')
+    expect(panel().textContent).toContain('1 need · 1 rose')
   })
 
   for (const [label, to] of [
-    [/^needs/, '/canvas'], [/^practices/, '/practices'], [/^anchors/, '/threads?filter=anchors'], [/^tags/, '/today|tags'], [/make it yours/, '/you'],
+    [/^needs/, '/canvas'], [/^practices/, '/practices'], [/^roses/, '/threads?filter=roses'], [/^tags/, '/today|tags'], [/make it yours/, '/you'],
   ]) {
     it(`${label} goes to ${to}`, async () => {
       mount()

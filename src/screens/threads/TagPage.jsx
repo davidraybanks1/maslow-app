@@ -23,7 +23,7 @@ import { usePageSide } from '../../lib/pageSide'
 
 const AT_A_TIME = 20
 const count = (n, one, many) => `${n} ${n === 1 ? one : many}`
-export const anchorsLine = (n, m) => `${count(n, 'anchor', 'anchors')} · ${m} show${m === 1 ? 's' : ''} in today’s review`
+export const anchorsLine = (n, m) => `${count(n, 'rose', 'roses')} · ${m} show${m === 1 ? 's' : ''} in today’s review`
 const TYPES = ['tag', 'mood', 'need', 'anchor']
 
 /* The months: one column per month over the last five, a mark for each
@@ -205,7 +205,7 @@ export default function TagPage({ state, profileMenu, profileMenuRef }) {
         {!loaded ? (
           <p className={s.quiet}>loading…</p>
         ) : own.length === 0 && failed ? null : own.length === 0 ? (
-          <p className={s.quiet} data-nothing="">{type === 'anchor' ? 'no anchors here. tag a line or a bloom an anchor and it shows here.' : 'nothing here now.'}</p>
+          <p className={s.quiet} data-nothing="">{type === 'anchor' ? 'no roses here. make a line or a bloom a rose and it shows here.' : 'nothing here now.'}</p>
         ) : (
           <>
             {wallFirst && wall}

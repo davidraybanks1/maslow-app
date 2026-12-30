@@ -329,7 +329,7 @@ const ProfileMenu = forwardRef(function ProfileMenu({
       </div>
 
       <h2 className={`${styles.name} ${nameStep(displayName)}`}>{displayName}</h2>
-      <p className={`${styles.label} ${styles.counts}`}>{plural(needCount, 'need')} · {plural(anchorCount, 'anchor')}</p>
+      <p className={`${styles.label} ${styles.counts}`}>{plural(needCount, 'need')} · {plural(anchorCount, 'rose')}</p>
 
       <button type="button" className={styles.solidRow} onClick={() => close(() => navigate('/you'))}>
         <span>make it yours</span><span aria-hidden="true">→</span>

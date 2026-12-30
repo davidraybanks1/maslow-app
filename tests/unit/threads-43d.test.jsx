@@ -113,7 +113,8 @@ describe('the pure parts of a tag’s page', () => {
   })
   it('the two old links: ?mode=inspo is all blooms, ?filter=anchors the anchors’ page; /scroll hands its search on', () => {
     expect(look.oldThreadsLink('?mode=inspo')).toBe('/threads/blooms')
-    expect(look.oldThreadsLink('?filter=anchors')).toBe('/threads/tag/anchor/anchors')
+    expect(look.oldThreadsLink('?filter=anchors')).toBe('/threads/tag/anchor/roses')
+    expect(look.oldThreadsLink('?filter=roses')).toBe('/threads/tag/anchor/roses')
     expect(look.oldThreadsLink('')).toBe(null)
     expect(look.oldThreadsLink('?mode=full')).toBe(null)
     const app = src('App.jsx')
@@ -241,10 +242,10 @@ describe('a tag’s page', () => {
   it('the anchors’ page: the profile’s link lands here, with the line about today’s review', async () => {
     served.rows = [entry(3, { anchor: true }), bloom(5, { anchor: true }), entry(8)]
     await tagPage('anchor', 'anchors')
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/^anchors/)
-    expect(document.querySelector('[data-anchors-line]').textContent).toMatch(/^2 anchors · \d shows? in today’s review$/)
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/^roses/)
+    expect(document.querySelector('[data-anchors-line]').textContent).toMatch(/^2 roses · \d shows? in today’s review$/)
     expect(listed()).toEqual(['e1'])
-    expect(anchorsLine(1, 1)).toBe('1 anchor · 1 shows in today’s review')
+    expect(anchorsLine(1, 1)).toBe('1 rose · 1 shows in today’s review')
   })
   it('a tag nothing carries: a quiet line, and still the way back', async () => {
     served.rows = [entry(3)]
@@ -273,7 +274,7 @@ describe('opening an entry from a tag’s page', () => {
     const card = screen.getByRole('dialog')
     // ("on today" is a bloom's chip on the card, as on the old screen: open-card.test.jsx)
     fireEvent.click(within(card).getByRole('button', { name: 'edit' }))
-    for (const name of ['anchors', 'mood', 'need']) expect(within(card).getByRole('group', { name }), name).toBeTruthy()
+    for (const name of ['roses', 'mood', 'need']) expect(within(card).getByRole('group', { name }), name).toBeTruthy()
     expect(within(card).getByText('your tag')).toBeTruthy()
     expect(within(card).getAllByRole('textbox')[0].value).toBe('written 40 days ago')
     expect(within(card).getByRole('button', { name: /delete/ })).toBeTruthy()

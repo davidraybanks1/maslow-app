@@ -82,7 +82,7 @@ describe('one card for every kind, drawn into <body>', () => {
   it('the same component is the anchors’ card: only `anchor` adds the label and the line about reading', () => {
     const row = ROWS[2]
     const { rerender } = render(<MemoryRouter><OpenCard anchor row={row} onClose={() => {}} /></MemoryRouter>)
-    expect(card().firstElementChild.textContent).toBe('anchor · quoteclose ✕')
+    expect(card().firstElementChild.textContent).toBe('rose · quoteclose ✕')
     expect(card().lastElementChild.textContent).toBe('quote · dec 18counts as read when you move on or close')
     expect(card().hasAttribute('data-anchor-open')).toBe(true)
     rerender(<MemoryRouter><OpenCard anchor read row={row} onClose={() => {}} /></MemoryRouter>)
@@ -175,7 +175,7 @@ describe('a tap closes the card', () => {
     c = open('l1')
     touch(within(c).getByRole('button', { name: 'take off today' }))
     expect(onToggle).toHaveBeenCalledTimes(1)
-    touch(within(c).getByRole('button', { name: 'anchors' }))
+    touch(within(c).getByRole('button', { name: 'roses' }))
     expect(card().dataset.openCard).toBe('l1')
     // ("add to this" leaves for the write screen: its tap is its own too)
     expect(within(c).getByRole('button', { name: 'add to this ↓' }).matches('button')).toBe(true)

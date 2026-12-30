@@ -145,7 +145,7 @@ describe('your day on Today', () => {
     expect(more('a').getAttribute('aria-expanded')).toBe('true')
     expect(more('b').getAttribute('aria-expanded')).toBe('false')
     expect(document.getElementById(more('a').getAttribute('aria-controls'))).toBeTruthy()
-    expect(controls('a')).toEqual(['on today', 'anchors', 'add to this ↓'])
+    expect(controls('a')).toEqual(['on today', 'roses', 'add to this ↓'])
     expect(controls('b')).toEqual([])
     // each line's own: the other opens beside it, and each closes by itself
     fireEvent.click(more('b'))

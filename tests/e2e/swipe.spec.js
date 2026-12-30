@@ -144,7 +144,7 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
         kinds.add((await head(p)).replace(/ · \d+ of \d+$/, ''))
         if (i < order.length - 1) await next(p, order[i + 1])
       }
-      for (const k of ['words', 'quote', 'photo', 'link', 'sound', 'line', 'anchor · words', 'anchor · quote', 'anchor · photo']) expect([...kinds]).toContain(k)
+      for (const k of ['words', 'quote', 'photo', 'link', 'sound', 'line', 'rose · words', 'rose · quote', 'rose · photo']) expect([...kinds]).toContain(k)
     })
 
     test('threads: the three, when one of the three was opened', async ({ baseURL }) => {
@@ -398,7 +398,7 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
         const x = [...c.querySelectorAll('button')].find(b => b.textContent.includes('close'))
         return { text: h.textContent, right: h.getBoundingClientRect().right, close: x.getBoundingClientRect().left, fits: h.scrollWidth <= h.clientWidth + 1, size: parseFloat(getComputedStyle(h).fontSize) }
       })
-      expect(line.text).toMatch(new RegExp(`^anchor · (photo · )?${at[1] + 1} of ${order.length}$`))
+      expect(line.text).toMatch(new RegExp(`^rose · (photo · )?${at[1] + 1} of ${order.length}$`))
       expect(line.fits).toBe(true)
       expect(line.right).toBeLessThanOrEqual(line.close - 8)
       expect(line.size).toBeGreaterThanOrEqual(12)
@@ -496,7 +496,7 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
       // the one before it: the anchor comes in beside it, and settles back
       await openTile(p, order[i - 1])
       await swipe(p, -70, { gap: 40, up: false })
-      expect(await p.evaluate(() => document.querySelector('[data-open-beside="1"]')?.textContent.includes('anchor'))).toBe(true)
+      expect(await p.evaluate(() => document.querySelector('[data-open-beside="1"]')?.textContent.includes('rose'))).toBe(true)
       await letGo(p)
       await expect.poll(() => drawn(p)).toBe(1)
       await p.waitForTimeout(150)

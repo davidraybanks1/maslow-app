@@ -133,14 +133,14 @@ describe('the write screen (/line, 25b)', () => {
   it('a line tagged as an anchor, closed and reopened: the chip is still on (30a)', () => {
     mount()
     fireEvent.change(field(), { target: { value: 'keep this one close.' } })
-    fireEvent.click(screen.getByRole('button', { name: 'anchors' }))
-    expect(screen.getByRole('button', { name: 'anchors' }).getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(screen.getByRole('button', { name: 'roses' }))
+    expect(screen.getByRole('button', { name: 'roses' }).getAttribute('aria-pressed')).toBe('true')
     fireEvent.click(screen.getByRole('button', { name: '✕ close' }))
     expect(readLineDraft('u1')).toMatchObject({ text: 'keep this one close.', anchor: true })
     cleanup()
     mount()
     expect(field().value).toBe('keep this one close.')
-    expect(screen.getByRole('button', { name: 'anchors' }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByRole('button', { name: 'roses' }).getAttribute('aria-pressed')).toBe('true')
   })
 
   it('the draft is written as it is typed, about 400ms after', () => {

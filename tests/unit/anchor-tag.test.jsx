@@ -44,12 +44,12 @@ describe('the anchors tag', () => {
     let draft = { ...emptyDraft(), text: 'take up space.' }
     const set = p => { draft = { ...draft, ...p } }
     const { container, rerender } = render(<CaptureTags onToday={false} needId={null} set={set} withAnchor anchor={draft.anchor} anchorNote="shows on today each time you open the app" />)
-    expect(chipNames(container)[0]).toBe('anchors')
+    expect(chipNames(container)[0]).toBe('roses')
     // 40a: the note shows only while the anchors chip is on
     expect(screen.queryByText('shows on today each time you open the app')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'anchors' }))
+    fireEvent.click(screen.getByRole('button', { name: 'roses' }))
     rerender(<CaptureTags onToday={false} needId={null} set={set} withAnchor anchor={draft.anchor} anchorNote="shows on today each time you open the app" />)
-    expect(screen.getByRole('button', { name: 'anchors' }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByRole('button', { name: 'roses' }).getAttribute('aria-pressed')).toBe('true')
     expect(screen.getByText('shows on today each time you open the app')).toBeTruthy()
     // "on today" on a bloom has no note of its own, on or off
     rerender(<CaptureTags onToday needId={null} set={set} withAnchor anchor={false} anchorNote="shows on today each time you open the app" />)
@@ -70,7 +70,7 @@ describe('the anchors tag', () => {
     expect(screen.queryByText(ANCHOR_NOTE)).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'on today' }))
     expect(screen.queryByText(TODAY_NOTE)).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'anchors' }))
+    fireEvent.click(screen.getByRole('button', { name: 'roses' }))
     expect(screen.getByText(ANCHOR_NOTE)).toBeTruthy()
     expect(screen.queryByText(TODAY_NOTE)).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'add' }))
@@ -84,7 +84,7 @@ describe('the anchors tag', () => {
       return <><ScrollEditForm edit={edit} canvas={{}} withAnchor idPrefix="t" /><button type="button" onClick={edit.save}>go</button></>
     }
     render(<Form />)
-    fireEvent.click(within(screen.getByRole('group', { name: 'anchors' })).getByRole('button', { name: 'anchors' }))
+    fireEvent.click(within(screen.getByRole('group', { name: 'roses' })).getByRole('button', { name: 'roses' }))
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'go' })) })
     expect(updateScrollItem).toHaveBeenCalledWith('b', { anchor: true })
   })
@@ -93,10 +93,10 @@ describe('the anchors tag', () => {
     dayRows = [{ id: 'l1', date_key: '2026-12-22', kind: null, entry: 'a line about today', created_at: '2026-12-22T08:00:00', anchor: false }]
     render(<MemoryRouter><DayLines userId="u1" dateKey="2026-12-22" /></MemoryRouter>)
     fireEvent.click(await screen.findByRole('button', { expanded: false }))
-    const chip = screen.getByRole('button', { name: 'anchors' })
+    const chip = screen.getByRole('button', { name: 'roses' })
     expect(chip.previousElementSibling.textContent).toBe('on today')
     await act(async () => { fireEvent.click(chip) })
     expect(setJournalAnchor).toHaveBeenCalledWith('u1', 'l1', true)
-    expect(screen.getByRole('button', { name: 'anchors' }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByRole('button', { name: 'roses' }).getAttribute('aria-pressed')).toBe('true')
   })
 })

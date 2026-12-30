@@ -268,19 +268,28 @@ describe('by tag', () => {
     mount()
     await waitFor(() => expect(document.querySelector('[data-looking]')).toBeTruthy())
     fireEvent.click(part('by tag'))
-    expect(document.querySelector('[data-tag-row="anchor:anchors"]')).toBeNull()
+    expect(document.querySelector('[data-tag-row="anchor:roses"]')).toBeNull()
     cleanup(); forgetThreadsData(); forgetThreadsVisit()
     some(); served.rows[0].anchor = true; served.rows[3].anchor = true
     mount()
     await waitFor(() => expect(document.querySelector('[data-looking]')).toBeTruthy())
     fireEvent.click(part('by tag'))
-    const row = document.querySelector('[data-tag-row="anchor:anchors"]')
-    expect(row.getAttribute('aria-label')).toBe('anchors, 2')
-    expect(row.getAttribute('href')).toBe('/threads/tag/anchor/anchors')
+    const row = document.querySelector('[data-tag-row="anchor:roses"]')
+    expect(row.getAttribute('aria-label')).toBe('roses, 2')
+    expect(row.getAttribute('href')).toBe('/threads/tag/anchor/roses')
     // the count line has moved to the anchors page
     expect(document.body.textContent).not.toMatch(/show in today’s review/)
     fireEvent.click(screen.getByRole('button', { name: 'needs' }))
-    expect(document.querySelector('[data-tag-row="anchor:anchors"]')).toBeNull()
+    expect(document.querySelector('[data-tag-row="anchor:roses"]')).toBeNull()
+  })
+  it('a tag of someone’s own called "roses" (or "anchors") stays theirs, beside the roses row (51a)', async () => {
+    served.rows = [entry(1, { custom: 'roses' }), entry(2, { custom: 'anchors' }), entry(3, { anchor: true })]
+    mount()
+    await waitFor(() => expect(document.querySelector('[data-looking]')).toBeTruthy())
+    fireEvent.click(part('by tag'))
+    expect(document.querySelector('[data-tag-row="anchor:roses"]').getAttribute('href')).toBe('/threads/tag/anchor/roses')
+    expect(document.querySelector('[data-tag-row="tag:roses"]').getAttribute('href')).toBe('/threads/tag/tag/roses')
+    expect(document.querySelector('[data-tag-row="tag:anchors"]').getAttribute('href')).toBe('/threads/tag/tag/anchors')
   })
   it('a 24-character tag is a row like any other', async () => {
     const long = 'supercalifragilisticexpi'
