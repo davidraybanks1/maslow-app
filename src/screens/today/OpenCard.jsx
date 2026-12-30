@@ -10,7 +10,7 @@ import { isBloom } from '../../lib/threads'
 import { loadRewriteFor } from '../../lib/store'
 import { ANCHOR_WORD } from '../../lib/anchors'
 import { answerLabel, dayOf } from '../../lib/lookBack'
-import { Chip, ImageWithOverlay, markedText } from '../../components/bloom/index.jsx'
+import { Chip, ImageWithOverlay, markedText, AnchorMark } from '../../components/bloom/index.jsx'
 import { useImageRatios } from '../../lib/imageRatio'
 import OverBody from '../../components/OverBody'
 import SoundOpen from './SoundOpen'
@@ -296,8 +296,9 @@ function Face({ beside = 0, row, side, anchor, read, editable, asLine, userId, c
   const date = shortDate(row.date_key || row.created_at)
   // the top label is the kind alone: the date is in the foot, once (40b)
   const head = headWords({ row, anchor, nav, short })
+  // (a rose's foot, 51d: its date and need; its kind is on the top line)
   const foot = anchor
-    ? [word, date, row.need_id ? needName(row.need_id) : ''].filter(Boolean).join(' · ')
+    ? [date, row.need_id ? needName(row.need_id) : ''].filter(Boolean).join(' · ')
     : [date, row.created_at && hasClock(row) ? formatClock(row.created_at) : '', row.need_id ? needName(row.need_id) : '', row.custom || ''].filter(Boolean).join(' · ')
   const style = {
     ...(bg ? { background: PALETTE.find(p => p.key === bg).hex } : {}),
@@ -382,9 +383,21 @@ function Face({ beside = 0, row, side, anchor, read, editable, asLine, userId, c
           </div>
           {/* under the scrolling words, so it is in view however long they are */}
           {kind === 'link' && <ReadIt row={row} className={`${styles.read} ${tools ? styles.readTools : ''}`} />}
-          <div className={`${styles.foot} ${tools ? styles.footTools : ''}`}>
+          {/* a rose (51d): the foot is red across the full width, down to the
+              bottom of the screen: its date and need at the left in ink (never
+              white: small white words on this red are too faint), the rose in
+              white at the right. It is the card's own, and moves with it. */}
+          {anchor && (
+            <div className={`${styles.foot} ${styles.footRose}`} data-rose-open-foot="">
+              <span className={styles.footWords}>
+                <span className={styles.label}>{foot}</span>
+                {!read && <span className={styles.label} data-read-note="">counts as read when you move on or close</span>}
+              </span>
+              <AnchorMark variant="white" size={34} />
+            </div>
+          )}
+          {!anchor && <div className={`${styles.foot} ${tools ? styles.footTools : ''}`}>
             <span className={styles.label}>{foot}</span>
-            {anchor && !read && <span className={styles.label} data-read-note="">counts as read when you move on or close</span>}
             {asLine && <LineActions row={row} userId={userId} onToggle={onToggle} />}
             {onAnswer && <button type="button" className={styles.see} onClick={onAnswer}>what do you see now?</button>}
             {editable && (
@@ -401,7 +414,7 @@ function Face({ beside = 0, row, side, anchor, read, editable, asLine, userId, c
                 <button ref={editRef} type="button" className={styles.edit} onClick={() => setEditing(true)}>edit</button>
               </div>
             )}
-          </div>
+          </div>}
         </>
       )}
     </div>

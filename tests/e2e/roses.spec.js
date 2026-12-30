@@ -222,6 +222,121 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
       for (const t of await times(page)) expect(t).toContain('0.2s')
     })
 
+    // ── opened (51d) ──
+    const openFoot = p => p.evaluate(() => {
+      const card = document.querySelector('[data-open-card]')
+      const foot = card.querySelector('[data-rose-open-foot]')
+      if (!foot) return null
+      const r = foot.getBoundingClientRect(), c = card.getBoundingClientRect(), m = foot.querySelector('[data-bloom-mark]').getBoundingClientRect()
+      const s = getComputedStyle(foot)
+      const labels = [...foot.querySelectorAll('span span')].map(el => ({ text: el.textContent, color: getComputedStyle(el).color, size: parseFloat(getComputedStyle(el).fontSize), left: el.getBoundingClientRect().left, right: el.getBoundingClientRect().right }))
+      return {
+        left: r.left - c.left, right: c.right - r.right, bottom: c.bottom - r.bottom, toScreen: window.innerHeight - r.bottom, height: r.height, padBottom: parseFloat(s.paddingBottom),
+        bg: s.backgroundColor, mark: foot.querySelector('[data-bloom-mark]').dataset.bloomMark, markSize: Math.round(m.width), markRight: r.right - m.right, markLeft: m.left, labels,
+        head: card.querySelector('[data-card-head]').textContent, note: !!foot.querySelector('[data-read-note]'),
+        bar: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-bottom')) || 0,
+      }
+    })
+    const openRose = async (p, id) => {
+      await p.locator(`[data-wall-id="${id}"] button`).first().scrollIntoViewIfNeeded()
+      await p.locator(`[data-wall-id="${id}"] button`).first().click()
+      await expect(p.locator(`[data-open-card="${id}"]`)).toHaveCount(1)
+    }
+
+    for (const [label, width, height] of [['320', 320, 568], ['393', 393, 852]]) {
+      test(`opened at ${label}: the foot is red across the full width, down to the bottom, its words in ink, on a light card and a dark one`, async ({ baseURL }) => {
+        page = await samplePage(browser, baseURL, { width, height, more: wallOf('dark') })
+        await ready(page)
+        for (const id of ['r-sage', 'r-ink', 'r-green']) {
+          await openRose(page, id)
+          const f = await openFoot(page)
+          const tag = `${id} at ${label}`
+          expect(f.head, tag).toMatch(/^rose · (words · )?\d+ of \d+$/)
+          expect(f.bg, tag).toBe(SIGNAL)
+          expect(Math.abs(f.left), tag).toBeLessThanOrEqual(0.5)
+          expect(Math.abs(f.right), tag).toBeLessThanOrEqual(0.5)
+          expect(Math.abs(f.toScreen), tag).toBeLessThanOrEqual(0.5)
+          // the safe area is inside it
+          expect(f.bar, tag).toBeGreaterThan(0)
+          expect(f.padBottom, tag).toBeGreaterThanOrEqual(f.bar + 10)
+          // date (and need) at the left in ink, and the note while unread; never white, never under 12px
+          expect(f.labels.length, tag).toBe(2)
+          expect(f.labels[0].text, tag).toMatch(/^[a-z]{3} \d+/)
+          expect(f.labels[1].text, tag).toBe('counts as read when you move on or close')
+          for (const l of f.labels) { expect(l.color, tag).toBe(INK); expect(l.size, tag).toBeGreaterThanOrEqual(12); expect(l.right, tag).toBeLessThanOrEqual(f.markLeft - 8) }
+          // the rose in white at the right, 34px
+          expect(f.mark, tag).toBe('white')
+          expect(f.markSize, tag).toBe(34)
+          expect(Math.round(f.markRight), tag).toBe(22)
+          await page.keyboard.press('Escape')
+          await expect(page.locator('[data-open-card]')).toHaveCount(0)
+          // read: it opens the same, without the note
+          await openRose(page, id)
+          const again = await openFoot(page)
+          expect(again.note, tag).toBe(false)
+          expect(again.bg, tag).toBe(SIGNAL)
+          expect(again.mark, tag).toBe('white')
+          expect(Math.abs(again.toScreen), tag).toBeLessThanOrEqual(0.5)
+          await page.keyboard.press('Escape')
+          await expect(page.locator('[data-open-card]')).toHaveCount(0)
+        }
+        // a bloom that is not a rose has no red foot
+        const plain = await page.evaluate(() => [...document.querySelectorAll('[data-wall-id]')].find(el => !el.querySelector('[data-rose]'))?.dataset.wallId)
+        await openRose(page, plain)
+        expect(await openFoot(page)).toBeNull()
+      })
+    }
+
+    test('opened on a desktop: the same foot, at the height of the bottom bar; swiping on a phone, the foot moves with its card', async ({ baseURL }) => {
+      page = await samplePage(browser, baseURL, { width: 1440, height: 900, insets: false, more: wallOf('light') })
+      await ready(page)
+      await openRose(page, 'r-gold')
+      const f = await openFoot(page)
+      const bar = await page.evaluate(() => document.querySelector('nav[class*="tabBar"]')?.getBoundingClientRect().height || 0)
+      expect(f.bg).toBe(SIGNAL)
+      expect(Math.abs(f.left)).toBeLessThanOrEqual(0.5)
+      expect(Math.abs(f.right)).toBeLessThanOrEqual(0.5)
+      expect(Math.abs(f.bottom)).toBeLessThanOrEqual(0.5)
+      expect(bar).toBeGreaterThan(40)
+      expect(Math.abs(f.height - bar)).toBeLessThanOrEqual(1.5)
+      expect(f.mark).toBe('white')
+      expect(f.markSize).toBe(34)
+      for (const l of f.labels) expect(l.color).toBe(INK)
+      await page.context().close()
+
+      // a phone, mid-swipe from the bloom before a rose: the rose's card comes in whole, its foot with it
+      page = await samplePage(browser, baseURL, { reducedMotion: 'no-preference', more: wallOf('light') })
+      await ready(page)
+      const order = await page.evaluate(() => [...document.querySelectorAll('[data-wall-id]')].map(el => { const r = el.getBoundingClientRect(); return { id: el.dataset.wallId, top: Math.round(r.top), left: r.left, rose: !!el.querySelector('[data-rose]') } }).sort((a, b) => a.top - b.top || a.left - b.left))
+      const at = order.findIndex((t, i) => i > 0 && t.rose && !order[i - 1].rose)
+      expect(at).toBeGreaterThan(0)
+      await openRose(page, order[at - 1].id)
+      await page.waitForTimeout(300)
+      const moved = await page.evaluate(async () => {
+        const el = document.querySelector('[data-open-card]')
+        // (from its foot line: never a control or a waveform)
+        const line = el.lastElementChild.firstElementChild.getBoundingClientRect()
+        const y = line.top + line.height / 2, x = 300
+        const ev = (type, cx) => new PointerEvent(type, { bubbles: true, cancelable: true, composed: true, pointerId: 7, pointerType: 'touch', isPrimary: true, button: 0, buttons: 1, clientX: cx, clientY: y })
+        const under = () => document.elementFromPoint(x, y) || document.body
+        under().dispatchEvent(ev('pointerdown', x))
+        for (let i = 1; i <= 6; i++) { await new Promise(r => setTimeout(r, 20)); under().dispatchEvent(ev('pointermove', x - 30 * i)) }
+        await new Promise(r => setTimeout(r, 60))
+        const beside = document.querySelector('[data-open-beside="1"]')
+        const foot = beside?.querySelector('[data-rose-open-foot]')
+        if (!foot) return { none: true, beside: !!beside, drawn: document.querySelectorAll('[data-open-card], [data-open-beside]').length }
+        const b = beside.getBoundingClientRect(), f = foot.getBoundingClientRect()
+        return { card: b.left, foot: f.left, width: f.width, cardWidth: b.width, bg: getComputedStyle(foot).backgroundColor, bottom: window.innerHeight - f.bottom }
+      })
+      expect(moved).not.toHaveProperty('none')
+      expect(moved.card).toBeGreaterThan(100) // part of the way in
+      expect(moved.card).toBeLessThan(393)
+      expect(Math.abs(moved.foot - moved.card)).toBeLessThanOrEqual(0.5)
+      expect(Math.abs(moved.width - moved.cardWidth)).toBeLessThanOrEqual(0.5)
+      expect(moved.bg).toBe(SIGNAL)
+      expect(Math.abs(moved.bottom)).toBeLessThanOrEqual(0.5)
+    })
+
     test('in Threads a rose has no foot; the roses’ own page shows the mark beside its name', async ({ baseURL }) => {
       page = await samplePage(browser, baseURL, { more: wallOf('light') })
       await page.goto('/threads/tag/anchor/roses')

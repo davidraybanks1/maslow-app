@@ -190,7 +190,9 @@ describe('the anchor card', () => {
     // (phase 50: and where it is in the wall's set)
     expect(within(dialog).getByText(/^rose · quote · \d of 2$/)).toBeTruthy()
     expect(dialog.textContent).toContain('“the words of a”')
-    expect(dialog.textContent).toContain('quote · dec 4 · reflection')
+    // (51d) the red foot: its date and need; its kind is on the top line
+    expect(dialog.querySelector('[data-rose-open-foot]').textContent).toBe('dec 4 · reflectioncounts as read when you move on or close')
+    expect(dialog.querySelector('[data-rose-open-foot] [data-bloom-mark]').getAttribute('data-bloom-mark')).toBe('white')
     expect(dialog.textContent).toContain('counts as read when you move on or close')
     expect(document.activeElement.id).toBe('open-card-head')
     await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: 'close ✕' })) })
