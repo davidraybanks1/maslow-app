@@ -37,6 +37,12 @@ import { isBg } from './wordsStyle'
 import { tileKind, tileText, linkFace } from './todayBloom'
 
 export const GAP = 8
+// A rose's red foot (phase 51c), px: it sits under the card and covers
+// nothing, so a rose's tile is this much taller than the same bloom's would
+// be. The packer places it at that height; the card above keeps the shape's,
+// and when a tile grows to close a gap it is the card that grows.
+export const ROSE_FOOT = 30
+export const footOf = item => (item?.anchor ? ROSE_FOOT : 0)
 export const LONG_CHARS = 160
 const LOOK_AHEAD = 12 // how far ahead a tile may be taken early to close a gap
 const SLACK = 24 // px of extra space under a tile that reads as spacing, not a hole
@@ -372,7 +378,9 @@ export function mixFaults(wall, items, narrow) {
 // items: [{ type, id, row | card }] in order. ratios: id -> width / height of
 // a photo (1 until known). minH: id -> the least height a tile needs (from the
 // wall's own measuring). -> { tiles: [{ item, kind, col, w, top, h, left, width,
-// edgeL, edgeR }], height, colW, gap, empty }. The wall packed every way in
+// edgeL, edgeR, foot }], height, colW, gap, empty }. An item with `anchor` is a
+// rose: its h is its card and its foot (ROSE_FOOT) together, foot says how
+// much of that is the foot (0 for any other tile). The wall packed every way in
 // POLICIES with the least empty space inside it (wallEmpty); the first on a
 // tie, so the same things always make the same wall.
 export function packWall(items = [], opts = {}) {
@@ -449,6 +457,7 @@ function packOnce(items, { cols = 4, width = 416, gap = GAP, plan } = {}, policy
   const colW = (width - gap * (cols - 1)) / cols
   const pxW = w => w * colW + (w - 1) * gap
   const tops = Array(cols).fill(0)
+  const beside = items.some(footOf) // a wall with a rose on it
   const last = Array(cols).fill(-1) // the tile at the bottom of each column
   const tiles = []
 
@@ -503,7 +512,8 @@ function packOnce(items, { cols = 4, width = 416, gap = GAP, plan } = {}, policy
     // its chosen shape first; the others only where they leave less of a gap
     keys.forEach((shape, rank) => {
       const w = shapePx(shape, { cols, colW, gap, ratio })[0]
-      const h = tileHeight(item, shape, { cols, colW, gap, ratio })
+      // (a rose: its card and, under it, its foot)
+      const h = tileHeight(item, shape, { cols, colW, gap, ratio }) + footOf(item)
       for (let col = 0; col + w <= cols; col++) {
         let y = 0
         for (let c = col; c < col + w; c++) y = Math.max(y, tops[c])
@@ -565,14 +575,21 @@ function packOnce(items, { cols = 4, width = 416, gap = GAP, plan } = {}, policy
     // what may grow to close a gap, and how far: a note or short entry to a
     // quarter more than its words need (never a slab of colour), a link a
     // quarter, a photo a little; a long entry, a band and the add square not
-    let cap = best.h
+    // (a rose's foot never grows: the caps are the card's, the foot added after)
+    const foot = footOf(item)
+    const card = best.h - foot
+    let cap = card
     if (best.kind === 'note' || best.kind === 'entry') {
       // (words that don't fit at all may show more of themselves, to two rows)
-      cap = Math.max(best.h, Math.min(Math.floor(TEXT_CAP * textNatural(item, best.shape, { cols, colW, gap })), Math.floor(2 * colW + gap)))
+      cap = Math.max(card, Math.min(Math.floor(TEXT_CAP * textNatural(item, best.shape, { cols, colW, gap })), Math.floor(2 * colW + gap)))
     }
-    else if (best.kind === 'link') cap = Math.round(best.h * LINK_CAP)
-    else if (best.kind === 'photo') cap = Math.round(best.h * PHOTO_CAP)
-    const t = { item, kind: best.kind, shape: best.shape, col: best.col, w: best.w, top: best.y, h: best.h, need: best.h, cap }
+    else if (best.kind === 'link') cap = Math.round(card * LINK_CAP)
+    else if (best.kind === 'photo') cap = Math.round(card * PHOTO_CAP)
+    cap += foot
+    // beside a rose a tile is a foot short: text that is not a rose may grow
+    // that much more, so the row under them still starts level
+    if (!foot && beside && (best.kind === 'note' || best.kind === 'entry' || best.kind === 'link' || best.kind === 'quote')) cap += ROSE_FOOT
+    const t = { item, kind: best.kind, shape: best.shape, col: best.col, w: best.w, top: best.y, h: best.h, need: best.h, cap, foot }
     tiles.push(t)
     for (const c of columnsOf(t)) { tops[c] = t.top + t.h + gap; last[c] = tiles.length - 1 }
   }
@@ -608,7 +625,7 @@ function packOnce(items, { cols = 4, width = 416, gap = GAP, plan } = {}, policy
         shape = fitsAt(tileText(item.row), width, Math.round(colW), TYPE.quote.F[0], FACE.quote) ? 'F' : 'F2'
         h = Math.round(SHAPES[shape][1] * colW + (SHAPES[shape][1] - 1) * gap)
       }
-      first = { col: lead, w: room, h, y: 0, waste: 0, stretch: 0, bad: 0, kind, shape }
+      first = { col: lead, w: room, h: h + footOf(item), y: 0, waste: 0, stretch: 0, bad: 0, kind, shape }
     }
     if (first) put(queue.shift(), first)
   }

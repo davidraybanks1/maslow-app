@@ -331,6 +331,8 @@
 .backLink { composes: monoBtn; display: inline-flex; align-items: center; margin: 0; text-decoration: none; }
 .pageTop > .monoBtn { margin: 0; }
 .pageName { margin: 2px 0 0; line-height: .9; overflow-wrap: anywhere; }
+/* (51c) the roses' page: their mark beside the name */
+.pageName .roseMark { display: inline-block; margin-left: 12px; vertical-align: -1px; }
 .pageCount { margin: 12px 0 0; }
 .extras { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .extra {

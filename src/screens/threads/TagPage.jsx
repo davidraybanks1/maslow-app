@@ -8,7 +8,7 @@ import {
   isEntry, rowsOf, tagUse, TAG_GROUPS, monthColumns, markSize, BAND_ORDER, BAND_WORD, partsOfDay, wordsUsedAgain, hasWord,
   threadEntries, gapWords, gapBack, answerGroups, shortDay, dayOf,
 } from '../../lib/lookBack'
-import { Chip, Headline, Label } from '../../components/bloom/index.jsx'
+import { Chip, Headline, Label, AnchorMark } from '../../components/bloom/index.jsx'
 import MoodMark from '../../components/bloom/MoodMark'
 import KeptForToday from '../today/KeptForToday'
 import OpenCard from '../today/OpenCard'
@@ -176,7 +176,8 @@ export default function TagPage({ state, profileMenu, profileMenuRef }) {
           <BackToThreads />
           {offer.length > 0 && <button type="button" className={s.monoBtn} aria-expanded={adding} aria-controls="tag-page-add" onClick={() => setAdding(v => !v)}>+ another tag</button>}
         </div>
-        <Headline plain size={56} className={s.pageName}>{name}</Headline>
+        {/* (51c) the roses' own page shows their mark beside its name */}
+        <Headline plain size={56} className={s.pageName}>{name}{type === 'anchor' && <AnchorMark size={34} className={s.roseMark} />}</Headline>
         {extras.length > 0 && (
           <div className={s.extras} role="group" aria-label="also tagged">
             {extras.map(x => (

@@ -316,24 +316,22 @@ export function Tile({ kind = 'entry', bg, marks, text, link, peaks, ms, imageUr
   // words on the background the person chose (null: the tile as it always was)
   // (a sound is on ink unless the person chose another)
   const bgCls = !type && ((kind === 'entry' || kind === 'quote') ? FIELD_CLASS[bg] : kind === 'sound' ? (FIELD_CLASS[bg] || FIELD_CLASS.ink) : null)
+  // a rose on ink or deep green takes the stripes made for a dark card
+  const DARK = ['ink', 'green']
+  const roseDark = !!anchor && !onImage && (kind === 'link' || (kind === 'sound' ? !bg || DARK.includes(bg) : type ? DARK.includes(field) : DARK.includes(bg) || (dark && kind === 'quote' && !bgCls)))
   const cls = [
-    styles.tile, onImage && !anchor?.read && styles.tilePhoto, kind === 'link' && styles.tileLink, kind === 'sound' && styles.tileSound,
+    styles.tile, onImage && styles.tilePhoto, kind === 'link' && styles.tileLink, kind === 'sound' && styles.tileSound,
     fit === 'small' && styles.tileSmall, fit === 'row' && styles.tileRow, long && styles.tileLong, edgeL && styles.tileEdgeL, edgeR && styles.tileEdgeR,
     dark && kind === 'quote' && styles.tileDark, bare && styles.tileBare,
     type && styles.tileNote, type && String(text || '').trim().length <= 24 && styles.tileNoteShort, fieldCls, bgCls && styles.tileBg, bgCls, fitType && styles.tileFit, cut && styles.tileCut,
-    anchor && styles.tileAnchor, anchor && narrow && styles.tileAnchorNarrow, anchor?.line && styles.tileLineAnchor, anchor?.read && styles.tileAnchorRead, className,
+    anchor && styles.tileRose, anchor?.line && styles.tileLineAnchor, anchor?.read && styles.tileRoseRead, roseDark && styles.tileRoseDark, className,
   ].filter(Boolean).join(' ')
-  // an anchor read this visit: its background and its kind, the content gone,
-  // a filled mark at the foot
-  const body = anchor?.read ? (
-    <>
-      <span className={styles.anchorKind}>{anchor.kind}</span>
-      <AnchorMark variant="filled" size={30} className={styles.anchorMarkRead} />
-    </>
-  ) : (
+  const body = (
     <>
       {/* the picture with its text and marks, cropped to the tile */}
       {onImage && <ImageWithOverlay src={imageUrl} overlay={overlay} fit="cover" className={styles.tileImg} />}
+      {/* a rose that has been read: stripes over its card, under its words */}
+      {anchor && <span className={styles.roseStripes} aria-hidden="true" data-rose-stripes="" />}
       {face && (
         <span ref={linkRef} className={styles.linkFace} data-link-face={face.words ? 'words' : face.title ? 'title' : 'site'}>
           {face.words && <span className={styles.linkWords} data-link-words="">“{face.words}”</span>}
@@ -365,15 +363,23 @@ export function Tile({ kind = 'entry', bg, marks, text, link, peaks, ms, imageUr
       )) : bare || face ? null : (
         <span className={styles.tileFoot}>{foot}</span>
       )}
-      {/* an anchor not read yet: a hollow mark in the corner */}
-      {anchor && <AnchorMark variant="hollow" size={18} className={styles.anchorMark} />}
     </>
   )
   return (
-    <div className={cls} style={style}>
+    <div className={cls} style={style} data-rose={anchor ? (anchor.read ? 'read' : 'waiting') : undefined}>
       {onOpen
         ? <button type="button" className={styles.tileOpen} onClick={onOpen} aria-expanded={expanded} aria-controls={controls} aria-label={bare ? label : undefined}>{body}</button>
         : <div className={styles.tileOpen}>{body}</div>}
+      {/* a rose's foot, under its card (51c): red with the rose in white while
+          it waits; read, it empties to the ground with a red outline, "read"
+          at the left and the rose in red. A tap on it opens the card too (the
+          button reaches over it). */}
+      {anchor && (
+        <span className={styles.roseFoot} aria-hidden="true" data-rose-foot="">
+          <AnchorMark variant={anchor.read ? 'red' : 'white'} size={21} />
+          {anchor.read && <span className={styles.roseRead} data-rose-read="">read</span>}
+        </span>
+      )}
       {onToday !== undefined && (
         <button
           type="button"

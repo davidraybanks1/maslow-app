@@ -2,6 +2,7 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { useState } from 'react'
 import { render, screen, cleanup, fireEvent, waitFor, act, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
+import { readFileSync } from 'node:fs'
 
 let anchorRows = []
 const markAnchorRead = vi.fn((userId, id, { readAt } = {}) => Promise.resolve({ error: null, changed: true, readAt: new Date().toISOString() }))
@@ -84,31 +85,48 @@ const bloom = (id, over = {}) => ({ id, kind: 'photo', image_url: `${id}.jpg`, e
 const anchor = (id, over = {}) => ({ id, kind: 'quote', entry: `the words of ${id}`, anchor: true, anchor_read_at: null, created_at: '2026-12-01T08:00:00Z', ...over })
 const wall = props => render(<KeptForToday rows={[bloom('b1'), bloom('b2'), bloom('b3')]} onToggle={() => {}} scroll userId="u" {...props} />)
 const cell = id => document.querySelector(`[data-wall-id="${id}"]`)
-const markOf = id => cell(id)?.querySelector('[data-bloom-mark]')?.getAttribute('data-bloom-mark') || null
+// how a rose's tile stands (51c): 'waiting' (a red foot) or 'read' (the foot emptied); null for any other tile
+const markOf = id => cell(id)?.querySelector('[data-rose]')?.getAttribute('data-rose') || null
 
 describe('anchors on the wall', () => {
   it('weaves them in, and an anchor also on today is there once, as an anchor', () => {
     wall({ rows: [bloom('b1'), bloom('b2'), bloom('a1', { anchor: true })], anchors: [anchor('a1', { kind: 'photo', image_url: 'a1.jpg', on_today: true }), anchor('a2')] })
     const shown = [...document.querySelectorAll('[data-wall-id]')].map(el => el.dataset.wallId)
     expect([...shown].sort()).toEqual(['a1', 'a2', 'b1', 'b2'])
-    expect(markOf('a1')).toBe('hollow')
+    expect(markOf('a1')).toBe('waiting')
   })
-  it('an unread anchor is the tile with a hollow mark; read, its kind and a filled mark; a plain bloom has none', () => {
+  it('51c: a rose is its card and a foot; waiting, the rose in white on red; read, "read", the rose in red, and its words still there; a plain bloom has none', () => {
     wall({ anchors: [anchor('u'), anchor('r')], anchorsRead: ['r'] })
-    expect(markOf('u')).toBe('hollow')
+    expect(markOf('u')).toBe('waiting')
     expect(cell('u').textContent).toContain('the words of u')
-    expect(markOf('r')).toBe('filled')
-    expect(cell('r').textContent).toBe('quote')
+    expect(cell('u').querySelector('[data-rose-foot] [data-bloom-mark]').getAttribute('data-bloom-mark')).toBe('white')
+    expect(cell('u').querySelector('[data-rose-read]')).toBeNull()
+    expect(markOf('r')).toBe('read')
+    // the content stays: the words, then the foot's "read"
+    expect(cell('r').textContent).toBe('“the words of r”read')
+    expect(cell('r').querySelector('[data-rose-foot] [data-bloom-mark]').getAttribute('data-bloom-mark')).toBe('red')
+    expect(cell('r').querySelector('[data-rose-stripes]')).toBeTruthy()
+    // the foot is not read out twice: the tile's name says it
+    for (const id of ['u', 'r']) expect(cell(id).querySelector('[data-rose-foot]').getAttribute('aria-hidden')).toBe('true')
+    // the foot is outside the card's own box, and one button still opens it
+    for (const id of ['u', 'r']) {
+      expect(cell(id).querySelectorAll('button').length).toBe(1)
+      expect(cell(id).querySelector('button').contains(cell(id).querySelector('[data-rose-foot]'))).toBe(false)
+    }
     expect(markOf('b1')).toBeNull()
+    expect(cell('b1').querySelector('[data-rose-foot], [data-rose-stripes], [data-bloom-mark]')).toBeNull()
     expect(cell('u').querySelector('button').getAttribute('aria-label')).toBe('rose, quote, not read yet, the words of u')
-    expect(cell('r').querySelector('button').getAttribute('aria-label')).toBe('rose, quote, read')
+    expect(cell('r').querySelector('button').getAttribute('aria-label')).toBe('rose, quote, read, the words of r')
+    // the old corner mark, the tile that hid its words and its kind word are gone
+    const css = readFileSync(`${process.cwd()}/src/components/bloom/bloom.module.css`, 'utf8')
+    expect(css).not.toMatch(/\.anchorMark|\.anchorKind|\.tileAnchor/)
   })
   it('34: the tile follows this visit, not the day: read earlier today still shows its words', () => {
     wall({ anchors: [anchor('t', { anchor_read_at: READ_NOW }), anchor('y', { anchor_read_at: YESTERDAY })] })
-    expect(markOf('t')).toBe('hollow')
+    expect(markOf('t')).toBe('waiting')
     expect(cell('t').textContent).toContain('the words of t')
     expect(cell('t').querySelector('button').getAttribute('aria-label')).toContain('not read yet')
-    expect(markOf('y')).toBe('hollow')
+    expect(markOf('y')).toBe('waiting')
   })
   it('a line anchor shows its first words only, on a white bordered tile', () => {
     wall({ anchors: [anchor('l', { kind: null, entry: 'walked to the river before work and the light was low' })] })
@@ -120,8 +138,8 @@ describe('anchors on the wall', () => {
     wall({ anchors: [anchor('a'), anchor('b'), anchor('c'), anchor('d')], anchorsRead: ['b'] })
     expect(screen.queryByText(/anchors ·/)).toBeNull()
     expect(document.querySelector('[data-anchor-count]')).toBeNull()
-    expect(markOf('a')).not.toBe('filled')
-    expect(markOf('b')).toBe('filled')
+    expect(markOf('a')).not.toBe('read')
+    expect(markOf('b')).toBe('read')
   })
   it('the wall has no end text (31a): not while some are unread, and no black row when all are read', () => {
     const read = { anchor_read_at: READ_NOW }
@@ -135,8 +153,8 @@ describe('anchors on the wall', () => {
     wall({ anchors: [anchor('a', read), anchor('b', read)], anchorsRead: ['a', 'b'] })
     noEnd()
     // read anchors still show the filled mark
-    expect(markOf('a')).toBe('filled')
-    expect(markOf('b')).toBe('filled')
+    expect(markOf('a')).toBe('read')
+    expect(markOf('b')).toBe('read')
     cleanup()
     wall({})
     noEnd()
@@ -179,7 +197,7 @@ describe('the anchor card', () => {
     expect(card()).toBeNull()
     expect(markAnchorRead).toHaveBeenCalledTimes(1)
     expect(markAnchorRead).toHaveBeenCalledWith('u', 'a', { readAt: null })
-    expect(markOf('a')).toBe('filled')
+    expect(markOf('a')).toBe('read')
   })
   // 32b: on an iPhone the page's scroll container is its own layer, so a
   // fixed card inside it sits under the bottom bar. It is drawn into <body>.
@@ -208,7 +226,7 @@ describe('the anchor card', () => {
     expect(card()).toBeNull()
     expect(document.body.querySelector('[data-anchor-open]')).toBeNull()
     expect(markAnchorRead).toHaveBeenCalledTimes(1)
-    expect(markOf('a')).toBe('filled')
+    expect(markOf('a')).toBe('read')
     expect(document.activeElement).toBe(cell('a').querySelector('button'))
   })
   it('Escape closes it and marks it', async () => {
@@ -232,9 +250,9 @@ describe('the anchor card', () => {
     expect(card()).toBeNull()
     expect(markAnchorRead).toHaveBeenCalledTimes(1)
     expect(markAnchorRead).toHaveBeenCalledWith('u', 'a', { readAt: null })
-    expect(markOf('a')).toBe('filled')
+    expect(markOf('a')).toBe('read')
     expect(readThisVisit(keeper.get(), TODAY)).toEqual(['a'])
-    expect(markOf('b')).toBe('hollow')
+    expect(markOf('b')).toBe('waiting')
     // again this visit: it opens without the line, a tap closes it, nothing is written
     openTile('a')
     expect(card().textContent).not.toContain('counts as read')
@@ -254,7 +272,7 @@ describe('the anchor card', () => {
     await act(async () => { fireEvent.click(words, { clientX: 120, clientY: 340 }) })
     expect(card()).toBeTruthy()
     expect(markAnchorRead).not.toHaveBeenCalled()
-    expect(markOf('a')).toBe('hollow')
+    expect(markOf('a')).toBe('waiting')
   })
   it('a swipe down on its top closes it and marks it', async () => {
     anchorRows = [anchor('a')]
@@ -270,18 +288,18 @@ describe('the anchor card', () => {
   it('34: one read earlier today opens with the bottom line; closing it reads it for this visit and writes nothing', async () => {
     anchorRows = [anchor('a', { anchor_read_at: READ_NOW }), anchor('b')]
     await mountDay()
-    expect(markOf('a')).toBe('hollow')
+    expect(markOf('a')).toBe('waiting')
     openTile('a')
     expect(card().textContent).toContain('counts as read when you move on or close')
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'close ✕' })) })
     expect(markAnchorRead).not.toHaveBeenCalled()
-    expect(markOf('a')).toBe('filled')
+    expect(markOf('a')).toBe('read')
     // read this visit: the card opens still, without the line
     openTile('a')
     expect(card().textContent).not.toContain('counts as read when you move on or close')
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'close ✕' })) })
     expect(markAnchorRead).not.toHaveBeenCalled()
-    expect(markOf('a')).toBe('filled')
+    expect(markOf('a')).toBe('read')
   })
   it('a failed write puts it back, with a quiet message', async () => {
     anchorRows = [anchor('a')]
@@ -289,7 +307,7 @@ describe('the anchor card', () => {
     await mountDay()
     openTile('a')
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'close ✕' })) })
-    expect(markOf('a')).toBe('hollow')
+    expect(markOf('a')).toBe('waiting')
     expect(screen.getByRole('status').textContent).toContain('couldn’t save that. try again.')
     expect(readThisVisit(keeper.get(), TODAY)).toEqual([])
   })
@@ -338,25 +356,25 @@ describe('read this visit', () => {
     anchorRows = [anchor('a'), anchor('b')]
     await mountDay()
     await read('a')
-    expect(markOf('a')).toBe('filled')
-    expect(cell('a').textContent).toBe('quote')
+    expect(markOf('a')).toBe('read')
+    expect(cell('a').textContent).toBe('“the words of a”read')
     // a tab change: Today is thrown away and drawn again, in the same visit
     cleanup()
     await mountDay()
-    expect(markOf('a')).toBe('filled')
-    expect(markOf('b')).toBe('hollow')
+    expect(markOf('a')).toBe('read')
+    expect(markOf('b')).toBe('waiting')
     // back after ten minutes, Today still on screen
     freshOpen()
-    expect(markOf('a')).toBe('hollow')
+    expect(markOf('a')).toBe('waiting')
     expect(cell('a').textContent).toContain('the words of a')
     expect(cell('a').querySelector('button').getAttribute('aria-label')).toContain('not read yet')
     // and a cold start (a new keeper), after reading it once more
     await read('a')
-    expect(markOf('a')).toBe('filled')
+    expect(markOf('a')).toBe('read')
     cleanup()
     keeper = createWallSeed({ now: () => clock })
     await mountDay()
-    expect(markOf('a')).toBe('hollow')
+    expect(markOf('a')).toBe('waiting')
   })
 
   it('anchor_read_at is written on the first read of the day and not again', async () => {
@@ -368,7 +386,7 @@ describe('read this visit', () => {
     await read('a')
     freshOpen()
     await read('a')
-    expect(markOf('a')).toBe('filled')
+    expect(markOf('a')).toBe('read')
     cleanup()
     keeper = createWallSeed({ now: () => clock })
     await mountDay()
@@ -398,17 +416,17 @@ describe('read this visit', () => {
     await waitFor(() => expect(screen.getByTestId('marked').textContent).toBe('true'))
     // back after ten minutes
     freshOpen()
-    expect(markOf('a')).toBe('hollow')
-    expect(markOf('b')).toBe('hollow')
+    expect(markOf('a')).toBe('waiting')
+    expect(markOf('b')).toBe('waiting')
     expect(screen.getByTestId('marked').textContent).toBe('true')
     await read('a'); await read('b')
-    expect(markOf('a')).toBe('filled')
-    expect(markOf('b')).toBe('filled')
+    expect(markOf('a')).toBe('read')
+    expect(markOf('b')).toBe('read')
     // and a cold start
     cleanup()
     keeper = createWallSeed({ now: () => clock })
     await mountLive()
-    expect(markOf('a')).toBe('hollow')
+    expect(markOf('a')).toBe('waiting')
     expect(screen.getByTestId('marked').textContent).toBe('true')
     await read('a'); await read('b')
     expect(checkIn).toHaveBeenCalledTimes(1)
@@ -426,13 +444,13 @@ describe('read this visit', () => {
     await read('c'); await read('e')
     freshOpen()
     expect(set()).toBe('a b c d e')
-    expect(['a', 'b', 'c', 'd', 'e'].map(markOf)).toEqual(Array(5).fill('hollow'))
+    expect(['a', 'b', 'c', 'd', 'e'].map(markOf)).toEqual(Array(5).fill('waiting'))
     // a cold start loads and picks again: the same five
     cleanup()
     keeper = createWallSeed({ now: () => clock })
     await mountDay()
     expect(set()).toBe('a b c d e')
-    expect(['a', 'b', 'c', 'd', 'e'].map(markOf)).toEqual(Array(5).fill('hollow'))
+    expect(['a', 'b', 'c', 'd', 'e'].map(markOf)).toEqual(Array(5).fill('waiting'))
   })
 
   it('a new day resets both: the set is picked again and nothing is read', async () => {
@@ -441,7 +459,7 @@ describe('read this visit', () => {
     const view = render(<MemoryRouter initialEntries={['/today']}><Day state={STATE} /></MemoryRouter>)
     await waitFor(() => expect(document.querySelectorAll('[data-bloom-mark]').length).toBe(5))
     for (const id of ['a', 'b', 'c', 'd', 'e']) await read(id)
-    expect(['a', 'b', 'c', 'd', 'e'].map(markOf)).toEqual(Array(5).fill('filled'))
+    expect(['a', 'b', 'c', 'd', 'e'].map(markOf)).toEqual(Array(5).fill('read'))
     // midnight passes with the app open: no time away, no new seed
     const seed = keeper.get().seed
     const next = new Date(now.getTime() + 86400000)
@@ -451,8 +469,8 @@ describe('read this visit', () => {
     await waitFor(() => expect(screen.getByTestId('set').textContent.split(' ').slice(0, 2)).toEqual(['f', 'g']))
     expect(screen.getByTestId('set').textContent).toBe(pickAnchors(anchorRows, TOMORROW).map(r => r.id).join(' '))
     expect(keeper.get().seed).toBe(seed)
-    expect(document.querySelectorAll('[data-bloom-mark="filled"]').length).toBe(0)
-    expect(document.querySelectorAll('[data-bloom-mark="hollow"]').length).toBe(5)
+    expect(document.querySelectorAll('[data-rose="read"]').length).toBe(0)
+    expect(document.querySelectorAll('[data-rose="waiting"]').length).toBe(5)
   })
 })
 
@@ -474,7 +492,7 @@ describe('the practice', () => {
       return <Day state={STATE} checked={checked} checkIn={onCheck} />
     }
     render(<MemoryRouter initialEntries={['/today']}><Live /></MemoryRouter>)
-    await waitFor(() => expect(markOf('b')).toBe('hollow'))
+    await waitFor(() => expect(markOf('b')).toBe('waiting'))
     expect(checkIn).not.toHaveBeenCalled()
     openTile('b')
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'close ✕' })) })
@@ -485,7 +503,7 @@ describe('the practice', () => {
     await waitFor(() => expect(screen.getByTestId('marked').textContent).toBe('true'))
     expect(document.querySelector('[data-anchors-done]')).toBeNull()
     expect(document.body.textContent).not.toMatch(/that’s all|practice marked/)
-    expect(markOf('b')).toBe('filled')
+    expect(markOf('b')).toBe('read')
     openTile('b')
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'close ✕' })) })
     expect(checkIn).toHaveBeenCalledTimes(1)
@@ -494,7 +512,7 @@ describe('the practice', () => {
     anchorRows = [anchor('a', { anchor_read_at: READ_NOW })]
     const checkIn = vi.fn()
     await mountDay({ checkIn, checked: [{ need_id: 'reflection', practice_id: 'p1' }] })
-    await waitFor(() => expect(markOf('a')).toBe('hollow'))
+    await waitFor(() => expect(markOf('a')).toBe('waiting'))
     expect(checkIn).not.toHaveBeenCalled()
     expect(screen.getByTestId('marked').textContent).toBe('false')
   })
@@ -502,7 +520,7 @@ describe('the practice', () => {
     anchorRows = [anchor('a', { anchor_read_at: READ_NOW })]
     const checkIn = vi.fn()
     render(<MemoryRouter initialEntries={['/today']}><Day state={{ canvas: { reflection: 'appreciation' }, practicesDB: [{ id: 'p2', need_id: 'reflection', label: 'journal', archived_at: null }] }} checkIn={checkIn} /></MemoryRouter>)
-    await waitFor(() => expect(markOf('a')).toBe('hollow'))
+    await waitFor(() => expect(markOf('a')).toBe('waiting'))
     expect(checkIn).not.toHaveBeenCalled()
     expect(hapticTick).not.toHaveBeenCalled()
     expect(screen.getByTestId('marked').textContent).toBe('false')

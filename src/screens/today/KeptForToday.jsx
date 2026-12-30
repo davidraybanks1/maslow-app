@@ -84,7 +84,8 @@ export default function KeptForToday({ rows, onToggle, onImage, onOpen, error, n
     return weaveAnchors(seed != null ? shuffleWall(listed, seed, first) : listed, woven)
   }, [rows, anchors, onlyToday, lines, seed, first])
   const total = items.length // the blooms shown, and the anchors
-  const anchorState = it => (it.anchor ? { read: anchorsRead.includes(it.source.id), kind: anchorKindWord(it.source), line: it.source.kind == null } : undefined)
+  // a rose on the wall (51c): its card as that bloom's would be, and its foot
+  const anchorState = it => (it.anchor ? { read: anchorsRead.includes(it.source.id), line: it.source.kind == null } : undefined)
   const tile = (it, grid = {}) => (
     <Tile
       key={it.id}
@@ -254,7 +255,9 @@ export default function KeptForToday({ rows, onToggle, onImage, onOpen, error, n
       const text = el.querySelector('p')
       if (!text) continue
       // (the words may be cut inside their own box, or by the tile's foot)
-      const ok = text.scrollHeight <= text.clientHeight + 1 && text.getBoundingClientRect().bottom <= el.getBoundingClientRect().bottom - 10
+      // (a rose's card ends where its foot begins)
+      const foot = el.querySelector('[data-rose-foot]')?.offsetHeight || 0
+      const ok = text.scrollHeight <= text.clientHeight + 1 && text.getBoundingClientRect().bottom <= el.getBoundingClientRect().bottom - foot - 10
       if (ok !== !!whole[el.dataset.wallId]) fits[el.dataset.wallId] = ok
     }
     if (Object.keys(fits).length) setWhole(w => ({ ...w, ...fits }))
@@ -295,11 +298,11 @@ export default function KeptForToday({ rows, onToggle, onImage, onOpen, error, n
   )
 }
 
-// A screen reader's name for an anchor tile: what it is, read this visit or
-// not, and its words as the tile shows them.
+// A screen reader's name for a rose's tile: what it is, read this visit or
+// not, and its words as the tile shows them (read or not: the content stays).
 function anchorLabel(item, read) {
   const row = item.source
-  const words = read ? '' : item.row.kind === 'link' ? linkFace(row).lead : (item.row.entry || '').trim()
+  const words = item.row.kind === 'link' ? linkFace(row).lead : (item.row.entry || '').trim()
   return [`${ANCHOR_WORD.replace(/s$/, '')}, ${anchorKindWord(row)}`, read ? 'read' : 'not read yet', words].filter(Boolean).join(', ')
 }
 

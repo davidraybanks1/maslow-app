@@ -338,28 +338,74 @@ button.tileOpen { cursor: pointer; }
 @media (forced-colors: active) {
   .bloomMark { fill: Canvas; stroke: CanvasText; }
 }
-/* not read yet: the tile as it is, a hollow mark top right, the words kept
-   clear of it */
-.anchorMark { position: absolute; top: 9px; right: 9px; z-index: 2; pointer-events: none; }
-.tileEdgeR .anchorMark { right: 26px; }
-.tile.tileAnchor .tileText, .tile.tileAnchor .linkWords, .tile.tileAnchor .linkLead, .tile.tileAnchor .soundTime { padding-right: 24px; }
-.tile.tileAnchor.tileBare.tileFit .tileText { padding-right: 26px; }
-/* one column wide: a single word can be wider than the room beside the
-   mark, so the words start under it */
-.tile.tileAnchorNarrow:not(.tileAnchorRead) .tileOpen { padding-top: 32px; }
-.tile.tileAnchorNarrow .tileText { padding-right: 6px; }
-/* a line kept as an anchor: white, bordered, its first words only */
-.tileLineAnchor { background: var(--bloom-field-white); box-shadow: inset 0 0 0 1px var(--bloom-hair-strong); }
-/* read this visit: the tile's own background and its kind, the content gone, a
-   filled mark at the foot */
-.tile.tileAnchorRead .tileOpen { flex-direction: column; justify-content: space-between; align-items: stretch; }
-.anchorKind {
-  font: 400 var(--bloom-label)/1.2 var(--bloom-mono);
+/* (51c) a rose on Today's wall: its card, exactly what that bloom would be,
+   and under it a red foot, 30px, that covers nothing (the tile is that much
+   taller; the packer knows: scrollWall's ROSE_FOOT). */
+.tileRose > .tileOpen { height: calc(100% - 30px); }
+/* a tap on the foot opens the card too: the button reaches over it */
+.tileRose > .tileOpen::before { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 30px; }
+.roseFoot {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  z-index: 2;
+  box-sizing: border-box;
+  height: 30px;
+  padding: 0 12px 0 10px;
+  /* the rose at the right; "read" at the left when there is room for both,
+     and gone when there is not (it wraps under, out of sight) */
+  display: flex;
+  flex-flow: row-reverse wrap;
+  align-content: flex-start;
+  overflow: hidden;
+  background: var(--bloom-signal);
+  color: var(--bloom-ink);
+  pointer-events: none;
+  transition: background-color .2s ease, box-shadow .2s ease;
+}
+.roseFoot > * { flex: 0 0 auto; height: 30px; }
+.roseFoot > svg { align-self: center; height: 21px; margin: 4.5px 0; }
+.roseRead {
+  margin-right: auto;
+  padding-right: 2px;
+  font: 400 var(--bloom-label)/30px var(--bloom-mono);
   letter-spacing: var(--bloom-track-label);
   text-transform: lowercase;
-  opacity: .75;
+  white-space: nowrap;
 }
-.anchorMarkRead { align-self: flex-end; }
+/* the wall runs 13px off the screen on each side: the mark and the word
+   stay clear of the edge */
+.tileEdgeR .roseFoot { padding-right: 25px; }
+.tileEdgeL .roseFoot { padding-left: 28px; }
+/* read this visit: the foot empties to the ground with a red outline, and
+   stripes go over the card but under its words. The content stays. */
+.tileRoseRead .roseFoot { background: var(--bloom-ground); box-shadow: inset 0 0 0 1.5px var(--bloom-signal); }
+.roseStripes {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+  background: repeating-linear-gradient(135deg, rgba(246, 245, 240, .78) 0 5px, rgba(246, 245, 240, .42) 5px 10px);
+  transition: opacity .2s ease;
+}
+.tileRoseDark .roseStripes { background: repeating-linear-gradient(135deg, rgba(246, 245, 240, .34) 0 3px, rgba(246, 245, 240, .1) 3px 10px); }
+.tileRoseRead .roseStripes { opacity: 1; }
+/* the words are drawn above the stripes (a photo, a link and a sound's wave
+   are under them), in the card's own colour at 88% once read; what fades
+   the end of cut words stays over them */
+.tileRose .tileText, .tileRose .soundLine { position: relative; z-index: 2; }
+.tileRose .tileFade, .tileRose .tileMore { z-index: 3; }
+.tileRoseRead .tileText, .tileRoseRead .soundLine { opacity: .88; }
+/* (on deep green 88% falls under 4.5:1 on the lighter stripe: full strength) */
+.tileRoseRead.fieldGreen .tileText, .tileRoseRead.fieldGreen .soundLine { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .roseFoot, .roseStripes { transition: none; }
+}
+@media (forced-colors: active) {
+  .roseFoot { border-top: 1px solid CanvasText; }
+}
+/* a line that is a rose: white with a hairline, its first words only */
+.tileLineAnchor { background: var(--bloom-field-white); box-shadow: inset 0 0 0 1px var(--bloom-hair-strong); }
 
 /* ── phone shell ── */
 /* (phases 48, 48c) the ink rule, unbroken; under it 14px of air, a 40px row
