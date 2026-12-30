@@ -56,8 +56,20 @@ function Words({ text, onText, sel, onSel, fieldRef, caretRef, onKeyDown, onFocu
   )
 }
 
+// A long name of the person's own (their tag, a need they made) is cut in
+// the foot at about 16 characters. The whole name stays in the chip's label,
+// for a screen reader, and in the picker.
+const FOOT_NAME = 16
+export const short = name => {
+  const chars = [...String(name || '')]
+  return chars.length > FOOT_NAME ? `${chars.slice(0, FOOT_NAME - 1).join('').trimEnd()}…` : chars.join('')
+}
+
 /* The phone's tags, in the foot: anchors, on today, a need, your own tag.
-   What is chosen comes first. "+ need" and "+ your tag" open over the foot. */
+   What is chosen comes first. "+ need" and "+ your tag" open over the foot.
+   (phase 49b2) When the window is narrow the word count leaves first; if the
+   tags still do not fit, their row scrolls sideways inside itself. The
+   button never shrinks or moves. */
 function PageTags({ tags, setTags, needs, userId }) {
   const [open, setOpen] = useState(null) // 'need' | 'tag' | null
   const own = useOwnTags(userId)
@@ -75,12 +87,12 @@ function PageTags({ tags, setTags, needs, userId }) {
     { key: 'anchor', on: tags.anchor, el: <Chip key="anchor" small on={tags.anchor} onClick={() => set({ anchor: !tags.anchor })}>{ANCHOR_WORD}</Chip> },
     { key: 'need', on: !!tags.needId, el: (
       <Chip key="need" small on={!!tags.needId} aria-expanded={open === 'need'} onClick={() => setOpen(open === 'need' ? null : 'need')} aria-label={tags.needId ? `need: ${needName(tags.needId)}, change it` : 'add a need'}>
-        {tags.needId ? needName(tags.needId) : '+ need'}
+        {tags.needId ? short(needName(tags.needId)) : '+ need'}
       </Chip>
     ) },
     { key: 'tag', on: !!tags.custom, el: (
       <Chip key="tag" small on={!!tags.custom} aria-expanded={open === 'tag'} onClick={() => setOpen(open === 'tag' ? null : 'tag')} aria-label={tags.custom ? `your tag: ${tags.custom}, change it` : 'add your tag'}>
-        {tags.custom || '+ your tag'}
+        {tags.custom ? short(tags.custom) : '+ your tag'}
       </Chip>
     ) },
   ]
@@ -288,13 +300,14 @@ export default function DeskPage({ state, logMood, focus, setFocus, children }) 
       </div>
       <div className={styles.foot} data-page-foot="">
         <PageTags key={w.round} tags={tags} setTags={setTags} needs={w.needs} userId={userId} />
-        <div className={styles.end}>
-          {w.error && <p className={styles.error} role="alert">{w.error}</p>}
+        {/* the count takes what room is left, and is not drawn when it does not fit */}
+        <div className={styles.room} data-page-room="">
           <span className={styles.count} data-page-count="">{words === 0 ? 'kept as you type' : `${words} ${words === 1 ? 'word' : 'words'}`}</span>
-          <button type="button" className={styles.add} onClick={() => w.save()} disabled={!w.ready}>
-            {w.saving ? 'adding…' : words === 0 ? 'add' : 'add to your day'} <kbd className={styles.kbd}>⌘↵</kbd>
-          </button>
         </div>
+        <button type="button" className={styles.add} data-page-add="" onClick={() => w.save()} disabled={!w.ready}>
+          {w.saving ? 'adding…' : words === 0 ? 'add' : 'add to your day'} <kbd className={styles.kbd}>⌘↵</kbd>
+        </button>
+        {w.error && <p className={styles.error} role="alert">{w.error}</p>}
       </div>
       {children}
     </div>

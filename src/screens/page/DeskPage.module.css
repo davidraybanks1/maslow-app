@@ -102,16 +102,47 @@
   box-sizing: border-box;
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 20px;
   padding: 0 40px;
   border-top: 1px solid rgba(12, 12, 16, .14);
   background: #fff;
   transition: opacity 240ms ease;
 }
-.tags { display: flex; align-items: center; gap: 6px; min-width: 0; }
+/* (phase 49b2) Three things in a row: the tags, the room left over (the word
+   count sits in it), and the button. The button is never smaller and never
+   moves. The room is what the other two leave; when the count does not fit
+   in it, the count is not drawn. Only when there is no room left at all do
+   the tags give way, and then their row scrolls sideways inside itself. */
+.tags {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  /* (room for a chip's focus ring inside the scrolling row) */
+  padding: 6px 3px;
+  margin: 0 -3px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.tags::-webkit-scrollbar { display: none; }
 /* (the chip's own margins are for a wrapping row) */
-.tags > button { margin: 0; flex: none; }
+.tags > button { margin: 0; flex: none; white-space: nowrap; }
+/* The count wraps onto a second line when it is wider than the room, and
+   the second line is out of sight: all of it shows, or none of it. */
+.room {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 20px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-content: flex-start;
+  overflow: hidden;
+}
+.room::before { content: ''; flex: none; width: 0; height: 20px; }
 .over {
   position: absolute;
   left: 40px;
@@ -126,9 +157,23 @@
   border: var(--bloom-rule-open);
 }
 .overNote { margin: 0 0 6px; font: 400 14px/1.4 var(--bloom-font); }
-.end { display: flex; align-items: center; gap: 20px; flex: none; }
-.count { color: rgba(12, 12, 16, .62); white-space: nowrap; }
-.error { margin: 0; font: 500 13px/1.3 var(--bloom-font); color: var(--bloom-ink); max-width: 260px; }
+.count { flex: none; height: 20px; line-height: 20px; color: rgba(12, 12, 16, .62); white-space: nowrap; }
+/* what went wrong sits over the foot, at the button's side, so it is never
+   in the row's way */
+.error {
+  position: absolute;
+  right: 40px;
+  bottom: calc(100% + 8px);
+  z-index: 3;
+  margin: 0;
+  max-width: min(320px, calc(100% - 80px));
+  box-sizing: border-box;
+  padding: 10px 12px;
+  background: #fff;
+  border: var(--bloom-rule-open);
+  font: 500 13px/1.3 var(--bloom-font);
+  color: var(--bloom-ink);
+}
 .add {
   flex: none;
   padding: 11px 14px;
@@ -166,9 +211,10 @@
 /* a narrow window (900 to 1099px): less room each side of the foot */
 @media (max-width: 1099px) {
   .top, .foot { padding: 0 24px; }
+  .foot { gap: 12px; }
   .over { left: 24px; }
+  .error { right: 24px; max-width: min(320px, calc(100% - 48px)); }
   .esc { right: 24px; }
-  .end { gap: 12px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

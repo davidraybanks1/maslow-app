@@ -245,6 +245,125 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
       await expect.poll(faded).toEqual([1, 1])
     })
 
+    // (phase 49b2) "nothing scrolls sideways" was not enough: the last chip
+    // lay under the word count. This compares the boxes.
+    for (const width of [900, 960, 1000, 1100, 1440]) {
+      test(`${width}px: nothing in the foot or the top line lies over anything else`, async ({ baseURL }) => {
+        const TAG24 = 'a tag of twenty-four chr'
+        expect(TAG24).toHaveLength(24)
+        await open(baseURL, [width, 800])
+        const boxes = () => page.evaluate(() => {
+          const box = el => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height } }
+          const foot = document.querySelector('[data-page-foot]')
+          const tags = foot.querySelector('[role="group"][aria-label="tags (optional)"]')
+          const room = foot.querySelector('[data-page-room]')
+          const count = foot.querySelector('[data-page-count]')
+          const add = foot.querySelector('[data-page-add]')
+          const alert = foot.querySelector('[role="alert"]')
+          const top = document.querySelector('[data-page-top]')
+          const stamp = top.querySelector('[data-page-stamp]')
+          const word = top.querySelector('button')
+          const pad = parseFloat(getComputedStyle(foot).paddingRight)
+          const r = box(room)
+          const c = box(count)
+          return {
+            foot: box(foot), tags: box(tags), add: box(add), pad,
+            // the count is drawn whole (inside its room) or not at all
+            count: c.top < r.bottom - 1 ? c : null,
+            countCut: c.top < r.bottom - 1 && (c.left < r.left - 0.5 || c.right > r.right + 0.5),
+            chips: [...tags.querySelectorAll(':scope > button')].map(b => ({ ...box(b), text: b.textContent, label: b.getAttribute('aria-label') })),
+            tagsScroll: tags.scrollWidth - tags.clientWidth,
+            addCut: add.scrollWidth - add.clientWidth,
+            alert: alert ? box(alert) : null,
+            stamp: box(stamp), word: box(word), topBox: box(top),
+            sideways: document.documentElement.scrollWidth - window.innerWidth,
+          }
+        })
+        const apart = (a, b) => a.right <= b.left + 0.5 || b.right <= a.left + 0.5 || a.bottom <= b.top + 0.5 || b.bottom <= a.top + 0.5
+        let addWidths = {}
+        const check = async (name, { wantCount = null, addKind } = {}) => {
+          const b = await boxes()
+          const row = [['tags', b.tags], ['count', b.count], ['add', b.add]].filter(x => x[1])
+          for (let i = 0; i < row.length; i++) for (let j = i + 1; j < row.length; j++) expect(apart(row[i][1], row[j][1]), `${name}: ${row[i][0]} and ${row[j][0]}`).toBe(true)
+          // in order, left to right
+          for (let i = 1; i < row.length; i++) expect(row[i][1].left, `${name}: order`).toBeGreaterThanOrEqual(row[i - 1][1].right - 0.5)
+          expect(b.countCut, `${name}: the count is whole or gone`).toBe(false)
+          // each chip is whole, apart from the others, and stays in its row
+          for (let i = 1; i < b.chips.length; i++) expect(b.chips[i].left, `${name}: chips`).toBeGreaterThanOrEqual(b.chips[i - 1].right)
+          for (const c of b.chips) expect(c.height, `${name}: a chip is one line`).toBeLessThan(40)
+          // the button: all of it, on one line, at the right edge, always the same size
+          expect(b.addCut, `${name}: button`).toBeLessThanOrEqual(0)
+          expect(b.add.height).toBeLessThan(45)
+          expect(Math.abs(b.add.right - (b.foot.right - b.pad)), `${name}: button place`).toBeLessThanOrEqual(0.5)
+          if (addKind) { addWidths[addKind] ??= b.add.width; expect(Math.abs(b.add.width - addWidths[addKind]), `${name}: button size`).toBeLessThanOrEqual(0.5) }
+          // the tags give way only when the count has already gone
+          if (b.tagsScroll > 0) expect(b.count, `${name}: the count goes first`).toBeNull()
+          if (wantCount != null) expect(!!b.count, `${name}: count`).toBe(wantCount)
+          if (b.alert) {
+            expect(b.alert.bottom).toBeLessThanOrEqual(b.foot.top)
+            expect(b.alert.left).toBeGreaterThanOrEqual(b.foot.left)
+            expect(b.alert.right).toBeLessThanOrEqual(b.foot.right)
+          }
+          // the top line
+          expect(apart(b.stamp, b.word), `${name}: top line`).toBe(true)
+          expect(b.word.right).toBeLessThanOrEqual(b.topBox.right)
+          expect(b.stamp.left).toBeGreaterThanOrEqual(b.topBox.left)
+          expect(b.sideways).toBeLessThanOrEqual(0)
+          return b
+        }
+        const withDraft = async d => {
+          await page.evaluate(([k, v]) => { if (v) localStorage.setItem(k, JSON.stringify(v)); else localStorage.removeItem(k) }, [DRAFT, d && { ...d, at: NOW.toISOString() }])
+          await page.reload()
+          await expect(field(page)).toHaveValue(d?.text || '')
+          await settle(page)
+        }
+
+        // no tags, nothing written
+        let b = await check('empty', { addKind: 'off' })
+        if (width >= 1100) expect(b.count).not.toBeNull()
+        // words, no tags
+        await withDraft({ text: 'some made-up words for the page' })
+        b = await check('words', { addKind: 'on' })
+        if (width >= 1100) expect(b.count).not.toBeNull()
+        // all four chosen
+        await withDraft({ text: 'some made-up words for the page', onToday: true, anchor: true, needId: 'rest', custom: 'walking' })
+        b = await check('all four', { addKind: 'on' })
+        expect(b.chips.map(c => c.text)).toEqual(['on today', 'anchors', 'rest', 'walking'])
+        if (width >= 1440) { expect(b.count).not.toBeNull(); expect(b.tagsScroll).toBeLessThanOrEqual(0) }
+        // a tag of 24 characters: cut in the foot, whole in its label
+        await withDraft({ text: 'some made-up words for the page', onToday: true, anchor: true, needId: 'rest', custom: TAG24 })
+        b = await check('long tag', { addKind: 'on' })
+        const long = b.chips[3]
+        expect(long.text.endsWith('…')).toBe(true)
+        expect([...long.text].length).toBeLessThanOrEqual(16)
+        expect(long.label).toBe(`your tag: ${TAG24}, change it`)
+        if (width <= 900) expect(b.count).toBeNull()
+        // the last chip can still be reached: the row scrolls inside itself
+        await page.locator('[data-page-foot]').getByRole('button', { name: `your tag: ${TAG24}, change it` }).scrollIntoViewIfNeeded()
+        b = await check('long tag, scrolled', { addKind: 'on' })
+        expect(b.chips[3].right).toBeLessThanOrEqual(b.tags.right + 0.5)
+        // ...and the picker shows the whole name
+        await page.locator('[data-page-foot]').getByRole('button', { name: `your tag: ${TAG24}, change it` }).click()
+        await expect(page.locator('[data-page-foot]').getByRole('group', { name: 'your tags' })).toBeVisible()
+        await page.keyboard.press('Escape')
+        // an error showing: the device will not take the line
+        await page.evaluate(() => {
+          const real = Storage.prototype.setItem
+          Storage.prototype.setItem = function (k, v) { if (/outbox/i.test(String(k))) throw new Error('full'); return real.call(this, k, v) }
+        })
+        await field(page).click()
+        await page.keyboard.press('ControlOrMeta+Enter')
+        await expect(page.locator('[data-page-foot] [role="alert"]')).toBeVisible()
+        b = await check('error', { addKind: 'on' })
+        expect(b.alert).not.toBeNull()
+        await expect(field(page)).toHaveValue('some made-up words for the page')
+        // a long day and feeling in the top line: cut, never over "focus"
+        await page.evaluate(() => { document.querySelector('[data-page-stamp]').textContent = 'wednesday, september 23 · 10:14am · a made-up feeling with a very long name indeed, longer than any line could hold at this width' })
+        b = await check('long top line', { addKind: 'on' })
+        expect(b.stamp.right).toBeLessThanOrEqual(b.word.left + 0.5)
+      })
+    }
+
     test('the whole white is the page: a click anywhere on it is ready to type', async ({ baseURL }) => {
       await open(baseURL)
       await field(page).pressSequentially('some words')
