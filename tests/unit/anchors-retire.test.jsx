@@ -113,9 +113,8 @@ describe('no way into notes to self is left', () => {
     const app = src('src/App.jsx')
     expect(app).not.toMatch(/path="\/(notes|deck)/)
     expect(app).not.toMatch(/noteDeck|NoteDeck|onActiveDeckChanged/)
-    const desk = src('src/components/DeskShell.jsx')
-    expect(desk).not.toMatch(/'notes'|ManageDeck|noteDeck|onEditNotes/)
-    for (const f of ['src/components/AppHeader.jsx', 'src/components/DesktopNav.jsx', 'src/components/ProfileMenu.jsx']) {
+    // (the desktop's shell and nav went in phase 49d)
+    for (const f of ['src/components/AppHeader.jsx', 'src/components/ProfileMenu.jsx']) {
       expect(src(f), f).not.toMatch(/noteDeck|openDeck|'notes'/)
     }
     expect(src('src/screens/Today.jsx')).not.toMatch(/ManageDeck|NoteStack|noteDeck|openDeck/)

@@ -7,7 +7,7 @@ import { allNeeds, MODE_ORDER, MODE_MAX_BUBBLES } from './constants'
 
 // The needs on the person's canvas in canvas order (mode by mode), each with
 // its live practices. Practices come from practicesDB, or from the older
-// label lists for accounts that never moved to it (as NeedsSection does).
+// label lists for accounts that never moved to it.
 export function needsWithPractices(state) {
   const canvas = state?.canvas || {}
   const db = state?.practicesDB || []

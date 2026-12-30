@@ -1,15 +1,15 @@
 // Phase 41b: Escape closes one thing, the topmost. Every layer shares
-// lib/escape.js: a sheet, the desktop's side panel, the write page's focus
-// mode. (The real DeskShell and Write are walked in a browser; here the panel
-// and the page are stand-ins built on the same hook and the real desk state,
-// under the real Sheet.)
+// lib/escape.js: a sheet, what is open on the right side of a desktop, the
+// page's focus mode. (The real page and what opens over it are walked in a
+// browser, tests/e2e/desktop-side.spec.js; here they are stand-ins built on
+// the same hook, under the real Sheet. Phase 49d: the side panel and the old
+// write page they once stood for are gone.)
 import { describe, it, expect, afterEach, vi } from 'vitest'
-import { useState } from 'react'
+import { createContext, useContext, useState } from 'react'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { render, screen, fireEvent, cleanup, act } from '@testing-library/react'
 import { useEscapeLayer, escapeLayerCount } from '../../src/lib/escape'
-import { DeskChromeProvider, useDeskChrome } from '../../src/lib/deskChrome'
 import Sheet from '../../src/components/Sheet'
 
 afterEach(cleanup)
@@ -133,7 +133,15 @@ describe('the layers', () => {
   })
 })
 
-describe('sheet over panel over the write page', () => {
+describe('sheet over panel over the page', () => {
+  // (the state the two stand-ins share)
+  const Desk = createContext(null)
+  const useDeskChrome = () => useContext(Desk)
+  function DeskChromeProvider({ children }) {
+    const [focus, setFocus] = useState(false)
+    const [panel, setPanel] = useState(null)
+    return <Desk.Provider value={{ focus, setFocus, panel, setPanel }}>{children}</Desk.Provider>
+  }
   // the page: the bottom layer, Escape switches focus mode
   // (mounted after the shell, as it is when the panel's own address is opened)
   function Page() {
@@ -141,8 +149,8 @@ describe('sheet over panel over the write page', () => {
     useEscapeLayer(() => setFocus(!focus), true, true)
     return <p data-testid="page">{focus ? 'focus' : 'plain'}</p>
   }
-  // the panel: a layer while it is open, as in DeskShell; the needs page in
-  // it opens a real Sheet from inside its React tree
+  // the panel: a layer while it is open; something in it opens a real Sheet
+  // from inside its React tree
   function Shell() {
     const { focus, panel, setPanel } = useDeskChrome()
     const [sheet, setSheet] = useState(false)
@@ -239,11 +247,9 @@ describe('the source', () => {
     expect(own).toEqual([])
   })
 
-  it('the sheet, the panel and the write page are layers', () => {
-    for (const f of ['src/components/Sheet.jsx', 'src/components/DeskShell.jsx', 'src/screens/Write.jsx', 'src/screens/today/useSheet.js']) {
+  it('the sheet, the page and what opens over it are layers', () => {
+    for (const f of ['src/components/Sheet.jsx', 'src/screens/page/DeskPage.jsx', 'src/screens/page/PagePane.jsx', 'src/screens/today/useSheet.js']) {
       expect(read(f), f).toMatch(/useEscapeLayer\(/)
     }
-    // the panel no longer hears keys through React's tree
-    expect(read('src/components/DeskShell.jsx')).not.toMatch(/onKeyDown=\{e => \{ if \(e\.key === 'Escape'/)
   })
 })

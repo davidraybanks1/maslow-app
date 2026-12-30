@@ -46,8 +46,8 @@ const grow = (r, pad) => ({ left: r.left - pad, right: r.right + pad, top: r.top
 
 // Returns the first [data-tour="X"] element with a non-zero painted rect.
 // Handles duplicate attribute names across mutually-exclusive branches
-// (e.g. DesktopNav + TabBar both use data-tour="nav"; only the visible one
-// has a live rect).
+// (only the visible one has a live rect). On a desktop the targets are the
+// same ones, in the sidebar, which is the phone app (phase 49).
 function findLiveEl(target) {
   const els = document.querySelectorAll(`[data-tour="${target}"]`)
   for (const el of els) {

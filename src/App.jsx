@@ -34,8 +34,6 @@ import DeskPage from './screens/page/DeskPage'
 import PagePane from './screens/page/PagePane'
 import { useSide, sideMarkCss } from './screens/page/useSide'
 import { PageSideContext, writeForDay } from './lib/pageSide'
-import { DeskChromeProvider } from './lib/deskChrome'
-import Write from './screens/Write'
 import { BloomTabBar } from './components/bloom/index.jsx'
 import AddFlow from './screens/today/AddFlow'
 import LineWrite from './screens/write/LineWrite'
@@ -386,8 +384,12 @@ function AppInner() {
           <Route path="/threads/tag/:type/:key" element={<Protected onboarded={state.onboarded} userId={state.userId}><TagPage state={state} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
           {/* the scroll is threads now: an old link still lands there */}
           <Route path="/scroll" element={<Navigate to={{ pathname: '/threads', search: location.search }} replace />} />
-          {/* a desktop's writing is the page on the right, which is always there */}
-          <Route path="/write" element={frame ? <Navigate to="/today" replace /> : <Protected onboarded={state.onboarded} userId={state.userId}><Write state={state} logMood={logMood} /></Protected>} />
+          {/* the old write page is gone (phase 49d). A desktop's writing is
+              the page on the right, which is always there; a phone's is the
+              write screen */}
+          <Route path="/write" element={<Navigate to={frame ? '/today' : '/line'} replace />} />
+          {/* /log stays (phase 49d): a picture on a written entry, and the
+              earlier entry a revisit answers, can only be seen there */}
           <Route path="/drafts" element={<Navigate to="/log" replace />} />
           <Route path="/practices" element={<Protected onboarded={state.onboarded} userId={state.userId}><Practices state={state} updateRemindersEnabled={updateRemindersEnabled} addPractice={addPractice} renamePractice={renamePractice} updatePractice={updatePractice} archivePractice={archivePractice} setPracticeReminder={setPracticeReminder} stampReminderOffered={stampReminderOffered} incrementOffersDeclined={incrementOffersDeclined} completeOnboarding={completeOnboarding} /></Protected>} />
           <Route path="/data" element={<Protected onboarded={state.onboarded} userId={state.userId}><DataBloom state={state} checkIn={checkIn} clearPracticeCheckins={clearPracticeCheckins} logMood={logMood} clearMood={clearMood} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
@@ -456,9 +458,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <AppErrorBoundary>
-        <DeskChromeProvider>
-          <AppInner />
-        </DeskChromeProvider>
+        <AppInner />
       </AppErrorBoundary>
       {!isNative() && <UpdateToast />}
       <SignalNotices />
