@@ -322,7 +322,22 @@ button.tileOpen { cursor: pointer; }
 .tilePhoto .dotOff, .tileLink .dotOff { box-shadow: inset 0 0 0 1.5px var(--bloom-on-signal); }
 
 /* ── anchors (phase 26) ── */
-.bloomMark { display: block; flex: 0 0 auto; }
+/* (51b) the rose: each petal filled with the surface it sits on, so only
+   the line shows. A tile says what its surface is. */
+.bloomMark { display: block; flex: 0 0 auto; fill: var(--rose-surface, var(--bloom-ground)); stroke: var(--rose-line, currentColor); }
+.roseWhite { --rose-surface: var(--bloom-signal); --rose-line: var(--bloom-on-signal); }
+.roseRed { --rose-surface: var(--bloom-ground); --rose-line: var(--bloom-signal); }
+.tile { --rose-surface: var(--bloom-ground); }
+.tileNote.fieldWhite, .tileBg.fieldWhite, .tileBare.tileLong, .tileLineAnchor { --rose-surface: var(--bloom-field-white); }
+.tileNote.fieldPink, .tileBg.fieldPink { --rose-surface: var(--bloom-field-pink); }
+.tileNote.fieldBlue, .tileBg.fieldBlue { --rose-surface: var(--bloom-field-blue); }
+.tileNote.fieldGold, .tileBg.fieldGold { --rose-surface: #F2AE1A; }
+.tileNote.fieldSage, .tileBg.fieldSage { --rose-surface: #A8BFA0; }
+.tileNote.fieldGreen, .tileBg.fieldGreen { --rose-surface: #1E3B2E; }
+.tileNote.fieldInk, .tileBg.fieldInk, .tileSound:not(.tileBg), .tileLink, .tilePhoto, .tileDark { --rose-surface: var(--bloom-ink); }
+@media (forced-colors: active) {
+  .bloomMark { fill: Canvas; stroke: CanvasText; }
+}
 /* not read yet: the tile as it is, a hollow mark top right, the words kept
    clear of it */
 .anchorMark { position: absolute; top: 9px; right: 9px; z-index: 2; pointer-events: none; }

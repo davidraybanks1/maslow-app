@@ -272,21 +272,28 @@ export function Ruled({ children, strong = false, onClick, className = '', ...re
 export { default as ImageWithOverlay } from './ImageWithOverlay'
 
 /* ── AnchorMark ────────────────────────────────────────────────────────────
-   The anchor's bloom mark (board 52's "BloomMark"; that name is the
-   wordmark's, below): four circles round a small centre dot, in the colour
-   it sits in (currentColor: ink on a light tile, light on ink).
-     variant  'hollow' (stroke only: an anchor not read yet) | 'filled' (read)
-     size     px */
-export function AnchorMark({ variant = 'hollow', size = 18, className = '' }) {
-  const filled = variant === 'filled'
-  const petal = { r: 4.6, fill: filled ? 'currentColor' : 'none', stroke: 'currentColor', strokeWidth: filled ? 0 : 1.4 }
+   A rose's mark (phase 51b; the code keeps the older name, as the columns
+   do): a drawn rose. Its petals are laid over each other from the outside
+   in, five, then five, then the heart, so each is filled with what it sits
+   on (the surface) and only the line shows.
+     variant  'line'   the line in the colour it sits in (currentColor), on
+                       the surface behind it: --rose-surface, which a tile
+                       sets to its own background (the ground otherwise)
+              'white'  white on red (a rose that is waiting)
+              'red'    red on the ground (one that has been read)
+              'hollow' | 'filled': the older names, both drawn as 'line'
+     size     px. The line is 1.5 under 30px and 1.3 from there up. */
+const ROSE_OUTER = [[12, 6.4], [17.33, 10.27], [15.29, 16.53], [8.71, 16.53], [6.67, 10.27]]
+const ROSE_INNER = [[13.83, 9.5], [14.95, 12.96], [11.99, 15.1], [9.05, 12.95], [10.18, 9.49]]
+export function AnchorMark({ variant = 'line', size = 21, className = '' }) {
+  const look = variant === 'white' ? styles.roseWhite : variant === 'red' ? styles.roseRed : ''
+  const petal = { strokeWidth: size >= 30 ? 1.3 : 1.5 }
   return (
-    <svg className={`${styles.bloomMark} ${className}`} width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-bloom-mark={variant}>
-      <circle cx="12" cy="6.4" {...petal} />
-      <circle cx="17.6" cy="12" {...petal} />
-      <circle cx="12" cy="17.6" {...petal} />
-      <circle cx="6.4" cy="12" {...petal} />
-      <circle cx="12" cy="12" r="1.7" fill="currentColor" />
+    <svg className={`${styles.bloomMark} ${look} ${className}`} width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-bloom-mark={variant}>
+      {ROSE_OUTER.map(([cx, cy]) => <circle key={`o${cx}`} cx={cx} cy={cy} r="5.1" {...petal} />)}
+      {ROSE_INNER.map(([cx, cy]) => <circle key={`i${cx}`} cx={cx} cy={cy} r="3.7" {...petal} />)}
+      <circle cx="12" cy="12" r="3.5" {...petal} />
+      <path d="M12 12.4a1 1 0 1 1 1.1-1.2 2.2 2.2 0 0 1-3.2 2.1" {...petal} fill="none" strokeLinecap="round" />
     </svg>
   )
 }

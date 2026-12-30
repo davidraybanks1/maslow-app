@@ -157,8 +157,8 @@ function sampleAnswers(t, write) {
      insets   false: a browser's (none) */
 //   more     (phase 50) what this test adds to the sample (sampleServer),
 //            and state: s => s, a change to the saved state
-export async function samplePage(browser, baseURL, { width = 393, height = 852, insets = true, timezoneId = 'America/Chicago', reducedMotion = 'reduce', context: shared = null, more = null } = {}) {
-  const context = shared || await browser.newContext({ baseURL, viewport: { width, height }, deviceScaleFactor: 1, reducedMotion, timezoneId, locale: 'en-US' })
+export async function samplePage(browser, baseURL, { width = 393, height = 852, insets = true, timezoneId = 'America/Chicago', reducedMotion = 'reduce', context: shared = null, more = null, scale = 1 } = {}) {
+  const context = shared || await browser.newContext({ baseURL, viewport: { width, height }, deviceScaleFactor: scale, reducedMotion, timezoneId, locale: 'en-US' })
   const page = await context.newPage()
   await page.clock.setFixedTime(NOW)
   await page.addInitScript(([state, top, bottom]) => {
