@@ -433,6 +433,10 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
     animation-iteration-count: 1 !important;
   }
 }
+/* Type that is being fitted to its box (components/bloom useFitText,
+   useLinkFit) is measured the moment a size is set: nothing in it may be
+   part-way through a transition, however short. Only while it is measured. */
+[data-fit], [data-fit] * { transition-property: none !important; }
 
 .btn-primary {
   display: flex;

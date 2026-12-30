@@ -30,9 +30,24 @@ export const FIELD_CLASS = {
   gold: styles.fieldGold, sage: styles.fieldSage, green: styles.fieldGreen, ink: styles.fieldInk,
 }
 
+/* Fitting type sets a size and measures at once, over and over. For someone
+   who has asked for less motion, index.css gives every element a 0.01ms
+   transition on every property, so a size just set had not taken effect yet
+   when it was measured: the box was measured at the size before, and the
+   words landed on the wrong size until something resized the tile (phase
+   49b2; this, not a late font, is why the same screen gave two pictures).
+   While it is being measured the element and what is in it have no
+   transitions at all ([data-fit] in index.css). */
+function measuring(el, run) {
+  el.setAttribute('data-fit', '')
+  try { return run() } finally { el.removeAttribute('data-fit') }
+}
+
 // Sets the words in el at the largest whole px size in range [least, most] at
 // which they fit its box without a word overflowing; at the least size if none
 // does. onCut(true) then: as many lines as fit show (the tile fades them).
+// Fitted when drawn, when its box changes, and once more when the fonts have
+// arrived; nothing moves if the size is already right.
 function useFitText(ref, range, onCut, deps) {
   const cutRef = useRef(null)
   const cb = useRef(onCut)
@@ -41,7 +56,7 @@ function useFitText(ref, range, onCut, deps) {
   useLayoutEffect(() => {
     const el = ref.current
     if (!el || !lo) return undefined
-    const fit = () => {
+    const fit = () => measuring(el, () => {
       let ok = false
       for (let s = hi; s >= lo; s--) {
         el.style.fontSize = `${s}px`
@@ -49,7 +64,7 @@ function useFitText(ref, range, onCut, deps) {
       }
       if (!ok) el.style.fontSize = `${lo}px`
       if (cutRef.current !== !ok) { cutRef.current = !ok; cb.current?.(!ok) }
-    }
+    })
     fit()
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null
     ro?.observe(el.parentElement)
@@ -74,7 +89,8 @@ function useLinkFit(ref, on, deps) {
     const box = ref.current
     if (!box || !on) return undefined
     const part = name => box.querySelector(`[data-link-${name}]`)
-    const fit = () => {
+    const fit = () => measuring(box, fitNow)
+    const fitNow = () => {
       const words = part('words'), title = part('title'), site = part('site'), foot = part('foot')
       const H = box.clientHeight
       // (nothing is laid out: leave it whole)

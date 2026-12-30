@@ -11,23 +11,12 @@ export const settle = async page => {
   await page.evaluate(() => document.fonts.ready)
   await page.waitForLoadState('networkidle').catch(() => {})
   await page.waitForTimeout(350)
-  await steady(page)
 }
-/* A tile's words are set at the largest size that fits (useFitText), measured
-   when the tile is drawn and again when its box changes. A font that finishes
-   loading after that is not measured again, so the size a tile lands on
-   depended on timing, and the same commit gave two pictures. On a phone the
-   width goes 1px narrower and back here: every box changes, so every tile is
-   measured once more with its font there, and the picture is the same each
-   time. (Not on a desktop: 900px is where the layout turns.) */
-const steady = async page => {
-  const v = page.viewportSize()
-  if (!v || v.width >= 600) return
-  await page.setViewportSize({ width: v.width - 1, height: v.height })
-  await page.waitForTimeout(120)
-  await page.setViewportSize(v)
-  await page.waitForTimeout(200)
-}
+/* (Until phase 49b2 the phone's width was nudged 1px and back here, because
+   the same commit gave two pictures of the wall. The cause was the fitted
+   type being measured part-way through the 0.01ms transition that reduced
+   motion gives everything; it is fixed in components/bloom, and the pictures
+   are steady without the nudge.) */
 export const go = async (page, path) => {
   await page.goto(path)
   await expect(page.locator('#root > *').first()).toBeVisible()
