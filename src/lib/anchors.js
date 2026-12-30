@@ -15,11 +15,16 @@
 export const ANCHOR_WORD = 'roses'
 export const ANCHOR_ONE = 'rose'
 
-// The small line under the tag: in a capture sheet, under the write screen's
-// tag row, and in the retag sheet. One note, under both names.
+// What a rose does, in a few words.
 export const ANCHOR_NOTE = 'shows on today each time you open the app'
 export const ANCHOR_SHEET_NOTE = ANCHOR_NOTE
-export const ANCHOR_LINE_NOTE = ANCHOR_NOTE
+// Where a line is written there is no way to make it a rose (phase 51e: a
+// line becomes one from the line itself). A draft that already has it on
+// keeps it, and this says so under the field.
+export const ANCHOR_LINE_NOTE = `this line is a rose: it ${ANCHOR_NOTE}`
+// The chip on a line (in "your day" and on its opened card): off, and on.
+export const ROSE_CHIP_OFF = 'make it a rose'
+export const ROSE_CHIP_ON = 'a rose'
 
 // At most this many anchors on a day's wall.
 export const ANCHOR_DAILY_MAX = 5

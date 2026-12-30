@@ -11,7 +11,6 @@ import OverlayEditor from '../../components/bloom/OverlayEditor'
 import { hasOverlay } from '../../lib/overlay'
 import { BloomMark, Headline, Label } from '../../components/bloom/index.jsx'
 import CaptureTags from './CaptureTags'
-import { ANCHOR_SHEET_NOTE } from '../../lib/anchors'
 import { carryWordsDraft } from './WordsSheet'
 import { failedWords } from '../../lib/sync'
 import styles from './BloomWrite.module.css'
@@ -208,7 +207,7 @@ export default function BloomWrite({ state, onClose, preset = null }) {
   )
 
   // (a link has nothing but its address until there is one)
-  const tags = isLink && !linkSet ? null : <CaptureTags onToday={draft.onToday} needId={draft.needId} custom={draft.custom} needs={needs} userId={state.userId} set={set} withAnchor anchor={draft.anchor} anchorNote={ANCHOR_SHEET_NOTE} />
+  const tags = isLink && !linkSet ? null : <CaptureTags onToday={draft.onToday} needId={draft.needId} custom={draft.custom} needs={needs} userId={state.userId} set={set} withAnchor anchor={draft.anchor} />
 
   const saveButton = (
     <button type="button" className={styles.save} onClick={save} disabled={!ready || saving || uploading}>

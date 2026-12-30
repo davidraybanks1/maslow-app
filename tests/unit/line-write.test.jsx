@@ -130,17 +130,25 @@ describe('the write screen (/line, 25b)', () => {
     expect(readLineDraft('u1')).toBeNull()
   })
 
-  it('a line tagged as an anchor, closed and reopened: the chip is still on (30a)', () => {
+  it('51e: no chip makes a line a rose here; a draft that already has it on keeps it, says so, and is saved as one', async () => {
     mount()
-    fireEvent.change(field(), { target: { value: 'keep this one close.' } })
-    fireEvent.click(screen.getByRole('button', { name: 'roses' }))
-    expect(screen.getByRole('button', { name: 'roses' }).getAttribute('aria-pressed')).toBe('true')
+    // nothing here makes a line a rose: no chip, no switch, no note
+    expect(screen.queryByRole('button', { name: /rose/ })).toBeNull()
+    expect(screen.queryByRole('switch')).toBeNull()
+    expect(document.querySelector('[data-note="anchor"]')).toBeNull()
+    cleanup()
+    // a draft from before the chip left, with it on
+    writeLineDraft('u1', { text: 'keep this one close.', onToday: false, anchor: true, needId: null, custom: null, at: '2026-12-22T13:58:00Z' })
+    mount()
+    expect(field().value).toBe('keep this one close.')
+    expect(document.querySelector('[data-note="anchor"]').textContent).toBe('this line is a rose: it shows on today each time you open the app')
+    expect(screen.queryByRole('button', { name: /rose/ })).toBeNull()
+    // closed and reopened: still on
     fireEvent.click(screen.getByRole('button', { name: '✕ close' }))
     expect(readLineDraft('u1')).toMatchObject({ text: 'keep this one close.', anchor: true })
     cleanup()
     mount()
-    expect(field().value).toBe('keep this one close.')
-    expect(screen.getByRole('button', { name: 'roses' }).getAttribute('aria-pressed')).toBe('true')
+    expect(document.querySelector('[data-note="anchor"]')).toBeTruthy()
   })
 
   it('the draft is written as it is typed, about 400ms after', () => {

@@ -1,4 +1,8 @@
 /* the tags after a capture: one row of chips, all optional */
 .tags { padding-top: 12px; border-top: var(--bloom-rule-open); }
+/* (51e) a bloom's capture: the "make it a rose" row, then the tags under it
+   with no rule between */
+.withRose { display: flex; flex-direction: column; gap: 18px; }
+.tagsUnderRose { padding-top: 0; border-top: 0; }
 .chips { display: flex; flex-wrap: wrap; gap: 7px 5px; margin-top: 10px; }
 .note { margin: 8px 0 0; text-transform: none; }

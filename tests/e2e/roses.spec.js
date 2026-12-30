@@ -15,6 +15,7 @@
 
 import { test, expect, chromium, webkit } from 'playwright/test'
 import { samplePage, jrow, PICTURE, UID } from './lib/phoneSample.js'
+import { SCENES } from './lib/phoneScenes.js'
 
 test.describe.configure({ timeout: 120_000, mode: 'parallel' })
 
@@ -109,6 +110,50 @@ const footTaps = page => page.evaluate(() => [...document.querySelectorAll('[dat
   const at = document.elementFromPoint(x, r.top + r.height / 2)
   return !!at && (at === button || button.contains(at))
 }))
+// one second of a quiet tone, as a .wav (8kHz, 16-bit, one channel)
+const tone = () => {
+  const rate = 8000, n = rate
+  const b = Buffer.alloc(44 + n * 2)
+  b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22)
+  b.writeUInt32LE(rate, 24); b.writeUInt32LE(rate * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40)
+  for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(6000 * Math.sin(i * 2 * Math.PI * 330 / rate)), 44 + i * 2)
+  return b
+}
+// a capture opens the way the app opens one (the add sheet's event), over Threads
+const openCapture = async (page, detail) => {
+  await page.goto('/threads')
+  await page.waitForSelector('#root > *')
+  await page.waitForTimeout(600)
+  // a photo: no file chooser; a link: an address already settled, so its tags are showing
+  // a sound: a made-up second of tone from a file, since its tags come once there is a clip
+  if (detail.kind === 'photo' || detail.kind === 'sound') await page.evaluate(() => { HTMLInputElement.prototype.click = function () {} })
+  if (detail.kind === 'link') await page.evaluate(() => localStorage.setItem('bloom_write_draft', JSON.stringify({ kind: 'link', linkUrl: 'https://roses.example/one', linkSet: true, onToday: true })))
+  await page.evaluate(d => window.dispatchEvent(new CustomEvent('maslow:open-capture', { detail: d })), detail.kind === 'sound' ? { ...detail, source: 'file' } : detail)
+  if (detail.kind === 'sound') await page.setInputFiles('[data-testid="sound-file"]', { name: 'made-up.wav', mimeType: 'audio/wav', buffer: tone() })
+  await page.waitForSelector('[data-rose-switch]')
+  await page.evaluate(() => document.fonts.ready)
+  await page.waitForTimeout(300)
+}
+// how the "make it a rose" row looks, measured in the page
+const switchLook = page => page.locator('[data-rose-switch]').evaluate(el => {
+  const rgb = s => { const m = String(s).match(/rgba?\(([^)]+)\)/); const p = m[1].split(/[, /]+/).filter(Boolean).map(Number); return { r: p[0], g: p[1], b: p[2] } }
+  const lum = c => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }; return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b) }
+  const ratio = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05) }
+  const s = getComputedStyle(el)
+  const r = el.getBoundingClientRect()
+  const mark = el.querySelector('[data-bloom-mark]')
+  const track = el.querySelector('span[aria-hidden="true"]')
+  // the tags: what comes straight after it, with the chips in it
+  const tags = el.nextElementSibling
+  return {
+    left: r.left, right: r.right, height: r.height, bg: s.backgroundColor, shadow: s.boxShadow,
+    aboveTags: !!tags && tags.querySelectorAll('button').length >= 2 && r.bottom <= tags.getBoundingClientRect().top + 0.5,
+    words: [...el.querySelectorAll('span > span')].filter(w => w.textContent.trim()).map(w => { const ws = getComputedStyle(w); return { size: parseFloat(ws.fontSize), color: ws.color, opacity: Number(ws.opacity), lines: Math.round(w.getBoundingClientRect().height / parseFloat(ws.lineHeight)), contrast: ratio(rgb(ws.color), rgb(s.backgroundColor)) } }),
+    mark: { size: mark.getBoundingClientRect().width, stroke: getComputedStyle(mark).stroke },
+    track: { width: track.getBoundingClientRect().width }, trackBg: getComputedStyle(track).backgroundColor,
+    sideways: document.documentElement.scrollWidth - window.innerWidth,
+  }
+})
 const SIGNAL = 'rgb(255, 59, 20)'
 const GROUND = 'rgb(246, 245, 240)'
 const INK = 'rgb(12, 12, 16)'
@@ -351,5 +396,176 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
       await page.waitForSelector('[data-wall-id]')
       expect(await page.locator('[data-rose], [data-rose-foot]').count()).toBe(0)
     })
+
+    // 51e: making one. On every capture screen for a bloom the row above the tags.
+    for (const [label, width, height] of [['320', 320, 568], ['393', 393, 852]]) {
+      for (const kind of ['words', 'photo', 'link', 'sound']) {
+        test(`the switch on a ${kind} capture at ${label}: off a hairline box, on red with ink; "on today" set before it`, async ({ baseURL }) => {
+          page = await samplePage(browser, baseURL, { width, height })
+          await openCapture(page, { kind, onToday: true, needId: null })
+          const row = page.locator('[data-rose-switch]')
+          await expect(row).toHaveCount(1)
+          await expect(row).toHaveAttribute('role', 'switch')
+          await expect(row).toHaveAttribute('aria-checked', 'false')
+          await expect(row).toHaveAccessibleName(/^make it a rose\s*to read again each day$/)
+          await row.scrollIntoViewIfNeeded()
+          const today = page.getByRole('button', { name: 'on today', exact: true })
+          await expect(today).toHaveAttribute('aria-pressed', 'true')
+          const off = await switchLook(page)
+          expect(off.height).toBeGreaterThanOrEqual(44)
+          expect(off.left).toBeGreaterThanOrEqual(0)
+          expect(off.right).toBeLessThanOrEqual(width)
+          expect(off.bg).toBe(GROUND)
+          expect(off.shadow).not.toBe('none') // the hairline
+          expect(off.aboveTags).toBe(true)
+          expect(off.track.width).toBe(44)
+          for (const w of off.words) { expect(w.size).toBeGreaterThanOrEqual(12); expect(w.color).toBe(INK); expect(w.lines).toBe(1) }
+          expect(off.mark).toEqual({ size: 30, stroke: INK })
+          expect(off.sideways).toBeLessThanOrEqual(0)
+
+          await row.click()
+          await expect(row).toHaveAttribute('aria-checked', 'true')
+          // (drawn: even with reduced motion everything has a transition of a hundredth of a millisecond)
+          await expect.poll(async () => { const l = await switchLook(page); return l.bg === SIGNAL && l.words.every(w => w.opacity === 1) }).toBe(true)
+          const on = await switchLook(page)
+          expect(on.bg).toBe(SIGNAL)
+          expect(on.mark).toEqual({ size: 30, stroke: INK })
+          expect(on.trackBg).toBe(INK)
+          for (const w of on.words) { expect(w.color).toBe(INK); expect(w.opacity).toBe(1); expect(w.contrast).toBeGreaterThanOrEqual(4.5) }
+          // the row itself did not change size, and nothing under it jumped more than the chip that left
+          expect(Math.abs(on.height - off.height)).toBeLessThanOrEqual(0.5)
+          // while it is on, "on today" is not shown
+          await expect(today).toHaveCount(0)
+          // ...its value is kept, and comes back when the switch is off. By the keyboard this time.
+          await row.focus()
+          await page.keyboard.press('Space')
+          await expect(row).toHaveAttribute('aria-checked', 'false')
+          await expect(today).toHaveAttribute('aria-pressed', 'true')
+          await expect.poll(async () => (await switchLook(page)).bg).toBe(GROUND)
+        })
+      }
+    }
+
+    test('a draft with the switch on comes back on, with "on today" kept under it', async ({ baseURL }) => {
+      page = await samplePage(browser, baseURL, {})
+      await openCapture(page, { kind: 'link', onToday: true, needId: null })
+      const row = page.locator('[data-rose-switch]')
+      await row.click()
+      await expect(row).toHaveAttribute('aria-checked', 'true')
+      const kept = await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('bloom_write_draft') || 'null'); return d && { anchor: d.anchor, onToday: d.onToday } })
+      expect(kept).toEqual({ anchor: true, onToday: true })
+      // closed and opened again (a new page load: only what the device kept)
+      await page.reload()
+      await page.waitForTimeout(600)
+      await page.evaluate(d => window.dispatchEvent(new CustomEvent('maslow:open-capture', { detail: d })), { kind: 'link', onToday: true, needId: null })
+      await expect(row).toHaveAttribute('aria-checked', 'true')
+      await expect(page.getByRole('button', { name: 'on today', exact: true })).toHaveCount(0)
+      await row.click()
+      await expect(page.getByRole('button', { name: 'on today', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    })
+
+    test('the same row in a bloom’s editor; a line becomes a rose from the line', async ({ baseURL }) => {
+      page = await samplePage(browser, baseURL, {})
+      await page.goto('/threads/blooms')
+      const tile = page.locator('[data-wall-id="b-quote"] button').first()
+      await tile.scrollIntoViewIfNeeded()
+      await tile.click()
+      const card = page.locator('[data-open-card]')
+      await card.getByRole('button', { name: 'edit', exact: true }).click()
+      const row = card.locator('[data-edit-rose] [data-rose-switch]')
+      await expect(row).toHaveAttribute('aria-checked', 'false')
+      await row.scrollIntoViewIfNeeded()
+      expect((await row.boundingBox()).height).toBeGreaterThanOrEqual(44)
+      const todays = await card.getByRole('button', { name: 'on today', exact: true }).count()
+      await row.click()
+      await expect(row).toHaveAttribute('aria-checked', 'true')
+      expect(await row.evaluate(el => getComputedStyle(el).backgroundColor)).toBe(SIGNAL)
+      await expect(card.getByRole('button', { name: 'on today', exact: true })).toHaveCount(0)
+      await row.click()
+      await expect(card.getByRole('button', { name: 'on today', exact: true })).toHaveCount(todays)
+      await page.context().close()
+
+      // the writing screens have no chip for it: /line, and Today's own field
+      page = await samplePage(browser, baseURL, {})
+      for (const path of ['/line', '/today']) {
+        await page.goto(path)
+        await page.waitForSelector('textarea')
+        await page.waitForTimeout(400)
+        expect(await page.locator('[data-rose-switch]').count(), path).toBe(0)
+        expect(await page.getByRole('button', { name: /^(roses|make it a rose|a rose)$/ }).count(), path).toBe(0)
+      }
+    })
   })
 }
+
+/* Nothing seen or heard says "anchor" (51a), on any screen: the phone's
+   screens one by one (the same list the phone comparison walks) and the
+   desktop's. Two things may: a practice's own name, and the person's own
+   words. The sample's one row of such words is swapped for others here, so
+   the count has to be nought. Only counts and places are ever reported. */
+const heard = page => page.evaluate(() => {
+  const found = []
+  const say = (where, text) => { const n = (String(text || '').match(/anchor/gi) || []).length; if (n) found.push(`${where} ×${n}`) }
+  say('title', document.title)
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    const el = n.parentElement
+    if (!el || ['SCRIPT', 'STYLE', 'NOSCRIPT'].includes(el.tagName)) continue
+    say(`text in <${el.tagName.toLowerCase()}>`, n.textContent)
+  }
+  for (const el of document.querySelectorAll('*')) for (const a of ['aria-label', 'aria-description', 'aria-roledescription', 'aria-valuetext', 'title', 'alt', 'placeholder']) if (el.hasAttribute(a)) say(`${a} on <${el.tagName.toLowerCase()}>`, el.getAttribute(a))
+  return found
+})
+const OWN_ROSE = { journal: [jrow('r-own', 6, 9, { kind: 'entry', entry: 'made-up words to read each day.', anchor: true, on_today: true })], drop: ['b-anchor'] }
+const PARTS = 6
+test.describe('no "anchor" left in anything seen or heard', () => {
+  let browser
+  test.beforeAll(async () => { browser = await chromium.launch() })
+  test.afterAll(async () => { await browser?.close() })
+  const scenes = SCENES
+  for (let part = 0; part < PARTS; part++) {
+    test(`the phone's screens, part ${part + 1} of ${PARTS}`, async ({ baseURL }) => {
+      test.setTimeout(240_000)
+      let seen = 0
+      for (const [name, to] of scenes.filter((_, i) => i % PARTS === part)) {
+        const page = await samplePage(browser, baseURL, { more: OWN_ROSE })
+        // (the two scenes that open the sample's own rose open this one)
+        if (name === 'today-anchor-open') { await page.goto('/today'); const t = page.locator('[data-wall-id="r-own"] button').first(); await t.scrollIntoViewIfNeeded(); await t.click(); await expect(page.locator('[data-open-card]')).toBeVisible() }
+        else if (name === 'bloom-open-anchor') { await page.goto('/threads/blooms'); const t = page.locator('[data-wall-id="r-own"] button').first(); await t.scrollIntoViewIfNeeded(); await t.click(); await expect(page.locator('[data-open-card]')).toBeVisible() }
+        else await to(page)
+        expect(await heard(page), name).toEqual([])
+        seen += 1
+        await page.context().close()
+      }
+      expect(seen).toBeGreaterThan(0)
+    })
+  }
+  test('the roses’ own page under each address, an open rose being edited, and the desktop', async ({ baseURL }) => {
+    test.setTimeout(240_000)
+    let page = await samplePage(browser, baseURL, { more: OWN_ROSE })
+    for (const path of ['/threads/tag/anchor/roses', '/threads/tag/anchor/anchors', '/threads?filter=anchors', '/threads?filter=roses']) {
+      await page.goto(path)
+      await page.waitForSelector('[data-wall-id], [data-entry]')
+      expect(await heard(page), path).toEqual([])
+    }
+    await page.goto('/threads/blooms')
+    const t = page.locator('[data-wall-id="r-own"] button').first()
+    await t.scrollIntoViewIfNeeded()
+    await t.click()
+    await page.locator('[data-open-card]').getByRole('button', { name: 'edit', exact: true }).click()
+    await expect(page.locator('[data-open-card] [data-rose-switch]')).toHaveAttribute('aria-checked', 'true')
+    expect(await heard(page), 'editing').toEqual([])
+    await page.context().close()
+
+    for (const [width, height] of [[1000, 800], [1440, 900]]) {
+      page = await samplePage(browser, baseURL, { width, height, more: OWN_ROSE })
+      for (const path of ['/today', '/threads', '/threads/blooms', '/data', '/practices', '/canvas']) {
+        await page.goto(path)
+        await page.waitForSelector('#root > *')
+        await page.waitForTimeout(700)
+        expect(await heard(page), `${width} ${path}`).toEqual([])
+      }
+      await page.context().close()
+    }
+  })
+})

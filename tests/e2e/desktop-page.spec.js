@@ -89,7 +89,9 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
       await expect(page.locator('[data-page-stamp]')).toHaveText(/^tuesday, december 29 · \d{1,2}:14[ap]m · calm$/)
       // the phone's tags, in the phone's order
       const chips = page.locator('[data-page-foot] [role="group"] > button')
-      await expect(chips).toHaveText(['on today', 'roses', '+ need', '+ your tag'])
+      // (51e: nothing here makes a line a rose)
+      await expect(chips).toHaveText(['on today', '+ need', '+ your tag'])
+      expect(await page.locator('[data-page-foot]').getByText(/rose/).count()).toBe(0)
       // nothing under 12px
       const small = await page.evaluate(() => [...document.querySelectorAll('[data-page] *')].filter(el => el.childNodes.length && [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && parseFloat(getComputedStyle(el).fontSize) < 12).length)
       expect(small).toBe(0)
@@ -162,14 +164,13 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
       await open(baseURL)
       const foot = page.locator('[data-page-foot]')
       const chips = foot.locator('[role="group"][aria-label="tags (optional)"] > button')
-      await foot.getByRole('button', { name: 'roses' }).click()
-      await expect(chips.first()).toHaveText('roses')
+      await expect(chips.first()).toHaveText('on today')
       await foot.getByRole('button', { name: 'add a need' }).click()
       await foot.getByRole('group', { name: 'your needs' }).getByRole('button', { name: 'rest' }).click()
-      await expect(chips).toHaveText(['roses', 'rest', 'on today', '+ your tag'])
+      await expect(chips).toHaveText(['rest', 'on today', '+ your tag'])
       await foot.getByRole('button', { name: 'add your tag' }).click()
       await foot.getByRole('group', { name: 'your tags' }).getByRole('button', { name: 'walking' }).click()
-      await expect(chips).toHaveText(['roses', 'rest', 'walking', 'on today'])
+      await expect(chips).toHaveText(['rest', 'walking', 'on today'])
       // Escape closes what is open over the foot, and nothing else
       await foot.getByRole('button', { name: /^need: rest/ }).click()
       await expect(foot.getByRole('group', { name: 'your needs' })).toBeVisible()
@@ -178,7 +179,7 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
       await expect(page.locator('[data-frame]')).toBeVisible()
       // the tags are kept with the words
       await field(page).pressSequentially('tagged')
-      expect(await draft(page)).toMatchObject({ text: 'tagged', anchor: true, needId: 'rest', custom: 'walking', onToday: false })
+      expect(await draft(page)).toMatchObject({ text: 'tagged', anchor: false, needId: 'rest', custom: 'walking', onToday: false })
     })
 
     test('focus: the word or ⌘. turns it on, Escape or ⌘. turns it off, and Escape never turns it on', async ({ baseURL }) => {
@@ -273,7 +274,8 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
             // the count is drawn whole (inside its room) or not at all
             count: c.top < r.bottom - 1 ? c : null,
             countCut: c.top < r.bottom - 1 && (c.left < r.left - 0.5 || c.right > r.right + 0.5),
-            chips: [...tags.querySelectorAll(':scope > button')].map(b => ({ ...box(b), text: b.textContent, label: b.getAttribute('aria-label') })),
+            // (51e: with what a draft that is a rose already says, first in the row)
+            chips: [...tags.querySelectorAll(':scope > button, :scope > [data-note]')].map(b => ({ ...box(b), text: b.textContent, label: b.getAttribute('aria-label') })),
             tagsScroll: tags.scrollWidth - tags.clientWidth,
             addCut: add.scrollWidth - add.clientWidth,
             alert: alert ? box(alert) : null,
@@ -330,7 +332,10 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
         // all four chosen
         await withDraft({ text: 'some made-up words for the page', onToday: true, anchor: true, needId: 'rest', custom: 'walking' })
         b = await check('all four', { addKind: 'on' })
-        expect(b.chips.map(c => c.text)).toEqual(['on today', 'roses', 'rest', 'walking'])
+        // (51e) the draft is a rose already: it keeps that and says so; no chip turns it on here
+        expect(b.chips.map(c => c.text)).toEqual(['a rose', 'on today', 'rest', 'walking'])
+        expect(await page.locator('[data-page-foot] [data-note="anchor"]').evaluate(el => ({ tag: el.tagName, size: parseFloat(getComputedStyle(el).fontSize) }))).toEqual({ tag: 'SPAN', size: expect.any(Number) })
+        expect(await page.locator('[data-page-foot] [data-note="anchor"]').evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(12)
         if (width >= 1440) { expect(b.count).not.toBeNull(); expect(b.tagsScroll).toBeLessThanOrEqual(0) }
         // a tag of 24 characters: cut in the foot, whole in its label
         await withDraft({ text: 'some made-up words for the page', onToday: true, anchor: true, needId: 'rest', custom: TAG24 })

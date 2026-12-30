@@ -132,7 +132,8 @@ export default function TodayWrite({ state, logMood, desk = false }) {
           needs={needs}
           userId={state.userId}
           set={p => setTags(t => ({ ...t, ...p }))}
-          withAnchor
+          // (51e) no way to make a line a rose here: a draft that already
+          // has it on keeps it, and the note under the tags says so
           anchor={tags.anchor}
           anchorNote={ANCHOR_LINE_NOTE}
           todayNote={ON_TODAY_LINE_NOTE}

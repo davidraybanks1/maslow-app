@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { loadDayLines, loadRowDays, setJournalOnToday, setJournalAnchor } from '../../lib/store'
 import { failedWords, waitingRows } from '../../lib/sync'
-import { ANCHOR_WORD } from '../../lib/anchors'
+import { ROSE_CHIP_ON, ROSE_CHIP_OFF } from '../../lib/anchors'
 import { rowClock, continuesLabel } from '../../lib/dayLines'
 import { needName } from '../../lib/constants'
 import { BAND_LABEL, normalizeBand } from '../../lib/frequency'
@@ -133,7 +133,8 @@ export default function DayLines({ userId, dateKey }) {
         {open && (
           <div id={panel} className={styles.panel}>
             <Chip small on={!!r.on_today} onClick={() => toggleToday(r)}>on today</Chip>
-            <Chip small on={!!r.anchor} onClick={() => toggleAnchor(r)}>{ANCHOR_WORD}</Chip>
+            {/* (51e) a line becomes a rose here, from the line itself */}
+            <Chip small on={!!r.anchor} onClick={() => toggleAnchor(r)}>{r.anchor ? ROSE_CHIP_ON : ROSE_CHIP_OFF}</Chip>
             <button type="button" className={styles.action} onClick={() => addTo(r)}>add to this ↓</button>
           </div>
         )}

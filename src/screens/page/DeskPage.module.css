@@ -130,6 +130,19 @@
 .tags::-webkit-scrollbar { display: none; }
 /* (the chip's own margins are for a wrapping row) */
 .tags > button { margin: 0; flex: none; white-space: nowrap; }
+/* (51e) a draft that is already a rose says so, first in the row; it is
+   not a control (a line is made a rose from the line itself) */
+.roseNote {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-right: 6px;
+  font: 400 var(--bloom-label)/1 var(--bloom-mono);
+  letter-spacing: var(--bloom-track-label);
+  white-space: nowrap;
+  --rose-surface: var(--bloom-field-white);
+}
 /* The count wraps onto a second line when it is wider than the room, and
    the second line is out of sight: all of it shows, or none of it. */
 .room {

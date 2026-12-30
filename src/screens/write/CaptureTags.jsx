@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { needName } from '../../lib/constants'
-import { ANCHOR_WORD } from '../../lib/anchors'
 import { Chip, Label } from '../../components/bloom/index.jsx'
+import RoseSwitch from './RoseSwitch'
 import { useOwnTags, OwnTagPicker } from './OwnTag'
 import styles from './CaptureTags.module.css'
 
@@ -16,21 +16,27 @@ import styles from './CaptureTags.module.css'
      userId           for their own tags
      set              (patch) => void, as the draft's
      label            the row's heading
-     withAnchor       offer the anchor tag too, first in the row (anchor: its
-                      value); anchorNote: a small line under the row
+     withAnchor       a bloom's capture (51e): the "make it a rose" row above
+                      the tags (anchor: its value). While it is on, "on
+                      today" is not shown, because a rose is on Today already;
+                      what it was set to is kept, and comes back if the
+                      switch goes off.
+     anchorNote       where a line is written there is no switch (a line
+                      becomes a rose from the line itself): a draft that
+                      already has it on keeps it, and this small line says so
      todayNote        where a line is written: a small line under the row
-                      while "on today" is on (what the chip does there).
-                      With it, the anchors note too shows only while its
-                      own chip is on. */
+                      while "on today" is on (what the chip does there). */
 export default function CaptureTags({ onToday, needId, custom = null, needs = [], userId = null, set, label = 'tag it · all optional', withAnchor = false, anchor = false, anchorNote = null, todayNote = null }) {
   const [open, setOpen] = useState(null) // 'need' | 'tag' | null
   const own = useOwnTags(userId)
+  const rose = withAnchor && !!anchor
   return (
-    <div className={styles.tags}>
+    <div className={withAnchor ? styles.withRose : undefined}>
+    {withAnchor && <RoseSwitch on={!!anchor} onChange={next => set({ anchor: next })} />}
+    <div className={`${styles.tags} ${withAnchor ? styles.tagsUnderRose : ''}`}>
       <Label faint as="div">{label}</Label>
       <div className={styles.chips}>
-        {withAnchor && open !== 'need' && <Chip small on={!!anchor} onClick={() => set({ anchor: !anchor })}>{ANCHOR_WORD}</Chip>}
-        <Chip small on={!!onToday} onClick={() => set({ onToday: !onToday })}>on today</Chip>
+        {!rose && <Chip small on={!!onToday} onClick={() => set({ onToday: !onToday })}>on today</Chip>}
         {open === 'need' ? needs.map(n => (
           <Chip key={n.id} small on={needId === n.id} onClick={() => { set({ needId: needId === n.id ? null : n.id }); setOpen(null) }}>{n.name}</Chip>
         )) : (
@@ -44,11 +50,11 @@ export default function CaptureTags({ onToday, needId, custom = null, needs = []
           </Chip>
         )}
       </div>
-      {/* each note only while its own chip is on, so neither reads as if it
-          applied to everything being kept: on the line surfaces (33b) and on
-          a bloom's capture sheets (40a). A bloom's "on today" has no note. */}
-      {withAnchor && anchorNote && anchor &&<Label faint as="p" className={styles.note} data-note="anchor">{anchorNote}</Label>}
-      {onToday && todayNote && <Label faint as="p" className={styles.note} data-note="today">{todayNote}</Label>}
+      {/* each note only while what it is about is on, so neither reads as if
+          it applied to everything being kept (33b). A bloom's "on today" has
+          no note, and its rose row says what it does itself. */}
+      {!withAnchor && anchorNote && anchor && <Label faint as="p" className={styles.note} data-note="anchor">{anchorNote}</Label>}
+      {!rose && onToday && todayNote && <Label faint as="p" className={styles.note} data-note="today">{todayNote}</Label>}
       {open === 'tag' && (
         <OwnTagPicker
           tags={own.tags}
@@ -57,6 +63,7 @@ export default function CaptureTags({ onToday, needId, custom = null, needs = []
           onPick={label => { set({ custom: label }); setOpen(null) }}
         />
       )}
+    </div>
     </div>
   )
 }

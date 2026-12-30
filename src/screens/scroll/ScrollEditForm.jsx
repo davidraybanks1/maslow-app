@@ -10,7 +10,7 @@ import { hasOverlay } from '../../lib/overlay'
 import { shownBg, storedBg } from '../../lib/wordsStyle'
 import { SOUND_LINE_MAX, QUOTED_MAX, siteName } from '../../lib/capture'
 import { openPage, COULD_NOT_OPEN } from '../../lib/native'
-import { ANCHOR_WORD } from '../../lib/anchors'
+import RoseSwitch from '../write/RoseSwitch'
 import { FEELINGS } from '../../lib/frequency'
 import { Chip, Label } from '../../components/bloom/index.jsx'
 import { BgRow } from '../../components/bloom/WordsStyle'
@@ -189,15 +189,15 @@ export function ScrollEditForm({ edit, canvas, userId = null, idPrefix = 'detail
 
       {/* the two tags, independent: on today (a bloom only: a plain line
           never shows on Today's wall), and a need or none */}
+      {/* (51e) the same row as on a capture screen. While it is on, "on
+          today" is not shown (a rose is on Today already); what it was set
+          to is kept, and comes back if the switch goes off. */}
       {withAnchor && (
-        <div className={styles.field}>
-          <Label faint as="span" id={`${idPrefix}-anchor`}>{ANCHOR_WORD}</Label>
-          <div role="group" aria-labelledby={`${idPrefix}-anchor`}>
-            <Chip small on={edit.anchor} onClick={() => edit.setAnchor(v => !v)}>{ANCHOR_WORD}</Chip>
-          </div>
+        <div className={styles.field} data-edit-rose="">
+          <RoseSwitch on={!!edit.anchor} onChange={next => edit.setAnchor(next)} />
         </div>
       )}
-      {bloom && isBloom(row) && (
+      {bloom && isBloom(row) && !(withAnchor && edit.anchor) && (
         <div className={styles.field}>
           <Label faint as="span" id={`${idPrefix}-today`}>today</Label>
           <div role="group" aria-labelledby={`${idPrefix}-today`}>

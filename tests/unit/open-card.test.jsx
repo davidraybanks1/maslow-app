@@ -181,7 +181,7 @@ describe('a tap closes the card', () => {
     c = open('l1')
     touch(within(c).getByRole('button', { name: 'take off today' }))
     expect(onToggle).toHaveBeenCalledTimes(1)
-    touch(within(c).getByRole('button', { name: 'roses' }))
+    touch(within(c).getByRole('button', { name: /^(make it a rose|a rose)$/ }))
     expect(card().dataset.openCard).toBe('l1')
     // ("add to this" leaves for the write screen: its tap is its own too)
     expect(within(c).getByRole('button', { name: 'add to this ↓' }).matches('button')).toBe(true)

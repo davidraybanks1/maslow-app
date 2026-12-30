@@ -1,0 +1,63 @@
+/* "make it a rose": the rose, two lines of words and a switch, in one row
+   that is all one control. Off: a hairline box on the ground. On: red, with
+   ink words, an ink rose and an ink switch. */
+.row {
+  --rose-surface: var(--bloom-ground);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 62px;
+  box-sizing: border-box;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 0;
+  background: var(--bloom-ground);
+  box-shadow: inset 0 0 0 1px var(--bloom-hair-strong);
+  color: var(--bloom-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color .2s ease, box-shadow .2s ease;
+}
+.on { --rose-surface: var(--bloom-signal); background: var(--bloom-signal); box-shadow: none; }
+.row:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset: 2px; }
+.mark { flex: none; }
+.words { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.title { font: 700 16px/1.15 var(--bloom-font); letter-spacing: -.02em; }
+.sub { font: 400 13.5px/1.2 var(--bloom-font); letter-spacing: -.005em; opacity: .72; }
+/* on the red the small words are ink at full strength */
+.on .sub { opacity: 1; }
+/* the switch: an ink outline with its knob at the left; on, filled with ink,
+   its knob (the ground's colour) at the right */
+.track {
+  flex: none;
+  position: relative;
+  width: 44px;
+  height: 26px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--bloom-ink);
+  border-radius: 13px;
+  background: transparent;
+  transition: background-color .2s ease;
+}
+.knob {
+  position: absolute;
+  top: 2.5px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--bloom-ink);
+  transition: transform .2s ease, background-color .2s ease;
+}
+.on .track { background: var(--bloom-ink); }
+.on .knob { transform: translateX(17px); background: var(--bloom-ground); }
+@media (prefers-reduced-motion: reduce) {
+  .row, .track, .knob { transition: none; }
+}
+@media (forced-colors: active) {
+  .row { border: 1px solid CanvasText; }
+  .on .track { background: Highlight; }
+}

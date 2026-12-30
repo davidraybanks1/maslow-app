@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { needName } from '../../lib/constants'
-import { ANCHOR_WORD } from '../../lib/anchors'
+import { ANCHOR_LINE_NOTE, ROSE_CHIP_ON } from '../../lib/anchors'
 import { readLineDraft, timeLabel } from '../../lib/dayLines'
 import { moveOldPageDraft } from '../../lib/oldPageDraft'
 import { useEscapeLayer } from '../../lib/escape'
-import { Chip } from '../../components/bloom/index.jsx'
+import { Chip, AnchorMark } from '../../components/bloom/index.jsx'
 import { useLineWriter } from '../write/useLineWriter'
 import { moodWord } from '../write/LineWrite'
 import { useOwnTags, OwnTagPicker } from '../write/OwnTag'
@@ -84,7 +84,6 @@ export function PageTags({ tags, setTags, needs, userId }) {
   }, [open])
   const chips = [
     { key: 'today', on: tags.onToday, el: <Chip key="today" small on={tags.onToday} onClick={() => set({ onToday: !tags.onToday })}>on today</Chip> },
-    { key: 'anchor', on: tags.anchor, el: <Chip key="anchor" small on={tags.anchor} onClick={() => set({ anchor: !tags.anchor })}>{ANCHOR_WORD}</Chip> },
     { key: 'need', on: !!tags.needId, el: (
       <Chip key="need" small on={!!tags.needId} aria-expanded={open === 'need'} onClick={() => setOpen(open === 'need' ? null : 'need')} aria-label={tags.needId ? `need: ${needName(tags.needId)}, change it` : 'add a need'}>
         {tags.needId ? short(needName(tags.needId)) : '+ need'}
@@ -103,6 +102,9 @@ export function PageTags({ tags, setTags, needs, userId }) {
       role="group"
       aria-label="tags (optional)"
     >
+      {/* (51e) a line is made a rose from the line itself, not here. A draft
+          that already has it on keeps it, and this says so. */}
+      {tags.anchor && <span className={styles.roseNote} data-note="anchor" title={ANCHOR_LINE_NOTE}><AnchorMark size={20} />{ROSE_CHIP_ON}</span>}
       {[...chips.filter(c => c.on), ...chips.filter(c => !c.on)].map(c => c.el)}
       {open === 'need' && (
         <div className={styles.over} role="group" aria-label="your needs">

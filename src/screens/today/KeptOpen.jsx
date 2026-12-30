@@ -8,7 +8,7 @@ import { isBloom } from '../../lib/threads'
 import { useNavigate } from 'react-router-dom'
 import { loadRewriteFor, setJournalAnchor } from '../../lib/store'
 import { failedWords } from '../../lib/sync'
-import { ANCHOR_WORD } from '../../lib/anchors'
+import { ROSE_CHIP_ON, ROSE_CHIP_OFF } from '../../lib/anchors'
 import { overlayText } from '../../lib/overlay'
 import { knownRatio } from '../../lib/imageRatio'
 import { isBg, onDark } from '../../lib/wordsStyle'
@@ -190,7 +190,8 @@ export function LineActions({ row, userId, onToggle }) {
             on today
           </Chip>
         )}
-        <Chip small on={!!row.anchor} onClick={toggleAnchor}>{ANCHOR_WORD}</Chip>
+        {/* (51e) a line becomes a rose here, from the line itself */}
+        <Chip small on={!!row.anchor} onClick={toggleAnchor}>{row.anchor ? ROSE_CHIP_ON : ROSE_CHIP_OFF}</Chip>
       </div>
       {error && <Label as="p" role="alert">{error}</Label>}
       <div className={styles.openActions}>

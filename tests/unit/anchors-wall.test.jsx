@@ -480,7 +480,8 @@ describe('the words about anchors (34)', () => {
   it('one note, the same under each name', () => {
     expect(ANCHOR_NOTE).toBe('shows on today each time you open the app')
     expect(ANCHOR_SHEET_NOTE).toBe(ANCHOR_NOTE)
-    expect(ANCHOR_LINE_NOTE).toBe(ANCHOR_NOTE)
+    // (51e) on a writing screen it is only said of a draft that is a rose already
+    expect(ANCHOR_LINE_NOTE).toBe(`this line is a rose: it ${ANCHOR_NOTE}`)
   })
 })
 

@@ -122,7 +122,9 @@ describe('write, at the end of Today (31b)', () => {
     fireEvent.change(field(), { target: { value: '  walked home the long way.  ' } })
     expect(saveBtn().disabled).toBe(false)
     fireEvent.click(within(section()).getByRole('button', { name: 'on today' }))
-    fireEvent.click(within(section()).getByRole('button', { name: 'roses' }))
+    // (51e) nothing here makes a line a rose
+    expect(within(section()).queryByRole('button', { name: /rose/ })).toBeNull()
+    expect(within(section()).queryByRole('switch')).toBeNull()
     fireEvent.click(within(section()).getByRole('button', { name: 'add a need' }))
     fireEvent.click(within(section()).getByRole('button', { name: 'rest' }))
     fireEvent.click(within(section()).getByRole('button', { name: 'add your tag' }))
@@ -130,13 +132,12 @@ describe('write, at the end of Today (31b)', () => {
     field().focus()
     await act(async () => { fireEvent.click(saveBtn()) })
     expect(addLine).toHaveBeenCalledTimes(1)
-    expect(addLine).toHaveBeenCalledWith('u1', TODAY, { entry: 'walked home the long way.', slot: 'midday', moodBand: 'good', moodFeeling: 'steady', needId: 'rest', custom: 'walks', onToday: true, anchor: true, continuesId: null })
+    expect(addLine).toHaveBeenCalledWith('u1', TODAY, { entry: 'walked home the long way.', slot: 'midday', moodBand: 'good', moodFeeling: 'steady', needId: 'rest', custom: 'walks', onToday: true, anchor: false, continuesId: null })
     expect(heard).toHaveBeenCalledTimes(1)
     // reset, the keyboard let go, nowhere else gone
     expect(field().value).toBe('')
     expect(saveBtn().disabled).toBe(true)
     expect(pressed('on today')).toBe('false')
-    expect(pressed('roses')).toBe('false')
     expect(within(section()).getByRole('button', { name: 'add a need' })).toBeTruthy()
     expect(within(section()).getByRole('button', { name: 'add your tag' })).toBeTruthy()
     expect(document.activeElement).not.toBe(field())
@@ -258,10 +259,10 @@ describe('one draft, shared with /line', () => {
     vi.useFakeTimers()
     mount()
     fireEvent.change(field(), { target: { value: 'half a thought' } })
-    fireEvent.click(within(section()).getByRole('button', { name: 'roses' }))
+    fireEvent.click(within(section()).getByRole('button', { name: 'on today' }))
     expect(readLineDraft('u1')).toBeNull()
     act(() => { vi.advanceTimersByTime(450) })
-    expect(readLineDraft('u1')).toMatchObject({ text: 'half a thought', anchor: true, continuesId: null })
+    expect(readLineDraft('u1')).toMatchObject({ text: 'half a thought', onToday: true, anchor: false, continuesId: null })
   })
 
   // 35: the "open full screen" link is gone; the write screen is reached from
@@ -284,10 +285,16 @@ describe('one draft, shared with /line', () => {
     mount()
     await act(async () => {})
     expect(field().value).toBe('from the write screen')
-    expect(pressed('roses')).toBe('true')
+    // (51e) the draft is a rose already: it keeps that, the note says so, and it is saved as one
+    expect(within(section()).getByText('this line is a rose: it shows on today each time you open the app')).toBeTruthy()
+    expect(within(section()).queryByRole('button', { name: /rose/ })).toBeNull()
     expect(within(section()).getByRole('button', { name: 'need: play, change it' })).toBeTruthy()
     expect(saveBtn().disabled).toBe(false)
     expect(document.activeElement).not.toBe(field())
+    await act(async () => { fireEvent.click(saveBtn()) })
+    expect(addLine.mock.calls.at(-1)[2]).toMatchObject({ entry: 'from the write screen', anchor: true, needId: 'play' })
+    // and the next line starts with nothing on
+    expect(section().querySelector('[data-note="anchor"]')).toBeNull()
   })
 
   // (phase 49b2) an addition has its own place; one an older build left in
@@ -358,22 +365,22 @@ describe('the mood ask in the section', () => {
 
 describe('the notes under the section’s tags (33b)', () => {
   const TODAY_NOTE = 'also shows in your blooms on today, until you take it off'
-  const ANCHOR_NOTE = 'shows on today each time you open the app'
+  const ROSE_NOTE = 'this line is a rose: it shows on today each time you open the app'
   const note = text => within(section()).queryByText(text)
-  it('each shows only while its own chip is on', () => {
+  it('"on today" has its note only while it is on; the rose note only for a draft that is one already (51e)', async () => {
     mount()
     expect(note(TODAY_NOTE)).toBeNull()
-    expect(note(ANCHOR_NOTE)).toBeNull()
+    expect(note(ROSE_NOTE)).toBeNull()
     fireEvent.click(within(section()).getByRole('button', { name: 'on today' }))
     expect(note(TODAY_NOTE)).toBeTruthy()
-    expect(note(ANCHOR_NOTE)).toBeNull()
-    fireEvent.click(within(section()).getByRole('button', { name: 'roses' }))
-    expect(note(TODAY_NOTE)).toBeTruthy()
-    expect(note(ANCHOR_NOTE)).toBeTruthy()
+    expect(note(ROSE_NOTE)).toBeNull()
     fireEvent.click(within(section()).getByRole('button', { name: 'on today' }))
     expect(note(TODAY_NOTE)).toBeNull()
-    expect(note(ANCHOR_NOTE)).toBeTruthy()
-    fireEvent.click(within(section()).getByRole('button', { name: 'roses' }))
-    expect(note(ANCHOR_NOTE)).toBeNull()
+    cleanup()
+    writeLineDraft('u1', { text: 'a rose from before', onToday: true, anchor: true, needId: null, custom: null, at: '2026-12-22T13:58:00Z' })
+    mount()
+    await act(async () => {})
+    expect(note(ROSE_NOTE)).toBeTruthy()
+    expect(note(TODAY_NOTE)).toBeTruthy()
   })
 })
