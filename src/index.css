@@ -400,6 +400,24 @@ body {
   #root { display: flex; }
 }
 
+/* Opened from an iPhone's home screen, iOS lays the page out shorter than
+   the screen by the top safe area: 100% of it stops short, and a pale strip
+   of the page's ground shows under everything, the bottom bar and the
+   full-screen cards included. 100vh is the whole screen there. So only
+   here the page is that tall, and <body> is the box that every
+   `position: fixed` layer is placed in (as the sidebar is on a desktop,
+   App.module.css), so the bar, the toasts, the sheets and the cards are
+   sized from the same value and not from the short one.
+   Nothing here applies in the iPhone app (html.native) or in Safari itself.
+   Wherever else the class is set (an installed app on a desktop or on
+   Android) 100vh and 100% are the same height, so nothing moves.
+   This can only be proven on a real iPhone: no test's browser has the
+   short page. */
+html.pwa-standalone,
+html.pwa-standalone body,
+html.pwa-standalone #root { height: 100vh; }
+html.pwa-standalone body { contain: layout; }
+
 /* Scrollbar */
 ::-webkit-scrollbar { width: 0; }
 

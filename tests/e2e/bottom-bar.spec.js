@@ -333,5 +333,147 @@ for (const [browserName, engine] of [['chromium', chromium], ['webkit', webkit]]
       expect(rules).toContainEqual([false, 'scale(0.96)'])
       expect(rules).toContainEqual([true, 'none'])
     })
+
+    /* Opened from an iPhone's home screen (html.pwa-standalone), iOS makes
+       the page shorter than the screen by the top safe area, and a strip
+       shows under everything. No test's browser has that short page, so
+       this cannot show the strip gone: only a real iPhone can. What it does
+       show: there the page is 100vh tall, every fixed layer is sized from
+       <body> (the same value), and nothing is in another place than it is
+       in Safari; and none of it applies without the class or in the app. */
+    const asHomeScreen = p => p.addInitScript(() => Object.defineProperty(Navigator.prototype, 'standalone', { get: () => true, configurable: true }))
+    const sizes = p => p.evaluate(() => {
+      const h = el => Math.round(el.getBoundingClientRect().height * 100) / 100
+      const b = el => { if (!el) return null; const r = el.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(v => Math.round(v * 100) / 100) }
+      const probe = document.createElement('div')
+      probe.style.cssText = 'position:absolute;top:0;left:0;width:0;height:100vh;visibility:hidden'
+      document.body.appendChild(probe)
+      const vh = h(probe)
+      probe.remove()
+      return {
+        cls: document.documentElement.className, vh, inner: window.innerHeight,
+        html: h(document.documentElement), body: h(document.body), root: h(document.getElementById('root')),
+        heights: ['html', 'body', '#root'].map(s => getComputedStyle(document.querySelector(s)).height),
+        contain: getComputedStyle(document.body).contain,
+        bar: b(document.querySelector('nav[aria-label="Primary"]')), card: b(document.querySelector('[data-open-card]')),
+        layer: b([...document.querySelectorAll('body > *:not(#root)')].find(el => getComputedStyle(el).position === 'fixed' && el.getBoundingClientRect().height > 200)),
+        scroll: b(document.querySelector('[data-scroll]')),
+        sideways: document.documentElement.scrollWidth - window.innerWidth,
+      }
+    })
+    // an opened card, once it has risen into place (it takes 180ms)
+    const landed = async p => {
+      await expect(p.locator('[data-open-card]')).toBeVisible()
+      await expect.poll(async () => (await sizes(p)).card?.[1]).toBe(0)
+    }
+    for (const [width, height] of [[393, 852], [320, 568]]) {
+      test(`from the home screen at ${width}: the page is 100vh tall and everything is where it is in Safari`, async ({ baseURL }) => {
+        // Safari itself first
+        page = await newPage(baseURL, width, height)
+        await open(page, '/today')
+        const safari = await sizes(page)
+        await page.locator('[data-wall-id] button').first().click()
+        await landed(page)
+        const safariCard = (await sizes(page)).card
+        expect(safari.cls).not.toContain('pwa-standalone')
+        expect(safari.contain).toBe('none')
+        await page.context().close()
+
+        page = await newPage(baseURL, width, height)
+        await asHomeScreen(page)
+        await open(page, '/today')
+        const home = await sizes(page)
+        expect(home.cls).toContain('pwa-standalone')
+        expect(home.cls).not.toContain('native')
+        // the page, its body and the app: the whole screen (100vh), not 100% of a page that may be short
+        expect(home.vh).toBe(height)
+        expect([home.html, home.body, home.root]).toEqual([height, height, height])
+        expect(home.contain).toContain('layout')
+        // the bar at the foot of that, and the page's scroller, exactly where they are in Safari
+        expect(home.bar).toEqual(safari.bar)
+        expect(home.bar[3]).toBe(height)
+        expect(home.scroll).toEqual(safari.scroll)
+        expect(home.sideways).toBeLessThanOrEqual(0)
+        await page.locator('[data-wall-id] button').first().click()
+        await landed(page)
+        const opened = await sizes(page)
+        expect(opened.card).toEqual(safariCard)
+        expect(opened.card).toEqual([0, 0, width, height])
+        expect(await barOnTop(page)).toEqual({ bar: false, plus: false })
+      })
+    }
+
+    test('from the home screen, the fixed layers are sized from the same value as the page: the bar, a card, a sheet and a toast follow <body>', async ({ baseURL }) => {
+      page = await newPage(baseURL)
+      await asHomeScreen(page)
+      await open(page, '/today')
+      // (a stand-in for a page of another height than the window: 700px. On a real
+      // iPhone it is the window that is short and <body> that is the whole screen.)
+      const shorten = () => page.evaluate(() => { document.documentElement.style.height = '700px'; document.body.style.height = '700px' })
+      await shorten()
+      expect((await sizes(page)).bar[3]).toBe(700)
+      // a toast stands on the bar
+      const toast = await page.evaluate(() => { const el = [...document.querySelectorAll('[role="status"][aria-live="polite"]')].find(e => getComputedStyle(e).position === 'fixed'); return el ? Math.round(el.getBoundingClientRect().bottom) : null })
+      expect(toast).not.toBeNull()
+      expect(toast).toBeLessThan(700)
+      expect(toast).toBeGreaterThan(700 - 34 - 62 - 14 - 2)
+      // a full-screen card
+      await page.locator('[data-wall-id] button').first().click()
+      await landed(page)
+      expect((await sizes(page)).card).toEqual([0, 0, 393, 700])
+      await page.keyboard.press('Escape')
+      await expect(page.locator('[data-open-card]')).toHaveCount(0)
+      // the add sheet's layer
+      await page.getByRole('navigation', { name: 'Primary' }).getByRole('button').click()
+      await expect(page.getByRole('dialog', { name: 'add' })).toBeVisible()
+      const layer = (await sizes(page)).layer
+      expect(layer).not.toBeNull()
+      expect(layer[1]).toBe(0)
+      expect(layer[3]).toBe(700)
+    })
+
+    test('in Safari, in the iPhone app and on a desktop none of it applies', async ({ baseURL }) => {
+      // Safari: the same stand-in moves nothing (fixed layers are the window's, as they were)
+      page = await newPage(baseURL)
+      await open(page, '/today')
+      await page.evaluate(() => { document.body.style.height = '700px' })
+      let s = await sizes(page)
+      expect(s.contain).toBe('none')
+      expect(s.heights[0]).toBe('852px')
+      expect(s.bar[3]).toBe(852)
+      await page.context().close()
+      // the iPhone app (html.native): never the home screen's class, even if the web view says "standalone"
+      page = await newPage(baseURL)
+      await asHomeScreen(page)
+      await page.addInitScript(() => { window.__nativeForTest = true })
+      await open(page, '/today')
+      s = await sizes(page)
+      expect(s.cls).toContain('native')
+      expect(s.cls).not.toContain('pwa-standalone')
+      expect(s.contain).toBe('none')
+      expect(s.bar[3]).toBe(852)
+      // (and the rules themselves name only html.pwa-standalone)
+      const rules = await page.evaluate(() => {
+        const out = []
+        const walk = list => { for (const r of list) { if (r.cssRules && !r.selectorText) walk(r.cssRules); else if (r.selectorText && /100vh/.test(r.style?.height || '') && /^(html|body|#root)\b|pwa-standalone/.test(r.selectorText)) out.push(r.selectorText); if (r.selectorText && r.style?.contain && /\bbody\b/.test(r.selectorText)) out.push(r.selectorText) } }
+        for (const sh of document.styleSheets) { try { walk(sh.cssRules) } catch { /* not ours */ } }
+        return out
+      })
+      expect(rules.length).toBeGreaterThanOrEqual(2)
+      for (const sel of rules) for (const part of sel.split(',')) expect(part.trim()).toMatch(/^html\.pwa-standalone\b/)
+      await page.context().close()
+      // a desktop with the class (an installed app): 100vh is the window, and the sidebar is as it is without it
+      page = await newPage(baseURL, 1440, 900)
+      await open(page, '/today', 0)
+      const plain = await page.evaluate(() => { const r = document.querySelector('[data-frame]').getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom] })
+      await page.context().close()
+      page = await newPage(baseURL, 1440, 900)
+      await asHomeScreen(page)
+      await open(page, '/today', 0)
+      s = await sizes(page)
+      expect(s.cls).toContain('pwa-standalone')
+      expect([s.html, s.body, s.root]).toEqual([900, 900, 900])
+      expect(await page.evaluate(() => { const r = document.querySelector('[data-frame]').getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom] })).toEqual(plain)
+    })
   })
 }
