@@ -1,5 +1,4 @@
-/* the toast: fixed 14px above the tab bar's top line (on a desktop, at the
-   foot) */
+/* the toast: fixed 14px above the tab bar's top line */
 .region {
   position: fixed;
   left: 0;
@@ -40,4 +39,3 @@
 .action:focus-visible { outline: 2px solid var(--bloom-ground); outline-offset: 3px; }
 @keyframes toastIn { from { opacity: 0; transform: translateY(8px); } }
 @media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
-@media (min-width: 900px) { .region { bottom: 24px; } }

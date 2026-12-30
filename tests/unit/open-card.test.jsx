@@ -97,10 +97,10 @@ describe('one card for every kind, drawn into <body>', () => {
   it('there is no second card: the anchors’ own file is gone, and Today and the need page use this one', () => {
     expect(() => src('screens/today/AnchorOpen.jsx')).toThrow()
     expect(src('screens/Today.jsx')).toMatch(/<OpenCard anchor /)
-    // the need page: the card on a phone, the editor's sheet on a desktop
+    // the need page: the card, on a phone and (phase 49) in a desktop's sidebar
     const focus = src('screens/mandala/MandalaFocus.jsx')
-    expect(focus).toMatch(/openRow && !isDesktop && \(\s*<OpenCard/)
-    expect(focus).toMatch(/openRow && isDesktop && \(\s*<ScrollDetail/)
+    expect(focus).toMatch(/openRow && \(\s*<OpenCard/)
+    expect(focus).not.toMatch(/isDesktop|ScrollDetail/)
   })
 })
 

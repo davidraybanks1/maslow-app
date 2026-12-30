@@ -79,7 +79,4 @@
 .weekFuture { border-style: dashed; opacity: .4; }
 .listTop { border-top: var(--bloom-rule-open); }
 .phoneFeed { margin-top: 18px; }
-@media (min-width: 900px) {
-  .focusPct { font-size: 128px; }
-}
 

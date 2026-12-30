@@ -414,6 +414,11 @@
   .needCell .needWords p[class*='tileText'] { -webkit-line-clamp: 4; }
   .needCell .needWords span[class*='tileLine'] { -webkit-line-clamp: 2; }
 }
+/* the same in a desktop's sidebar (the frame, App.module.css), by its width */
+@container frame (max-width: 375px) {
+  .needCell .needWords p[class*='tileText'] { -webkit-line-clamp: 4; }
+  .needCell .needWords span[class*='tileLine'] { -webkit-line-clamp: 2; }
+}
 .needNone { border: 1px dashed var(--bloom-ink); }
 .pageWallFirst { margin-top: 18px; }
 .needNone > .mono { position: absolute; left: 8px; top: 8px; right: 8px; opacity: .7; }

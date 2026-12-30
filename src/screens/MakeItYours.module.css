@@ -84,8 +84,3 @@
 .deskBack { margin-top: 40px; }
 .deskHeadline { margin-top: 14px; line-height: .82; }
 .deskMain { max-width: 640px; }
-@media (min-width: 900px) {
-  .cell { min-height: 120px; padding: 14px; }
-  .needName { font-size: 24px; letter-spacing: -.045em; }
-  .rows { margin-top: 0; }
-}

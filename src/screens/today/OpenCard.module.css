@@ -74,11 +74,6 @@
 .type_m { font-size: 32px; line-height: 1.04; letter-spacing: -.045em; }
 .type_s { font-size: 24px; line-height: 1.12; letter-spacing: -.03em; }
 .type_xs { font-size: 19px; line-height: 1.25; letter-spacing: -.02em; font-weight: 600; }
-@media (min-width: 900px) {
-  .body { padding: 24px max(22px, calc((100vw - 760px) / 2)) 28px; }
-  .type_xl { font-size: 76px; }
-  .type_l { font-size: 56px; }
-}
 .source { margin: 0; font: 400 var(--bloom-label)/1.4 var(--bloom-mono); letter-spacing: var(--bloom-track-label); opacity: .8; }
 /* what was quoted, beside the person's own words about it */
 .quoted { margin: 0; padding-left: 12px; border-left: 2px solid currentColor; font: 500 16px/1.4 var(--bloom-font); white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -89,7 +84,6 @@
 
 /* a link's "read it": the full width, between the words and the foot */
 .read { flex: 0 0 auto; padding: 6px 22px 4px; }
-@media (min-width: 900px) { .read { padding: 6px max(22px, calc((100vw - 760px) / 2)) 4px; } }
 /* with "edit" under it there is a rule below: 16px clear of it */
 .read.readTools { padding-bottom: 16px; }
 

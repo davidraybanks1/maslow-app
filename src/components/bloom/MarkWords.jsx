@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import OverBody from '../OverBody'
+import { frameSize } from '../../lib/overHost'
 import { wordSpans, wordRange, wordsIn, validMarks, markAt, applyMark, clearMarks, onDark, markBarPlace, barRoom } from '../../lib/wordsStyle'
 import { Label } from './index.jsx'
 import bloom from './bloom.module.css'
@@ -63,7 +64,7 @@ export default function MarkWords({ text, marks: initial, bg = 'white', onDone }
     const last = wrap.querySelector(`[data-w="${hi}"]`)
     if (!first || !last) return
     const size = { w: barRef.current?.offsetWidth || 208, h: barRef.current?.offsetHeight || 48 }
-    const view = { w: window.innerWidth, h: window.innerHeight }
+    const view = frameSize() // the window on a phone, the sidebar on a desktop
     const place = markBarPlace({ first: first.getBoundingClientRect(), last: last.getBoundingClientRect(), bar: size, view })
     if (!bar || bar.key !== selKey) { setBar({ key: selKey, side: place.side }); return } // open the room first
     // the room is open: the bar goes in it
@@ -160,7 +161,8 @@ export default function MarkWords({ text, marks: initial, bg = 'white', onDone }
   }
   if (pos < text.length) nodes.push(text.slice(pos))
 
-  return createPortal(
+  return (
+    <OverBody>
     <div className={styles.screen} role="dialog" aria-modal="true" aria-labelledby="mark-words-title" onKeyDown={onKeyDown}>
       <div className={styles.inner}>
         <div className={styles.head}>
@@ -189,7 +191,7 @@ export default function MarkWords({ text, marks: initial, bg = 'white', onDone }
           )}
         </div>
       </div>
-    </div>,
-    document.body,
+    </div>
+    </OverBody>
   )
 }

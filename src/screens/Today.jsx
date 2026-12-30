@@ -4,10 +4,8 @@ import { allNeeds, needName, MODES, MODE_ORDER, MODE_MAX_BUBBLES, MODE_WEIGHTS, 
 import { precedingSlots, slotAt, SLOTS, SLOT_NOUN, SLOT_GREETING } from '../lib/slots'
 import { loadJournalEntries, deleteJournalEntry, loadCustomTags, addJournalEntry, uploadNoteImage, loadRevisitQueue, loadMandala } from '../lib/store'
 import { createDataStats } from '../lib/dataStats'
-import { formatClock as formatEntryTime } from '../lib/formatTime'
 import { hapticTick, isNative, pendingNotifSlot, pendingNotifPractice } from '../lib/native'
 import { normalizeBand, moodForSlot, BAND_LABEL, THREADS, THREAD_COPY, FREQUENCY_INTRO, splitFrequencyWords } from '../lib/frequency'
-import { useIsDesktop } from '../lib/useIsDesktop'
 import FrequencyCard, { MOOD_PIP_COLOR } from '../components/FrequencyCard'
 import Glyph from '../lib/glyphs'
 import { ProgressRule, Dateline, ProfileBadge, CheckIn, EntryRow, WriteBlock, Greeting, LabelRow, DayLedger } from '../components/loam'
@@ -27,7 +25,7 @@ import { ShapesPanel } from '../components/shapes/ShapesFlow'
 import { shapeLabel } from '../lib/shapeFacts'
 import EntryText from '../components/EntryText'
 import shapeStyles from '../components/shapes/Shapes.module.css'
-import { BloomDesk, BloomMark, Headline, Label } from '../components/bloom/index.jsx'
+import { BloomMark, Headline, Label } from '../components/bloom/index.jsx'
 import Toast from '../components/bloom/Toast'
 import DayLines from './today/DayLines'
 import TodayWrite from './today/TodayWrite'
@@ -84,7 +82,6 @@ function parseJournalEntry(text, timestampClass) {
 export default function Today({ state, addPractice, checkIn, removeCheckin, clearPracticeCheckins, incrementCheckinCount, setCheckinDetail, updatePractice, updateRemindersEnabled, logMood, onCustomTagsChanged, profileMenu, profileMenuRef }) {
   const navigate = useNavigate()
   const location = useLocation()
-  const isDesktop = useIsDesktop()
   // the day and the part of it: every minute, and at once on coming back to
   // the front, so a new morning is a new Today (useTodayClock)
   const { today, slot } = useTodayClock()
@@ -579,7 +576,6 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
   const pageRuleRef = useRef(null)
   const [docked, setDocked] = useState(false)
   useEffect(() => {
-    if (isDesktop) return undefined
     const el = pageRuleRef.current
     const root = document.querySelector('[data-scroll]')
     if (!el || !root) return undefined
@@ -589,7 +585,7 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
     )
     io.observe(el)
     return () => io.disconnect()
-  }, [isDesktop])
+  }, [])
   const [popupMode, setPopupMode] = useState(null)
   const tierElems = useRef({})
   const tierBtnElems = useRef({})
@@ -842,9 +838,8 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
   // the nine places: the percent counts the placed needs, each up to its number
   const ring = placeNeeds(groups)
   const percent = practicePercent(ring, (need, p) => practices.statusOf(need, p).done)
-  const nowLabel = new Date().toLocaleDateString('en-US', isDesktop ? { weekday: 'long', month: 'short', day: 'numeric' } : { weekday: 'short', month: 'short', day: 'numeric' })
+  const nowLabel = new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
     .toLowerCase().replace(/,/g, ' ·').replace(/ (\d+)$/, ' $1')
-  const timeLabel = formatEntryTime(new Date()).toLowerCase()
   const account = (
     <button type="button" className={bloomStyles.account} onClick={() => profileMenuRef?.current?.open()} aria-label="your account and settings" data-tour="profile">
       {profileInitial}
@@ -859,7 +854,6 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
       selections={moodSelections}
       feelings={moodFeelings}
       onSettle={(s, b, f) => settleWithTick(s, b, f)}
-      small={isDesktop}
     />
   )
   const needs = (
@@ -870,7 +864,6 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
       openNeedId={openNeedId}
       onOpenNeed={setOpenNeedId}
       onEditPractice={(need, practice) => setEditingPractice({ need, practice })}
-      desk={isDesktop}
     />
   )
   // ── the mandala as the practice area (boards 19 and 20) ──
@@ -903,7 +896,7 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
       onEditPractice={(need, practice) => setEditingPractice({ need, practice })}
       onAddIdea={addPractice && openGroup.practices.length < MAX_PRACTICES ? () => setIdeaFor(openGroup.need.id) : undefined}
       onOpenFocus={() => navigate(`/mandala/${openGroup.need.id}`, { state: { from: '/today' } })}
-      sheet={!isDesktop}
+      sheet
     />
   )
   const practiceArea = hasMandala ? (
@@ -911,7 +904,6 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
       ring={ring}
       progressOf={progressOf}
       onOpenNeed={openNeed}
-      desk={isDesktop}
       labelledBy="today-needs"
     />
   ) : (
@@ -931,7 +923,6 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
       error={keptError}
       empty={keptFailed ? <NeedsSignal as="span" onRetry={retryKept} /> : undefined}
       notice={keptFailed && keptRows.length > 0 ? <NeedsSignal onRetry={retryKept} /> : null}
-      desk={isDesktop}
       scroll
       userId={state.userId}
       canvas={state.canvas}
@@ -949,65 +940,25 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
   return (
     <div className={bloomStyles.today}>
       {cloneElement(profileMenu, { hideTrigger: true })}
-      {isDesktop ? (
-        <BloomDesk
-          current="today"
-          account={account}
-          head={(
-            <>
-              <Headline size="desk" kicker="welcome to" className={bloomStyles.deskHeadline}>today</Headline>
-              <Label faint as="div" className={bloomStyles.deskDate}>{nowLabel} · {timeLabel}</Label>
-            </>
-          )}
-          foot={(
-            <>
-              {progressBlock}
-              <div className={bloomStyles.sideRule}>{mood}</div>
-            </>
-          )}
-        >
-          <div className={bloomStyles.deskStack}>
-            <div className={bloomStyles.deskDo}>
-              {needView || (
-                <>
-                  <SectionHead
-                    id="today-needs"
-                    flush
-                    desk
-                    action={<button type="button" className={bloomStyles.textBtn} onClick={() => navigate('/practices', { state: { returnTo: '/today' } })}>edit</button>}
-                  >
-                    needs
-                  </SectionHead>
-                  {practiceArea}
-                </>
-              )}
-            </div>
-            <div className={bloomStyles.keptRow}>{kept}</div>
-            <TodayWrite state={state} logMood={logMood} desk />
-            <DayLines userId={state.userId} dateKey={today} />
-          </div>
-        </BloomDesk>
-      ) : (
-        <div className={bloomStyles.phone}>
-          <div className={bloomStyles.phoneTop}>
-            <BloomMark />
-            <span className={bloomStyles.phoneTopRight}>
-              <Label faint>{nowLabel}</Label>
-              {account}
-            </span>
-          </div>
-          <SignalBar />
-          <Headline size="phone" kicker="welcome to" className={bloomStyles.phoneHeadline}>today</Headline>
-          {progressBlock}
-          {mood}
-          <SectionHead id="today-needs">needs</SectionHead>
-          {practiceArea}
-          {needView}
-          {kept}
-          <TodayWrite state={state} logMood={logMood} />
-          <DayLines userId={state.userId} dateKey={today} />
+      <div className={bloomStyles.phone}>
+        <div className={bloomStyles.phoneTop}>
+          <BloomMark />
+          <span className={bloomStyles.phoneTopRight}>
+            <Label faint>{nowLabel}</Label>
+            {account}
+          </span>
         </div>
-      )}
+        <SignalBar />
+        <Headline size="phone" kicker="welcome to" className={bloomStyles.phoneHeadline}>today</Headline>
+        {progressBlock}
+        {mood}
+        <SectionHead id="today-needs">needs</SectionHead>
+        {practiceArea}
+        {needView}
+        {kept}
+        <TodayWrite state={state} logMood={logMood} />
+        <DayLines userId={state.userId} dateKey={today} />
+      </div>
 
       <Toast
         message={lineToast ? 'added to your day' : null}
@@ -1015,7 +966,7 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
         onDone={() => setLineToast(null)}
       />
       <Toast message={anchorDay.toast} onDone={anchorDay.clearToast} />
-      {anchorDay.openRow && <OpenCard anchor row={anchorDay.openRow} read={anchorDay.visitRead.includes(anchorDay.openRow.id)} onClose={anchorDay.close} desk={isDesktop} />}
+      {anchorDay.openRow && <OpenCard anchor row={anchorDay.openRow} read={anchorDay.visitRead.includes(anchorDay.openRow.id)} onClose={anchorDay.close} />}
 
       {manageTagsOpen && (
         <ManageTags

@@ -1,4 +1,4 @@
-import { createPortal } from 'react-dom'
+import OverBody from '../../components/OverBody'
 import { useSheet } from './useSheet'
 import { timeLabel } from '../../lib/dayLines'
 import { Label } from '../../components/bloom/index.jsx'
@@ -15,7 +15,8 @@ import styles from './AddChooser.module.css'
      draft  a line draft waiting on this device ({ text, at }), or null */
 export default function AddChooser({ onWrite, onBloom, onClose, desk = false, draft = null }) {
   const { headRef, drag, pull } = useSheet({ onClose, desk })
-  return createPortal(
+  return (
+    <OverBody>
     <div className={`${sheet.layer} ${desk ? sheet.layerDesk : ''}`}>
       <div className={sheet.dim} onClick={onClose} aria-hidden="true" data-dim="" />
       <div
@@ -50,7 +51,7 @@ export default function AddChooser({ onWrite, onBloom, onClose, desk = false, dr
           </Label>
         )}
       </div>
-    </div>,
-    document.body,
+    </div>
+    </OverBody>
   )
 }

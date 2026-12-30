@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
-import { createPortal } from 'react-dom'
+import OverBody from '../components/OverBody'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { allNeeds, needName, MODE_ORDER, MODES, MODE_NEED_CAP, modeWord, MAX_CUSTOM_NEEDS, MAX_CUSTOM_NEED_NAME } from '../lib/constants'
 import { canPlace, countIn } from '../lib/canvasRules'
@@ -431,15 +431,16 @@ export default function CanvasScreen({ state, updateCanvas, createCustomNeed, re
         </Sheet>
       )}
 
-      {drag && createPortal(
+      {drag && (
+        <OverBody>
         <div
           className={styles.ghost}
           style={{ width: drag.w, height: drag.h, transform: `translate(${drag.x - drag.ox}px, ${drag.y - drag.oy}px) scale(1.04)` }}
           aria-hidden="true"
         >
           {drag.label}
-        </div>,
-        document.body,
+        </div>
+        </OverBody>
       )}
     </div>
   )

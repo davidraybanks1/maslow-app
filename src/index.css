@@ -395,6 +395,10 @@ body {
   height: 100%;
   overflow: hidden;
 }
+/* a desktop (phase 49): the app's sidebar and the page, side by side */
+@media (min-width: 900px) {
+  #root { display: flex; }
+}
 
 /* Scrollbar */
 ::-webkit-scrollbar { width: 0; }

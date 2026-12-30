@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import OverBody from '../OverBody'
 import { todayKey, addJournalEntry, settleRevisit } from '../../lib/store'
 import { currentSlot } from '../../lib/slots'
 import { hapticSuccess } from '../../lib/native'
@@ -215,10 +215,11 @@ export default function ShapesFlow({ state, logMood, open, onClose }) {
     return () => cancelAnimationFrame(raf)
   }, [open])
   if (!open) return null
-  return createPortal(
+  return (
+    <OverBody>
     <div className={`${styles.overlay} ${on ? styles.overlayOn : ''}`} role="dialog" aria-modal="true" aria-label="how do you want to write">
       <ShapesPanel state={state} logMood={logMood} mode="overlay" initial={open} onExit={onClose} />
-    </div>,
-    document.body,
+    </div>
+    </OverBody>
   )
 }

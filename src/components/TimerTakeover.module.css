@@ -29,6 +29,10 @@
 .svg {
   width: min(78vw, 48vh);
   height: min(78vw, 48vh);
+  /* in a desktop's sidebar (the frame, App.module.css): its width, not the
+     window's. A phone has no frame, so the lines above stand. */
+  width: min(78cqw, 48vh);
+  height: min(78cqw, 48vh);
   cursor: pointer;
   overflow: visible;
   display: block;

@@ -4,6 +4,9 @@ dist
 .env.local
 .DS_Store
 
+# the phone's pictures kept by tests/e2e/phone-same.spec.js (this machine's own)
+.phone-baseline/
+
 # Capacitor iOS
 ios/App/Pods/
 ios/App/App/public/

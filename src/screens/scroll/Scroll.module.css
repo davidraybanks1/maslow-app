@@ -83,14 +83,6 @@
 
 /* ── desktop ── */
 .deskHeadline { margin-top: 56px; line-height: .78; }
-@media (min-width: 900px) {
-  .day { margin-top: 26px; }
-  .day:first-of-type { margin-top: 0; }
-  .grid { grid-template-columns: repeat(3, 1fr); grid-auto-rows: 203px; }
-}
-@media (min-width: 900px) and (max-width: 1239px) {
-  .grid { grid-template-columns: 1fr 1fr; grid-auto-rows: 180px; }
-}
 
 /* ── the detail view: a bottom sheet on a phone, a panel on a desktop ── */
 .scrim {
@@ -113,10 +105,6 @@
   background: var(--bloom-ground);
   color: var(--bloom-ink);
   font: 400 16px/1.5 var(--bloom-font);
-}
-@media (min-width: 900px) {
-  .scrim { align-items: center; }
-  .sheet { border-radius: var(--bloom-radius); border: 1px solid var(--bloom-ink); border-top: var(--bloom-rule-open); padding: 22px 26px 24px; }
 }
 .sheetHead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
 .close { width: 32px; height: 32px; border: 0; background: none; font: 500 16px/1 var(--bloom-font); color: var(--bloom-ink); cursor: pointer; }

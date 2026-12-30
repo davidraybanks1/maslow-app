@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import OverBody from '../../components/OverBody'
 import { BANDS, BAND_LABEL, FEELINGS } from '../../lib/frequency'
 import { dayCount } from '../../lib/dataBloom'
 import { dayNeeds, daySlots, dayAnswers, dayNeighbours, dayTitle } from '../../lib/dayPage'
@@ -145,7 +145,8 @@ export default function DayPage({ state, ctx, dk, onDay, onClose, onWrite, actio
   // a day from before any need began asks for nothing: its count is left unsaid
   const counted = count.total > 0
 
-  return createPortal(
+  return (
+    <OverBody>
     <div className={`${styles.layer} ${desk ? styles.layerDesk : ''}`} data-day-page={dk}>
       {desk && <div className={styles.dim} onClick={onClose} aria-hidden="true" />}
       <div className={`${styles.page} ${desk ? styles.pageDesk : ''}`} role="dialog" aria-modal="true" aria-labelledby="day-page-title">
@@ -249,7 +250,7 @@ export default function DayPage({ state, ctx, dk, onDay, onClose, onWrite, actio
         </div>
       </div>
       {card && <OpenCard row={card} desk={desk} userId={userId} canvas={state?.canvas} onClose={() => setCard(null)} answers={under.get(card.id)} todayKey={ctx.todayKey} />}
-    </div>,
-    document.body,
+    </div>
+    </OverBody>
   )
 }

@@ -5,7 +5,6 @@ import { isBloom } from '../../lib/threads'
 import { gridCells, placeNeeds } from '../../lib/mandala'
 import { needsWithPractices, tileKind } from '../../lib/todayBloom'
 import { threadPath } from '../../lib/lookBack'
-import { useIsDesktop } from '../../lib/useIsDesktop'
 import { Chip, Headline, Label } from '../../components/bloom/index.jsx'
 import SectionHead from '../today/SectionHead'
 import KeptForToday from '../today/KeptForToday'
@@ -74,7 +73,6 @@ function GiveNeeds({ list, needs, onDone }) {
    goes through them one at a time; then "newest": every bloom on the wall. */
 export default function BloomsPage({ state, profileMenu, profileMenuRef }) {
   const userId = state.userId
-  const isDesktop = useIsDesktop()
   const { rows, loaded, error, toggleToday, failed, retry } = useThreadsData(userId)
   const blooms = useMemo(() => rows.filter(isBloom).sort(newestFirst), [rows])
   const groups = useMemo(() => needsWithPractices(state), [state.canvas, state.practicesDB, state.practices])
@@ -88,19 +86,18 @@ export default function BloomsPage({ state, profileMenu, profileMenuRef }) {
   const [giving, setGiving] = useState(null) // the blooms being gone through
   const needs = groups.map(g => g.need)
 
-  const side = <Headline plain size={88} className={s.deskHeadline}>blooms</Headline>
   return (
-    <ThreadsFrame state={state} profileMenu={profileMenu} profileMenuRef={profileMenuRef} side={side}>
+    <ThreadsFrame state={state} profileMenu={profileMenu} profileMenuRef={profileMenuRef}>
       <div data-blooms-page="">
         <div className={s.pageTop}><BackToThreads /></div>
-        {!isDesktop && <Headline plain size={56} className={s.pageName}>blooms</Headline>}
+        <Headline plain size={56} className={s.pageName}>blooms</Headline>
         {loaded && <Label faint as="p" className={s.pageCount} data-blooms-count="">{blooms.length}, by need</Label>}
         {error && <p className={s.error} role="alert">{error}</p>}
         {failed && <NeedsSignal onRetry={retry} />}
         {!loaded ? <p className={s.quiet}>loading…</p> : (
           <>
             {cells.length > 0 && (
-              <div className={`${s.nine} ${isDesktop ? s.nineDesk : ''}`} data-nine="">
+              <div className={s.nine} data-nine="">
                 {cells.map(c => {
                   const need = c.group.need
                   const list = byNeed.get(need.id) || []
@@ -133,8 +130,8 @@ export default function BloomsPage({ state, profileMenu, profileMenuRef }) {
               failed ? null : <p className={s.quiet}>no blooms yet. what you keep lands here.</p>
             ) : (
               <section className={s.newest} aria-labelledby="blooms-newest" data-newest="">
-                <SectionHead id="blooms-newest" desk={isDesktop}>newest</SectionHead>
-                <KeptForToday rows={blooms} onlyToday={false} bare scroll desk={isDesktop} userId={userId} canvas={state.canvas} onToggle={toggleToday} mood />
+                <SectionHead id="blooms-newest">newest</SectionHead>
+                <KeptForToday rows={blooms} onlyToday={false} bare scroll userId={userId} canvas={state.canvas} onToggle={toggleToday} mood />
               </section>
             )}
           </>

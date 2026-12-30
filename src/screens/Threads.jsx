@@ -2,13 +2,11 @@ import { cloneElement, useEffect, useLayoutEffect, useRef, useState } from 'reac
 import { useNavigationType } from 'react-router-dom'
 import { todayKey } from '../lib/store'
 import { allNeeds, needName } from '../lib/constants'
-import { useIsDesktop } from '../lib/useIsDesktop'
 import { isBloom } from '../lib/threads'
 import { tileKind } from '../lib/todayBloom'
 import { threeBlooms, answerGroups, isEntry } from '../lib/lookBack'
-import { BloomDesk, BloomMark, Headline, Label } from '../components/bloom/index.jsx'
+import { BloomMark, Headline, Label } from '../components/bloom/index.jsx'
 import OpenCard from './today/OpenCard'
-import { fitHeadline } from './mandala/MandalaFocus'
 import { playRow } from './today/SoundOpen'
 import * as player from '../lib/soundPlayer'
 import { useThreadsData, threadsVisit, readLastBlooms, writeLastBlooms } from './threads/useThreadsData'
@@ -38,7 +36,6 @@ const scroller = () => (typeof document === 'undefined' ? null : document.queryS
    place. Coming any other way starts a new visit, with three other blooms.
    A card opens over the page, so nothing under it changes. */
 export default function Threads({ state, profileMenu, profileMenuRef }) {
-  const isDesktop = useIsDesktop()
   const navType = useNavigationType()
   const userId = state.userId
   const today = todayKey()
@@ -149,13 +146,13 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
   const nowLabel = new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }).toLowerCase().replace(/,/g, ' ·')
 
   const field = !writeRow && (
-    <FindField key="find" value={query} onChange={setQuery} active={finding} onStart={startFinding} onClear={stopFinding} inputRef={findRef} desk={isDesktop} />
+    <FindField key="find" value={query} onChange={setQuery} active={finding} onStart={startFinding} onClear={stopFinding} inputRef={findRef} />
   )
   const results = finding && !writeRow && (
     <FindResults key="found" rows={rows} query={query} needName={needName} under={under} todayKey={today} onOpen={open} />
   )
   const body = writeRow ? (
-    <WriteBack row={writeRow} userId={userId} desk={isDesktop} onClose={() => setWriting(null)} onSaved={wroteBack} />
+    <WriteBack row={writeRow} userId={userId} onClose={() => setWriting(null)} onSaved={wroteBack} />
   ) : finding ? null : failed ? (
     // (phase 45b) it could not be loaded: say that, never that there is
     // nothing; what waits to be sent on this phone still shows
@@ -173,10 +170,9 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
         onStep={setStep}
         onWrite={row => setWriting(row.id)}
         startKey={state.onboardedAt}
-        desk={isDesktop}
       />
       {error && <p className={s.error} role="alert">{error}</p>}
-      <ThreeBlooms blooms={three} loaded={loaded && threeIds != null} onOpen={open} desk={isDesktop} />
+      <ThreeBlooms blooms={three} loaded={loaded && threeIds != null} onOpen={open} />
       {loaded && <Looking rows={rows} needs={needs} under={under} todayKey={today} open={openPart} onOpenRow={setOpenPart} onOpen={open} keep={visit} />}
     </>
   )
@@ -184,35 +180,24 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
   return (
     <div className={s.root} data-threads="">
       {cloneElement(profileMenu, { hideTrigger: true })}
-      {isDesktop ? (
-        <BloomDesk current="threads" account={account} head={<><Headline size={fitHeadline('threads', 428, 104)} className={s.deskHeadline}>threads</Headline>{field}</>}>
-          <div className={s.main}>
-            <Label faint as="p" className={s.deskDate}>{nowLabel}</Label>
-            {body}
-            {results}
-          </div>
-        </BloomDesk>
-      ) : (
-        <div className={s.phone}>
-          <div className={s.phoneTop}>
-            <BloomMark />
-            <span className={s.phoneTopRight}><Label faint>{nowLabel}</Label>{account}</span>
-          </div>
-          <SignalBar />
-          {/* (the slots keep their order, so the field is the same element
-              when the page above it goes: it keeps its focus and the keyboard) */}
-          {!writeRow && !finding && <Headline size={56} className={s.phoneHeadline}>threads</Headline>}
-          {body}
-          {field}
-          {results}
+      <div className={s.phone}>
+        <div className={s.phoneTop}>
+          <BloomMark />
+          <span className={s.phoneTopRight}><Label faint>{nowLabel}</Label>{account}</span>
         </div>
-      )}
+        <SignalBar />
+        {/* (the slots keep their order, so the field is the same element
+            when the page above it goes: it keeps its focus and the keyboard) */}
+        {!writeRow && !finding && <Headline size={56} className={s.phoneHeadline}>threads</Headline>}
+        {body}
+        {field}
+        {results}
+      </div>
       {openRow && (
         <OpenCard
           row={openRow}
           editable
           mood
-          desk={isDesktop}
           userId={userId}
           canvas={state.canvas}
           onToggle={toggleToday}

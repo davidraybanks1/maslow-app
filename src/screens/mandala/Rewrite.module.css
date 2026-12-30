@@ -98,6 +98,3 @@
 .secondary:focus-visible, .primary:focus-visible, .account:focus-visible, .text:focus-visible, .oneLine:focus-visible {
   outline: 2px solid var(--bloom-ink); outline-offset: 2px;
 }
-@media (min-width: 900px) {
-  .grid { grid-template-columns: repeat(3, 1fr); grid-auto-rows: 180px; }
-}

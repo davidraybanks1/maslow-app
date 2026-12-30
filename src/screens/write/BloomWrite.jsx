@@ -1,17 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { allNeeds, needName } from '../../lib/constants'
+import { allNeeds } from '../../lib/constants'
 import { currentSlot } from '../../lib/slots'
 import { normalizeBand, moodForSlot } from '../../lib/frequency'
 import { formatClock } from '../../lib/formatTime'
-import { todayKey, addCapture, uploadNoteImage, loadJournalEntries } from '../../lib/store'
+import { todayKey, addCapture, uploadNoteImage } from '../../lib/store'
 import { capturePayload, canSave, emptyDraft, restoreDraft, draftIsEmpty } from '../../lib/capture'
-import { tileKind, tileText } from '../../lib/todayBloom'
 import LinkFields from './LinkFields'
 import ImageWithOverlay from '../../components/bloom/ImageWithOverlay'
 import OverlayEditor from '../../components/bloom/OverlayEditor'
 import { hasOverlay } from '../../lib/overlay'
-import { BloomDesk, BloomMark, Headline, Label } from '../../components/bloom/index.jsx'
+import { BloomMark, Headline, Label } from '../../components/bloom/index.jsx'
 import CaptureTags from './CaptureTags'
 import { ANCHOR_SHEET_NOTE } from '../../lib/anchors'
 import { carryWordsDraft } from './WordsSheet'
@@ -46,7 +44,6 @@ const KIND_ADDS = [
   { kind: 'photo', label: '+ photo' },
   { kind: 'link', label: '+ link' },
 ]
-const KIND_WORD = { photo: 'photo', link: 'link' }
 
 /* A photo (or screenshot) or a link, from "add to your scroll", then tagged
    if the person wants (CaptureTags: on today, a need) and kept as
@@ -56,20 +53,18 @@ const KIND_WORD = { photo: 'photo', link: 'link' }
    The draft is kept on this device as it is typed, and closing never loses it.
    A link (phase 47) is its address, its title, words from the page the
    person chose to keep and words of their own (LinkFields).
-     variant  'sheet' (phone: full sheet from "add to your scroll") | 'page' (desktop) */
-export default function BloomWrite({ state, variant = 'sheet', onClose, profileAccount, preset = null }) {
+   It is a full sheet, opened from "add". */
+export default function BloomWrite({ state, onClose, preset = null }) {
   const [draft, setDraft] = useState(() => readDraft(preset?.kind))
   const [saving, setSaving] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState(null)
   const [saved, setSaved] = useState(null)
   const [overlayTab, setOverlayTab] = useState(null) // the text and marks editor, open on 'text' or 'highlight'
-  const [earlier, setEarlier] = useState([])
   const fileRef = useRef(null)
   const textRef = useRef(null)
   const today = todayKey()
   const slot = currentSlot()
-  const page = variant === 'page'
 
   // Opened from "add to your scroll" (Today's hanging +): what to add and its
   // tags are already chosen. Applied once, through the same chooseKind as the
@@ -84,17 +79,7 @@ export default function BloomWrite({ state, variant = 'sheet', onClose, profileA
   }, [])
 
   useEffect(() => { writeDraft(draft) }, [draft])
-  useEffect(() => { if (variant === 'sheet') textRef.current?.focus({ preventScroll: true }) }, [variant])
-
-  // the page shows what was already written today, under the writing
-  useEffect(() => {
-    if (!page || !state.userId) return
-    let live = true
-    loadJournalEntries(state.userId, today).then(rows => { if (live) setEarlier(rows) })
-    const onAdded = e => { const { entry, dateKey } = e.detail || {}; if (entry && dateKey === today) setEarlier(p => (p.some(x => x.id === entry.id) ? p : [...p, entry])) }
-    window.addEventListener('maslow:entry-added', onAdded)
-    return () => { live = false; window.removeEventListener('maslow:entry-added', onAdded) }
-  }, [page, state.userId, today])
+  useEffect(() => { textRef.current?.focus({ preventScroll: true }) }, [])
 
   const set = patch => { setSaved(null); setError(null); setDraft(d => ({ ...d, ...patch })) }
   const needs = allNeeds().filter(n => state.canvas?.[n.id])
@@ -145,19 +130,17 @@ export default function BloomWrite({ state, variant = 'sheet', onClose, profileA
     // cleared here and now: the sheet closes before its own effect would run
     writeDraft(emptyDraft())
     setDraft(emptyDraft())
-    if (page) setSaved(draft.onToday ? 'saved, and on today.' : 'saved to your scroll.')
-    else onClose?.()
+    onClose?.()
   }
 
   function onKeyDown(e) {
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); save() }
-    else if (e.key === 'Escape' && !page && !overlayTab) { e.preventDefault(); onClose?.() }
+    else if (e.key === 'Escape' && !overlayTab) { e.preventDefault(); onClose?.() }
   }
 
   const kind = draft.kind
   const isImage = kind === 'photo'
   const ready = canSave(draft)
-  const stamp = `${KIND_WORD[kind]} · ${new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }).toLowerCase().replace(',', '')} · ${formatClock(new Date()).toLowerCase()}`
 
   // words have one screen: this closes and opens it, with the same tags
   function toWords() {
@@ -254,53 +237,6 @@ export default function BloomWrite({ state, variant = 'sheet', onClose, profileA
       )}
     </>
   )
-
-  if (page) {
-    return (
-      <div className={styles.pageRoot} onKeyDown={onKeyDown}>
-        <BloomDesk
-          current={null}
-          account={profileAccount}
-          head={<Headline size={104} className={styles.deskHeadline}>{head}</Headline>}
-          foot={(
-            <>
-              <Label faint as="div">about tags</Label>
-              <dl className={styles.about}>
-                <dt>on today</dt><dd>on Today’s wall, beside your practices</dd>
-                <dt>a need</dt><dd>which part of your life it connects to. it’s found under that need in threads</dd>
-                <dt>your tag</dt><dd>one of your own words for it. it’s found under that tag in threads</dd>
-              </dl>
-              {status}
-              {saveButton}
-              <Link to="/today" className={styles.back}>← back to today</Link>
-            </>
-          )}
-        >
-          <div className={styles.pageMain}>
-            <div className={styles.pageTop}>
-              <Label faint>only you can see this · kept as you type</Label>
-            </div>
-            <Label faint as="div" className={styles.stamp}>{stamp}</Label>
-            <div className={styles.editor}>{body}</div>
-            {tags}
-            {note}
-            {earlier.length > 0 && (
-              <section className={styles.earlier} aria-label="earlier today">
-                <Label faint as="h2" className={styles.earlierHead}>earlier today</Label>
-                {[...earlier].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))).map(r => (
-                  <div key={r.id} className={styles.earlierRow}>
-                    <span className={styles.earlierText}>{tileText(r) || tileKind(r)}</span>
-                    <Label faint>{formatClock(r.created_at).toLowerCase()}{r.need_id ? ` · ${needName(r.need_id)}` : ' · no tags'}</Label>
-                  </div>
-                ))}
-              </section>
-            )}
-          </div>
-        </BloomDesk>
-        {fileInput}
-      </div>
-    )
-  }
 
   return (
     <div className={styles.scrim}>

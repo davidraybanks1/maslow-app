@@ -132,6 +132,7 @@ section > .need:nth-child(2) { padding-top: 0; }
 .slotName { flex: none; width: 76px; }
 .feelings { margin: 8px 0 0 88px; }
 @media (max-width: 359px) { .feelings { margin-left: 0; } }
+@container frame (max-width: 359px) { .feelings { margin-left: 0; } }
 
 /* ── what you wrote ── */
 .entries { display: flex; flex-direction: column; gap: 20px; }

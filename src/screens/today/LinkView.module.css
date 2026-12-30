@@ -16,10 +16,6 @@
 .type_m { font-size: 32px; line-height: 1.04; letter-spacing: -.045em; }
 .type_s { font-size: 24px; line-height: 1.12; letter-spacing: -.03em; }
 .type_xs { font-size: 19px; line-height: 1.25; letter-spacing: -.02em; font-weight: 600; }
-@media (min-width: 900px) {
-  .view:not(.small) .type_xl { font-size: 76px; }
-  .view:not(.small) .type_l { font-size: 56px; }
-}
 .small .type_xl { font-size: 34px; line-height: 1; }
 .small .type_l { font-size: 28px; line-height: 1.04; }
 .small .type_m { font-size: 22px; line-height: 1.1; }

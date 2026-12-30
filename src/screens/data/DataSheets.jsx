@@ -1,4 +1,4 @@
-import { createPortal } from 'react-dom'
+import OverBody from '../../components/OverBody'
 import { Link } from 'react-router-dom'
 import { modeWord } from '../../lib/constants'
 import { needDetail } from '../../lib/dataBloom'
@@ -16,7 +16,8 @@ import styles from './DataBloom.module.css'
    Escape, the dim, "close ×" and a swipe down on its top all close it. */
 function Sheet({ id, kicker, title, onClose, desk, children }) {
   const { headRef, drag, pull } = useSheet({ onClose, desk })
-  return createPortal(
+  return (
+    <OverBody>
     <div className={`${sheet.layer} ${desk ? sheet.layerDesk : ''}`}>
       <div className={sheet.dim} onClick={onClose} aria-hidden="true" data-dim="" />
       <div
@@ -37,8 +38,8 @@ function Sheet({ id, kicker, title, onClose, desk, children }) {
         </div>
         {children}
       </div>
-    </div>,
-    document.body,
+    </div>
+    </OverBody>
   )
 }
 

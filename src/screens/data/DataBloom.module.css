@@ -328,14 +328,7 @@ button.tile:active { background: var(--bloom-wash); }
 @media (max-width: 359px) {
   .tile { padding-left: 7px; padding-right: 7px; }
 }
-
-/* ── desktop ── the same parts with more air; the marks stay thin */
-@media (min-width: 900px) {
-  .switch { margin-top: 0; }
-  .say { font-size: 34px; }
-  .pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; align-items: start; }
-  .pair { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
-  .tile { padding: 12px; min-height: 96px; }
-  .squares { row-gap: 7px; max-width: 111px; }
-  .kept { margin-top: 30px; }
+/* the same in a desktop's sidebar (the frame, App.module.css), by its width */
+@container frame (max-width: 359px) {
+  .tile { padding-left: 7px; padding-right: 7px; }
 }

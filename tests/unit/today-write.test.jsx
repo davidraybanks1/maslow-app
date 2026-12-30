@@ -74,11 +74,11 @@ const saveBtn = () => within(section()).getByRole('button', { name: /^(add|addin
 const pressed = name => within(section()).getByRole('button', { name }).getAttribute('aria-pressed')
 
 describe('write, at the end of Today (31b)', () => {
-  it('35: the write block comes first in the page’s last section, your day under it, on the phone and on the desktop', () => {
+  it('35: the write block comes first in the page’s last section, your day under it', () => {
     const src = readFileSync(join(process.cwd(), 'src/screens/Today.jsx'), 'utf8')
-    const pairs = src.match(/<TodayWrite state=\{state\} logMood=\{logMood\}( desk)? \/>\s*<DayLines userId=\{state\.userId\} dateKey=\{today\} \/>\s*<\/div>/g) || []
-    expect(pairs).toHaveLength(2)
-    expect(pairs.filter(p => / desk /.test(p))).toHaveLength(1)
+    // (phase 49: one layout; a desktop draws it in its sidebar)
+    const pairs = src.match(/<TodayWrite state=\{state\} logMood=\{logMood\} \/>\s*<DayLines userId=\{state\.userId\} dateKey=\{today\} \/>\s*<\/div>/g) || []
+    expect(pairs).toHaveLength(1)
   })
 
   it('with no lines yet it is still there: the field empty, save disabled, never focused on its own', async () => {

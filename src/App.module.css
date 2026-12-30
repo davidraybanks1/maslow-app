@@ -14,9 +14,44 @@
   height: 100%;
 }
 
+/* ── A desktop (phase 49): the phone app is a sidebar at the left, and the
+   right side is the page for words. The sidebar is the phone's own shell
+   (App sets data-frame on it once someone is signed in), the same
+   components, 400px wide (360px in a window under 1100px) and the window's
+   height. `contain: layout` makes it the box that everything
+   `position: fixed` inside it is placed in, so the bar, the toasts and the
+   full-screen pages sit in the sidebar and not over the window; what the
+   phone draws into <body> is drawn into its host here (components/OverBody).
+   It is a container named frame, so the narrow-phone rules can answer to
+   the sidebar's width. On a phone none of this applies.
+   Onboarding and signing in have no sidebar: they keep the whole window. */
 @media (min-width: 900px) {
-  .shell { max-width: none; margin: 0; }
-  .appHeader { display: none; }
+  .shell { max-width: none; margin: 0; flex: 1; min-width: 0; }
+  .shell[data-frame] {
+    flex: none;
+    width: 400px;
+    border-right: var(--bloom-rule-open);
+    background: var(--bloom-ground);
+    contain: layout;
+    container: frame / inline-size;
+    overflow: hidden;
+    overflow: clip;
+  }
+  /* the page: white, and the box its own fixed things (the photo editor)
+     are placed in */
+  .page {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    position: relative;
+    background: #fff;
+    contain: layout;
+    overflow: hidden;
+    overflow: clip;
+  }
+}
+@media (min-width: 900px) and (max-width: 1099px) {
+  .shell[data-frame] { width: 360px; }
 }
 
 .appHeader {
@@ -41,22 +76,20 @@
 .shell[data-appheader] .content { padding-top: 0; }
 .content[data-bloom] { background: var(--bloom-ground); }
 
-@media (max-width: 899px) {
-  /* --kb is the height the software keyboard is covering, measured off the
-     visual viewport. Without it the scroll container bottoms out before the
-     composer clears the keys, and no amount of scrolling — by us or by the
-     user — can get the field into view. */
-  .shell[data-tabbar] .content {
-    padding-bottom: calc(96px + var(--safe-bottom) + var(--kb, 0px));
-  }
+/* --kb is the height the software keyboard is covering, measured off the
+   visual viewport. Without it the scroll container bottoms out before the
+   composer clears the keys, and no amount of scrolling — by us or by the
+   user — can get the field into view. */
+.shell[data-tabbar] .content {
+  padding-bottom: calc(96px + var(--safe-bottom) + var(--kb, 0px));
+}
 
-  /* The bloom is absolute at right:-34px inside a 22px gutter, so it sits 12px
-     past the viewport by design. overflow-y:auto here makes the used value of
-     overflow-x auto as well, which turned that 12px into a pannable page and
-     let the screen sway sideways while scrolling. overflow-y is already auto,
-     so pinning x to hidden changes nothing else. The notes rail keeps its own
-     overflow-x:auto and is unaffected. */
-  .content {
-    overflow-x: hidden;
-  }
+/* The bloom is absolute at right:-34px inside a 22px gutter, so it sits 12px
+   past the viewport by design. overflow-y:auto here makes the used value of
+   overflow-x auto as well, which turned that 12px into a pannable page and
+   let the screen sway sideways while scrolling. overflow-y is already auto,
+   so pinning x to hidden changes nothing else. The notes rail keeps its own
+   overflow-x:auto and is unaffected. */
+.content {
+  overflow-x: hidden;
 }

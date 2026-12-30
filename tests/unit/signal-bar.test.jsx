@@ -251,10 +251,12 @@ describe('the copy and the styling', () => {
     expect(css).toMatch(/var\(--bloom-ink\)/)
     expect(css).toMatch(/var\(--bloom-label\)/)
   })
-  it('the bar is on today, threads and data, on a phone and on a desktop', () => {
+  // (phase 49: a desktop draws these same screens in its sidebar, so the bar
+  // is there too; the old desktop frame and its own copy of the bar are gone)
+  it('the bar is on today, threads and data', () => {
     for (const f of ['src/screens/Today.jsx', 'src/screens/Threads.jsx', 'src/screens/threads/ThreadsFrame.jsx', 'src/screens/data/DataBloom.jsx']) {
       expect(src(f), f).toMatch(/phoneTop[\s\S]{0,400}?<SignalBar \/>/)
     }
-    expect(src('src/components/bloom/index.jsx')).toMatch(/SIGNAL_SCREENS = \['today', 'threads', 'data'\]/)
+    expect(src('src/components/bloom/index.jsx')).not.toMatch(/SIGNAL_SCREENS|BloomDesk/)
   })
 })

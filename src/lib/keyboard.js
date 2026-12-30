@@ -21,13 +21,16 @@ export function useTypingFocus() {
   const [typing, setTyping] = useState(false)
   useEffect(() => {
     let pending = null
+    // (a desktop's page for words, [data-page], is not the app: writing
+    // there leaves the sidebar's bar where it is)
+    const counts = el => FIELD(el) && !el.closest?.('[data-page]')
     const on = e => {
-      if (!FIELD(e.target)) return
+      if (!counts(e.target)) return
       clearTimeout(pending)   // focus moving between two fields must not flicker
       setTyping(true)
     }
     const off = e => {
-      if (!FIELD(e.target)) return
+      if (!counts(e.target)) return
       clearTimeout(pending)
       pending = setTimeout(() => setTyping(false), 60)
     }

@@ -485,14 +485,15 @@ describe('the arrows, and closing', () => {
     expect(screen.getByRole('slider', { name: 'the chosen day' })).toBeTruthy()
     expect(cal()).toBeNull()
   })
-  it('on a desktop it is the same page in a panel', async () => {
+  // (phase 49: a desktop draws the phone's page in its sidebar; there is no
+  // panel with a dim behind it any more)
+  it('on a desktop it is the same page, with no dim behind it', async () => {
     desk = true
     show()
     await open(dk(12, 10))
     await tap(chip('beauty', 'beauty-a'))
     expect(count()).toBe('1 of 12 practices')
-    await tap(document.querySelector('[data-day-page] > [aria-hidden="true"]'))
-    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.querySelector('[data-day-page] > [aria-hidden="true"]')).toBeNull()
   })
 })
 

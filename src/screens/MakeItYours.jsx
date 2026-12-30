@@ -3,8 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { needsWithPractices, needTarget } from '../lib/todayBloom'
 import { placeNeeds, gridCells, GRID_SIZE } from '../lib/mandala'
 import { MODE_ORDER, modeWord } from '../lib/constants'
-import { useIsDesktop } from '../lib/useIsDesktop'
-import { BloomDesk, BloomMark, Headline, Label } from '../components/bloom/index.jsx'
+import { BloomMark, Headline, Label } from '../components/bloom/index.jsx'
 import styles from './MakeItYours.module.css'
 
 const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve']
@@ -29,7 +28,6 @@ export function mandalaLine(ring = []) {
    screens these open come back here. */
 export default function MakeItYours({ state, profileMenu, profileMenuRef }) {
   const navigate = useNavigate()
-  const isDesktop = useIsDesktop()
 
   const ring = placeNeeds(needsWithPractices(state))
   const cells = gridCells(ring)
@@ -106,32 +104,16 @@ export default function MakeItYours({ state, profileMenu, profileMenuRef }) {
   return (
     <div className={styles.root}>
       {cloneElement(profileMenu, { hideTrigger: true })}
-      {isDesktop ? (
-        <BloomDesk
-          current={null}
-          account={account}
-          head={(
-            <>
-              <div className={styles.deskBack}>{backLink}</div>
-              <Headline size={118} className={styles.deskHeadline}>make it yours</Headline>
-            </>
-          )}
-          foot={rows}
-        >
-          <div className={styles.deskMain}>{mandala}</div>
-        </BloomDesk>
-      ) : (
-        <div className={styles.phone}>
-          <div className={styles.phoneTop}>
-            <BloomMark />
-            {account}
-          </div>
-          <div className={styles.phoneBack}>{backLink}</div>
-          <Headline size={64} className={styles.phoneHeadline}>make it yours</Headline>
-          {mandala}
-          {rows}
+      <div className={styles.phone}>
+        <div className={styles.phoneTop}>
+          <BloomMark />
+          {account}
         </div>
-      )}
+        <div className={styles.phoneBack}>{backLink}</div>
+        <Headline size={64} className={styles.phoneHeadline}>make it yours</Headline>
+        {mandala}
+        {rows}
+      </div>
     </div>
   )
 }

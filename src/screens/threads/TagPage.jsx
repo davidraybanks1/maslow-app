@@ -8,8 +8,6 @@ import {
   isEntry, rowsOf, tagUse, TAG_GROUPS, monthColumns, markSize, BAND_ORDER, BAND_WORD, partsOfDay, wordsUsedAgain, hasWord,
   threadEntries, gapWords, gapBack, answerGroups, shortDay, dayOf,
 } from '../../lib/lookBack'
-import { useIsDesktop } from '../../lib/useIsDesktop'
-import { fitHeadline } from '../mandala/MandalaFocus'
 import { Chip, Headline, Label } from '../../components/bloom/index.jsx'
 import MoodMark from '../../components/bloom/MoodMark'
 import KeptForToday from '../today/KeptForToday'
@@ -73,7 +71,6 @@ export default function TagPage({ state, profileMenu, profileMenuRef }) {
   const key = params.key || ''
   const userId = state.userId
   const today = todayKey()
-  const isDesktop = useIsDesktop()
   const { rows, loaded, error, toggleToday, failed, retry } = useThreadsData(userId)
   const needs = allNeeds()
 
@@ -142,7 +139,6 @@ export default function TagPage({ state, profileMenu, profileMenuRef }) {
   }, [back, shown, !!writeRow, thread])
 
   const year = dk => (dk && dk.slice(0, 4) !== today.slice(0, 4) ? ` ${dk.slice(0, 4)}` : '')
-  const side = <Headline plain size={fitHeadline(name, 428, 88)} className={s.deskHeadline}>{name}</Headline>
 
   // its blooms as a wall. A need's page opens on them (people open a need to
   // get ideas for meeting it): name, blooms, then the months and the rest.
@@ -150,26 +146,26 @@ export default function TagPage({ state, profileMenu, profileMenuRef }) {
   const wallFirst = type === 'need'
   const wall = blooms.length > 0 && (
     <section className={`${s.pageWall} ${wallFirst ? s.pageWallFirst : ''}`} aria-label="blooms" data-tag-blooms="">
-      <KeptForToday rows={blooms} onlyToday={false} bare scroll desk={isDesktop} userId={userId} canvas={state.canvas} onToggle={toggleToday} mood />
+      <KeptForToday rows={blooms} onlyToday={false} bare scroll userId={userId} canvas={state.canvas} onToggle={toggleToday} mood />
     </section>
   )
 
   if (writeRow) {
     return (
-      <ThreadsFrame state={state} profileMenu={profileMenu} profileMenuRef={profileMenuRef} side={side}>
-        <WriteBack row={writeRow} userId={userId} desk={isDesktop} onClose={leaveWriting} onSaved={leaveWriting} />
+      <ThreadsFrame state={state} profileMenu={profileMenu} profileMenuRef={profileMenuRef}>
+        <WriteBack row={writeRow} userId={userId} onClose={leaveWriting} onSaved={leaveWriting} />
       </ThreadsFrame>
     )
   }
 
   return (
-    <ThreadsFrame state={state} profileMenu={profileMenu} profileMenuRef={profileMenuRef} side={side}>
+    <ThreadsFrame state={state} profileMenu={profileMenu} profileMenuRef={profileMenuRef}>
       <div data-tag-page={`${type}:${key}`}>
         <div className={s.pageTop}>
           <BackToThreads />
           {offer.length > 0 && <button type="button" className={s.monoBtn} aria-expanded={adding} aria-controls="tag-page-add" onClick={() => setAdding(v => !v)}>+ another tag</button>}
         </div>
-        {!isDesktop && <Headline plain size={56} className={s.pageName}>{name}</Headline>}
+        <Headline plain size={56} className={s.pageName}>{name}</Headline>
         {extras.length > 0 && (
           <div className={s.extras} role="group" aria-label="also tagged">
             {extras.map(x => (
@@ -273,7 +269,6 @@ export default function TagPage({ state, profileMenu, profileMenuRef }) {
           row={openRow}
           editable
           mood
-          desk={isDesktop}
           userId={userId}
           canvas={state.canvas}
           onToggle={toggleToday}

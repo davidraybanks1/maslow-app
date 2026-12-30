@@ -342,15 +342,6 @@ button.practiceText { cursor: pointer; }
 .deskDo { max-width: 560px; }
 /* (the space above the wall is its header's: SectionHead) */
 .keptRow { margin-top: 0; }
-@media (min-width: 900px) {
-  .progress .pct { font-size: 128px; margin: 6px 0 10px; }
-}
-@media (min-width: 900px) and (max-width: 1239px) {
-  /* not enough room for two columns beside the 520px panel: stack them */
-  .deskCols { grid-template-columns: 1fr; }
-  .keptCol { border-left: 0; padding-left: 0; margin-left: 0; }
-  .keptCol .kept { border-top: var(--bloom-rule-open); padding-top: 8px; }
-}
 
 /* ── the open checklist / ritual, in bloom type ── */
 .bp { padding: 2px 6px 4px 0; }
@@ -439,9 +430,6 @@ button.practiceText { cursor: pointer; }
   cursor: pointer;
 }
 .undo button:focus-visible { outline: 2px solid var(--bloom-ground); outline-offset: 3px; }
-@media (min-width: 900px) {
-  .undo { left: auto; right: 52px; bottom: 32px; }
-}
 /* one line when it fits; "kept for {a long need of their own}" breaks instead
    of pushing the page sideways */
 .keptTitle { min-width: 0; overflow-wrap: anywhere; }

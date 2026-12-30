@@ -48,21 +48,19 @@ describe('the section header', () => {
 
 describe('Today’s three headers', () => {
   const src = read('src/screens/Today.jsx')
-  it('needs, blooms, write, in that order, on the phone and on the desktop', () => {
-    // each layout: the needs header, the grid, the wall (headed "blooms" by
+  it('needs, blooms, write, in that order, in the one layout there is', () => {
+    // the needs header, the grid, the wall (headed "blooms" by
     // KeptForToday), then the write block (headed "write" by TodayWrite)
     const phone = src.slice(src.indexOf('className={bloomStyles.phone}'))
     const order = s => ['id="today-needs"', '{practiceArea}', '{kept}', '<TodayWrite '].map(x => s.indexOf(x))
     const inOrder = list => list.every((n, i) => n >= 0 && (i === 0 || n > list[i - 1]))
     expect(inOrder(order(phone))).toBe(true)
-    const desk = src.slice(src.indexOf('className={bloomStyles.deskStack}'), src.indexOf('className={bloomStyles.phone}'))
-    expect(inOrder(order(desk))).toBe(true)
-    expect(src.match(/<SectionHead\b/g)).toHaveLength(2) // needs: phone and desktop
+    // (phase 49) a desktop draws this same layout in its sidebar
+    expect(src).not.toMatch(/deskStack|BloomDesk|isDesktop/)
+    expect(src.match(/<SectionHead\b/g)).toHaveLength(1)
     expect(src).toMatch(/<SectionHead id="today-needs">needs<\/SectionHead>\s*\{practiceArea\}/)
     expect(src).toMatch(/headline="blooms"/)
-    // the desktop's old words are gone; its "edit" stays, in the header's row
     expect(src).not.toMatch(/do · your mandala|do · practices/)
-    expect(desk).toMatch(/action=\{<button[^\n]*>edit<\/button>\}/)
     // the wall and the write block head themselves with the same component
     expect(read('src/screens/today/KeptForToday.jsx')).toMatch(/<SectionHead id="bloom-kept"/)
     expect(read('src/screens/today/TodayWrite.jsx')).toMatch(/<SectionHead[\s\S]*?id="today-write-head"/)

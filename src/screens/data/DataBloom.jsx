@@ -10,10 +10,8 @@ import {
 } from '../../lib/dataBloom'
 import { readBegan, keepBegan } from '../../lib/began'
 import DataCalendar from './DataCalendar'
-import { useIsDesktop } from '../../lib/useIsDesktop'
-import { BloomDesk, BloomMark, Headline, Label } from '../../components/bloom/index.jsx'
+import { BloomMark, Headline, Label } from '../../components/bloom/index.jsx'
 import SectionHead from '../today/SectionHead'
-import { fitHeadline } from '../mandala/MandalaFocus'
 import DataChart from './DataChart'
 import { Nine, Compare, Stat } from './DataParts'
 import { NeedSheet } from './DataSheets'
@@ -40,7 +38,6 @@ const readScroll = root => scrollers(root).map((el, i) => [i, el.scrollTop]).fil
 const putScroll = (root, tops = []) => { const els = scrollers(root); for (const [i, top] of tops) if (els[i]) els[i].scrollTop = top }
 
 export default function DataBloom({ state, profileMenu, profileMenuRef, checkIn, clearPracticeCheckins, logMood, clearMood }) {
-  const isDesktop = useIsDesktop()
   const location = useLocation()
   const navigate = useNavigate()
   const rootRef = useRef(null)
@@ -171,8 +168,6 @@ export default function DataBloom({ state, profileMenu, profileMenuRef, checkIn,
     <section aria-labelledby="data-chart-head">
       <SectionHead
         id="data-chart-head"
-        desk={isDesktop}
-        flush={isDesktop}
         action={(
           <div className={styles.views} role="group" aria-label="show the chart or the calendar">
             {['chart', 'calendar'].map(v => (
@@ -197,15 +192,15 @@ export default function DataBloom({ state, profileMenu, profileMenuRef, checkIn,
   // ── "your nine" ──
   const nine = (
     <section aria-labelledby="data-nine-head">
-      <SectionHead id="data-nine-head" desk={isDesktop} action={<Label faint className={styles.lower}>{range.label}</Label>}>your nine</SectionHead>
-      <Nine grid={grid} range={range} desk={isDesktop} onOpen={id => setOpen({ need: id })} />
+      <SectionHead id="data-nine-head" action={<Label faint className={styles.lower}>{range.label}</Label>}>your nine</SectionHead>
+      <Nine grid={grid} range={range} onOpen={id => setOpen({ need: id })} />
     </section>
   )
 
   // ── "week over week" / "month over month" ──
   const over = (
     <section aria-labelledby="data-over-head">
-      <SectionHead id="data-over-head" desk={isDesktop} action={<Label faint className={styles.lower}>{range.against}</Label>}>{unit} over {unit}</SectionHead>
+      <SectionHead id="data-over-head" action={<Label faint className={styles.lower}>{range.against}</Label>}>{unit} over {unit}</SectionHead>
       <Compare cmp={cmp} moved={moved} range={range} />
     </section>
   )
@@ -219,63 +214,42 @@ export default function DataBloom({ state, profileMenu, profileMenuRef, checkIn,
       {!hasCanvas ? <p className={styles.quiet}>set up your needs to see your days here.</p> : early ? <>{chart}{nine}</> : (
         <>
           {chart}
-          <div className={isDesktop ? styles.pair : undefined}>
+          <div>
             {nine}
             {over}
           </div>
-          <Feeling ctx={ctx} by={by} desk={isDesktop} />
-          <Noticed cards={cards} desk={isDesktop} />
+          <Feeling ctx={ctx} by={by} />
+          <Noticed cards={cards} />
         </>
       )}
-      {early && <FirstWeeks days={feltDays} desk={isDesktop} />}
+      {early && <FirstWeeks days={feltDays} />}
     </>
   )
 
   return (
     <div className={styles.root} ref={rootRef}>
       {profileMenu && cloneElement(profileMenu, { hideTrigger: true })}
-      {open?.need && <NeedSheet ctx={ctx} range={range} needId={open.need} desk={isDesktop} onClose={() => setOpen(null)} />}
+      {open?.need && <NeedSheet ctx={ctx} range={range} needId={open.need} onClose={() => setOpen(null)} />}
       {open?.day && (
         <DayPage
           state={state}
           ctx={ctx}
           dk={open.day}
-          desk={isDesktop}
           onDay={dk => setOpen({ day: dk })}
           onClose={closeDay}
           onWrite={writeFor}
           actions={{ checkIn, clearPracticeCheckins, logMood, clearMood }}
         />
       )}
-      {isDesktop ? (
-        <BloomDesk
-          current="data"
-          account={account}
-          head={(
-            <>
-              <Headline size={fitHeadline('doing', 428, 118)} className={styles.deskHeadline}>what’s<br />doing</Headline>
-              {keptLine}
-            </>
-          )}
-          foot={switchRow}
-        >
-          <div className={styles.main}>
-            <Label faint as="p" className={styles.deskDate}>{nowLabel}</Label>
-            {body}
-            {last}
-          </div>
-        </BloomDesk>
-      ) : (
-        <div className={styles.phone}>
-          <div className={styles.phoneTop}><BloomMark /><span className={styles.phoneTopRight}><Label faint>{nowLabel}</Label>{account}</span></div>
-          <SignalBar />
-          <Headline size={56} className={styles.phoneHeadline}>what’s<br />doing</Headline>
-          {keptLine}
-          {switchRow}
-          {body}
-          {last}
-        </div>
-      )}
+      <div className={styles.phone}>
+        <div className={styles.phoneTop}><BloomMark /><span className={styles.phoneTopRight}><Label faint>{nowLabel}</Label>{account}</span></div>
+        <SignalBar />
+        <Headline size={56} className={styles.phoneHeadline}>what’s<br />doing</Headline>
+        {keptLine}
+        {switchRow}
+        {body}
+        {last}
+      </div>
     </div>
   )
 }

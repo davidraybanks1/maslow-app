@@ -6,13 +6,11 @@ import { createDataStats } from '../../lib/dataStats'
 import { needsWithPractices, practicePercent, withOnToday } from '../../lib/todayBloom'
 import { needWeek } from '../../lib/mandala'
 import { usePracticeActions } from '../../lib/usePracticeActions'
-import { useIsDesktop } from '../../lib/useIsDesktop'
 import { modeWord } from '../../lib/constants'
-import { BloomDesk, BloomMark, Headline, Label, Segments } from '../../components/bloom/index.jsx'
+import { BloomMark, Headline, Label, Segments } from '../../components/bloom/index.jsx'
 import { PracticeList } from '../today/BloomNeeds'
 import KeptForToday from '../today/KeptForToday'
 import PracticeLayer from '../today/PracticeLayer'
-import ScrollDetail from '../scroll/ScrollDetail'
 import OpenCard from '../today/OpenCard'
 import today from '../today/TodayBloom.module.css'
 import styles from './Mandala.module.css'
@@ -36,20 +34,18 @@ export default function MandalaFocus({ state, checkIn, clearPracticeCheckins, in
   // otherwise to the mandala on "make it yours"
   const fromToday = useLocation().state?.from === '/today'
   const backTo = fromToday ? '/today' : '/you'
-  const isDesktop = useIsDesktop()
   const day = todayKey()
   const checked = state.checkins?.[day] || []
   const practices = usePracticeActions({ today: day, checked, checkIn, clearPracticeCheckins, incrementCheckinCount, setCheckinDetail })
   const [editingPractice, setEditingPractice] = useState(null)
   const [rows, setRows] = useState([])
-  const [bloom, setBloom] = useState(true)
   const [openId, setOpenId] = useState(null)
   const [error, setError] = useState(null)
 
   useEffect(() => {
     if (!state.userId) return
     let live = true
-    loadScroll(state.userId).then(r => { if (live) { setRows(r.rows); setBloom(r.bloom) } })
+    loadScroll(state.userId).then(r => { if (live) setRows(r.rows) })
     const onUpdated = e => { const row = e.detail?.entry; if (row) setRows(p => (p.some(x => x.id === row.id) ? p.map(x => (x.id === row.id ? { ...x, ...row } : x)) : [row, ...p])) }
     const onDeleted = e => { const id = e.detail?.id; if (id) setRows(p => p.filter(x => x.id !== id)) }
     window.addEventListener('maslow:entry-updated', onUpdated)
@@ -134,62 +130,29 @@ export default function MandalaFocus({ state, checkIn, clearPracticeCheckins, in
       onToggle={toggle}
       onOpen={row => setOpenId(row.id)}
       error={error}
-      desk={isDesktop}
     />
   )
 
   return (
     <div className={styles.root}>
       {cloneElement(profileMenu, { hideTrigger: true })}
-      {isDesktop ? (
-        <BloomDesk
-          current={null}
-          account={account}
-          head={(
-            <>
-              <div className={styles.deskBack}>{back}</div>
-              <Headline size={fitHeadline(name, 428, 118)} className={`${styles.focusHeadline} ${headlineWraps(name, 428) ? styles.focusHeadlineWrap : ''}`}>{name}</Headline>
-            </>
-          )}
-          foot={(
-            <>
-              {progress}
-              {weekStrip}
-              {rewrite}
-              <Link to={backTo} className={styles.small}>{fromToday ? 'back to today' : 'back to the mandala'}</Link>
-            </>
-          )}
-        >
-          <div className={today.deskCols}>
-            <div>
-              <div className={today.colHead}>
-                <Label faint>do · {name} practices</Label>
-                <button type="button" className={today.textBtn} onClick={() => navigate('/practices', { state: { returnTo: `/mandala/${needId}` } })}>edit</button>
-              </div>
-              <div className={styles.listTop}>{list}</div>
-            </div>
-            <div className={today.keptCol}>{feed}</div>
-          </div>
-        </BloomDesk>
-      ) : (
-        <div className={styles.phone}>
-          <div className={styles.phoneTop}>
-            <BloomMark />
-            <span className={styles.phoneTopRight}><Label faint className={styles.topName}>{name}</Label>{account}</span>
-          </div>
-          <div className={styles.phoneBack}>{back}</div>
-          {/* 276: the room at 320 wide, the narrowest phone */}
-          <Headline size={fitHeadline(name, 346, 62)} className={`${styles.focusHeadlinePhone} ${headlineWraps(name, 276) ? styles.focusHeadlineWrap : ''}`}>{name}</Headline>
-          {progress}
-          {weekStrip}
-          <div className={styles.listTop}>{list}</div>
-          <div className={styles.phoneFeed}>{feed}</div>
-          {rewrite}
+      <div className={styles.phone}>
+        <div className={styles.phoneTop}>
+          <BloomMark />
+          <span className={styles.phoneTopRight}><Label faint className={styles.topName}>{name}</Label>{account}</span>
         </div>
-      )}
-      {/* a phone opens it full screen, as every wall does (phase 37): the
-          card, with "edit" in it; a desktop keeps the editor's sheet */}
-      {openRow && !isDesktop && (
+        <div className={styles.phoneBack}>{back}</div>
+        {/* 276: the room at 320 wide, the narrowest phone */}
+        <Headline size={fitHeadline(name, 346, 62)} className={`${styles.focusHeadlinePhone} ${headlineWraps(name, 276) ? styles.focusHeadlineWrap : ''}`}>{name}</Headline>
+        {progress}
+        {weekStrip}
+        <div className={styles.listTop}>{list}</div>
+        <div className={styles.phoneFeed}>{feed}</div>
+        {rewrite}
+      </div>
+      {/* it opens full screen, as every wall does (phase 37): the card,
+          with "edit" in it */}
+      {openRow && (
         <OpenCard
           key={openRow.id}
           row={openRow}
@@ -197,17 +160,6 @@ export default function MandalaFocus({ state, checkIn, clearPracticeCheckins, in
           userId={state.userId}
           canvas={state.canvas}
           onToggle={toggle}
-          onClose={() => setOpenId(null)}
-        />
-      )}
-      {openRow && isDesktop && (
-        <ScrollDetail
-          key={openRow.id}
-          row={openRow}
-          state={state}
-          bloom={bloom}
-          onSaved={next => { setRows(p => p.map(x => (x.id === next.id ? next : x))); setOpenId(null) }}
-          onDeleted={id => { setRows(p => p.filter(x => x.id !== id)); setOpenId(null) }}
           onClose={() => setOpenId(null)}
         />
       )}

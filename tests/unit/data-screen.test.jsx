@@ -330,11 +330,13 @@ describe('noticed', () => {
     expect(row.textContent).not.toMatch(/no good check-in/)
     expect(row.getAttribute('tabindex')).toBe('0')
   })
-  it('has buttons on the desktop', () => {
+  // (phase 49: a desktop draws the phone's screen in its sidebar, so there is
+  // no desktop row with its own buttons any more)
+  it('is the same row at any width: no buttons of its own', () => {
     desk = true
     show()
-    expect(screen.getByRole('button', { name: 'the next card' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'the card before' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'the next card' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'the card before' })).toBeNull()
   })
 })
 

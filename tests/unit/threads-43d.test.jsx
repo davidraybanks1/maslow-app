@@ -521,11 +521,13 @@ describe('phase 44: four small fixes', () => {
     expect(css).toMatch(/@media \(max-width: 375px\) \{\s*\.needCell \.needWords p\[class\*='tileText'\] \{ -webkit-line-clamp: 4; \}\s*\.needCell \.needWords span\[class\*='tileLine'\] \{ -webkit-line-clamp: 2; \}/)
   })
 
-  it('the desktop headline is sized to its panel, as Data’s is', async () => {
-    const { fitHeadline } = await import('../../src/screens/mandala/MandalaFocus')
-    expect(src('screens/Threads.jsx')).toMatch(/<Headline size=\{fitHeadline\('threads', 428, 104\)\}/)
-    expect(fitHeadline('threads', 428, 104)).toBe(80)
-    expect(fitHeadline('threads', 428, 104)).toBeLessThan(104)
+  // (phase 49: the desktop headline is gone with the desktop layout; a
+  // desktop draws the phone's "threads" in its sidebar)
+  it('there is one headline, the phone’s', () => {
+    const threads = src('screens/Threads.jsx')
+    expect(threads.match(/<Headline\b/g)).toHaveLength(1)
+    expect(threads).toMatch(/<Headline size=\{56\} className=\{s\.phoneHeadline\}>threads<\/Headline>/)
+    expect(threads).not.toMatch(/isDesktop|BloomDesk/)
   })
 
   it('the wall sets its width only when it has changed', () => {

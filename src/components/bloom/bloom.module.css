@@ -81,7 +81,7 @@
 .chipS { padding: 8px 10px; margin-bottom: 6px; font-size: 13px; }
 .chipOn { background: var(--bloom-ink); color: var(--bloom-ground); box-shadow: none; }
 .chip:focus-visible, .go:focus-visible, .tab:focus-visible,
-.dotBtn:focus-visible, .tileOpen:focus-visible, .deskNavItem:focus-visible, .ruledBtn:focus-visible {
+.dotBtn:focus-visible, .tileOpen:focus-visible, .ruledBtn:focus-visible {
   outline: 2px solid var(--bloom-ink);
   outline-offset: 2px;
 }
@@ -351,17 +351,14 @@ button.tileOpen { cursor: pointer; }
    (the plus at the left, the three words centred on the phone's width and
    level with it), 6px, then the safe area (4px where there is none). Its
    whole height is --bloom-bar-h (index.css), which the toasts stand on. */
-.tabBar { display: none; }
-@media (max-width: 899px) {
-  .tabBar {
-    position: fixed;
-    left: 0; right: 0; bottom: 0;
-    z-index: 50;
-    display: block;
-    padding: 14px 0 calc(6px + max(4px, var(--safe-bottom)));
-    border-top: var(--bloom-rule-open);
-    background: var(--bloom-ground);
-  }
+.tabBar {
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  z-index: 50;
+  display: block;
+  padding: 14px 0 calc(6px + max(4px, var(--safe-bottom)));
+  border-top: var(--bloom-rule-open);
+  background: var(--bloom-ground);
 }
 .tabs { display: flex; justify-content: center; height: 40px; }
 /* a word is touched from the rule down to the safe area and over half the
@@ -437,49 +434,11 @@ button.tileOpen { cursor: pointer; }
   .tab { padding: 14px 10px 6px; font-size: 15px; }
   .addPlus { left: 14px; }
 }
-/* the desktop's "+ add", first in the side panel's nav */
-.deskAdd {
-  padding: 7px 10px;
-  border: 0;
-  border-radius: var(--bloom-radius);
-  background: var(--bloom-ink);
-  color: var(--bloom-ground);
-  font: 600 14px/1 var(--bloom-font);
-  cursor: pointer;
+/* the same in a desktop's sidebar (the frame, App.module.css), by its width */
+@container frame (max-width: 359px) {
+  .tab { padding: 14px 10px 6px; font-size: 15px; }
+  .addPlus { left: 14px; }
 }
-.deskAdd:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset: 2px; }
-
-/* ── desktop shell ── */
-.desk {
-  display: flex;
-  min-height: 100vh;
-  background: var(--bloom-ground);
-  color: var(--bloom-ink);
-  font: 400 16px/1.5 var(--bloom-font);
-}
-.side {
-  position: sticky;
-  top: 0;
-  flex: 0 0 520px;
-  height: 100vh;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 32px;
-  padding: 30px 40px 40px 52px;
-  border-right: 1px solid var(--bloom-ink);
-}
-.sideTop { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
-.deskNav { display: flex; align-items: center; gap: 16px; }
-.deskNavItem {
-  padding: 5px 0;
-  font: 500 14px/1 var(--bloom-font);
-  color: var(--bloom-ink);
-  text-decoration: none;
-}
-.deskNavOn { box-shadow: 0 2px 0 var(--bloom-ink); }
-.deskMain { flex: 1 1 640px; min-width: 0; padding: 30px 52px 40px 40px; }
 
 /* ── words on a background the person chose (lib/wordsStyle) ──
    a note's field, or an entry's or quote's tile_bg; white words on green and

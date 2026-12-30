@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, act, within } from '@testing-library/react'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
-import { BloomTabBar, BloomDesk } from '../../src/components/bloom/index.jsx'
+import { BloomTabBar } from '../../src/components/bloom/index.jsx'
 import AddFlow, { WRITE_PATH } from '../../src/screens/today/AddFlow'
 import AddChooser from '../../src/screens/today/AddChooser'
 
@@ -52,16 +52,6 @@ describe('add in the bottom bar (24a; a round plus since 48, inside the bar at t
     window.removeEventListener('maslow:open-add', heard)
   })
 
-  it('on a desktop the side panel’s nav starts with "+ add", which does the same', () => {
-    const heard = vi.fn()
-    window.addEventListener('maslow:open-add', heard)
-    render(<MemoryRouter><BloomDesk current="today" head={null} foot={null}>x</BloomDesk></MemoryRouter>)
-    const nav = screen.getByRole('navigation', { name: 'Main' })
-    expect(nav.firstElementChild.textContent).toBe('+ add')
-    fireEvent.click(within(nav).getByRole('button', { name: '+ add' }))
-    expect(heard).toHaveBeenCalledTimes(1)
-    window.removeEventListener('maslow:open-add', heard)
-  })
 })
 
 describe('the add chooser (24a)', () => {

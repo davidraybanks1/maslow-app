@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import OverBody from './OverBody'
 import { hapticSuccess, scheduleTimerAlert, cancelTimerAlert } from '../lib/native'
 import { useEscapeLayer } from '../lib/escape'
 import styles from './TimerTakeover.module.css'
@@ -111,7 +111,8 @@ export default function TimerTakeover({ label, minutes, onFinish, onClose }) {
     setConfirm(true)
   }
 
-  return createPortal(
+  return (
+    <OverBody>
     <div className={styles.take} role="dialog" aria-modal="true" aria-label={`${label} timer`}>
       <button type="button" ref={endRef} className={styles.end} onClick={askEnd}>end</button>
       <button
@@ -145,7 +146,7 @@ export default function TimerTakeover({ label, minutes, onFinish, onClose }) {
           <button type="button" onClick={() => cb.current.onClose()}>end</button>
         </div>
       )}
-    </div>,
-    document.body,
+    </div>
+    </OverBody>
   )
 }

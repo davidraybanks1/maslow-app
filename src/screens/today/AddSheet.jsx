@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { createPortal } from 'react-dom'
+import OverBody from '../../components/OverBody'
 import { ADD_TYPES, addPreset } from '../../lib/todayBloom'
 import { useSheet } from './useSheet'
 import styles from './AddSheet.module.css'
@@ -37,7 +37,8 @@ export default function AddSheet({ onClose, onAdd, desk = false }) {
   const canRecord = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia
   const go = (type, source) => { const p = addPreset({ type, source }); if (p) onAdd(p) }
 
-  return createPortal(
+  return (
+    <OverBody>
     <div className={`${styles.layer} ${desk ? styles.layerDesk : ''}`}>
       <div className={styles.dim} onClick={onClose} aria-hidden="true" />
       <div
@@ -101,7 +102,7 @@ export default function AddSheet({ onClose, onAdd, desk = false }) {
           </div>
         )}
       </div>
-    </div>,
-    document.body,
+    </div>
+    </OverBody>
   )
 }

@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, forwardRef, useImperativeHandle } from 'react'
 import { createPortal } from 'react-dom'
+import OverBody from './OverBody'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { isNative, checkNotifPermission, requestNotifPermission, openPage, COULD_NOT_OPEN } from '../lib/native'
@@ -226,9 +227,8 @@ const ProfileMenu = forwardRef(function ProfileMenu({
       onDone?.()
     }
     if (reduced) { finish(); return }
-    const mobile = !window.matchMedia('(min-width: 900px)').matches
     setPhase('closing')
-    closeTimerRef.current = setTimeout(finish, mobile ? 220 : 150)
+    closeTimerRef.current = setTimeout(finish, 220)
   }
 
   // Expose openMenu() so an external trigger (e.g. ProfileBadge) can open the sheet
@@ -581,7 +581,8 @@ const ProfileMenu = forwardRef(function ProfileMenu({
         desk.host
       )}
 
-      {mounted && !desk && createPortal(
+      {mounted && !desk && (
+        <OverBody>
         <div className={styles.layer}>
           <div className={`${styles.scrim} ${phase === 'closing' ? styles.scrimClosing : ''}`} onClick={() => close()} />
           <div
@@ -593,8 +594,8 @@ const ProfileMenu = forwardRef(function ProfileMenu({
           >
             <div className={styles.scroll}>{view}</div>
           </div>
-        </div>,
-        document.body
+        </div>
+        </OverBody>
       )}
       {/* the sheets render on the body (Sheet portals itself), above the
           panel on a phone and on a desktop alike */}

@@ -5,6 +5,7 @@ import { packWall, TYPE, shuffleWall } from '../../lib/scrollWall'
 import { useImageRatios } from '../../lib/imageRatio'
 import { weaveAnchors, ANCHOR_WORD } from '../../lib/anchors'
 import { firstWords } from '../../lib/dayLines'
+import { frameSize } from '../../lib/overHost'
 import { Tile, Label } from '../../components/bloom/index.jsx'
 import KeptOpen from './KeptOpen'
 import OpenCard from './OpenCard'
@@ -280,7 +281,7 @@ function useDeskCols(on) {
 // The wall's width in px (it is wider than its column: it runs off the edges).
 function useWallWidth(on, desk) {
   const ref = useRef(null)
-  const [width, setWidth] = useState(() => (typeof window !== 'undefined' && !desk ? window.innerWidth + 26 : 760))
+  const [width, setWidth] = useState(() => (typeof window !== 'undefined' && !desk ? frameSize().w + 26 : 760))
   const last = useRef(width)
   useLayoutEffect(() => {
     const el = ref.current

@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import OverBody from './OverBody'
 import { useKeyboardInset } from '../lib/keyboard'
 import { useEscapeLayer } from '../lib/escape'
 import styles from './Sheet.module.css'
 
 // Bottom sheet. Rendered into <body> so no transformed ancestor can trap its
-// fixed positioning. Escape and the scrim close it; focus moves in on open and
+// fixed positioning (on a desktop, into the sidebar: see OverBody). Escape and the scrim close it; focus moves in on open and
 // returns to whatever opened it on close.
 //   variant    'flush': the Bloom Scroll look (ground, a 2px ink rule on top),
 //              used by the profile and its pages; the default is left as it was
@@ -42,8 +42,8 @@ export default function Sheet({ label, onClose, children, variant, kicker, close
     }
   }, [])
 
-  return createPortal(
-    <>
+  return (
+    <OverBody>
       <div className={`${styles.scrim} ${on ? styles.scrimOn : ''}`} onClick={() => closeRef.current()} />
       <div
         ref={ref}
@@ -63,7 +63,6 @@ export default function Sheet({ label, onClose, children, variant, kicker, close
         )}
         {children}
       </div>
-    </>,
-    document.body,
+    </OverBody>
   )
 }

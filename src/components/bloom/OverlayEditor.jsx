@@ -143,7 +143,7 @@ export default function OverlayEditor({ src, kind = 'photo', overlay, tab: start
   const coarse = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches
 
   return (
-    <OverBody>
+    <OverBody side="page">
     <div className={styles.scrim}>
       <div ref={dialog} className={styles.dialog} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} onKeyDown={onKeyDown}>
         <div className={styles.head}>

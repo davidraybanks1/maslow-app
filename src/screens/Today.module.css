@@ -428,8 +428,9 @@
   .tierBarFill { transition: none; }
 }
 
-/* ── Mobile-only accordion (<900px) ── */
-@media (max-width: 899px) {
+/* ── The accordion ── (was phone-only; since phase 49 the phone's screen is
+   the only one, in the sidebar on a desktop, so it holds at every width) */
+@media all {
   /* overflow:hidden on .tier rounds corners cleanly when the accordion opens. */
   .tier { overflow: hidden; }
 
@@ -1268,8 +1269,9 @@
    the sections stack in source order: note, check-in, contents, write, entries.
    Don't add `order` here: anything without one sorts to 0, ahead of the rest. */
 
-/* ── Desktop two-column layout ── */
-@media (min-width: 900px) {
+/* ── Desktop two-column layout ── (the old desktop Today: nothing draws it
+   since phase 49. Switched off here; it goes with the rest of Loam in 49d.) */
+@media not all {
 
   /* ── Desktop surface vars ── */
   .screen {
@@ -1739,8 +1741,8 @@
   color: var(--ink);
 }
 
-/* ── Mobile redesign (max-width: 899px) ── */
-@media (max-width: 899px) {
+/* ── Mobile redesign ── (was phone-only; holds at every width since 49) */
+@media all {
 
   /* ── Bloom layout tokens & positioning ── */
   .header {

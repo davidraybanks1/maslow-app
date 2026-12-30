@@ -6,10 +6,9 @@ import { failedWords } from '../../lib/sync'
 import { needsWithPractices, tileKind, tileText } from '../../lib/todayBloom'
 import { placeNeeds, togglePin, rewritePayload, rewriteTopic, MAX_PINS } from '../../lib/mandala'
 import { shortDate } from '../../lib/bloom'
-import { useIsDesktop } from '../../lib/useIsDesktop'
 import SignedImg from '../../components/SignedImg'
 import { fitHeadline } from './MandalaFocus'
-import { BloomDesk, BloomMark, Headline, Label } from '../../components/bloom/index.jsx'
+import { BloomMark, Headline, Label } from '../../components/bloom/index.jsx'
 import styles from './Rewrite.module.css'
 
 const DRAFT_KEY = 'bloom_rewrite_draft'
@@ -33,7 +32,6 @@ function sentencesOf(text) {
    chosen. */
 export default function Rewrite({ state, profileMenu, profileMenuRef }) {
   const navigate = useNavigate()
-  const isDesktop = useIsDesktop()
   const [params] = useSearchParams()
   const saved = readDraft()
   const fromLink = rewriteTopic(params.get('topic'))
@@ -208,28 +206,12 @@ export default function Rewrite({ state, profileMenu, profileMenuRef }) {
   return (
     <div className={styles.root}>
       {cloneElement(profileMenu, { hideTrigger: true })}
-      {isDesktop ? (
-        <BloomDesk
-          current={null}
-          account={account}
-          head={<Headline size={fitHeadline(longest, 428, 104)} className={styles.deskHeadline}>{headWord}</Headline>}
-          foot={(
-            <>
-              {step > 1 && !done && pinnedStrip}
-              {controls}
-            </>
-          )}
-        >
-          <div className={styles.main}>{content}</div>
-        </BloomDesk>
-      ) : (
-        <div className={styles.phone}>
-          <div className={styles.phoneTop}><BloomMark /><span className={styles.phoneTopRight}><Label faint>rewrite</Label>{account}</span></div>
-          <Headline size={fitHeadline(longest, 346, 56)} className={styles.phoneHeadline}>{headWord}</Headline>
-          {content}
-          {controls}
-        </div>
-      )}
+      <div className={styles.phone}>
+        <div className={styles.phoneTop}><BloomMark /><span className={styles.phoneTopRight}><Label faint>rewrite</Label>{account}</span></div>
+        <Headline size={fitHeadline(longest, 346, 56)} className={styles.phoneHeadline}>{headWord}</Headline>
+        {content}
+        {controls}
+      </div>
     </div>
   )
 }

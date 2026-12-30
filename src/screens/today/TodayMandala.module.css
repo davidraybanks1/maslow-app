@@ -156,8 +156,3 @@
 .wrap:not(.desk) .cell { gap: 4px; }
 .wrap:not(.desk) .name { hyphens: manual; }
 
-@media (min-width: 900px) {
-  .desk .cell { padding: 12px; }
-  .desk .name { font-size: 18px; letter-spacing: -.04em; }
-  .view .viewName { font-size: 56px; }
-}

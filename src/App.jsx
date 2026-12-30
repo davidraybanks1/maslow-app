@@ -1,4 +1,4 @@
-import { useState, useEffect, useLayoutEffect, useRef, Component, lazy, Suspense } from 'react'
+import { useState, useEffect, useLayoutEffect, useMemo, useRef, Component, lazy, Suspense } from 'react'
 import * as Sentry from '@sentry/capacitor'
 import { HeaderSlotContext } from './lib/headerSlot'
 import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation, useNavigationType } from 'react-router-dom'
@@ -28,13 +28,14 @@ import SignIn from './screens/SignIn'
 import UpdatePassword from './screens/UpdatePassword'
 import AppHeader from './components/AppHeader'
 import ProfileMenu from './components/ProfileMenu'
-import DeskShell from './components/DeskShell'
-import { DeskChromeProvider, useDeskChrome } from './lib/deskChrome'
+import { OverHostContext } from './lib/overHost'
+import { useFrameFocusTrap } from './lib/frameFocus'
+import { DeskChromeProvider } from './lib/deskChrome'
 import Write from './screens/Write'
 import { BloomTabBar } from './components/bloom/index.jsx'
 import AddFlow from './screens/today/AddFlow'
 import LineWrite from './screens/write/LineWrite'
-import { isBloomPath, hasBloomGround } from './lib/bloom'
+import { hasBloomGround } from './lib/bloom'
 import MakeItYours from './screens/MakeItYours'
 import MandalaFocus from './screens/mandala/MandalaFocus'
 import Rewrite from './screens/mandala/Rewrite'
@@ -73,16 +74,6 @@ class AppErrorBoundary extends Component {
     }
     return this.props.children
   }
-}
-
-// On a desktop the writing page is the only full page. Today, data, drafts,
-// practices and needs open in the side panel beside it, so their old addresses (a
-// notification tap, a link from the profile menu) land there instead.
-function DeskGo({ view }) {
-  const { setPanel } = useDeskChrome()
-  const location = useLocation()
-  useEffect(() => { setPanel(view) }, [])
-  return <Navigate to="/write" replace state={location.state} />
 }
 
 function Protected({ children, onboarded, userId }) {
@@ -183,6 +174,16 @@ function AppInner() {
     loadCustomTags(state.userId).then(tags => setCustomTagCount(tags.length))
   }, [state.userId])
   const anchorCount = useAnchorCount(state.userId) // the profile's anchors tile
+
+  // A desktop (phase 49): the signed-in app is a sidebar at the left, with
+  // the page for words on the right. Onboarding and signing in keep the
+  // whole window. What stands over the phone's page is drawn into the
+  // sidebar's host (lib/overHost); on a phone there are no hosts: <body>.
+  const frame = isDesktop && state.onboarded && !!state.userId
+  const [frameHost, setFrameHost] = useState(null)
+  const [pageHost, setPageHost] = useState(null)
+  const hosts = useMemo(() => (frame ? { frame: frameHost, page: pageHost } : null), [frame, frameHost, pageHost])
+  useFrameFocusTrap(frame)
 
   // Dismiss once the ritual timer elapses. A cached session is enough to enter
   // the app — we never make a returning user wait on the auth round-trip.
@@ -314,22 +315,24 @@ function AppInner() {
 
   return (
     <HeaderSlotContext.Provider value={setHeaderSlot}>
-    <div className={styles.shell} style={{ '--kb': kbInset + 'px' }} {...(state.onboarded && { 'data-tabbar': '' })} {...(headerSlot && { 'data-appheader': '' })}>
-      {state.onboarded && isDesktop && !isBloomPath(location.pathname) && <DeskShell state={state} actions={{ updateCanvas, createCustomNeed, renameCustomNeed, deleteCustomNeed, checkIn, clearPracticeCheckins, incrementCheckinCount, setCheckinDetail, logMood, syncCheckinDay, addPractice, updatePractice, archivePractice, setPracticeReminder, stampReminderOffered, incrementOffersDeclined, completeOnboarding, setCustomTagCount }} name={state.profile.name} email={state.email} remindersEnabled={state.remindersEnabled} updateRemindersEnabled={updateRemindersEnabled} moodReminders={state.moodReminders} updateMoodReminder={updateMoodReminder} notifTypes={state.notifTypes} updateNotifType={updateNotifType} needCount={needCount} practiceCount={practiceCount} anchorCount={anchorCount} customTagCount={customTagCount} resetTour={resetTour} />}
+    <OverHostContext.Provider value={hosts}>
+    {/* On a desktop (phase 49) this shell, the phone app, is the sidebar
+        (data-frame: App.module.css), and the page for words is beside it. */}
+    <div className={styles.shell} style={{ '--kb': kbInset + 'px' }} {...(state.onboarded && { 'data-tabbar': '' })} {...(headerSlot && { 'data-appheader': '' })} {...(frame && { 'data-frame': '', role: 'region', 'aria-label': 'the app' })}>
       <div className={styles.column}>
       {state.onboarded && headerSlot && (
         <div className={styles.appHeader}>
           <AppHeader slot={headerSlot} name={state.profile.name} email={state.email} remindersEnabled={state.remindersEnabled} updateRemindersEnabled={updateRemindersEnabled} moodReminders={state.moodReminders} updateMoodReminder={updateMoodReminder} notifTypes={state.notifTypes} updateNotifType={updateNotifType} needCount={needCount} practiceCount={practiceCount} anchorCount={anchorCount} customTagCount={customTagCount} resetTour={resetTour} />
         </div>
       )}
-      <div className={styles.content} ref={contentRef} data-scroll {...(hasBloomGround(location.pathname, isDesktop) && { 'data-bloom': '' })}>
+      <div className={styles.content} ref={contentRef} data-scroll {...(hasBloomGround(location.pathname, false) && { 'data-bloom': '' })}>
         <Routes>
           <Route path="/" element={<RootRedirect onboarded={state.onboarded} />} />
           <Route path="/onboarding" element={state.onboarded ? <Navigate to="/today" replace /> : <OnboardingFlow updateCanvas={updateCanvas} completeOnboarding={completeOnboarding} />} />
           <Route path="/today" element={<Protected onboarded={state.onboarded} userId={state.userId}><Today state={state} addPractice={addPractice} updateRemindersEnabled={updateRemindersEnabled} checkIn={checkIn} removeCheckin={removeCheckin} clearPracticeCheckins={clearPracticeCheckins} incrementCheckinCount={incrementCheckinCount} setCheckinDetail={setCheckinDetail} updatePractice={updatePractice} logMood={logMood} onCustomTagsChanged={setCustomTagCount} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
           <Route path="/capture" element={<Protected onboarded={state.onboarded} userId={state.userId}>{['photo', 'link'].includes(location.state?.preset?.kind)
-            ? (isDesktop ? <BloomWrite state={state} variant="page" preset={location.state.preset} /> : <BloomWrite state={state} variant="sheet" preset={location.state.preset} onClose={() => navigate('/today')} />)
-            : <WordsSheet state={state} preset={{ kind: 'words', onToday: false, needId: null, ...location.state?.preset }} desk={isDesktop} onClose={() => navigate('/today')} />}</Protected>} />
+            ? <BloomWrite state={state} preset={location.state.preset} onClose={() => navigate('/today')} />
+            : <WordsSheet state={state} preset={{ kind: 'words', onToday: false, needId: null, ...location.state?.preset }} onClose={() => navigate('/today')} />}</Protected>} />
           <Route path="/you" element={<Protected onboarded={state.onboarded} userId={state.userId}><MakeItYours state={state} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
           {/* the mandala lives on "make it yours" now; a need's own screen stays */}
           <Route path="/mandala" element={<Navigate to="/you" replace />} />
@@ -344,12 +347,13 @@ function AppInner() {
           <Route path="/threads/tag/:type/:key" element={<Protected onboarded={state.onboarded} userId={state.userId}><TagPage state={state} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
           {/* the scroll is threads now: an old link still lands there */}
           <Route path="/scroll" element={<Navigate to={{ pathname: '/threads', search: location.search }} replace />} />
-          <Route path="/write" element={<Protected onboarded={state.onboarded} userId={state.userId}><Write state={state} logMood={logMood} /></Protected>} />
-          <Route path="/drafts" element={isDesktop ? <DeskGo view="drafts" /> : <Navigate to="/log" replace />} />
-          <Route path="/practices" element={isDesktop ? <DeskGo view="practices" /> : <Protected onboarded={state.onboarded} userId={state.userId}><Practices state={state} updateRemindersEnabled={updateRemindersEnabled} addPractice={addPractice} renamePractice={renamePractice} updatePractice={updatePractice} archivePractice={archivePractice} setPracticeReminder={setPracticeReminder} stampReminderOffered={stampReminderOffered} incrementOffersDeclined={incrementOffersDeclined} completeOnboarding={completeOnboarding} /></Protected>} />
+          {/* a desktop's writing is the page on the right, which is always there */}
+          <Route path="/write" element={frame ? <Navigate to="/today" replace /> : <Protected onboarded={state.onboarded} userId={state.userId}><Write state={state} logMood={logMood} /></Protected>} />
+          <Route path="/drafts" element={<Navigate to="/log" replace />} />
+          <Route path="/practices" element={<Protected onboarded={state.onboarded} userId={state.userId}><Practices state={state} updateRemindersEnabled={updateRemindersEnabled} addPractice={addPractice} renamePractice={renamePractice} updatePractice={updatePractice} archivePractice={archivePractice} setPracticeReminder={setPracticeReminder} stampReminderOffered={stampReminderOffered} incrementOffersDeclined={incrementOffersDeclined} completeOnboarding={completeOnboarding} /></Protected>} />
           <Route path="/data" element={<Protected onboarded={state.onboarded} userId={state.userId}><DataBloom state={state} checkIn={checkIn} clearPracticeCheckins={clearPracticeCheckins} logMood={logMood} clearMood={clearMood} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
-          <Route path="/log" element={isDesktop ? <DeskGo view="drafts" /> : <Protected onboarded={state.onboarded} userId={state.userId}><Log state={state} syncCheckinDay={syncCheckinDay} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
-          <Route path="/canvas" element={isDesktop ? <DeskGo view="needs" /> : <Protected onboarded={state.onboarded} userId={state.userId}><CanvasScreen state={state} updateCanvas={updateCanvas} createCustomNeed={createCustomNeed} renameCustomNeed={renameCustomNeed} deleteCustomNeed={deleteCustomNeed} archivePractice={archivePractice} /></Protected>} />
+          <Route path="/log" element={<Protected onboarded={state.onboarded} userId={state.userId}><Log state={state} syncCheckinDay={syncCheckinDay} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
+          <Route path="/canvas" element={<Protected onboarded={state.onboarded} userId={state.userId}><CanvasScreen state={state} updateCanvas={updateCanvas} createCustomNeed={createCustomNeed} renameCustomNeed={renameCustomNeed} deleteCustomNeed={deleteCustomNeed} archivePractice={archivePractice} /></Protected>} />
           <Route path="/signin" element={<SignIn />} />
           <Route path="/password" element={<UpdatePassword />} />
           {import.meta.env.DEV && Primitives && <Route path="/primitives" element={<Suspense fallback={null}><Primitives /></Suspense>} />}
@@ -362,13 +366,13 @@ function AppInner() {
       {/* (the write screen is full screen: no bar) */}
       {state.onboarded && !typing && location.pathname !== '/line' && <BloomTabBar />}
       {/* "add": write or bloom, then the four ways to bloom */}
-      {state.onboarded && <AddFlow desk={isDesktop} typing={typing} userId={state.userId} />}
+      {state.onboarded && <AddFlow typing={typing} userId={state.userId} />}
       {state.onboarded && (
         composer && (['photo', 'link'].includes(composer.preset?.kind)
-          ? <BloomWrite key={`${state.userId}-${composer.at}`} state={state} variant="sheet" preset={composer.preset} onClose={() => setComposer(null)} />
+          ? <BloomWrite key={`${state.userId}-${composer.at}`} state={state} preset={composer.preset} onClose={() => setComposer(null)} />
           : composer.preset?.kind === 'sound'
-          ? <SoundSheet key={`${state.userId}-${composer.at}`} state={state} preset={composer.preset} desk={isDesktop} onClose={() => setComposer(null)} />
-          : <WordsSheet key={`${state.userId}-${composer.at}`} state={state} preset={composer.preset} desk={isDesktop} onClose={() => setComposer(null)} />)
+          ? <SoundSheet key={`${state.userId}-${composer.at}`} state={state} preset={composer.preset} onClose={() => setComposer(null)} />
+          : <WordsSheet key={`${state.userId}-${composer.at}`} state={state} preset={composer.preset} onClose={() => setComposer(null)} />)
       )}
       {state.onboarded && (
         <ShapesFlow state={state} logMood={logMood} open={shapesOpen} onClose={() => setShapesOpen(null)} />
@@ -386,7 +390,19 @@ function AppInner() {
       {location.pathname === '/today' && state.onboarded && state.userId && state.tourSeenAt == null && (
         <OnboardingTour markTourSeen={markTourSeen} />
       )}
+      {/* what a phone draws into <body> is drawn here, so it stays in the
+          sidebar (components/OverBody) */}
+      {frame && <div ref={setFrameHost} data-frame-host="" />}
     </div>
+    {/* the right side: the page for words. Always there, and never dimmed
+        or blocked by what is open in the sidebar. */}
+    {frame && (
+      <main className={styles.page} aria-label="your page" data-page="">
+        {/* the one thing from the app that needs room, the photo editor */}
+        <div ref={setPageHost} data-page-host="" />
+      </main>
+    )}
+    </OverHostContext.Provider>
     </HeaderSlotContext.Provider>
   )
 }
