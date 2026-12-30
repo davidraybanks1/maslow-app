@@ -7,7 +7,7 @@ import { sanitizeConfig } from './practiceTypes'
 import { cleanTagLabel, OWN_TAG_MAX } from './threads'
 import { localDateKey, isReadToday, ANCHOR_DAILY_MAX } from './anchors'
 import { newId, overlayState, overlayRows, outboxKey, TIMEOUT_MS } from './outbox'
-import { outbox, onOutbox, missingColumn, needsSignal, notKept, saidNoSignal, holdPractice, releasePractice, asideKey, readSetAside } from './sync'
+import { outbox, onOutbox, missingColumn, needsSignal, notKept, saidNoSignal, holdPractice, releasePractice, asideKey, readSetAside, setAsideLostAdditions } from './sync'
 import * as Sentry from '@sentry/capacitor'
 
 export { missingColumn }
@@ -372,7 +372,12 @@ export function useAppState(onSignIn) {
 
   // ── the outbox (phase 45) ──────────────────────────────────────────────────
   // Whose it is, and what happens here when the server answers.
-  useEffect(() => { outbox.use(state.userId || null) }, [state.userId])
+  useEffect(() => {
+    outbox.use(state.userId || null)
+    // (phase 49b2) the app has opened: an addition begun on an earlier day
+    // can no longer be reached from "your day", so its words are set aside
+    if (state.userId) setAsideLostAdditions(state.userId)
+  }, [state.userId])
 
   // one day's checks, changed in place
   function changeDay(date, fn) {

@@ -290,23 +290,30 @@ describe('one draft, shared with /line', () => {
     expect(document.activeElement).not.toBe(field())
   })
 
-  it('a draft that adds to an earlier line is /line’s: Today starts empty and never overwrites or clears it', async () => {
+  // (phase 49b2) an addition has its own place; one an older build left in
+  // the page's place is moved there, and the page is then kept as usual
+  it('an addition left in the page’s place by an older build is moved to its own; Today starts empty and is kept', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const theirs = { text: 'and then.', onToday: false, anchor: false, needId: null, custom: null, continuesId: 'l0', at: '2026-12-22T13:58:00Z' }
-    writeLineDraft('u1', theirs)
+    localStorage.setItem('bloom.lineDraft.u1', JSON.stringify(theirs))
     const { unmount } = mount()
     expect(field().value).toBe('')
+    expect(readLineDraft('u1.adds.l0')).toEqual(theirs)
     fireEvent.change(field(), { target: { value: 'something else' } })
     act(() => { vi.advanceTimersByTime(450) })
-    expect(readLineDraft('u1')).toEqual(theirs)
-    // saved from Today: the line goes (not as an addition), their draft stays
+    // the page's words are kept, though an addition is unfinished
+    expect(readLineDraft('u1')).toMatchObject({ text: 'something else', continuesId: null })
+    expect(readLineDraft('u1.adds.l0')).toEqual(theirs)
+    // saved from Today: the line goes (not as an addition), the addition stays
     await act(async () => { fireEvent.click(saveBtn()) })
     expect(addLine.mock.calls[0][2]).toMatchObject({ entry: 'something else', continuesId: null })
-    expect(readLineDraft('u1')).toEqual(theirs)
-    // and leaving Today leaves it too
+    expect(readLineDraft('u1')).toBeNull()
+    expect(readLineDraft('u1.adds.l0')).toEqual(theirs)
+    // and leaving Today keeps the page's last keys, and the addition
     fireEvent.change(field(), { target: { value: 'more' } })
     unmount()
-    expect(readLineDraft('u1')).toEqual(theirs)
+    expect(readLineDraft('u1')).toMatchObject({ text: 'more' })
+    expect(readLineDraft('u1.adds.l0')).toEqual(theirs)
   })
 
   it('leaving Today with nothing typed keeps nothing', () => {

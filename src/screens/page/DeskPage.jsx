@@ -164,7 +164,7 @@ export default function DeskPage({ state, logMood, focus, setFocus, children }) 
   // left, after this page had read the draft. Read it once more.
   useEffect(() => {
     const d = readLineDraft(userId)
-    if (d && !d.continuesId && d.text !== text) {
+    if (d && d.text !== text) {
       setText(d.text)
       setTags({ onToday: d.onToday, anchor: d.anchor, needId: d.needId, custom: d.custom })
       setSel(d.text.length)
@@ -180,7 +180,6 @@ export default function DeskPage({ state, logMood, focus, setFocus, children }) 
     const onStorage = e => {
       if (e.key !== draftKey(userId) || Date.now() - typedAt.current < 3000) return
       const d = readLineDraft(userId)
-      if (d?.continuesId) return
       setText(d?.text || '')
       setTags({ onToday: !!d?.onToday, anchor: !!d?.anchor, needId: d?.needId || null, custom: d?.custom || null })
       setSel((d?.text || '').length)
@@ -188,17 +187,6 @@ export default function DeskPage({ state, logMood, focus, setFocus, children }) 
     window.addEventListener('storage', onStorage)
     return () => window.removeEventListener('storage', onStorage)
   }, [userId])
-
-  // The write screen in the sidebar (adding to an earlier line) uses the same
-  // place for its draft while it is open, and clears it when it saves. Once
-  // any entry has been added, this page's words go back on the device.
-  const keepRef = useRef(w.keepDraft)
-  keepRef.current = w.keepDraft
-  useEffect(() => {
-    const again = () => setTimeout(() => keepRef.current(), 0)
-    window.addEventListener('maslow:entry-added', again)
-    return () => window.removeEventListener('maslow:entry-added', again)
-  }, [])
 
   // ready to type when the app opens (unless something else already has the cursor)
   useEffect(() => {

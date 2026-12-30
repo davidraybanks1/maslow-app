@@ -6,7 +6,7 @@
    counts and error codes only. */
 import { supabase } from './supabase'
 import { createOutbox, overlayRows, CLASH } from './outbox'
-import { readLineDraft, writeLineDraft } from './dayLines'
+import { readLineDraft, writeLineDraft, additionDraftIds, addsDraftId } from './dayLines'
 
 // what a write that cannot wait says when it cannot go
 export const NEEDS_SIGNAL = 'this needs a signal. try again when you have one.'
@@ -208,15 +208,54 @@ function keepWords(op) {
   // (phase 47a) Today's draft is saved as today's: words written for a day
   // that has passed (phase 46) are set aside instead, never put there.
   const todays = !row.date_key || row.date_key === localDay()
-  if (todays && !row.kind && !row.quoted_text && !readLineDraft(userId)) {
-    writeLineDraft(userId, { text: row.entry, onToday: !!row.on_today, anchor: !!row.anchor, needId: row.need_id, custom: row.custom, continuesId: row.continues_id })
+  // (phase 49b2) nor is an addition to an earlier line: the page's draft
+  // never adds to a line, and the line it was for may be gone too.
+  if (todays && !row.kind && !row.quoted_text && !row.continues_id && !readLineDraft(userId)) {
+    writeLineDraft(userId, { text: row.entry, onToday: !!row.on_today, anchor: !!row.anchor, needId: row.need_id, custom: row.custom })
     if (readLineDraft(userId)) return 'draft'
   }
+  return putAside(userId, text, op.at) ? 'aside' : null
+}
+// -> true once the words are in the list on the device
+function putAside(userId, text, at) {
   try {
-    globalThis.localStorage.setItem(asideKey(userId), JSON.stringify([...readSetAside(userId), { text, at: op.at }]))
-    announce('maslow:set-aside', { count: readSetAside(userId).length })
-    return 'aside'
-  } catch { return null }
+    const before = readSetAside(userId)
+    globalThis.localStorage.setItem(asideKey(userId), JSON.stringify([...before, { text, at }]))
+    const after = readSetAside(userId)
+    if (after.length !== before.length + 1 || after[after.length - 1]?.text !== text) return false
+    announce('maslow:set-aside', { count: after.length })
+    return true
+  } catch { return false }
+}
+
+/* Additions nobody can get back to (phase 49b2). An addition to an earlier
+   line is kept under that line, and "add to this" on the line brings it
+   back. It can no longer be reached when the line is deleted, or once the
+   day is over and the line has left "your day". Words like that are set
+   aside ("not saved"), and their own place is cleared only after they are
+   safely there.
+     only   one entry's id (it was deleted); without it, every addition
+            begun on a day before this one
+   -> how many were set aside */
+export function setAsideLostAdditions(userId, only = null) {
+  if (!userId) return 0
+  // (an addition still in the page's place, from an older build, is moved
+  // to its own first)
+  readLineDraft(userId)
+  let moved = 0
+  for (const id of additionDraftIds(userId)) {
+    if (only && id !== only) continue
+    const place = addsDraftId(userId, id)
+    const d = readLineDraft(place)
+    if (!d) continue
+    const began = d.at ? new Date(d.at) : null
+    const old = !began || Number.isNaN(began.getTime()) || localDay(began) < localDay()
+    if (!only && !old) continue
+    if (!putAside(userId, d.text, d.at || new Date().toISOString())) continue
+    writeLineDraft(place, null)
+    moved += 1
+  }
+  return moved
 }
 
 export const outbox = createOutbox({
@@ -252,6 +291,13 @@ if (typeof window !== 'undefined') {
       if (event === 'TOKEN_REFRESHED' || event === 'SIGNED_IN') setTimeout(() => outbox.flush(), 0)
     })
   } catch { /* no auth here (a test's stand-in) */ }
+  // a line that is deleted (or refused) takes its unfinished addition out of
+  // reach: those words are set aside
+  window.addEventListener('maslow:entry-deleted', e => {
+    const id = e?.detail?.id
+    const userId = outbox.user()
+    if (id && userId) setAsideLostAdditions(userId, String(id))
+  })
   window.addEventListener('online', () => outbox.flush())
   window.addEventListener('focus', () => outbox.flush())
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') outbox.flush() })

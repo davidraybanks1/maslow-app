@@ -38,7 +38,7 @@ const store = await import('../../src/lib/store')
 const { addLine, loadDayLines } = store
 // (phase 45) a line is kept in the outbox and sent later: these send it
 const { sendWaiting, UUID } = await import('./helpers/sendWaiting')
-const { firstWords, splitDay, continuesLabel, timeLabel, readLineDraft, writeLineDraft } = await import('../../src/lib/dayLines')
+const { firstWords, splitDay, continuesLabel, timeLabel, readLineDraft, writeLineDraft, addsDraftId, additionDraftIds } = await import('../../src/lib/dayLines')
 const { moodForSlot } = await import('../../src/lib/frequency')
 
 beforeEach(() => { calls.length = 0; db.noContinues = false; localStorage.clear() })
@@ -110,7 +110,9 @@ describe('the line draft (this device only)', () => {
   it('writes, reads and clears; blank text is no draft', () => {
     expect(readLineDraft('u1')).toBeNull()
     writeLineDraft('u1', { text: 'half a thought', onToday: true, needId: 'rest', custom: 'walks', continuesId: 'l0', at: '2026-12-22T13:58:00Z' })
-    expect(readLineDraft('u1')).toEqual({ text: 'half a thought', onToday: true, anchor: false, needId: 'rest', custom: 'walks', continuesId: 'l0', at: '2026-12-22T13:58:00Z' })
+    // (the page's place never holds a continuesId, whatever it is handed)
+    expect(readLineDraft('u1')).toEqual({ text: 'half a thought', onToday: true, anchor: false, needId: 'rest', custom: 'walks', continuesId: null, at: '2026-12-22T13:58:00Z' })
+    expect(JSON.parse(localStorage.getItem('bloom.lineDraft.u1')).continuesId).toBeNull()
     expect(readLineDraft('u2')).toBeNull() // per person
     writeLineDraft('u1', { text: '   ' })
     expect(readLineDraft('u1')).toBeNull()
@@ -125,6 +127,62 @@ describe('the line draft (this device only)', () => {
     expect(() => writeLineDraft('u1', { text: 'x' })).not.toThrow()
     expect(() => writeLineDraft('u1', null)).not.toThrow()
     expect(readLineDraft('u1')).toBeNull()
+  })
+  // (phase 49b2) made-up words
+  describe('an addition to an earlier line has its own place', () => {
+    const OLD = { text: 'and then.', onToday: false, anchor: true, needId: 'rest', custom: null, continuesId: 'l0', at: '2026-12-22T13:58:00Z' }
+    it('it is kept under its line, and never touches the page’s', () => {
+      writeLineDraft('u1', { text: 'half a page' })
+      writeLineDraft(addsDraftId('u1', 'l0'), { text: 'and then.' })
+      writeLineDraft(addsDraftId('u1', 'l1'), { text: 'another one' })
+      expect(readLineDraft('u1')).toMatchObject({ text: 'half a page', continuesId: null })
+      expect(readLineDraft('u1.adds.l0')).toMatchObject({ text: 'and then.', continuesId: 'l0' })
+      expect(readLineDraft('u1.adds.l1')).toMatchObject({ text: 'another one', continuesId: 'l1' })
+      expect(additionDraftIds('u1').sort()).toEqual(['l0', 'l1'])
+      expect(additionDraftIds('u2')).toEqual([])
+      writeLineDraft(addsDraftId('u1', 'l0'), null)
+      expect(readLineDraft('u1')).toMatchObject({ text: 'half a page' })
+      expect(additionDraftIds('u1')).toEqual(['l1'])
+      // a past day's place is not an addition's
+      writeLineDraft('u1.for.2026-12-10', { text: 'for a day' })
+      expect(additionDraftIds('u1')).toEqual(['l1'])
+      expect(readLineDraft('u1.for.2026-12-10')).toMatchObject({ text: 'for a day', continuesId: null })
+    })
+    it('one an older build left in the page’s place moves to its own when the page’s is read', () => {
+      localStorage.setItem('bloom.lineDraft.u1', JSON.stringify(OLD))
+      expect(readLineDraft('u1')).toBeNull()
+      expect(localStorage.getItem('bloom.lineDraft.u1')).toBeNull()
+      expect(readLineDraft('u1.adds.l0')).toEqual(OLD)
+    })
+    it('…and before anything is written there', () => {
+      localStorage.setItem('bloom.lineDraft.u1', JSON.stringify(OLD))
+      writeLineDraft('u1', { text: 'the page' })
+      expect(readLineDraft('u1')).toMatchObject({ text: 'the page', continuesId: null })
+      expect(readLineDraft('u1.adds.l0')).toEqual(OLD)
+    })
+    it('…and before the page’s place is cleared', () => {
+      localStorage.setItem('bloom.lineDraft.u1', JSON.stringify(OLD))
+      writeLineDraft('u1', null)
+      expect(readLineDraft('u1.adds.l0')).toEqual(OLD)
+    })
+    it('words already under that line are kept, the moved ones after them', () => {
+      writeLineDraft(addsDraftId('u1', 'l0'), { text: 'begun here' })
+      localStorage.setItem('bloom.lineDraft.u1', JSON.stringify(OLD))
+      expect(readLineDraft('u1')).toBeNull()
+      expect(readLineDraft('u1.adds.l0').text).toBe('begun here\n\nand then.')
+    })
+    it('if it cannot be moved it stays where it is, and nothing writes over it', () => {
+      localStorage.setItem('bloom.lineDraft.u1', JSON.stringify(OLD))
+      const set = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('full') })
+      expect(readLineDraft('u1')).toBeNull()
+      writeLineDraft('u1', { text: 'the page' })
+      writeLineDraft('u1', null)
+      set.mockRestore()
+      expect(JSON.parse(localStorage.getItem('bloom.lineDraft.u1'))).toEqual(OLD)
+      // once there is room it moves
+      expect(readLineDraft('u1')).toBeNull()
+      expect(readLineDraft('u1.adds.l0')).toEqual(OLD)
+    })
   })
   it('garbage stored is no draft', () => {
     localStorage.setItem('bloom.lineDraft.u1', '{nope')

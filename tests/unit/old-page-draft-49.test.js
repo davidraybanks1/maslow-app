@@ -37,12 +37,20 @@ describe('the old page’s draft comes along', () => {
     expect(oldLeft()).toBeNull()
   })
 
-  it('a draft that adds to an earlier line counts as words too: never overwritten', () => {
-    writeLineDraft(U, { text: 'an answer', continuesId: 'row-1' })
+  // (phase 49b2) an addition has its own place, so it is not the page's draft
+  it('an addition an older build left in the page’s place is moved to its own, not overwritten; the old words become the draft', () => {
+    localStorage.setItem(`bloom.lineDraft.${U}`, JSON.stringify({ text: 'an answer', continuesId: 'row-1', at: '2026-12-22T13:58:00Z' }))
     old({ text: 'from the old page' })
-    expect(moveOldPageDraft(U).words).toBe('aside')
-    expect(readLineDraft(U)).toMatchObject({ text: 'an answer', continuesId: 'row-1' })
-    expect(readSetAside(U).map(a => a.text)).toEqual(['from the old page'])
+    expect(moveOldPageDraft(U).words).toBe('draft')
+    expect(readLineDraft(U)).toMatchObject({ text: 'from the old page', continuesId: null })
+    expect(readLineDraft(`${U}.adds.row-1`)).toMatchObject({ text: 'an answer', continuesId: 'row-1' })
+    expect(readSetAside(U)).toEqual([])
+  })
+  it('an unfinished addition in its own place does not stop the old words becoming the draft', () => {
+    writeLineDraft(`${U}.adds.row-1`, { text: 'an answer' })
+    old({ text: 'from the old page' })
+    expect(moveOldPageDraft(U).words).toBe('draft')
+    expect(readLineDraft(`${U}.adds.row-1`).text).toBe('an answer')
   })
 
   it('a picture cannot come along: it is named in "not saved", by its file name only', () => {

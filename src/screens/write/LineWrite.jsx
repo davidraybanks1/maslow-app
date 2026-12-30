@@ -24,7 +24,8 @@ export const moodWord = (band, feeling) => feeling || (band ? BAND_LABEL[normali
    The words are kept on this device as they are typed (readLineDraft), so
    closing, a crash or a call loses nothing; saving clears them. "add to
    this": location.state.continues = { id, entry, created_at } shows the
-   line being continued and saves with its id. */
+   line being continued and saves with its id; its unfinished words are kept
+   under that line, apart from the page's (phase 49b2). */
 export default function LineWrite({ state, logMood }) {
   const navigate = useNavigate()
   const location = useLocation()
@@ -38,7 +39,7 @@ export default function LineWrite({ state, logMood }) {
   // that day's, the top says so, and saving goes back to that day
   const forDay = /^\d{4}-\d{2}-\d{2}$/.test(location.state?.forDay || '') ? location.state.forDay : null
   const back = () => { if (location.key && location.key !== 'default') navigate(-1); else navigate(forDay ? '/data' : '/today') }
-  const { text, setText, tags, setTags, needs, continuesId, slot, band, feeling, askMood, pickMood, saving, error, ready, save, keepDraft, past } = useLineWriter({
+  const { text, setText, tags, setTags, needs, slot, band, feeling, askMood, pickMood, saving, error, ready, save, keepDraft, past } = useLineWriter({
     state,
     logMood,
     continuing,
@@ -84,15 +85,10 @@ export default function LineWrite({ state, logMood }) {
       </div>
       <div className={styles.body}>
         <Label faint as="div" className={styles.stamp} data-for-day={forDay || undefined}>{stamp}</Label>
-        {continuing ? (
+        {continuing && (
           <div className={styles.parent}>
             <Label faint as="div">adding to · {parentStamp}</Label>
             <p className={styles.parentText}>{continuing.entry}</p>
-          </div>
-        ) : continuesId && (
-          // a restored draft that adds to a line: its words aren't kept in the draft
-          <div className={styles.parent}>
-            <Label faint as="div">adding to an earlier line</Label>
           </div>
         )}
         <label className={styles.srOnly} htmlFor="line-field">write a line about your day</label>

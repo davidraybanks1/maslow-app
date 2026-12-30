@@ -4,7 +4,7 @@ import { failedWords } from '../../lib/sync'
 import { currentSlot } from '../../lib/slots'
 import { allNeeds } from '../../lib/constants'
 import { moodForSlot, normalizeBand } from '../../lib/frequency'
-import { readLineDraft, writeLineDraft } from '../../lib/dayLines'
+import { readLineDraft, writeLineDraft, addsDraftId } from '../../lib/dayLines'
 
 const NO_TAGS = { onToday: false, anchor: false, needId: null, custom: null }
 const tagsOf = d => ({ onToday: !!d?.onToday, anchor: !!d?.anchor, needId: d?.needId || null, custom: d?.custom || null })
@@ -19,16 +19,15 @@ const tagsOf = d => ({ onToday: !!d?.onToday, anchor: !!d?.anchor, needId: d?.ne
    Nothing is suggested or filled in.
 
      state, logMood   the app's
-     continuing       /line opened to add to a line: { id, entry, ... }. A
-                      draft for another line is not this one's.
+     continuing       /line opened to add to a line: { id, entry, ... }. Its
+                      draft is that line's own.
      inPlace          Today's section (false: the write screen). It differs
                       in three ways, because that page can sit open for hours
                       and is not the screen that adds to a line:
                       - the time, the part of the day and its mood are read
                         when the line is saved, not when the page opened;
-                      - a draft that adds to an earlier line belongs to
-                        /line: it is not shown here, and never overwritten
-                        or cleared from here;
+                      - it never adds to an earlier line (an addition has
+                        its own draft, under that line);
                       - the draft is written at once when the section goes
                         away, and a save empties the field and the tags
                         rather than leaving the screen.
@@ -48,21 +47,25 @@ export function useLineWriter({ state, logMood, continuing = null, inPlace = fal
      - its draft is kept apart, under that day, so words begun for another
        day never turn up in Today's field and get saved as today's. */
   const past = !!forDay && forDay < today
-  const draftId = past ? `${userId}.for.${forDay}` : userId
+  /* (phase 49b2) An addition to an earlier line has its own draft too, under
+     that line: it never reads, overwrites or clears the page's words, and
+     "add to this" on the same line brings its unfinished words back. */
+  const continuesId = !inPlace && continuing?.id ? continuing.id : null
+  const draftId = past ? `${userId}.for.${forDay}` : continuesId ? addsDraftId(userId, continuesId) : userId
   const [openedSlot] = useState(() => currentSlot())
   const slot = past ? null : inPlace ? currentSlot() : openedSlot
 
-  // a draft waiting is restored (its text, tags and what it continues)
-  const [initial] = useState(() => {
-    const d = readLineDraft(draftId)
-    if (!d) return null
-    if (inPlace) return d.continuesId ? null : d
-    // (opened to add to a line, a draft for another line is not this one)
-    return !continuing || d.continuesId === continuing.id ? d : null
-  })
-  const [text, setText] = useState(initial?.text || '')
-  const [tags, setTags] = useState(() => tagsOf(initial))
-  const continuesId = inPlace ? null : continuing?.id || initial?.continuesId || null
+  // a draft waiting is restored (its text and tags)
+  const [initial] = useState(() => readLineDraft(draftId))
+  const [text, putText] = useState(initial?.text || '')
+  const [tags, putTags] = useState(() => tagsOf(initial))
+  /* Only what was changed here is written to the device. A screen that was
+     opened and left untouched writes nothing: it may be holding words from
+     before another window changed them, and writing those back (or its own
+     emptiness) would delete the other window's. */
+  const touched = useRef(false)
+  const setText = v => { touched.current = true; putText(v) }
+  const setTags = v => { touched.current = true; putTags(v) }
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
   const [round, setRound] = useState(0) // goes up with each save in place: a fresh field and tags
@@ -79,28 +82,28 @@ export function useLineWriter({ state, logMood, continuing = null, inPlace = fal
   const feeling = slotMood?.feeling || null
   const pickMood = b => logMood?.(userId, slot, b, slotMood?.note || null, today, band === b ? feeling : null)
 
-  // In place, a draft that adds to an earlier line is /line's: leave it be.
-  const mayWrite = () => !inPlace || !readLineDraft(draftId)?.continuesId
-  const putDraft = d => { if (mayWrite()) writeLineDraft(draftId, d) }
+  const putDraft = d => { touched.current = false; writeLineDraft(draftId, d) }
 
-  // kept as typed, about 400ms after the last key
+  // words typed stay as the draft; nothing typed, nothing kept
+  // (read from the ref: right after a save in place the field is already
+  // empty, before the next draw)
   const draft = { text, ...tags, continuesId }
   const draftRef = useRef(draft)
   draftRef.current = draft
+  const keepDraft = () => {
+    if (!touched.current) return
+    putDraft(draftRef.current.text.trim() ? { ...draftRef.current, at: draftAt.current } : null)
+  }
+  // kept as typed, about 400ms after the last key
   useEffect(() => {
-    const t = setTimeout(() => putDraft({ ...draftRef.current, at: draftAt.current }), 400)
+    const t = setTimeout(keepDraft, 400)
     return () => clearTimeout(t)
   }, [text, tags.onToday, tags.anchor, tags.needId, tags.custom, continuesId])
   // in place: leaving the page (or opening the write screen) keeps the last keys too
   useEffect(() => {
     if (!inPlace) return undefined
-    return () => putDraft(draftRef.current.text.trim() ? { ...draftRef.current, at: draftAt.current } : null)
+    return () => keepDraft()
   }, [])
-
-  // words typed stay as the draft; nothing typed, nothing kept
-  // (read from the ref: right after a save in place the field is already
-  // empty, before the next draw)
-  const keepDraft = () => putDraft(draftRef.current.text.trim() ? { ...draftRef.current, at: draftAt.current } : null)
 
   const needs = allNeeds().filter(n => state.canvas?.[n.id])
   const ready = !!text.trim() && !saving
@@ -130,7 +133,7 @@ export function useLineWriter({ state, logMood, continuing = null, inPlace = fal
     if (inPlace) {
       draftAt.current = undefined
       draftRef.current = { text: '', ...NO_TAGS, continuesId: null }
-      setText(''); setTags(NO_TAGS); setRound(r => r + 1)
+      putText(''); putTags(NO_TAGS); setRound(r => r + 1)
     }
     window.dispatchEvent(new CustomEvent('maslow:entry-added', { detail: { entry: data, dateKey: day } }))
     onSaved?.(data)

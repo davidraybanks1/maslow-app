@@ -74,25 +74,70 @@ export function continuesLabel(row, rows = [], others = {}) {
 }
 
 // ── the draft ──
-// { text, onToday, anchor, needId, custom, continuesId, at }, one per person on this
-// device. A draft with blank text is no draft. No storage: no draft, and
-// nothing throws.
+// { text, onToday, anchor, needId, custom, continuesId, at }. A draft with
+// blank text is no draft. No storage: no draft, and nothing throws.
+//
+// Each thing being written has its own place on this device, so none can
+// overwrite or hide another (phase 49b2):
+//   bloom.lineDraft.<uid>                   the page: Today's field on a
+//                                           phone, the right side on a desktop
+//   bloom.lineDraft.<uid>.for.<date>        an entry for a day that has passed
+//   bloom.lineDraft.<uid>.adds.<entry id>   an addition to an earlier line
+// The id a place is asked for by is everything after "bloom.lineDraft.".
+// Only an addition's place has a continuesId, and it is the one in its name.
 const draftKey = userId => `bloom.lineDraft.${userId || 'anon'}`
 const store = () => { try { return globalThis.localStorage || null } catch { return null } }
 
+export const addsDraftId = (userId, entryId) => `${userId}.adds.${entryId}`
+const addsOf = id => /\.adds\.(.+)$/.exec(String(id || ''))?.[1] || null
+const isPlain = id => !/\.(adds|for)\./.test(String(id || ''))
+
+/* Before phase 49b2 an addition was kept in the page's own place, with a
+   continuesId. One still there is moved to its own place the first time the
+   page's place is read or written, before anything can write over it. It is
+   taken out of the page's place only once it is safely in its own.
+   -> false if it is still there (it could not be moved): nothing may write
+   over it. */
+function moveOldAddition(userId) {
+  try {
+    const s = store()
+    const raw = s?.getItem(draftKey(userId))
+    if (!raw) return true
+    let d = null
+    try { d = JSON.parse(raw) } catch { return true }
+    if (!d || typeof d.continuesId !== 'string' || !d.continuesId) return true
+    if (typeof d.text !== 'string' || !d.text.trim()) { s.removeItem(draftKey(userId)); return true }
+    const to = draftKey(addsDraftId(userId || 'anon', d.continuesId))
+    let there = null
+    try { there = JSON.parse(s.getItem(to) || 'null') } catch { there = null }
+    const has = typeof there?.text === 'string' && there.text.trim() ? there.text : ''
+    // (words already begun there are kept, these after them)
+    const text = !has || has === d.text ? d.text : `${has}\n\n${d.text}`
+    s.setItem(to, JSON.stringify({ ...d, text }))
+    let kept = null
+    try { kept = JSON.parse(s.getItem(to) || 'null') } catch { kept = null }
+    if (kept?.text !== text) return false
+    s.removeItem(draftKey(userId))
+    return true
+  } catch { return false }
+}
+
 export function readLineDraft(userId) {
   try {
+    if (isPlain(userId)) moveOldAddition(userId)
     const raw = store()?.getItem(draftKey(userId))
     if (!raw) return null
     const d = JSON.parse(raw)
     if (!d || typeof d.text !== 'string' || !d.text.trim()) return null
+    // (an old addition that could not be moved is not the page's words)
+    if (isPlain(userId) && d.continuesId) return null
     return {
       text: d.text,
       onToday: !!d.onToday,
       anchor: !!d.anchor,
       needId: typeof d.needId === 'string' && d.needId ? d.needId : null,
       custom: typeof d.custom === 'string' && d.custom.trim() ? d.custom : null,
-      continuesId: typeof d.continuesId === 'string' && d.continuesId ? d.continuesId : null,
+      continuesId: addsOf(userId),
       at: typeof d.at === 'string' ? d.at : null,
     }
   } catch { return null }
@@ -102,6 +147,7 @@ export function writeLineDraft(userId, draft) {
   try {
     const s = store()
     if (!s) return
+    if (isPlain(userId) && !moveOldAddition(userId)) return
     if (!draft || typeof draft.text !== 'string' || !draft.text.trim()) { s.removeItem(draftKey(userId)); return }
     s.setItem(draftKey(userId), JSON.stringify({
       text: draft.text,
@@ -109,8 +155,18 @@ export function writeLineDraft(userId, draft) {
       anchor: !!draft.anchor,
       needId: draft.needId || null,
       custom: draft.custom || null,
-      continuesId: draft.continuesId || null,
+      continuesId: addsOf(userId),
       at: draft.at || new Date().toISOString(),
     }))
   } catch { /* storage unavailable: no draft */ }
+}
+
+// the entries this person has an unfinished addition to, on this device
+export function additionDraftIds(userId) {
+  try {
+    const s = store()
+    if (!s || !userId) return []
+    const head = `${draftKey(addsDraftId(userId, ''))}`
+    return Object.keys(s).filter(k => k.startsWith(head)).map(k => k.slice(head.length)).filter(Boolean)
+  } catch { return [] }
 }

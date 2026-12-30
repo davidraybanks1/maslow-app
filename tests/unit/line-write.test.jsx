@@ -168,9 +168,54 @@ describe('the write screen (/line, 25b)', () => {
     expect(screen.getByText(continues.entry)).toBeTruthy()
     fireEvent.change(field(), { target: { value: 'and then.' } })
     act(() => { vi.advanceTimersByTime(450) })
-    expect(readLineDraft('u1')).toMatchObject({ text: 'and then.', continuesId: 'l0' })
+    expect(readLineDraft('u1.adds.l0')).toMatchObject({ text: 'and then.', continuesId: 'l0' })
+    expect(readLineDraft('u1')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'add' }))
     await waitFor(() => expect(addLine).toHaveBeenCalled())
     expect(addLine.mock.calls[0][2]).toMatchObject({ entry: 'and then.', continuesId: 'l0' })
+    await waitFor(() => expect(readLineDraft('u1.adds.l0')).toBeNull())
+  })
+
+  // (phase 49b2) made-up words
+  describe('an addition never touches the page’s draft', () => {
+    const continues = { id: 'l0', entry: 'the first part', created_at: new Date(2026, 11, 22, 12, 40).toISOString() }
+    const PAGE = { text: 'half a line on today', onToday: true, anchor: false, needId: 'rest', custom: 'walks', continuesId: null, at: '2026-12-22T13:58:00Z' }
+    it('opening "add to this" and waiting does not delete it; nor does typing, closing, or saving', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      writeLineDraft('u1', PAGE)
+      const first = mount({ state: { continues } })
+      // it starts empty: the page's words are not this one's
+      expect(field().value).toBe('')
+      act(() => { vi.advanceTimersByTime(1000) })
+      expect(readLineDraft('u1')).toEqual(PAGE)
+      fireEvent.change(field(), { target: { value: 'and then.' } })
+      act(() => { vi.advanceTimersByTime(450) })
+      expect(readLineDraft('u1')).toEqual(PAGE)
+      // closed unfinished: both are kept
+      fireEvent.change(field(), { target: { value: 'and then. and more' } })
+      fireEvent.click(screen.getByRole('button', { name: '✕ close' }))
+      expect(readLineDraft('u1')).toEqual(PAGE)
+      expect(readLineDraft('u1.adds.l0')).toMatchObject({ text: 'and then. and more', continuesId: 'l0' })
+      first.unmount()
+      // "add to this" on the same line brings the unfinished words back
+      mount({ state: { continues } })
+      expect(field().value).toBe('and then. and more')
+      fireEvent.click(screen.getByRole('button', { name: 'add' }))
+      await waitFor(() => expect(addLine).toHaveBeenCalled())
+      await waitFor(() => expect(readLineDraft('u1.adds.l0')).toBeNull())
+      expect(readLineDraft('u1')).toEqual(PAGE)
+    })
+    it('another line’s addition is not this one’s', () => {
+      writeLineDraft('u1.adds.other', { text: 'for another line' })
+      mount({ state: { continues } })
+      expect(field().value).toBe('')
+    })
+    it('opened plain, the write screen is the page’s draft, with no line above it', () => {
+      writeLineDraft('u1', PAGE)
+      writeLineDraft('u1.adds.l0', { text: 'an addition' })
+      mount()
+      expect(field().value).toBe('half a line on today')
+      expect(screen.queryByText(/adding to/)).toBeNull()
+    })
   })
 })

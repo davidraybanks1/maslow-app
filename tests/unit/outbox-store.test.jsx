@@ -569,6 +569,82 @@ describe('a refusal', () => {
     expect(app.lines.readLineDraft('u1').text).toBe('what i am writing now')
     expect(app.sync.readSetAside('u1').map(x => x.text)).toEqual(['made-up refused words', 'a made-up link\nexample.test/a'])
   })
+  // (phase 49b2) the page's draft never adds to an earlier line
+  it('a refused addition to a line is set aside, never made the page’s draft', async () => {
+    await openApp()
+    net.mode = 'off'
+    await app.store.addLine('u1', '2026-03-02', { entry: 'made-up refused addition', slot: 'morning', continuesId: 'gone-line' })
+    await settle()
+    const heard = []
+    window.addEventListener('maslow:not-saved', e => heard.push(e.detail))
+    refuseWords()
+    net.mode = 'on'
+    await flush()
+    expect(app.lines.readLineDraft('u1')).toBeNull()
+    expect(localStorage.getItem('bloom.lineDraft.u1')).toBeNull()
+    expect(app.sync.readSetAside('u1').map(x => x.text)).toEqual(['made-up refused addition'])
+    expect(heard).toEqual([{ kind: 'journal.add', words: 'aside' }])
+  })
+  it('a line that is deleted takes its unfinished addition to "not saved"; other additions and the page stay', async () => {
+    await openApp()
+    const now = new Date().toISOString()
+    app.lines.writeLineDraft('u1', { text: 'the page', at: now })
+    app.lines.writeLineDraft('u1.adds.l0', { text: 'made-up addition to a deleted line', at: now })
+    app.lines.writeLineDraft('u1.adds.l1', { text: 'made-up addition to another', at: now })
+    window.dispatchEvent(new CustomEvent('maslow:entry-deleted', { detail: { id: 'l0' } }))
+    expect(app.sync.readSetAside('u1').map(x => x.text)).toEqual(['made-up addition to a deleted line'])
+    expect(app.lines.readLineDraft('u1.adds.l0')).toBeNull()
+    expect(app.lines.readLineDraft('u1.adds.l1').text).toBe('made-up addition to another')
+    expect(app.lines.readLineDraft('u1').text).toBe('the page')
+  })
+})
+
+describe('additions nobody can get back to (49b2)', () => {
+  const DAY = 86_400_000
+  it('when the app opens on a later day they go to "not saved"; today’s stay, and so does the page', async () => {
+    const now = Date.now()
+    localStorage.setItem('bloom.lineDraft.u1', JSON.stringify({ text: 'the page, from yesterday too', at: new Date(now - DAY).toISOString() }))
+    localStorage.setItem('bloom.lineDraft.u1.adds.l0', JSON.stringify({ text: 'made-up addition from yesterday', continuesId: 'l0', at: new Date(now - DAY).toISOString() }))
+    localStorage.setItem('bloom.lineDraft.u1.adds.l1', JSON.stringify({ text: 'made-up addition from today', continuesId: 'l1', at: new Date(now).toISOString() }))
+    localStorage.setItem('bloom.lineDraft.u2.adds.l9', JSON.stringify({ text: 'someone else’s', continuesId: 'l9', at: new Date(now - 9 * DAY).toISOString() }))
+    await openApp()
+    expect(app.sync.readSetAside('u1').map(x => x.text)).toEqual(['made-up addition from yesterday'])
+    expect(localStorage.getItem('bloom.lineDraft.u1.adds.l0')).toBeNull()
+    expect(app.lines.readLineDraft('u1.adds.l1').text).toBe('made-up addition from today')
+    expect(app.lines.readLineDraft('u1').text).toBe('the page, from yesterday too')
+    expect(localStorage.getItem('bloom.lineDraft.u2.adds.l9')).not.toBeNull()
+  })
+  it('one an older build left in the page’s place is moved first, then set aside if its day is over', async () => {
+    localStorage.setItem('bloom.lineDraft.u1', JSON.stringify({ text: 'made-up old addition', continuesId: 'l0', at: new Date(Date.now() - 3 * DAY).toISOString() }))
+    await openApp()
+    expect(localStorage.getItem('bloom.lineDraft.u1')).toBeNull()
+    expect(localStorage.getItem('bloom.lineDraft.u1.adds.l0')).toBeNull()
+    expect(app.sync.readSetAside('u1').map(x => x.text)).toEqual(['made-up old addition'])
+  })
+  it('its place is cleared only after the words are safely set aside', async () => {
+    await openApp()
+    app.lines.writeLineDraft('u1.adds.l0', { text: 'made-up addition from last week', at: new Date(Date.now() - 7 * DAY).toISOString() })
+    const real = Storage.prototype.setItem
+    const set = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (k, v) {
+      if (String(k).startsWith('bloom.setAside.')) throw new Error('full')
+      return real.call(this, k, v)
+    })
+    expect(app.sync.setAsideLostAdditions('u1')).toBe(0)
+    expect(app.lines.readLineDraft('u1.adds.l0').text).toBe('made-up addition from last week')
+    set.mockRestore()
+    expect(app.sync.setAsideLostAdditions('u1')).toBe(1)
+    expect(app.lines.readLineDraft('u1.adds.l0')).toBeNull()
+    expect(app.sync.readSetAside('u1').map(x => x.text)).toEqual(['made-up addition from last week'])
+    // and never twice
+    expect(app.sync.setAsideLostAdditions('u1')).toBe(0)
+    expect(app.sync.readSetAside('u1')).toHaveLength(1)
+  })
+})
+
+describe('a refusal, the rest', () => {
+  const refuseWords = () => {
+    net.refuse = (table, row) => (table === 'journal' ? { data: null, error: { code: '23514', message: 'new row violates check constraint', details: `Failing row contains (${row.entry})` }, status: 400 } : null)
+  }
   it('a refused check comes off again, and a refused answer goes back to the one before', async () => {
     db.moods.push({ id: 'm1', user_id: 'u1', date_key: '2026-03-02', prompt_time: 'morning', mood: 2, created_at: '2026-03-02T07:00:00.000Z' })
     await openApp()
