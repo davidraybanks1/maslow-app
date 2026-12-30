@@ -53,6 +53,19 @@
 @media (min-width: 900px) and (max-width: 1099px) {
   .shell[data-frame] { width: 360px; }
 }
+/* the page's focus mode: the sidebar leaves at the left, and is out of the
+   tab order and a screen reader's way while it is gone. Its scroll place and
+   everything in it are kept. */
+@media (min-width: 900px) {
+  .shell[data-frame] { transition: margin-left 280ms ease, visibility 0s linear 0s; }
+  .shell[data-frame][data-away] { margin-left: -400px; visibility: hidden; transition: margin-left 280ms ease, visibility 0s linear 280ms; }
+}
+@media (min-width: 900px) and (max-width: 1099px) {
+  .shell[data-frame][data-away] { margin-left: -360px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shell[data-frame], .shell[data-frame][data-away] { transition: none; }
+}
 
 .appHeader {
   position: sticky;

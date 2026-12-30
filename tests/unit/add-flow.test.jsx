@@ -2,7 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, act, within } from '@testing-library/react'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 import { BloomTabBar } from '../../src/components/bloom/index.jsx'
-import AddFlow, { WRITE_PATH } from '../../src/screens/today/AddFlow'
+import AddFlow from '../../src/screens/today/AddFlow'
 import AddChooser from '../../src/screens/today/AddChooser'
 
 afterEach(cleanup)
@@ -66,13 +66,22 @@ describe('the add chooser (24a)', () => {
     expect(document.activeElement.id).toBe('add-chooser-title')
   })
 
-  it('write closes it and goes to the journal screen (/write) on a desktop', () => {
-    mountFlow({ desk: true })
+  it('on a desktop write closes it and asks for the page at the right; nothing navigates (49b)', async () => {
+    const heard = vi.fn()
+    window.addEventListener('maslow:focus-page', heard)
+    localStorage.setItem('bloom.lineDraft.u1', JSON.stringify({ text: 'half a thought', at: new Date(2026, 11, 22, 13, 58).toISOString() }))
+    mountFlow({ page: true, userId: 'u1' })
     openAdd()
+    // (the draft is there to see on the page: the chooser does not mention it)
+    expect(screen.queryByText(/a draft/)).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: /^journalwrite/ }))
     expect(screen.queryByRole('dialog')).toBeNull()
-    expect(screen.getByTestId('where').textContent).toBe(WRITE_PATH)
-    expect(WRITE_PATH).toBe('/write')
+    expect(screen.getByTestId('where').textContent).toBe('/today')
+    // (asked once the chooser has closed, so the page takes the cursor last)
+    await new Promise(r => setTimeout(r, 5))
+    expect(heard).toHaveBeenCalledTimes(1)
+    window.removeEventListener('maslow:focus-page', heard)
+    localStorage.clear()
   })
 
   it('on a phone write goes to the write screen (/line, 25b)', () => {
@@ -110,12 +119,16 @@ describe('the add chooser (24a)', () => {
     window.removeEventListener('maslow:open-capture', heard)
   })
 
-  it('on a desktop a link from the sheet goes to the capture page', () => {
-    mountFlow({ desk: true })
+  it('on a desktop a link from the sheet opens the same capture as on a phone (49)', () => {
+    const heard = vi.fn()
+    window.addEventListener('maslow:open-capture', heard)
+    mountFlow({ page: true })
     openAdd()
     fireEvent.click(screen.getByRole('button', { name: /^collectbloom/ }))
     fireEvent.click(screen.getByRole('button', { name: /^link/ }))
-    expect(screen.getByTestId('where').textContent).toBe('/capture')
+    expect(screen.getByTestId('where').textContent).toBe('/today')
+    expect(heard.mock.calls[0][0].detail.kind).toBe('link')
+    window.removeEventListener('maslow:open-capture', heard)
   })
 
   it('Escape, the dim and close each close it', () => {

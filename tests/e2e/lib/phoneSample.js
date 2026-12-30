@@ -132,8 +132,8 @@ export function sampleServer() {
      baseURL  where the app is served
      width, height  the screen
      insets   false: a browser's (none) */
-export async function samplePage(browser, baseURL, { width = 393, height = 852, insets = true } = {}) {
-  const context = await browser.newContext({ baseURL, viewport: { width, height }, deviceScaleFactor: 1, reducedMotion: 'reduce', timezoneId: 'America/Chicago', locale: 'en-US' })
+export async function samplePage(browser, baseURL, { width = 393, height = 852, insets = true, timezoneId = 'America/Chicago', reducedMotion = 'reduce', context: shared = null } = {}) {
+  const context = shared || await browser.newContext({ baseURL, viewport: { width, height }, deviceScaleFactor: 1, reducedMotion, timezoneId, locale: 'en-US' })
   const page = await context.newPage()
   await page.clock.setFixedTime(NOW)
   await page.addInitScript(([state, top, bottom]) => {

@@ -1,0 +1,176 @@
+/* Your page: the right side of a desktop (phase 49b). White, a top line level
+   with the sidebar's top bar (61px), one column for the words, and a foot
+   level with the bottom bar (--bloom-bar-h). */
+.page {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  color: var(--bloom-ink);
+  font: 400 16px/1.5 var(--bloom-font);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ── the top line ── */
+.top {
+  flex: none;
+  height: 61px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 0 40px;
+  transition: opacity 240ms ease;
+}
+.stamp, .count, .word, .esc {
+  font: 400 var(--bloom-label)/1.3 var(--bloom-mono);
+  letter-spacing: var(--bloom-track-label);
+}
+.stamp { color: rgba(12, 12, 16, .62); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.word, .esc {
+  flex: none;
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  color: var(--bloom-ink);
+  cursor: pointer;
+}
+.word:focus-visible, .esc:focus-visible, .add:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset: 3px; }
+.kbd { font: inherit; opacity: .55; margin-left: 4px; }
+.esc { position: absolute; top: 14px; right: 40px; z-index: 2; color: rgba(12, 12, 16, .45); }
+
+/* ── the words ── */
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  cursor: text;
+  display: flex;
+  flex-direction: column;
+}
+.column {
+  flex: 1 0 auto;
+  width: 100%;
+  max-width: 740px; /* 660px of words and 40px each side */
+  margin: 0 auto;
+  padding: 60px 40px 80px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+}
+.paper { position: relative; flex: 1 0 auto; min-height: 240px; }
+.mirror, .field, .empty {
+  font: 400 22px/1.5 var(--bloom-font);
+  letter-spacing: -.015em;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: normal;
+  margin: 0;
+  padding: 0;
+  tab-size: 4;
+}
+.mirror { color: var(--bloom-ink); pointer-events: none; user-select: none; }
+.current, .other { transition: color 220ms ease; }
+.caretMark { display: inline-block; width: 0; height: 1em; vertical-align: text-bottom; scroll-margin: 60px 0 90px; }
+.empty { position: absolute; inset: 0 0 auto 0; color: rgba(12, 12, 16, .35); pointer-events: none; }
+.field {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 0;
+  outline: 0;
+  resize: none;
+  overflow: hidden;
+  background: transparent;
+  color: transparent;
+  caret-color: var(--bloom-ink);
+  -webkit-text-fill-color: transparent;
+}
+.field::selection { background: rgba(12, 12, 16, .16); }
+
+/* ── the foot ── */
+.foot {
+  flex: none;
+  position: relative;
+  height: var(--bloom-bar-h);
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 0 40px;
+  border-top: 1px solid rgba(12, 12, 16, .14);
+  background: #fff;
+  transition: opacity 240ms ease;
+}
+.tags { display: flex; align-items: center; gap: 6px; min-width: 0; }
+/* (the chip's own margins are for a wrapping row) */
+.tags > button { margin: 0; flex: none; }
+.over {
+  position: absolute;
+  left: 40px;
+  bottom: calc(100% + 8px);
+  z-index: 3;
+  width: min(420px, calc(100% - 80px));
+  max-height: 50vh;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 14px 14px 8px;
+  background: #fff;
+  border: var(--bloom-rule-open);
+}
+.overNote { margin: 0 0 6px; font: 400 14px/1.4 var(--bloom-font); }
+.end { display: flex; align-items: center; gap: 20px; flex: none; }
+.count { color: rgba(12, 12, 16, .62); white-space: nowrap; }
+.error { margin: 0; font: 500 13px/1.3 var(--bloom-font); color: var(--bloom-ink); max-width: 260px; }
+.add {
+  flex: none;
+  padding: 11px 14px;
+  border: 0;
+  border-radius: 0;
+  background: var(--bloom-ink);
+  color: #fff;
+  font: 600 14px/1 var(--bloom-font);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.add:disabled { background: rgba(12, 12, 16, .3); cursor: default; }
+
+/* ── while typing, the top line and the foot fade; the pointer, or the
+   keyboard arriving in one, brings them back ── */
+.page[data-quiet] .top, .page[data-quiet] .foot { opacity: .18; }
+.page[data-quiet] .top:focus-within, .page[data-quiet] .foot:focus-within { opacity: 1; }
+
+/* ── focus: the top line and the foot leave, the column widens, and every
+   paragraph but the cursor's fades ── */
+.page[data-focus] .top, .page[data-focus] .foot {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  position: absolute;
+  left: 0;
+  right: 0;
+}
+.page[data-focus] .top { top: 0; }
+.page[data-focus] .foot { bottom: 0; }
+.page[data-focus] .column { max-width: 780px; padding-top: 120px; padding-bottom: 160px; }
+.page[data-focus] .mirror, .page[data-focus] .field, .page[data-focus] .empty { font-size: 25px; }
+.page[data-focus] .other { color: rgba(12, 12, 16, .28); }
+
+/* a narrow window (900 to 1099px): less room each side of the foot */
+@media (max-width: 1099px) {
+  .top, .foot { padding: 0 24px; }
+  .over { left: 24px; }
+  .esc { right: 24px; }
+  .end { gap: 12px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .top, .foot, .current, .other { transition: none; }
+}

@@ -18,6 +18,12 @@ export function useOverHost(side = 'frame') {
   return hosts[side] || null
 }
 
+// Whether the app is being drawn as a desktop's sidebar (the page for words
+// is beside it then).
+export function useInFrame() {
+  return !!useContext(OverHostContext)
+}
+
 /* The size of the box the app is drawn in: the sidebar on a desktop
    ([data-frame], which starts at the window's top left corner, so a pointer's
    clientX and clientY are already its own), the window on a phone. */

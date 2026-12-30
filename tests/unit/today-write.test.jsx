@@ -77,7 +77,9 @@ describe('write, at the end of Today (31b)', () => {
   it('35: the write block comes first in the page’s last section, your day under it', () => {
     const src = readFileSync(join(process.cwd(), 'src/screens/Today.jsx'), 'utf8')
     // (phase 49: one layout; a desktop draws it in its sidebar)
-    const pairs = src.match(/<TodayWrite state=\{state\} logMood=\{logMood\} \/>\s*<DayLines userId=\{state\.userId\} dateKey=\{today\} \/>\s*<\/div>/g) || []
+    // (49b: on a desktop the page at the right is the writer, so the section
+    // is not drawn in the sidebar; "your day" stays)
+    const pairs = src.match(/\{!inFrame && <TodayWrite state=\{state\} logMood=\{logMood\} \/>\}\s*<DayLines userId=\{state\.userId\} dateKey=\{today\} \/>\s*<\/div>/g) || []
     expect(pairs).toHaveLength(1)
   })
 

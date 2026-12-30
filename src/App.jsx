@@ -30,6 +30,7 @@ import AppHeader from './components/AppHeader'
 import ProfileMenu from './components/ProfileMenu'
 import { OverHostContext } from './lib/overHost'
 import { useFrameFocusTrap } from './lib/frameFocus'
+import DeskPage from './screens/page/DeskPage'
 import { DeskChromeProvider } from './lib/deskChrome'
 import Write from './screens/Write'
 import { BloomTabBar } from './components/bloom/index.jsx'
@@ -184,6 +185,8 @@ function AppInner() {
   const [pageHost, setPageHost] = useState(null)
   const hosts = useMemo(() => (frame ? { frame: frameHost, page: pageHost } : null), [frame, frameHost, pageHost])
   useFrameFocusTrap(frame)
+  // the page's focus mode: the sidebar leaves (the page turns it on and off)
+  const [pageFocus, setPageFocus] = useState(false)
 
   // Dismiss once the ritual timer elapses. A cached session is enough to enter
   // the app — we never make a returning user wait on the auth round-trip.
@@ -318,7 +321,7 @@ function AppInner() {
     <OverHostContext.Provider value={hosts}>
     {/* On a desktop (phase 49) this shell, the phone app, is the sidebar
         (data-frame: App.module.css), and the page for words is beside it. */}
-    <div className={styles.shell} style={{ '--kb': kbInset + 'px' }} {...(state.onboarded && { 'data-tabbar': '' })} {...(headerSlot && { 'data-appheader': '' })} {...(frame && { 'data-frame': '', role: 'region', 'aria-label': 'the app' })}>
+    <div className={styles.shell} style={{ '--kb': kbInset + 'px' }} {...(state.onboarded && { 'data-tabbar': '' })} {...(headerSlot && { 'data-appheader': '' })} {...(frame && { 'data-frame': '', role: 'region', 'aria-label': 'the app' })} {...(frame && pageFocus && { 'data-away': '' })}>
       <div className={styles.column}>
       {state.onboarded && headerSlot && (
         <div className={styles.appHeader}>
@@ -337,7 +340,12 @@ function AppInner() {
           {/* the mandala lives on "make it yours" now; a need's own screen stays */}
           <Route path="/mandala" element={<Navigate to="/you" replace />} />
           <Route path="/mandala/:needId" element={<Protected onboarded={state.onboarded} userId={state.userId}><MandalaFocus state={state} checkIn={checkIn} clearPracticeCheckins={clearPracticeCheckins} incrementCheckinCount={incrementCheckinCount} setCheckinDetail={setCheckinDetail} updatePractice={updatePractice} updateRemindersEnabled={updateRemindersEnabled} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
-          <Route path="/line" element={<Protected onboarded={state.onboarded} userId={state.userId}><LineWrite state={state} logMood={logMood} /></Protected>} />
+          {/* (a desktop writes a line on the page at the right; the write
+              screen is still where a line is added to, or written for a
+              day that has passed) */}
+          <Route path="/line" element={frame && !location.state?.continues && !location.state?.forDay
+            ? <Navigate to="/today" replace />
+            : <Protected onboarded={state.onboarded} userId={state.userId}><LineWrite state={state} logMood={logMood} /></Protected>} />
           <Route path="/rewrite" element={<Protected onboarded={state.onboarded} userId={state.userId}><Rewrite state={state} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
           {/* two old links: ?mode=inspo is all blooms now, ?filter=anchors the anchors' page */}
           <Route path="/threads" element={oldThreadsLink(location.search)
@@ -366,7 +374,7 @@ function AppInner() {
       {/* (the write screen is full screen: no bar) */}
       {state.onboarded && !typing && location.pathname !== '/line' && <BloomTabBar />}
       {/* "add": write or bloom, then the four ways to bloom */}
-      {state.onboarded && <AddFlow typing={typing} userId={state.userId} />}
+      {state.onboarded && <AddFlow page={frame} typing={typing} userId={state.userId} />}
       {state.onboarded && (
         composer && (['photo', 'link'].includes(composer.preset?.kind)
           ? <BloomWrite key={`${state.userId}-${composer.at}`} state={state} preset={composer.preset} onClose={() => setComposer(null)} />
@@ -398,8 +406,10 @@ function AppInner() {
         or blocked by what is open in the sidebar. */}
     {frame && (
       <main className={styles.page} aria-label="your page" data-page="">
-        {/* the one thing from the app that needs room, the photo editor */}
-        <div ref={setPageHost} data-page-host="" />
+        <DeskPage key={state.userId} state={state} logMood={logMood} focus={pageFocus} setFocus={setPageFocus}>
+          {/* the one thing from the app that needs room, the photo editor */}
+          <div ref={setPageHost} data-page-host="" />
+        </DeskPage>
       </main>
     )}
     </OverHostContext.Provider>

@@ -12,6 +12,7 @@ import { ProgressRule, Dateline, ProfileBadge, CheckIn, EntryRow, WriteBlock, Gr
 import JournalQuote from '../components/JournalQuote'
 import ManageTags from '../components/ManageTags'
 import OverBody from '../components/OverBody'
+import { useInFrame } from '../lib/overHost'
 import NeedsPopup from '../components/NeedsPopup'
 import NeedPills from '../components/NeedPills'
 import PracticeSheet from '../components/PracticeSheet'
@@ -81,6 +82,7 @@ function parseJournalEntry(text, timestampClass) {
 
 export default function Today({ state, addPractice, checkIn, removeCheckin, clearPracticeCheckins, incrementCheckinCount, setCheckinDetail, updatePractice, updateRemindersEnabled, logMood, onCustomTagsChanged, profileMenu, profileMenuRef }) {
   const navigate = useNavigate()
+  const inFrame = useInFrame() // a desktop's sidebar: the page for words is beside it
   const location = useLocation()
   // the day and the part of it: every minute, and at once on coming back to
   // the front, so a new morning is a new Today (useTodayClock)
@@ -956,7 +958,9 @@ export default function Today({ state, addPractice, checkIn, removeCheckin, clea
         {practiceArea}
         {needView}
         {kept}
-        <TodayWrite state={state} logMood={logMood} />
+        {/* (a desktop's writing is the page at the right, the same writer:
+            its own section is not drawn there; "your day" stays) */}
+        {!inFrame && <TodayWrite state={state} logMood={logMood} />}
         <DayLines userId={state.userId} dateKey={today} />
       </div>
 
