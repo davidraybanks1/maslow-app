@@ -178,7 +178,9 @@ export function LineActions({ row, userId, onToggle }) {
   function addTo() {
     // (phase 49c) on a desktop it opens on the right, the line above the writer
     if (side) { side.openPane({ kind: 'entry', mode: 'adds', row, answers: [] }); return }
-    navigate('/line', { state: { continues: { id: row.id, entry: row.entry, created_at: row.created_at, mood_band: row.mood_band || null, mood_feeling: row.mood_feeling || null } } })
+    // (the card it is on has a step in the history, phase 50: the write
+    // screen takes that step's place, so coming back is to the wall)
+    navigate('/line', { replace: !!window.history.state?.usr?.side, state: { continues: { id: row.id, entry: row.entry, created_at: row.created_at, mood_band: row.mood_band || null, mood_feeling: row.mood_feeling || null } } })
   }
   return (
     <>

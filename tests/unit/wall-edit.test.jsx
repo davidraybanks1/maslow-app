@@ -175,8 +175,9 @@ describe('edit off: an opened card is read-only', () => {
     expect(card.textContent).toContain('slower is not the same as behind.')
     expect(await within(card).findByText('one quiet hour is enough to start.')).toBeTruthy()
     noOptions(card)
-    // the one control: "close ✕"
-    expect(within(card).getAllByRole('button').map(b => b.textContent)).toEqual(['close ✕'])
+    // the one control: "close ✕" (and, phase 50, the two buttons to the
+    // one before and the next, which change nothing)
+    expect(within(card).getAllByRole('button').map(b => b.textContent).filter(t => t !== '←' && t !== '→')).toEqual(['close ✕'])
   })
 
   it('photo: the whole photo, no edit options, and no lightbox', () => {

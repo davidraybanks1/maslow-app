@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { shortDate } from '../../lib/bloom'
 import { keptForToday, isLine, tileKind, tileText, tileMarks, anchorItems, anchorKindWord, linkFace } from '../../lib/todayBloom'
 import { packWall, TYPE, shuffleWall } from '../../lib/scrollWall'
@@ -6,10 +6,9 @@ import { useImageRatios } from '../../lib/imageRatio'
 import { weaveAnchors, ANCHOR_WORD } from '../../lib/anchors'
 import { firstWords } from '../../lib/dayLines'
 import { frameSize } from '../../lib/overHost'
-import { focusBackOnTile } from '../../lib/pageSide'
+import { useOpenSet, takeAtLoad } from '../../lib/openSet'
 import { Tile, Label } from '../../components/bloom/index.jsx'
-import KeptOpen from './KeptOpen'
-import OpenCard from './OpenCard'
+import { OpenCards } from './OpenCard'
 import { playRow, warmSounds } from './SoundOpen'
 import * as player from '../../lib/soundPlayer'
 import { overlayText } from '../../lib/overlay'
@@ -18,11 +17,18 @@ import styles from './TodayBloom.module.css'
 
 /* "Kept for today": what the person tagged "today", with the day's anchors
    woven through it. A finite list; it simply ends (no closing line).
-   On Today's wall (scroll) the faces carry only their content, no dot. On a
-   phone a tap opens any card full screen (OpenCard, phase 37), the anchors'
-   card; on a desktop a bloom opens in place across the full width (KeptOpen)
-   and an anchor full screen. The opened card's "on today" chip takes it off
-   today. */
+   On Today's wall (scroll) the faces carry only their content, no dot. A
+   tap opens any card full screen (OpenCard, phase 37), the anchors' card;
+   on a desktop it is on the right side. The opened card's "on today" chip
+   takes it off today.
+   What is open, and the set it is one of, is the wall's (phase 50;
+   lib/openSet): everything on the wall, the day's anchors and the tagged
+   lines included, in reading order: by each tile's place, top to bottom,
+   then left to right (not the packer's list order, which can differ). The
+   order is fixed as ids when a card is opened, so reading an anchor, which
+   draws the wall again, never moves it under the finger. One taken off
+   today while it is open stays on the screen, its chip off, and is out of
+   the set once the person moves on. */
 // For a need's focus: onlyToday false, a title ("kept for movement") and a
 // hint of its own; every row tagged with the need, its dot showing whether it
 // is also on Today.
@@ -31,11 +37,11 @@ import styles from './TodayBloom.module.css'
 // phone (both edges); on a desktop 6 to 8 by the room there is, running off
 // the right edge only. Otherwise the plain two-column grid.
 // bare: the wall alone (threads): no heading or hint.
-// openId / onOpenId: which card is open, when the screen keeps it (so one
-// card is open across several walls); otherwise the wall keeps its own.
+// onOpen(row, ids): the plain grid (a need's page): the screen opens the
+// card itself; ids is the grid's order, for its set.
 // lines: Today's wall (phase 33): a written line tagged "on today" is a tile
 // here too, the tile a words entry gets, in the wall's order like any other;
-// opened, it offers only what a line can do (KeptOpen asLine). An anchor
+// opened, it offers only what a line can do (OpenCard asLine). An anchor
 // that is also on today is there once, as the anchor. Not on a need's page
 // or on threads.
 // headline: Today's header ("blooms"): the section header Today's three
@@ -54,22 +60,29 @@ import styles from './TodayBloom.module.css'
 // there once, as an anchor. anchorsRead: the ids read this visit (useAnchors'
 // visitRead), which is what decides how an anchor tile looks; one read
 // earlier today shows its words again on a fresh open.
-// onOpenAnchor(row): any anchor tile opens the anchor card (read or not).
+// Any anchor tile opens the anchor card (read or not).
+// onAnchorLeft(id): an anchor that was the one shown was left, by a swipe,
+// an arrow or closing: that is what counts as read (useAnchors' read). One
+// that was only beside the card in a swipe that settled back was not shown.
 // mood: an opened card's editor offers its mood too (threads).
-export default function KeptForToday({ rows, onToggle, onImage, onOpen, error, notice = null, desk = false, onlyToday = true, title = 'on today', hint, empty, scroll = false, userId, canvas, bare = false, openId: shownId, onOpenId, headline, lines = false, editMode = false, onEditMode, order, anchors = [], anchorsRead = [], onOpenAnchor, mood = false }) {
+export default function KeptForToday({ rows, onToggle, onImage, onOpen, error, notice = null, desk = false, onlyToday = true, title = 'on today', hint, empty, scroll = false, userId, canvas, bare = false, headline, lines = false, editMode = false, onEditMode, order, anchors = [], anchorsRead = [], onAnchorLeft, mood = false }) {
   const editable = onEditMode ? editMode : true
-  const [ownOpenId, setOwnOpenId] = useState(null) // the card opened in place on the wall
-  const openId = onOpenId ? shownId : ownOpenId
-  const setOpenId = onOpenId || setOwnOpenId
   const [cut, setCut] = useState({}) // id -> its words don't all fit its tile
   const deskCols = useDeskCols(scroll && desk)
   const cols = desk ? deskCols.cols : 4
   // (a card's place depends only on the seed and its own id, so taking one
   // away leaves the others' order as it was)
-  const anchorIds = new Set(anchors.map(r => r.id))
-  const listed = keptForToday(rows, null, { onlyToday, without: anchorIds, lines })
-  const woven = anchorItems(anchors, firstWords)
-  const items = weaveAnchors(order ? shuffleWall(listed, order.seed, order.first) : listed, woven)
+  // (worked out again only when what is on the wall changes, phase 50: a
+  // move from one open card to the next draws the app again, and a wall of
+  // two hundred must not be drawn again with it)
+  const seed = order?.seed
+  const first = order?.first
+  const items = useMemo(() => {
+    const anchorIds = new Set(anchors.map(r => r.id))
+    const listed = keptForToday(rows, null, { onlyToday, without: anchorIds, lines })
+    const woven = anchorItems(anchors, firstWords)
+    return weaveAnchors(seed != null ? shuffleWall(listed, seed, first) : listed, woven)
+  }, [rows, anchors, onlyToday, lines, seed, first])
   const total = items.length // the blooms shown, and the anchors
   const anchorState = it => (it.anchor ? { read: anchorsRead.includes(it.source.id), kind: anchorKindWord(it.source), line: it.source.kind == null } : undefined)
   const tile = (it, grid = {}) => (
@@ -89,31 +102,19 @@ export default function KeptForToday({ rows, onToggle, onImage, onOpen, error, n
       onToday={scroll ? undefined : !!it.row.on_today}
       onToggleToday={scroll ? undefined : () => onToggle(it.row)}
       todayLabel={it.row.on_today ? 'take off today' : 'put on today'}
-      onOpen={onOpen ? () => onOpen(it.row) : it.row.image_url && tileKind(it.row) === 'photo' ? () => onImage?.(it.row.image_url) : undefined}
+      onOpen={onOpen ? () => onOpen(it.row, items.map(x => x.id)) : it.row.image_url && tileKind(it.row) === 'photo' ? () => onImage?.(it.row.image_url) : undefined}
       {...grid}
       anchor={anchorState(it)}
     />
   )
-  // on a desktop a card opens in place: the grid splits round it, the tiles before it
-  // above, the opened card across the full width, the rest placed again below
   // (add lives in the bottom bar and the side panel now. The edit square is
-  // listed first, so it is always above an opened card; the packer sets it in
-  // the last column of the first row and hands it back after that row's cards)
+  // listed first; the packer sets it in the last column of the first row and
+  // hands it back after that row's cards)
   const tools = scroll && onEditMode ? [{ type: 'edit', id: 'edit' }] : []
-  // On a phone (phase 37) nothing splits: the card opens full screen over
-  // the wall (OpenCard), which stays exactly as it was underneath.
+  // Nothing splits (phase 37): the card opens full screen over the wall
+  // (OpenCard), which stays exactly as it was underneath.
   const wall = [...tools, ...items]
-  const at = openId ? wall.findIndex(it => it.id === openId) : -1
-  const split = desk && at >= 0
-  const before = split ? wall.slice(0, at) : wall
-  const after = split ? wall.slice(at + 1) : []
-  const opened = at >= 0 ? wall[at] : null
-  const openDom = it => `kept-open-${it.id}`
-  const fold = id => {
-    setOpenId(null)
-    // focus back on the tile it opened from (on a desktop, on the page)
-    focusBackOnTile(id)
-  }
+  const openDom = id => `kept-open-${id}`
   const ratios = useImageRatios(rows)
   // a sound plays from the tap that opens it: its URL is signed ahead; and
   // leaving Today (this going) stops whatever plays
@@ -121,12 +122,55 @@ export default function KeptForToday({ rows, onToggle, onImage, onOpen, error, n
   useEffect(() => () => player.stop(), [])
   const [whole, setWhole] = useState({}) // id -> a long entry's words all fit its tile (no fade)
   const wallWidth = useWallWidth(scroll, desk)
-  const grid = (list, key) => {
-    if (!list.length) return null
-    const wall = packWall(list, { cols, width: wallWidth.width, ratios })
+  const ratioKey = Object.keys(ratios).map(k => `${k}:${ratios[k]}`).join('|')
+  const hasEdit = tools.length > 0
+  const { packed, reading, byId } = useMemo(() => {
+    const packed = scroll && wall.length ? packWall(wall, { cols, width: wallWidth.width, ratios }) : null
+    // the order the person sees: by each tile's place, top to bottom, then
+    // left to right
+    const reading = packed
+      ? packed.tiles.filter(t => t.item).sort((a, b) => Math.round(a.top) - Math.round(b.top) || a.left - b.left).map(t => t.item.id)
+      : items.map(it => it.id)
+    return { packed, reading, byId: new Map(items.map(it => [it.id, it])) }
+  }, [items, scroll, hasEdit, cols, wallWidth.width, ratioKey])
+  // (what the tiles call is the newest the screen gave, whenever they were drawn)
+  const fns = useRef(null)
+  fns.current = { onEditMode }
+  // (an anchor's card shows the row itself; one that has left the wall is
+  // still the person's row for as long as it is open)
+  const rowOf = id => { const it = byId.get(id); return it ? (it.anchor ? it.source : it.row) : rows.find(r => r.id === id) || null }
+  const set = useOpenSet({
+    rowOf,
+    has: id => byId.has(id),
+    onLeft: id => { if (byId.get(id)?.anchor) onAnchorLeft?.(id) },
+  })
+  // the window was loaded again with a card of this wall open: it is open
+  // again (an anchor stays open over a reload, as it always did)
+  // (the wall may still be filling then: until the person moves, the set is
+  // the wall as it comes to be)
+  const again = useRef(null)
+  useEffect(() => {
+    if (!scroll || !reading.length) return
+    const id = takeAtLoad(reading)
+    if (id) { again.current = { id, n: reading.length, shown: false }; set.openAt(id, reading); return }
+    const a = again.current
+    if (!a) return
+    // (it is not the one shown until the draw after it was opened)
+    if (set.id === a.id && !set.moved) a.shown = true
+    else if (a.shown || set.id) { again.current = null; return }
+    if (reading.length !== a.n && reading.includes(a.id)) { a.n = reading.length; set.openAt(a.id, reading) }
+  })
+  const cardFor = (row, id) => {
+    const it = byId.get(id)
+    if (it?.anchor) return { anchor: true, read: anchorsRead.includes(id) }
+    return { id: openDom(id), userId, canvas, onToggle, editable, asLine: lines && isLine(row), mood }
+  }
+  const grid = key => {
+    if (!packed) return null
+    const wall = packed
     return (
       <div className={desk ? styles.bleedDesk : styles.bleed}>
-        <div ref={key === 'before' ? wallWidth.ref : undefined} className={`${styles.wall} ${desk ? styles.wallDesk : ''}`} style={{ height: Math.ceil(wall.height) }} data-wall={key}>
+        <div ref={wallWidth.ref} className={`${styles.wall} ${desk ? styles.wallDesk : ''}`} style={{ height: Math.ceil(wall.height) }} data-wall={key}>
           {wall.tiles.map(t => {
             const place = { left: t.left, top: t.top, width: t.width, height: t.h }
             // edit: a black square; on, it reads "done". Any open card stays open.
@@ -138,7 +182,7 @@ export default function KeptForToday({ rows, onToggle, onImage, onOpen, error, n
                 className={`${styles.editSq} ${t.edgeR ? styles.editSqEdge : ''} ${styles.wallTile}`}
                 style={place}
                 aria-pressed={editMode}
-                onClick={() => onEditMode(!editMode)}
+                onClick={() => fns.current.onEditMode(!editMode)}
               >
                 <span className={styles.editWord}>{editMode ? 'done' : 'edit'}</span>
               </button>
@@ -171,19 +215,16 @@ export default function KeptForToday({ rows, onToggle, onImage, onOpen, error, n
                     : own && tileKind(own) === 'sound'
                     ? ['sound', `${Math.round((own.audio_ms || 0) / 1000)} seconds`, (own.entry || '').trim()].filter(Boolean).join(', ')
                     : undefined,
-                  // an anchor opens full screen, read or not; any other card
-                  // opens here (another one open folds as it does)
-                  onOpen: t.item.anchor ? () => { player.stop(); setOpenId(null); onOpenAnchor?.(t.item.source) } : () => {
-                    // a sound starts here, in the tap (never on load); another
-                    // card opening stops the one before
-                    if (t.kind === 'sound') playRow(own)
+                  // any card opens full screen, an anchor read or not, as
+                  // one of the wall's set in the order it is in now
+                  onOpen: () => {
+                    // a sound starts here, in the tap (never on load, and
+                    // never an anchor's); another card opening stops the
+                    // one before
+                    if (t.kind === 'sound' && !t.item.anchor) playRow(own)
                     else player.stop()
-                    setOpenId(id)
+                    set.openAt(id, reading)
                   },
-                  // (in place on a desktop: the tile says what it controls; a
-                  // phone's full-screen card is a dialog of its own)
-                  expanded: t.item.anchor || !desk ? undefined : false,
-                  controls: t.item.anchor || !desk ? undefined : openDom(t.item),
                   // an anchor is named as one, read or not (its words, a line's first few)
                   ...(t.item.anchor ? { label: anchorLabel(t.item, anchorsRead.includes(t.item.source.id)) } : {}),
                 })}
@@ -196,6 +237,11 @@ export default function KeptForToday({ rows, onToggle, onImage, onOpen, error, n
       </div>
     )
   }
+  // (the tiles are drawn again only when the wall, how an anchor looks, or
+  // edit mode changes: not when a card opens, moves on or closes)
+  const readKey = anchorsRead.join('|')
+  const hasEditMode = !!onEditMode
+  const gridEl = useMemo(() => grid('before'), [packed, readKey, editMode, hasEditMode, cut, whole, desk])
   // after drawing: a long entry whose words all fit shows them in full
   const sectionRef = deskCols.ref
   useLayoutEffect(() => {
@@ -230,16 +276,7 @@ export default function KeptForToday({ rows, onToggle, onImage, onOpen, error, n
       {notice}
       {scroll && wall.length > 0 ? (
         <>
-          {grid(before, 'before')}
-          {opened && desk && (
-            <div className={styles.openWrapDesk}>
-              <KeptOpen key={opened.id} row={opened.row} id={openDom(opened)} userId={userId} canvas={canvas} onToggle={onToggle} onImage={onImage} onFold={() => fold(opened.id)} editable={editable} asLine={lines && isLine(opened.row)} mood={mood} />
-            </div>
-          )}
-          {opened && !desk && (
-            <OpenCard key={opened.id} row={opened.row} id={openDom(opened)} userId={userId} canvas={canvas} onToggle={onToggle} onClose={() => fold(opened.id)} editable={editable} asLine={lines && isLine(opened.row)} mood={mood} />
-          )}
-          {grid(after, 'after')}
+          {gridEl}
           {items.length === 0 && !bare && (
             <p className={styles.quiet}>{empty || 'nothing on today yet.'}</p>
           )}
@@ -251,6 +288,9 @@ export default function KeptForToday({ rows, onToggle, onImage, onOpen, error, n
       ) : (
         <p className={styles.quiet}>{empty || 'nothing on today yet.'}</p>
       )}
+      {/* (the one that is open may have left the wall: taken off today
+          while open, it stays until the person moves on) */}
+      {scroll && <OpenCards set={set} card={cardFor} />}
     </section>
   )
 }

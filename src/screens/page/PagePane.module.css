@@ -76,5 +76,24 @@
   white-space: pre-wrap;
   overflow-wrap: break-word;
 }
+/* a line that is one of a set (Today's wall, phase 50): "previous bloom" and
+   "next bloom", before "back to your page ✕"; faint and off at the ends */
+.step {
+  flex: none;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--bloom-ink);
+  font: 400 15px/1 var(--bloom-mono);
+  cursor: pointer;
+}
+.stepFirst { margin-left: auto; }
+.step:disabled { opacity: .3; cursor: default; }
+.step:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset: 2px; }
+/* (the top line's gap is 20px: these three sit closer) */
+.step + .step { margin-left: -16px; }
+.step + .back { margin-left: -12px; }
 .field::placeholder { color: rgba(12, 12, 16, .35); opacity: 1; }
 .field::selection { background: rgba(12, 12, 16, .16); }

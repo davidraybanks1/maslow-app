@@ -11,7 +11,8 @@ import { BloomMark, Headline, Label, Segments } from '../../components/bloom/ind
 import { PracticeList } from '../today/BloomNeeds'
 import KeptForToday from '../today/KeptForToday'
 import PracticeLayer from '../today/PracticeLayer'
-import OpenCard from '../today/OpenCard'
+import { OpenCards } from '../today/OpenCard'
+import { useOpenSet } from '../../lib/openSet'
 import today from '../today/TodayBloom.module.css'
 import styles from './Mandala.module.css'
 
@@ -39,7 +40,6 @@ export default function MandalaFocus({ state, checkIn, clearPracticeCheckins, in
   const practices = usePracticeActions({ today: day, checked, checkIn, clearPracticeCheckins, incrementCheckinCount, setCheckinDetail })
   const [editingPractice, setEditingPractice] = useState(null)
   const [rows, setRows] = useState([])
-  const [openId, setOpenId] = useState(null)
   const [error, setError] = useState(null)
 
   useEffect(() => {
@@ -58,6 +58,10 @@ export default function MandalaFocus({ state, checkIn, clearPracticeCheckins, in
       window.removeEventListener('maslow:entry-deleted', onDeleted)
     }
   }, [state.userId])
+  // the card that is open, one of everything kept for this need, in the
+  // grid's order (phase 50). One whose need is changed while it is open
+  // stays until the person moves on.
+  const open = useOpenSet({ rowOf: id => rows.find(r => r.id === id) || null, has: id => rows.some(r => r.id === id && r.need_id === needId) })
 
   const group = needsWithPractices(state).find(g => g.need.id === needId)
   const profileInitial = ((state.profile?.name || state.email || '?').trim()[0] || '?').toUpperCase()
@@ -79,7 +83,6 @@ export default function MandalaFocus({ state, checkIn, clearPracticeCheckins, in
   const percent = practicePercent([group], (need, p) => practices.statusOf(need, p).done)
   const week = needWeek(state.checkins || {}, needId, day)
   const tagged = rows.filter(r => r.need_id === needId)
-  const openRow = rows.find(r => r.id === openId) || null
   const name = group.need.name
 
   async function toggle(row) {
@@ -128,7 +131,7 @@ export default function MandalaFocus({ state, checkIn, clearPracticeCheckins, in
       hint={`everything you’ve tagged ${name}. a filled dot means it’s on today too.`}
       empty={`nothing tagged ${name} yet. tag things when you write, or from the scroll.`}
       onToggle={toggle}
-      onOpen={row => setOpenId(row.id)}
+      onOpen={(row, ids) => open.openAt(row.id, ids)}
       error={error}
     />
   )
@@ -152,17 +155,7 @@ export default function MandalaFocus({ state, checkIn, clearPracticeCheckins, in
       </div>
       {/* it opens full screen, as every wall does (phase 37): the card,
           with "edit" in it */}
-      {openRow && (
-        <OpenCard
-          key={openRow.id}
-          row={openRow}
-          editable
-          userId={state.userId}
-          canvas={state.canvas}
-          onToggle={toggle}
-          onClose={() => setOpenId(null)}
-        />
-      )}
+      <OpenCards set={open} card={() => ({ editable: true, userId: state.userId, canvas: state.canvas, onToggle: toggle })} />
       <PracticeLayer
         state={state}
         practices={practices}

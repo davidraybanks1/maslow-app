@@ -251,7 +251,6 @@ button.practiceText { cursor: pointer; }
    main column's right padding is 52px) */
 .bleedDesk { margin-right: -52px; overflow-x: clip; }
 .wall.wallDesk { margin-left: 0; width: calc(100% + 13px); }
-.openWrapDesk { margin: 8px 0 18px; }
 
 /* a card opened in place (a desktop wall only; a phone opens it full screen,
    OpenCard): full width, an ink edge and an offset ink shadow; the wall

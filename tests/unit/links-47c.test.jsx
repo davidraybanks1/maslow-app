@@ -153,7 +153,7 @@ describe('a link’s tile', () => {
     expect(src('components/bloom/index.jsx')).toMatch(/useLinkFit\(linkRef, !!face/)
   })
   it('an anchor that is a link is named by the words it shows', () => {
-    render(<KeptForToday rows={[]} anchors={[WITH]} onToggle={() => {}} scroll userId="u" onOpenAnchor={() => {}} />)
+    render(<KeptForToday rows={[]} anchors={[WITH]} onToggle={() => {}} scroll userId="u" />)
     expect(screen.getByRole('button', { name: new RegExp(`not read yet, ${WORDS.slice(0, 20)}`) })).toBeTruthy()
   })
 })
@@ -267,9 +267,11 @@ describe('a link, opened', () => {
     expect(onClose).not.toHaveBeenCalled()
     opened.mockRestore()
   })
-  it('the same view where a link opens in place on a desktop wall, and in the older sheet', () => {
-    render(<KeptForToday rows={[WITH]} onToggle={() => {}} scroll desk userId="u" />)
-    fireEvent.click(document.querySelector('[data-wall-id="w"] button'))
+  it('the same view in the card that opens in place (KeptOpen), and in the older sheet', async () => {
+    // (phase 50: no wall opens one in place any more; the component is as it was)
+    const { default: KeptOpen } = await import('../../src/screens/today/KeptOpen')
+    const { MemoryRouter } = await import('react-router-dom')
+    render(<MemoryRouter><KeptOpen row={WITH} id="kept-open-w" onToggle={() => {}} onFold={() => {}} userId="u" /></MemoryRouter>)
     const region = screen.getByRole('region', { name: 'the link' })
     expect(region.querySelector('[data-link-open-words]').textContent).toBe(`“${WORDS}”`)
     expect(region.textContent.split('read this twice.')).toHaveLength(2) // the person's words once

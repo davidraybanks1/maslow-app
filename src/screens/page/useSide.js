@@ -10,9 +10,18 @@ import { useLocation, useNavigate, useNavigationType } from 'react-router-dom'
    address is the sidebar's), marked with what was opened; going back to
    before that step closes it, and closing it here steps back over it.
 
+   The same step serves a phone (phase 50): a card from a set that is open
+   there (lib/openSet) tells App through `step`, and gets the one step for
+   the whole visit: opening adds it, moving on to the next card puts the new
+   card's name on the same step, closing goes back over it. An anchor, a
+   bloom and a line are all one thing to this, so going from one to another
+   never closes with a step back that could arrive late. Crossing between a
+   phone's width and a desktop's with something open keeps the step.
+
      frame   the app is being drawn as a desktop's sidebar
-   -> { side, pane, openId, covered, closeAll }
+   -> { side, step, pane, openId, covered, closeAll }
         side      the value for PageSideContext (null on a phone)
+        step      the value for OpenStepContext (always there)
         pane      App's own pane, or null
         openId    the row that is open there, for marking it in the sidebar
         covered   something is over the page */
@@ -20,25 +29,39 @@ export function useSide({ frame }) {
   const navigate = useNavigate()
   const location = useLocation()
   const navType = useNavigationType()
-  const [pane, setPane] = useState(null)
+  const [pane, setPaneState] = useState(null)
+  const paneRef = useRef(null)
   const [cardId, setCardId] = useState(null)
   const card = useRef(null) // { id, close }: a screen's card on the right
+  const [stepId, setStepId] = useState(null)
+  const phone = useRef(null) // { id, close }: a set's card on a phone
+  const [nav, setNav] = useState(null) // the set that is open: { at, total, go(dir) }
 
+  // (a pane from a set says when it goes, however it went: onGone. `quiet`:
+  // the set itself is the one taking it away.)
+  const setPane = useCallback((next, quiet = false) => {
+    const was = paneRef.current
+    paneRef.current = next
+    setPaneState(next)
+    if (was && !quiet && !(next && next.inSet && was.inSet && next.row?.id === was.row?.id)) was.onGone?.()
+  }, [])
   const openPane = useCallback(spec => {
     const c = card.current
     card.current = null
     setCardId(null)
-    setPane({ ...spec, key: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}` })
+    const key = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+    setPane({ ...spec, key })
     c?.close()
-  }, [])
-  const closePane = useCallback(() => setPane(null), [])
+    return key
+  }, [setPane])
+  const closePane = useCallback(() => setPane(null), [setPane])
   const cardOpened = useCallback((id, close) => {
     const was = card.current
     card.current = { id, close }
     setCardId(id)
     setPane(null)
     if (was && was.id !== id) was.close()
-  }, [])
+  }, [setPane])
   const cardClosed = useCallback(id => {
     if (card.current?.id !== id) return
     card.current = null
@@ -46,14 +69,33 @@ export function useSide({ frame }) {
   }, [])
   const closeAll = useCallback(() => {
     const c = card.current
+    const p = phone.current
     card.current = null
+    phone.current = null
     setCardId(null)
+    setStepId(null)
     setPane(null)
     c?.close()
+    p?.close()
+  }, [setPane])
+
+  // ── a phone's card ──
+  const opened = useCallback((id, close) => { phone.current = { id, close }; setStepId(id) }, [])
+  const closed = useCallback(id => {
+    if (phone.current?.id !== id) return
+    phone.current = null
+    setStepId(null)
   }, [])
+  const dropPane = useCallback(id => {
+    const p = paneRef.current
+    if (p?.inSet && p.row?.id === id) setPane(null, true)
+  }, [setPane])
+  const step = useMemo(() => ({ opened, closed, dropPane }), [opened, closed, dropPane])
 
   // ── the history ──
-  const openKey = !frame ? null : pane ? `pane:${pane.key}` : cardId ? `card:${cardId}` : null
+  const openKey = frame
+    ? pane ? `pane:${pane.key}` : cardId ? `card:${cardId}` : null
+    : stepId ? `card:${stepId}` : null
   const pushed = useRef(null) // what the step in the history was added for
   const here = location.state?.side || null
   const where = useRef(location)
@@ -62,12 +104,43 @@ export function useSide({ frame }) {
   // it a moment later. Something opened in that moment waits for it, or its
   // own step would be added first and the step back would then close it.)
   const stepping = useRef(false)
-  useEffect(() => { stepping.current = false }, [location.key])
+  // (and a screen that moved on to another address in that moment would be
+  // undone by it: it is gone to again once the step back has arrived)
+  const again = useRef(null)
+  const seen = useRef(location.key)
+  // (what the browser's back has just closed is still named open for one
+  // more draw: it is not given a new step in that draw)
+  const closing = useRef(null)
   useEffect(() => {
+    const arrived = seen.current !== location.key
+    seen.current = location.key
+    if (arrived) {
+      if (stepping.current && navType === 'PUSH') { again.current = { pathname: location.pathname, search: location.search, hash: location.hash, state: location.state }; return }
+      stepping.current = false
+      const to = again.current
+      again.current = null
+      if (to && navType === 'POP') { navigate({ pathname: to.pathname, search: to.search, hash: to.hash }, { state: to.state }); return }
+      // the browser went back to before it was opened: it closes. (Looked
+      // at before anything is added below, so a step added in this same
+      // draw is never taken for one the browser has just left.)
+      if (navType === 'POP' && pushed.current && here !== pushed.current) {
+        pushed.current = null
+        closing.current = openKey
+        closeAll()
+        return
+      }
+    }
     if (stepping.current) return
+    if (closing.current != null) {
+      if (openKey === closing.current) return
+      closing.current = null
+    }
     const at = where.current
     const to = { pathname: at.pathname, search: at.search, hash: at.hash }
     if (openKey && pushed.current !== openKey) {
+      // found as it was left (the window was loaded again with it open):
+      // the step is there already
+      if (!pushed.current && at.state?.side === openKey) { pushed.current = openKey; return }
       // opened, or opened in place of what was open (the same step then)
       const state = { ...(at.state || {}), side: openKey }
       navigate(to, { state, replace: !!pushed.current && at.state?.side === pushed.current })
@@ -79,19 +152,13 @@ export function useSide({ frame }) {
       if (at.state?.side === was) { stepping.current = true; navigate(-1) }
     }
   }, [openKey, navigate, location.key])
-  // the browser went back to before it was opened: it closes
-  useEffect(() => {
-    if (navType !== 'POP' || !pushed.current || here === pushed.current) return
-    pushed.current = null
-    closeAll()
-  }, [location.key, here, navType, closeAll])
 
   const openId = !frame ? null : pane?.row?.id || cardId || null
   const side = useMemo(
-    () => (frame ? { pane, openPane, closePane, openId, cardOpened, cardClosed } : null),
-    [frame, pane, openPane, closePane, openId, cardOpened, cardClosed],
+    () => (frame ? { pane, openPane, closePane, openId, cardOpened, cardClosed, nav, setNav } : null),
+    [frame, pane, openPane, closePane, openId, cardOpened, cardClosed, nav],
   )
-  return { side, pane: frame ? pane : null, openId, covered: !!openKey, closeAll }
+  return { side, step, pane: frame ? pane : null, openId, covered: frame && !!openKey, closeAll }
 }
 
 /* The row or tile that is open on the right, marked in the sidebar: an

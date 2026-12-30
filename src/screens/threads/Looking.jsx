@@ -56,6 +56,8 @@ function ByDay({ rows, under, todayKey, onOpen, keep }) {
   const older = months[at + 1] || null
   const newer = at > 0 ? months[at - 1] : null
   const list = daysDown(days, month, day)
+  // a bloom opens as one of the blooms in this list, across its days (phase 50)
+  const bloomIds = list.flatMap(d => d.blooms.map(r => r.id))
   return (
     <div data-by-day="">
       <div className={s.monthRow}>
@@ -90,7 +92,7 @@ function ByDay({ rows, under, todayKey, onOpen, keep }) {
             </div>
             <div className={s.dayBody}>
               {d.entries.map(r => <EntryItem key={r.id} row={r} answers={under.get(r.id)} todayKey={todayKey} onOpen={onOpen} clamp />)}
-              {d.blooms.length > 0 && <div className={s.smallRow}>{d.blooms.map(r => <SmallBloom key={r.id} row={r} onOpen={onOpen} />)}</div>}
+              {d.blooms.length > 0 && <div className={s.smallRow}>{d.blooms.map(r => <SmallBloom key={r.id} row={r} onOpen={row => onOpen(row, bloomIds)} />)}</div>}
             </div>
           </section>
         ))}
@@ -187,7 +189,8 @@ function MostActive({ threads, todayKey }) {
      open, onOpenRow   which row is open ('day' | 'tag' | 'active' | null):
                        the page keeps it, so it is still open on coming back
      keep              the page's memory for this visit (see ByDay, ByTag)
-     onOpen(row)       open a thing's card */
+     onOpen(row, ids)  open a thing's card; ids, for a bloom, is the set it is
+                       one of (the blooms in the list it is in) */
 export default function Looking({ rows, needs, under, todayKey, open, onOpenRow, onOpen, keep }) {
   const use = useMemo(() => tagUse(rows, { needs, todayKey }), [rows, needs, todayKey])
   const threads = useMemo(() => mostActive(rows, { needs, todayKey }), [rows, needs, todayKey])

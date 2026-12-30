@@ -32,6 +32,26 @@ export function writeForDay(side, dk, today) {
   else { try { window.dispatchEvent(new CustomEvent('maslow:focus-page')) } catch { /* no window */ } }
 }
 
+/* The one step in the history for a card that is open on a phone (phase 50).
+   App keeps it, on a phone and on a desktop, beside the right side's own
+   (screens/page/useSide): opening adds the step, moving on to another card
+   keeps the same step, closing goes back over it, and the browser's back
+   closes the card.
+     opened(id, close)   a set's card is open on a phone (lib/openSet)
+     closed(id)
+     dropPane(id)        the right side's pane for this row closes, quietly
+                         (its set closed while the window was a phone's) */
+export const OpenStepContext = createContext(null)
+export const useOpenStep = () => useContext(OpenStepContext)
+
+// The tile of a row, on whichever wall or list drew it.
+const TILE = ['data-wall-id', 'data-bloom-tile', 'data-small-bloom', 'data-found-bloom']
+export function tileOf(id) {
+  if (typeof document === 'undefined' || !id) return null
+  const v = String(id).replace(/["\\\n]/g, '')
+  return document.querySelector(TILE.map(a => `[${a}="${v}"]`).join(', '))
+}
+
 /* A card has closed: on a phone the focus goes back to the tile it opened
    from. On a desktop the card was on the right, and the focus goes back to
    the page for words (DeskPage), the cursor where it was: so not here. */
@@ -39,8 +59,38 @@ export function focusBackOnTile(id) {
   if (typeof document === 'undefined') return
   requestAnimationFrame(() => {
     if (document.querySelector('[data-frame]')) return
-    document.querySelector(`[data-wall-id="${id}"] button`)?.focus({ preventScroll: true })
+    const el = tileOf(id)
+    const to = el?.matches('button') ? el : el?.querySelector('button')
+    to?.focus({ preventScroll: true })
   })
+}
+
+/* The tile of the card that is open, brought into view if it is out of it
+   (phase 50): under the card on a phone, so the screen is at the last one
+   shown when the card closes; in the sidebar on a desktop. Only up or down,
+   and only as far as it takes: a wall that runs off the sides never moves
+   sideways. */
+export function showTile(id) {
+  const el = tileOf(id)
+  if (!el || typeof window === 'undefined') return
+  let box = el.parentElement
+  while (box && box !== document.body) {
+    const flow = getComputedStyle(box).overflowY
+    if ((flow === 'auto' || flow === 'scroll') && box.scrollHeight > box.clientHeight + 1) break
+    box = box.parentElement
+  }
+  const own = box && box !== document.body
+  const r = el.getBoundingClientRect()
+  const top = own ? box.getBoundingClientRect().top : 0
+  const bottom = own ? box.getBoundingClientRect().bottom : window.innerHeight
+  const room = 16
+  // (a tile taller than the room it has is shown from its top)
+  let by = 0
+  if (r.top < top + room) by = r.top - top - room
+  else if (r.bottom > bottom - room) by = Math.min(r.bottom - bottom + room, r.top - top - room)
+  if (!by) return
+  if (own) box.scrollTop += by
+  else window.scrollBy(0, by)
 }
 
 // A screen's card on the right side tells App it is there, for as long as it

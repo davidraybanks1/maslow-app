@@ -53,6 +53,8 @@ export function FindResults({ rows, query, needName, under, todayKey, onOpen }) 
   const asked = query.trim()
   if (!asked) return null
   if (!found.length) return <p className={s.quiet} role="status" data-find-none="">nothing with “{asked}”.</p>
+  // a bloom opens as one of the blooms found (phase 50)
+  const bloomIds = found.filter(isBloom).map(r => r.id)
   return (
     <div data-find-results="">
       <div className={s.foundHead}>
@@ -71,7 +73,7 @@ export function FindResults({ rows, query, needName, under, todayKey, onOpen }) 
             </div>
             <div className={s.dayBody}>
               {bloom
-                ? <FoundBloom row={r} ranges={matchRanges(tileText(r), query)} onOpen={onOpen} />
+                ? <FoundBloom row={r} ranges={matchRanges(tileText(r), query)} onOpen={row => onOpen(row, bloomIds)} />
                 : <EntryItem row={r} answers={under.get(r.id)} todayKey={todayKey} onOpen={onOpen} ranges={matchRanges(String(r.entry || '').trim(), query)} />}
             </div>
           </div>

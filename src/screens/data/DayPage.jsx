@@ -10,7 +10,8 @@ import { useSheet } from '../today/useSheet'
 import { NeedsSignal } from '../../components/bloom/SignalBar'
 import { Label } from '../../components/bloom/index.jsx'
 import SectionHead from '../today/SectionHead'
-import OpenCard from '../today/OpenCard'
+import { OpenCards } from '../today/OpenCard'
+import { useOpenSet } from '../../lib/openSet'
 import { EntryItem, SmallBloom } from '../threads/Entries'
 import styles from './DayPage.module.css'
 
@@ -48,7 +49,6 @@ import styles from './DayPage.module.css'
 export default function DayPage({ state, ctx, dk, onDay, onClose, onWrite, actions = {}, desk = false }) {
   const userId = state?.userId
   const { checkIn, clearPracticeCheckins, logMood, clearMood } = actions
-  const [card, setCard] = useState(null) // the entry or bloom opened as a card
   const [ask, setAsk] = useState(null) // what is asked before something is taken off: { key, words, go }
   // (while a card is open over it, Escape is the card's)
   const { headRef } = useSheet({ onClose, desk: true })
@@ -64,7 +64,7 @@ export default function DayPage({ state, ctx, dk, onDay, onClose, onWrite, actio
   useLayoutEffect(() => {
     if (bodyRef.current) bodyRef.current.scrollTop = 0
     setAsk(null)
-    setCard(null)
+    card.close()
   }, [dk])
 
   // ── what you wrote: that day's rows, and what waits to be sent for it ──
@@ -92,6 +92,11 @@ export default function DayPage({ state, ctx, dk, onDay, onClose, onWrite, actio
   const entries = rows.filter(r => isEntry(r) && String(r.entry || '').trim())
   const blooms = rows.filter(isBloom)
   const { under } = answerGroups(rows)
+  // the entry or bloom opened as a card. A bloom is one of the day's blooms
+  // (phase 50): the next and the one before are a swipe away. An entry
+  // opens alone.
+  const card = useOpenSet({ rowOf: id => rows.find(r => r.id === id) || null })
+  const bloomIds = blooms.map(r => r.id)
   // an entry that answers another of the day's sits under it, not on its own
   const tops = entries.filter(r => !r.continues_id || !rows.some(p => p.id === r.continues_id))
 
@@ -249,15 +254,16 @@ export default function DayPage({ state, ctx, dk, onDay, onClose, onWrite, actio
             ) : (
               <>
                 {written.failed && <NeedsSignal onRetry={retry} />}
-                {tops.length > 0 && <div className={styles.entries}>{tops.map(r => <EntryItem key={r.id} row={r} answers={under.get(r.id)} todayKey={ctx.todayKey} onOpen={setCard} />)}</div>}
-                {blooms.length > 0 && <div className={styles.blooms}>{blooms.map(r => <SmallBloom key={r.id} row={r} onOpen={setCard} />)}</div>}
+                {tops.length > 0 && <div className={styles.entries}>{tops.map(r => <EntryItem key={r.id} row={r} answers={under.get(r.id)} todayKey={ctx.todayKey} onOpen={r2 => card.openAt(r2.id)} />)}</div>}
+                {blooms.length > 0 && <div className={styles.blooms}>{blooms.map(r => <SmallBloom key={r.id} row={r} onOpen={r2 => card.openAt(r2.id, bloomIds)} />)}</div>}
                 {!written.failed && tops.length === 0 && blooms.length === 0 && <p className={styles.quiet}>nothing written that day.</p>}
               </>
             )}
           </section>
         </div>
       </div>
-      {card && <OpenCard row={card} desk={desk} userId={userId} canvas={state?.canvas} onClose={() => setCard(null)} answers={under.get(card.id)} todayKey={ctx.todayKey} />}
+      <OpenCards set={card} card={(row, id) => ({ desk, userId, canvas: state?.canvas, answers: under.get(id), todayKey: ctx.todayKey })} />
+
     </div>
     </OverBody>
   )

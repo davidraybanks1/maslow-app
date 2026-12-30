@@ -86,8 +86,28 @@ export function sampleState() {
 
 /* A route handler that answers what the app asks of Supabase from the rows
    above: reads only (anything written is accepted and forgotten). */
-export function sampleServer() {
-  const t = { ...rows(), practices: PRACTICES, custom_tags: [{ id: 'tag-1', user_id: UID, label: 'kids', created_at: at(7, 0, ago(50)) }, { id: 'tag-2', user_id: UID, label: 'walking', created_at: at(7, 0, ago(49)) }], users: [{ id: UID, email: 't@example.test', name: 'Dana', onboarded: true, onboarded_at: ago(60), canvas: CANVAS, custom_needs: [], practices: {}, reminders_enabled: false, tour_seen_at: at(7, 0, ago(60)), notif_primed_at: at(7, 0, ago(60)), mandala: {} }] }
+/* (phase 50) more: what one test adds to the sample, the phone comparison
+   never: { journal: [rows], practices: [rows], drop: [journal ids left out],
+   write: ({ table, method, search, body }) => { status, body } | null }: a
+   test can count what is written, and answer it (a failure, say). */
+export function sampleServer(more = {}) {
+  const t0 = sampleTables()
+  const t = {
+    ...t0,
+    journal: [...t0.journal.filter(r => !(more.drop || []).includes(r.id)), ...(more.journal || [])],
+    practices: [...t0.practices, ...(more.practices || [])],
+  }
+  return sampleAnswers(t, more.write || null)
+}
+// a made-up practice, for a test's own
+export const prow = (...a) => P(...a)
+// a made-up journal row, for a test's own
+export const jrow = (id, d, h, more) => ({ ...jbase, id, date_key: ago(d), created_at: at(h, 10, ago(d)), ...more })
+
+function sampleTables() {
+  return { ...rows(), practices: PRACTICES, custom_tags: [{ id: 'tag-1', user_id: UID, label: 'kids', created_at: at(7, 0, ago(50)) }, { id: 'tag-2', user_id: UID, label: 'walking', created_at: at(7, 0, ago(49)) }], users: [{ id: UID, email: 't@example.test', name: 'Dana', onboarded: true, onboarded_at: ago(60), canvas: CANVAS, custom_needs: [], practices: {}, reminders_enabled: false, tour_seen_at: at(7, 0, ago(60)), notif_primed_at: at(7, 0, ago(60)), mandala: {} }] }
+}
+function sampleAnswers(t, write) {
   const json = (r, status, body) => r.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-expose-headers': 'content-range' }, body: body == null ? '' : JSON.stringify(body) })
   return async r => {
     const req = r.request()
@@ -97,7 +117,10 @@ export function sampleServer() {
     if (!url.pathname.startsWith('/rest/v1/')) return r.abort()
     const table = url.pathname.split('/rest/v1/')[1]
     const all = t[table] || []
-    if (req.method() !== 'GET') return json(r, 204, null)
+    if (req.method() !== 'GET') {
+      const said = write ? await write({ table, method: req.method(), search: url.search, body: req.postData() || '' }) : null
+      return said ? json(r, said.status, said.body ?? null) : json(r, 204, null)
+    }
     const skip = ['select', 'order', 'limit', 'offset', 'on_conflict', 'columns']
     const filters = [...url.searchParams].filter(([k]) => !skip.includes(k))
     const cmp = (a, b) => (a === b ? 0 : a < b ? -1 : 1)
@@ -132,7 +155,9 @@ export function sampleServer() {
      baseURL  where the app is served
      width, height  the screen
      insets   false: a browser's (none) */
-export async function samplePage(browser, baseURL, { width = 393, height = 852, insets = true, timezoneId = 'America/Chicago', reducedMotion = 'reduce', context: shared = null } = {}) {
+//   more     (phase 50) what this test adds to the sample (sampleServer),
+//            and state: s => s, a change to the saved state
+export async function samplePage(browser, baseURL, { width = 393, height = 852, insets = true, timezoneId = 'America/Chicago', reducedMotion = 'reduce', context: shared = null, more = null } = {}) {
   const context = shared || await browser.newContext({ baseURL, viewport: { width, height }, deviceScaleFactor: 1, reducedMotion, timezoneId, locale: 'en-US' })
   const page = await context.newPage()
   await page.clock.setFixedTime(NOW)
@@ -150,7 +175,7 @@ export async function samplePage(browser, baseURL, { width = 393, height = 852, 
       return true
     }
     if (!apply()) { const mo = new MutationObserver(() => { if (apply()) mo.disconnect() }); mo.observe(document, { childList: true }) }
-  }, [JSON.stringify(sampleState()), insets ? 59 : 0, insets ? 34 : 0])
-  await page.route(/supabase\.co|pictures\.example\.test/, sampleServer())
+  }, [JSON.stringify(more?.state ? more.state(sampleState()) : sampleState()), insets ? 59 : 0, insets ? 34 : 0])
+  await page.route(/supabase\.co|pictures\.example\.test/, sampleServer(more || {}))
   return page
 }

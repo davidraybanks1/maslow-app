@@ -6,7 +6,8 @@ import { isBloom } from '../lib/threads'
 import { tileKind } from '../lib/todayBloom'
 import { threeBlooms, answerGroups, isEntry } from '../lib/lookBack'
 import { BloomMark, Headline, Label } from '../components/bloom/index.jsx'
-import OpenCard from './today/OpenCard'
+import { OpenCards } from './today/OpenCard'
+import { useOpenSet } from '../lib/openSet'
 import { playRow } from './today/SoundOpen'
 import * as player from '../lib/soundPlayer'
 import { useThreadsData, threadsVisit, readLastBlooms, writeLastBlooms } from './threads/useThreadsData'
@@ -51,7 +52,6 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
   const [step, setStepState] = useState(() => visit.step || 0)
   const setStep = n => { visit.step = n; setStepState(n) }
   const [writing, setWriting] = useState(null) // the id of the entry being written back to
-  const [openId, setOpenId] = useState(null) // the card that is open
   // (phase 49c) on a desktop an entry is written back to on the right side,
   // and this page stays as it is (lib/pageSide). The window going wide with
   // the writing view open moves it there too.
@@ -138,15 +138,20 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
   // (the place is not noted while something else has the page)
   writingRef.current = !!writing || finding
 
-  const openRow = openId ? rows.find(r => r.id === openId) : null
   const { under } = answerGroups(rows)
-  function open(row) {
+  // the card that is open. A bloom is one of a set (phase 50): the three,
+  // the blooms of the "by day" list it is in, or the blooms found; the next
+  // and the one before are a swipe away, or an arrow key on a desktop. A
+  // written entry opens alone. An anchor here is a bloom like any other:
+  // opening it, or going past it, does not count as read.
+  const card = useOpenSet({ rowOf: id => rows.find(r => r.id === id) || null })
+  function open(row, ids = null) {
     // a sound starts in the tap that opens it; anything else stops one playing
     if (tileKind(row) === 'sound') playRow(row)
     else player.stop()
-    setOpenId(row.id)
+    card.openAt(row.id, isBloom(row) ? ids : null)
   }
-  function closeCard() { player.stop(); setOpenId(null) }
+  const closeCard = card.close
   useEffect(() => () => player.stop(), [])
 
   const profileInitial = ((state.profile?.name || state.email || '?').trim()[0] || '?').toUpperCase()
@@ -184,7 +189,7 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
         startKey={state.onboardedAt}
       />
       {error && <p className={s.error} role="alert">{error}</p>}
-      <ThreeBlooms blooms={three} loaded={loaded && threeIds != null} onOpen={open} />
+      <ThreeBlooms blooms={three} loaded={loaded && threeIds != null} onOpen={row => open(row, three.map(r => r.id))} />
       {loaded && <Looking rows={rows} needs={needs} under={under} todayKey={today} open={openPart} onOpenRow={setOpenPart} onOpen={open} keep={visit} />}
     </>
   )
@@ -205,20 +210,19 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
         {field}
         {results}
       </div>
-      {openRow && (
-        <OpenCard
-          row={openRow}
-          editable
-          mood
-          userId={userId}
-          canvas={state.canvas}
-          onToggle={toggleToday}
-          onClose={closeCard}
-          answers={under.get(openRow.id)}
-          todayKey={today}
-          onAnswer={isEntry(openRow) ? () => { closeCard(); setWriting(openRow.id) } : undefined}
-        />
-      )}
+      <OpenCards
+        set={card}
+        card={(row, id) => ({
+          editable: true,
+          mood: true,
+          userId,
+          canvas: state.canvas,
+          onToggle: toggleToday,
+          answers: under.get(id),
+          todayKey: today,
+          onAnswer: isEntry(row) ? () => { closeCard(); setWriting(id) } : undefined,
+        })}
+      />
     </div>
   )
 }

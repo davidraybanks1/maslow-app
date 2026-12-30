@@ -1,11 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
 import { loadAnchors, markAnchorRead } from '../../lib/store'
 import { failedWords } from '../../lib/sync'
 import { pickAnchors, anchorProgress, isReadToday, findAnchorPractice, practiceChecked } from '../../lib/anchors'
 import { wallSeed, useWallSeed, readThisVisit } from '../../lib/wallSeed'
 import { hapticTick } from '../../lib/native'
-import { focusBackOnTile } from '../../lib/pageSide'
 
 const markedKey = userId => `bloom.anchorPractice.${userId}`
 const readMarked = userId => { try { return localStorage.getItem(markedKey(userId)) } catch { return null } }
@@ -15,9 +13,10 @@ const writeMarked = (userId, day) => { try { localStorage.setItem(markedKey(user
    Loads every anchor, picks the day's set (pickAnchors) and holds those ids
    for the day, so a tag or untag mid-day does not move tiles under the
    finger: an untagged one leaves, a newly tagged one waits for the next
-   load. An anchor is open while the route's state names it (so the hardware
-   back closes it too); closing it, however, counts as read: marked at once,
-   put back with a quiet message if the write fails.
+   load. Which one is open is the wall's to know (phase 50: KeptForToday's
+   set, with the one step in the history every card has). Leaving one that
+   was the one shown, by a swipe, an arrow or closing, counts as read
+   (read): marked at once, put back with a quiet message if the write fails.
    Read means two things, kept apart (phase 34):
      read this visit  how a tile looks. Held beside the wall's seed, in
                       memory (lib/wallSeed), so it outlasts a tab change and
@@ -27,11 +26,9 @@ const writeMarked = (userId, day) => { try { localStorage.setItem(markedKey(user
                       reading the same one again later writes nothing.
    When every one has been read today, the practice (findAnchorPractice) is
    checked once, unless it already was; nothing asks when there is none.
-     -> { picked, progress, visitRead (ids), open(row), close(), openRow,
-          practiceMarked, toast, clearToast } */
+     -> { picked, progress, visitRead (ids), read(id), practiceMarked,
+          toast, clearToast } */
 export function useAnchors({ userId, today, state, checked = [], checkIn, keeper = wallSeed }) {
-  const navigate = useNavigate()
-  const location = useLocation()
   const visitRead = readThisVisit(useWallSeed(keeper), today)
   const [rows, setRows] = useState([])
   const [pickedIds, setPickedIds] = useState([])
@@ -73,30 +70,10 @@ export function useAnchors({ userId, today, state, checked = [], checkIn, keeper
   const picked = useMemo(() => pickedIds.map(id => rows.find(r => r.id === id)).filter(r => r?.anchor), [pickedIds, rows])
   const progress = anchorProgress(picked, today)
 
-  // open and close, through the route
-  const openId = location.state?.anchor || null
-  const openRow = openId ? rows.find(r => r.id === openId) || null : null
-  function open(row) {
-    if (!row?.id) return
-    navigate(`${location.pathname}${location.search}`, { state: { anchor: row.id } })
-  }
-  function close() {
-    if (location.key && location.key !== 'default') navigate(-1)
-    else navigate(`${location.pathname}${location.search}`, { replace: true, state: {} })
-  }
-
-  // read: the moment it closes, however it closed
+  // read: the moment it is left, however it was left. Going back to one
+  // already read today writes nothing again.
   const rowsRef = useRef(rows)
   rowsRef.current = rows
-  const lastOpen = useRef(openId)
-  useEffect(() => {
-    const was = lastOpen.current
-    lastOpen.current = openId
-    if (!was || was === openId) return
-    markRead(was)
-    // focus back on its tile (on a desktop, on the page)
-    focusBackOnTile(was)
-  }, [openId])
 
   async function markRead(id) {
     const row = rowsRef.current.find(r => r.id === id)
@@ -134,9 +111,7 @@ export function useAnchors({ userId, today, state, checked = [], checkIn, keeper
     picked,
     progress,
     visitRead,
-    open,
-    close,
-    openRow,
+    read: markRead,
     practiceMarked: !!practice && isChecked && markedDay === today,
     toast,
     clearToast: () => setToast(null),

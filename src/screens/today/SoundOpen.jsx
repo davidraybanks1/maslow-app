@@ -25,19 +25,22 @@ export function warmSounds(rows = []) {
    "loop". The waveform is a slider: a tap pauses or plays, a drag moves
    through it, arrow keys move 2 seconds, Space plays or pauses. It stops
    when the card goes (fold, another card, leaving Today). */
-export default function SoundOpen({ row }) {
+// still: only its picture (the card beside the open one while a swipe is
+// under way, phase 50): it follows no player, and loads and stops nothing.
+export default function SoundOpen({ row, still = false }) {
   const [ps, setPs] = useState(player.getState())
-  useEffect(() => player.subscribe(setPs), [])
+  useEffect(() => (still ? undefined : player.subscribe(setPs)), [still])
   // when the card goes (fold, another card, leaving Today) its sound stops;
   // checked a moment later, so a remount in place (React's dev double
   // mount) doesn't stop the sound its own tap just started
   const live = useRef(false)
   useEffect(() => {
+    if (still) return undefined
     live.current = true
     const id = row.id
     return () => { live.current = false; const n = player.getState().n; setTimeout(() => { if (!live.current) player.stop(id, n) }, 0) }
-  }, [row.id])
-  const mine = ps.id === row.id
+  }, [row.id, still])
+  const mine = !still && ps.id === row.id
   const dur = (mine && ps.duration) || (row.audio_ms || 0) / 1000
   const time = mine ? Math.min(ps.time, dur) : 0
   const playing = mine && ps.playing

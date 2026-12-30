@@ -58,7 +58,7 @@ describe('kept for today: a long entry opens full screen', () => {
     expect(await screen.findByText('one quiet hour is enough to start.')).toBeTruthy()
     expect(within(card).getByRole('button', { name: 'take off today' }).getAttribute('aria-pressed')).toBe('true')
     // the kind alone on top (40b); the date and time at the foot
-    expect(card.firstElementChild.textContent).toMatch(/^wordsclose ✕$/i)
+    expect(card.firstElementChild.textContent).toMatch(/^words · \d of \d←→close ✕$/i)
     expect(metaOf(card)).toMatch(/^dec 19 · \d{1,2}:\d\d[AP]M/i)
     expect(card.textContent).not.toMatch(/[○△□]|calm|confident|curious|lens|seen as|fold/i)
     fireEvent.click(screen.getByRole('button', { name: 'close ✕' }))
@@ -240,7 +240,7 @@ describe('any card opens full screen: everything saved on it', () => {
     fireEvent.click(screen.getByRole('button', { name: 'close ✕' }))
     fireEvent.click(tileOf('q'))
     card = screen.getByRole('dialog')
-    expect(card.firstElementChild.textContent).toMatch(/^quoteclose/)
+    expect(card.firstElementChild.textContent).toMatch(/^quote · \d of \d←→close/)
     expect(card.textContent).toContain('“begin anywhere.”')
     expect(card.textContent).toContain('john cage')
   })
@@ -399,30 +399,23 @@ describe('an opened bloom with a need (22)', () => {
   })
 })
 
-// A desktop wall is as it was: a bloom opens in place, inside the wall, which
-// splits round it; "fold ↑" puts it back; "view photo" is the lightbox.
-describe('a desktop wall still opens a bloom in place', () => {
-  const deskTile = id => document.querySelector(`[aria-controls="kept-open-${id}"]`)
-  it('the tile names what it expands; the card is a region inside the wall, with "fold ↑"', async () => {
+// Phase 50: no wall opens a bloom in place any more (that was a desktop
+// wall's, and since phase 49 a desktop draws the phone app as its sidebar).
+// Whatever the wall is passed, the card is the full-screen one, and the wall
+// never splits round it.
+describe('no wall opens a bloom in place', () => {
+  it('the tile opens the card over the wall, which stays whole', async () => {
     const { container } = render(<KeptForToday rows={ROWS} deck={[]} onToggle={() => {}} scroll desk userId="u-1" />)
-    expect(deskTile('a').getAttribute('aria-expanded')).toBe('false')
-    fireEvent.click(deskTile('c'))
-    const region = screen.getByRole('region', { name: 'the link' })
-    expect(container.contains(region)).toBe(true)
-    expect(screen.queryByRole('dialog')).toBeNull()
-    expect(within(region).getByRole('button', { name: 'read it, example.test' })).toBeTruthy()
-    fireEvent.click(within(region).getByRole('button', { name: 'fold ↑' }))
+    expect(document.querySelector('[aria-controls]')).toBeNull()
+    fireEvent.click(document.querySelector('[data-wall-id="c"] button'))
     expect(screen.queryByRole('region', { name: 'the link' })).toBeNull()
+    const card = screen.getByRole('dialog')
+    expect(container.contains(card)).toBe(false)
+    expect(within(card).getByRole('button', { name: 'read it, example.test' })).toBeTruthy()
     expect(container.querySelectorAll('[data-wall]').length).toBe(1)
-    // a card in the middle: the wall splits round it
-    fireEvent.click(deskTile('b'))
-    expect(container.querySelectorAll('[data-wall]').length).toBe(2)
-  })
-  it('a photo keeps "view photo" for the lightbox', () => {
-    const onImage = vi.fn()
-    render(<KeptForToday rows={ROWS} deck={[]} onToggle={() => {}} onImage={onImage} scroll desk userId="u-1" />)
-    fireEvent.click(deskTile('b'))
-    fireEvent.click(within(screen.getByRole('region', { name: 'the photo' })).getByRole('button', { name: 'view photo' }))
-    expect(onImage).toHaveBeenCalledWith('x.jpg')
+    fireEvent.click(within(card).getByRole('button', { name: 'close ✕' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    const { readFileSync } = await import('node:fs')
+    expect(readFileSync(`${process.cwd()}/src/screens/today/KeptForToday.jsx`, 'utf8')).not.toMatch(/openWrapDesk|<KeptOpen|const split/)
   })
 })

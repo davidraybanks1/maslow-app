@@ -91,7 +91,7 @@ describe('open and play (14b)', () => {
     // (phase 37: the full-screen card, with the waveform and the player)
     const card = screen.getByRole('dialog')
     expect(card.parentElement).toBe(document.body)
-    expect(card.firstElementChild.textContent).toMatch(/^soundclose/)
+    expect(card.firstElementChild.textContent).toMatch(/^sound · \d of \d←→close/)
     expect(screen.getByRole('slider', { name: 'the sound' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'pause' })).toBeTruthy()
   })

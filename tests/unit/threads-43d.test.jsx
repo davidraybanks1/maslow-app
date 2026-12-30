@@ -296,7 +296,7 @@ describe('opening an entry from a tag’s page', () => {
     expect(scrollChanges({ id: 'b', entry: 'x', mood_band: 'bad', mood_feeling: null }, { text: 'x', moodFeeling: null })).toEqual({ moodFeeling: null, moodBand: null })
   })
   it('Threads’ own card and the walls offer the mood too', () => {
-    expect(src('screens/Threads.jsx')).toMatch(/<OpenCard[\s\S]*?\n\s+mood\n/)
+    expect(src('screens/Threads.jsx')).toMatch(/<OpenCards[\s\S]*?\n\s+mood: true,\n/)
     expect(src('screens/threads/TagPage.jsx')).toMatch(/<KeptForToday[^>]* mood \/>/)
     expect(src('screens/threads/BloomsPage.jsx')).toMatch(/<KeptForToday[^>]* mood \/>/)
   })

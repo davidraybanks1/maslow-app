@@ -33,7 +33,7 @@ import { useFrameFocusTrap } from './lib/frameFocus'
 import DeskPage from './screens/page/DeskPage'
 import PagePane from './screens/page/PagePane'
 import { useSide, sideMarkCss } from './screens/page/useSide'
-import { PageSideContext, writeForDay } from './lib/pageSide'
+import { PageSideContext, OpenStepContext, writeForDay } from './lib/pageSide'
 import { BloomTabBar } from './components/bloom/index.jsx'
 import AddFlow from './screens/today/AddFlow'
 import LineWrite from './screens/write/LineWrite'
@@ -206,7 +206,8 @@ function AppInner() {
   const [pageFocus, setPageFocus] = useState(false)
   // (phase 49c) what is open on the right, over the page: an entry with room
   // to write under it, a past day's page, or a bloom's card
-  const { side, pane, openId, covered, closeAll } = useSide({ frame })
+  // (phase 50: and the one step in the history for a card open on a phone)
+  const { side, step, pane, openId, covered, closeAll } = useSide({ frame })
   // "write" from the add sheet is the page itself: what is over it closes
   useEffect(() => {
     if (!frame) return undefined
@@ -346,6 +347,7 @@ function AppInner() {
     <HeaderSlotContext.Provider value={setHeaderSlot}>
     <OverHostContext.Provider value={hosts}>
     <PageSideContext.Provider value={side}>
+    <OpenStepContext.Provider value={step}>
     {/* (what is open on the right is marked in the sidebar) */}
     {frame && openId && <style data-side-mark="">{sideMarkCss(openId)}</style>}
     {/* On a desktop (phase 49) this shell, the phone app, is the sidebar
@@ -448,6 +450,7 @@ function AppInner() {
         </DeskPage>
       </main>
     )}
+    </OpenStepContext.Provider>
     </PageSideContext.Provider>
     </OverHostContext.Provider>
     </HeaderSlotContext.Provider>

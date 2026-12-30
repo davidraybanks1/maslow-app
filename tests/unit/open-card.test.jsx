@@ -56,9 +56,11 @@ describe('one card for every kind, drawn into <body>', () => {
       // (a link has "read it" between its words and the foot: phase 47)
       const [top, body] = c.children
       const foot = c.lastElementChild
-      expect(top.textContent).toBe(`${HEADS[row.id].split(' · ')[0]}close ✕`)
+      // (phase 50: and where it is in the wall's set, and the two buttons
+      // to the one before and the next)
+      expect(top.textContent).toMatch(new RegExp(`^${HEADS[row.id].split(' · ')[0]} · \\d of 5←→close ✕$`))
       expect(c.textContent.split(HEADS[row.id].split(' · ')[1])).toHaveLength(2) // the date once
-      expect(document.getElementById(c.getAttribute('aria-labelledby')).textContent).toBe(HEADS[row.id].split(' · ')[0])
+      expect(document.getElementById(c.getAttribute('aria-labelledby')).textContent).toMatch(new RegExp(`^${HEADS[row.id].split(' · ')[0]} · \\d of 5$`))
       expect(foot.textContent).toMatch(new RegExp(`^${HEADS[row.id].split(' · ')[1]} · \\d{1,2}:\\d\\d[ap]m`, 'i'))
       // read-only: nothing in it changes anything
       expect(within(c).queryByRole('group')).toBeNull()
@@ -81,7 +83,7 @@ describe('one card for every kind, drawn into <body>', () => {
     const row = ROWS[2]
     const { rerender } = render(<MemoryRouter><OpenCard anchor row={row} onClose={() => {}} /></MemoryRouter>)
     expect(card().firstElementChild.textContent).toBe('anchor · quoteclose ✕')
-    expect(card().lastElementChild.textContent).toMatch(/^quote · dec 18.*counts as read$/)
+    expect(card().lastElementChild.textContent).toBe('quote · dec 18counts as read when you move on or close')
     expect(card().hasAttribute('data-anchor-open')).toBe(true)
     rerender(<MemoryRouter><OpenCard anchor read row={row} onClose={() => {}} /></MemoryRouter>)
     expect(card().lastElementChild.textContent).toBe('quote · dec 18')
@@ -96,10 +98,12 @@ describe('one card for every kind, drawn into <body>', () => {
 
   it('there is no second card: the anchors’ own file is gone, and Today and the need page use this one', () => {
     expect(() => src('screens/today/AnchorOpen.jsx')).toThrow()
-    expect(src('screens/Today.jsx')).toMatch(/<OpenCard anchor /)
+    // (phase 50: an anchor is one of the wall's set, so the wall draws it)
+    expect(src('screens/Today.jsx')).not.toMatch(/OpenCard/)
+    expect(src('screens/today/KeptForToday.jsx')).toMatch(/return \{ anchor: true, read: /)
     // the need page: the card, on a phone and (phase 49) in a desktop's sidebar
     const focus = src('screens/mandala/MandalaFocus.jsx')
-    expect(focus).toMatch(/openRow && \(\s*<OpenCard/)
+    expect(focus).toMatch(/<OpenCards set=\{open\}/)
     expect(focus).not.toMatch(/isDesktop|ScrollDetail/)
   })
 })
@@ -346,10 +350,10 @@ describe('the card with its edit options always on (Threads, a need’s page): 4
     expect(onClose).not.toHaveBeenCalled()
   })
   it('the need page and Threads open it this way', () => {
-    expect(src('screens/mandala/MandalaFocus.jsx')).toMatch(/<OpenCard[\s\S]{0,200}editable/)
+    expect(src('screens/mandala/MandalaFocus.jsx')).toMatch(/<OpenCards[\s\S]{0,200}editable: true/)
     // the rule is in the card, not in what opens it
     // (not on a desktop's right side either, phase 49c: a click there is not a tap to close)
-    expect(src('screens/today/OpenCard.jsx')).toMatch(/useTapToClose\(\{ on: !editing && !adding && !side, bodyRef, onClose \}\)/)
+    expect(src('screens/today/OpenCard.jsx')).toMatch(/const busy = editing \|\| adding\n\s+const tap = useTapToClose\(\{ on: !busy && !side, bodyRef, onClose \}\)/)
   })
 })
 

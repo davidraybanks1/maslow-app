@@ -148,10 +148,9 @@ function Day({ state, checked = [], checkIn = () => {}, today = TODAY }) {
   const a = useAnchors({ userId: 'u', today, state, checked, checkIn, keeper })
   return (
     <>
-      <KeptForToday rows={[bloom('b1')]} onToggle={() => {}} scroll userId="u" anchors={a.picked} anchorsRead={a.visitRead} onOpenAnchor={a.open} />
+      <KeptForToday rows={[bloom('b1')]} onToggle={() => {}} scroll userId="u" anchors={a.picked} anchorsRead={a.visitRead} onAnchorLeft={a.read} />
       <span data-testid="marked">{String(a.practiceMarked)}</span>
       <span data-testid="set">{a.picked.map(r => r.id).join(' ')}</span>
-      {a.openRow && <OpenCard anchor row={a.openRow} read={a.visitRead.includes(a.openRow.id)} onClose={a.close} />}
       <Toast message={a.toast} onDone={a.clearToast} />
     </>
   )
@@ -170,10 +169,11 @@ describe('the anchor card', () => {
     await mountDay()
     openTile('a')
     const dialog = card()
-    expect(within(dialog).getByText('anchor · quote')).toBeTruthy()
+    // (phase 50: and where it is in the wall's set)
+    expect(within(dialog).getByText(/^anchor · quote · \d of 2$/)).toBeTruthy()
     expect(dialog.textContent).toContain('“the words of a”')
     expect(dialog.textContent).toContain('quote · dec 4 · reflection')
-    expect(dialog.textContent).toContain('tap to close, and it counts as read')
+    expect(dialog.textContent).toContain('counts as read when you move on or close')
     expect(document.activeElement.id).toBe('open-card-head')
     await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: 'close ✕' })) })
     expect(card()).toBeNull()
@@ -272,13 +272,13 @@ describe('the anchor card', () => {
     await mountDay()
     expect(markOf('a')).toBe('hollow')
     openTile('a')
-    expect(card().textContent).toContain('tap to close, and it counts as read')
+    expect(card().textContent).toContain('counts as read when you move on or close')
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'close ✕' })) })
     expect(markAnchorRead).not.toHaveBeenCalled()
     expect(markOf('a')).toBe('filled')
     // read this visit: the card opens still, without the line
     openTile('a')
-    expect(card().textContent).not.toContain('tap to close, and it counts as read')
+    expect(card().textContent).not.toContain('counts as read when you move on or close')
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'close ✕' })) })
     expect(markAnchorRead).not.toHaveBeenCalled()
     expect(markOf('a')).toBe('filled')

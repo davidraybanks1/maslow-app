@@ -18,6 +18,16 @@
 .taps { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 @keyframes rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .card { animation: none; } }
+/* one of a set that was moved to (phase 50) is simply there: only a card
+   opened from its tile rises */
+.still { animation: none; }
+/* sideways is the swipe's (to the next one and back); up and down is the
+   words scrolling */
+.taps { touch-action: pan-y pinch-zoom; }
+/* under the cards while one slides */
+.shield { position: fixed; inset: 0; z-index: 59; touch-action: none; }
+/* a move, said once to a screen reader */
+.said { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
 .top {
   display: flex;
@@ -32,9 +42,49 @@
   letter-spacing: var(--bloom-track-label);
   text-transform: lowercase;
 }
+/* the top line's label is one line: the kind, and where it is in its set */
+.head { flex: 0 1 auto; min-width: 0; white-space: nowrap; }
+/* "previous bloom" and "next bloom" (phase 50). On a phone a swipe does
+   this, so they show only to a keyboard's focus (a screen reader always
+   finds them); on a desktop they show, before "back to your page ✕". */
+.step {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: 400 15px/1 var(--bloom-mono);
+  cursor: pointer;
+}
+.step:focus-visible, .side .step {
+  position: static;
+  width: auto;
+  height: auto;
+  min-width: 28px;
+  min-height: 28px;
+  margin: 0;
+  overflow: visible;
+  clip: auto;
+}
+.step:focus-visible { min-width: 44px; min-height: 44px; outline: 2px solid currentColor; outline-offset: -2px; }
+.side .step:focus-visible { min-width: 28px; min-height: 28px; outline-offset: 2px; }
+.side .stepFirst { margin-left: auto; }
+.side .step:disabled { opacity: .3; cursor: default; }
+.side .step + .close { margin-left: 8px; }
 .label:focus { outline: none; }
+/* reached with an arrow key: the label has the focus, as on any card, and
+   draws no box on every press */
+.label.headQuiet:focus-visible { outline: none; }
 .label:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
 .close {
+  /* (it keeps its room and its one line: a long label beside it gives way) */
+  flex: none;
+  white-space: nowrap;
   min-height: 44px;
   padding: 0;
   border: 0;

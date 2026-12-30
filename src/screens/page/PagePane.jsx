@@ -6,6 +6,7 @@ import { allNeeds } from '../../lib/constants'
 import { agoLabel, answerLabel, dayOf, shortDay } from '../../lib/lookBack'
 import { forDayLine } from '../../lib/dayPage'
 import { useEscapeLayer } from '../../lib/escape'
+import { usePageSide } from '../../lib/pageSide'
 import { useLineWriter } from '../write/useLineWriter'
 import { moodWord } from '../write/LineWrite'
 import { readBackDraft, writeBackDraft } from '../threads/useThreadsData'
@@ -109,15 +110,23 @@ function useKeptLineWriter(options) {
 
 // ── the view ──
 
-function PaneView({ kind, rowId, label, onClose, above, ask, fieldLabel, addWord, w, userId }) {
+function PaneView({ kind, rowId, label, onClose, above, ask, fieldLabel, addWord, w, userId, pane = null }) {
   const fieldRef = useRef(null)
   const { text, setText, tags, setTags } = w
   useEscapeLayer(onClose, true)
+  // a line that is one of a set (Today's wall, phase 50): where it is in
+  // the set, and the two buttons to the one before and the next
+  const side = usePageSide()
+  const nav = pane?.inSet && side?.nav?.total > 1 ? side.nav : null
 
-  // the cursor is in it when it opens, at the end of what is there
+  // the cursor is in it when it opens, at the end of what is there. (Not
+  // when it was reached with an arrow key or a button: the arrows keep
+  // working until a click in the field starts writing.)
+  const quietAt = useRef(w.round)
   useEffect(() => {
     const el = fieldRef.current
     if (!el) return
+    if (pane?.quiet && w.round === quietAt.current) return
     el.focus({ preventScroll: true })
     try { el.setSelectionRange(el.value.length, el.value.length) } catch { /* not a text field */ }
   }, [w.round])
@@ -146,8 +155,14 @@ function PaneView({ kind, rowId, label, onClose, above, ask, fieldLabel, addWord
   return (
     <section className={s.pane} aria-label={fieldLabel} data-page-pane={kind} data-pane-row={rowId || undefined} onKeyDown={onKeyDown}>
       <div className={page.top} data-pane-top="">
-        <span className={page.stamp} data-pane-label="">{label}</span>
-        <button type="button" className={page.word} onClick={onClose} data-pane-back="">back to your page <span aria-hidden="true">✕</span></button>
+        <span className={page.stamp} data-pane-label="">{label}{nav ? ` · ${nav.at + 1} of ${nav.total}` : ''}</span>
+        {nav && (
+          <>
+            <button type="button" className={`${s.step} ${s.stepFirst}`} onClick={() => nav.go(-1)} disabled={nav.at <= 0} aria-label="previous bloom" data-step="prev">←</button>
+            <button type="button" className={s.step} onClick={() => nav.go(1)} disabled={nav.at >= nav.total - 1} aria-label="next bloom" data-step="next">→</button>
+          </>
+        )}
+        <button type="button" className={`${page.word} ${nav ? s.back : ''}`} onClick={onClose} data-pane-back="">back to your page <span aria-hidden="true">✕</span></button>
       </div>
       <div className={page.scroll} onMouseDown={onPaperDown} data-pane-scroll="">
         <div className={`${page.column} ${s.column}`}>
@@ -275,6 +290,7 @@ function AddsPane({ pane, state, logMood, onClose }) {
       addWord="add under it"
       w={w}
       userId={state.userId}
+      pane={pane}
     />
   )
 }
