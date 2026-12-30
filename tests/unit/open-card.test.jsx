@@ -83,16 +83,17 @@ describe('one card for every kind, drawn into <body>', () => {
     const row = ROWS[2]
     const { rerender } = render(<MemoryRouter><OpenCard anchor row={row} onClose={() => {}} /></MemoryRouter>)
     expect(card().firstElementChild.textContent).toBe('rose · quoteclose ✕')
-    // (51d) a rose's foot is red: its date (and need), the note while unread, the rose in white
+    // a rose's foot is the card's own: its date (and need), the note while unread, the rose drawn as a line, 28px
     expect(card().lastElementChild.textContent).toBe('dec 18counts as read when you move on or close')
     expect(card().lastElementChild.hasAttribute('data-rose-open-foot')).toBe(true)
-    expect(card().lastElementChild.querySelector('[data-bloom-mark]').getAttribute('data-bloom-mark')).toBe('white')
+    expect(card().lastElementChild.querySelector('[data-bloom-mark]').getAttribute('data-bloom-mark')).toBe('line')
+    expect(card().lastElementChild.querySelector('[data-bloom-mark]').getAttribute('width')).toBe('28')
     expect(card().hasAttribute('data-anchor-open')).toBe(true)
     // it opens the same whether it has been read or not: only the note goes
     rerender(<MemoryRouter><OpenCard anchor read row={row} onClose={() => {}} /></MemoryRouter>)
     expect(card().lastElementChild.textContent).toBe('dec 18')
     expect(card().lastElementChild.hasAttribute('data-rose-open-foot')).toBe(true)
-    expect(card().lastElementChild.querySelector('[data-bloom-mark="white"]')).toBeTruthy()
+    expect(card().lastElementChild.querySelector('[data-bloom-mark="line"]')).toBeTruthy()
     rerender(<MemoryRouter><OpenCard row={row} onClose={() => {}} /></MemoryRouter>)
     expect(card().firstElementChild.textContent).toBe('quoteclose ✕')
     expect(card().lastElementChild.textContent).not.toMatch(/counts as read/)

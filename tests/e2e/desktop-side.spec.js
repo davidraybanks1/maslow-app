@@ -278,19 +278,25 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
         const c = getComputedStyle(m)
         return { mood: m.getAttribute('data-mood'), bg: c.backgroundColor, border: `${c.borderTopWidth} ${c.borderTopColor}` }
       }))
+      // (the row has turned to ink once its marks have: read a moment too soon,
+      // a mark is still part-way there, even with reduced motion)
+      const turned = (id, bg) => expect.poll(async () => (await marks(id))[0]?.bg).toBe(bg)
       // fine (and an answer under the row)
       await openEntry(page, 'o-3')
+      await turned('o-3', 'rgba(246, 245, 240, 0.45)')
       for (const m of await marks('o-3')) expect(m).toMatchObject({ mood: 'mid', bg: 'rgba(246, 245, 240, 0.45)' })
       expect((await marks('o-3')).length).toBeGreaterThanOrEqual(1)
       // bad: hollow, in the ground colour
       await openEntry(page, 'o-5')
+      await expect.poll(async () => (await marks('o-5'))[0]?.border).toMatch(/^1(\.\d+)?px rgb\(246, 245, 240\)$/)
       expect((await marks('o-5'))[0]).toMatchObject({ mood: 'bad', bg: 'rgba(0, 0, 0, 0)' })
-      expect((await marks('o-5'))[0].border).toMatch(/^1(\.\d+)?px rgb\(246, 245, 240\)$/)
       // good: red, as it is everywhere
       await openEntry(page, 'o-4')
+      await turned('o-4', 'rgb(255, 59, 20)')
       expect((await marks('o-4'))[0]).toMatchObject({ mood: 'good', bg: 'rgb(255, 59, 20)' })
       // none given
       await openEntry(page, 't-2')
+      await turned('t-2', 'rgba(246, 245, 240, 0.45)')
       expect((await marks('t-2'))[0]).toMatchObject({ mood: 'none', bg: 'rgba(246, 245, 240, 0.45)' })
       // and closed again they are as they were
       await page.keyboard.press('Escape')

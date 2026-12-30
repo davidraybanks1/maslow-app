@@ -296,12 +296,13 @@ function Face({ beside = 0, row, side, anchor, read, editable, asLine, userId, c
   const date = shortDate(row.date_key || row.created_at)
   // the top label is the kind alone: the date is in the foot, once (40b)
   const head = headWords({ row, anchor, nav, short })
-  // (a rose's foot, 51d: its date and need; its kind is on the top line)
+  // (a rose's foot: its date and need; its kind is on the top line)
   const foot = anchor
     ? [date, row.need_id ? needName(row.need_id) : ''].filter(Boolean).join(' · ')
     : [date, row.created_at && hasClock(row) ? formatClock(row.created_at) : '', row.need_id ? needName(row.need_id) : '', row.custom || ''].filter(Boolean).join(' · ')
   const style = {
-    ...(bg ? { background: PALETTE.find(p => p.key === bg).hex } : {}),
+    // (--rose-surface: what a drawn rose on this card is filled with, its colour)
+    ...(bg ? { background: PALETTE.find(p => p.key === bg).hex, '--rose-surface': PALETTE.find(p => p.key === bg).hex } : {}),
     ...(drag ? { transform: `translateY(${drag}px)` } : {}),
     // (beside: a whole card's width to the left or the right, until the
     // swipe places it)
@@ -383,17 +384,18 @@ function Face({ beside = 0, row, side, anchor, read, editable, asLine, userId, c
           </div>
           {/* under the scrolling words, so it is in view however long they are */}
           {kind === 'link' && <ReadIt row={row} className={`${styles.read} ${tools ? styles.readTools : ''}`} />}
-          {/* a rose (51d): the foot is red across the full width, down to the
-              bottom of the screen: its date and need at the left in ink (never
-              white: small white words on this red are too faint), the rose in
-              white at the right. It is the card's own, and moves with it. */}
+          {/* a rose: its foot is the card's own colour, with no line above it
+              (the red foot is the wall's, not this one's): its date and need
+              at the left, the note under them while it is unread, and the
+              drawn rose at the right, a line in the colour of the card's
+              words, filled with the card's colour. No taller than any foot. */}
           {anchor && (
             <div className={`${styles.foot} ${styles.footRose}`} data-rose-open-foot="">
               <span className={styles.footWords}>
                 <span className={styles.label}>{foot}</span>
                 {!read && <span className={styles.label} data-read-note="">counts as read when you move on or close</span>}
               </span>
-              <AnchorMark variant="white" size={34} />
+              <AnchorMark size={28} className={styles.footMark} />
             </div>
           )}
           {!anchor && <div className={`${styles.foot} ${tools ? styles.footTools : ''}`}>

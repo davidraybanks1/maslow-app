@@ -293,7 +293,7 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
       for (const t of await times(page)) expect(t).toContain('0.2s')
     })
 
-    // ── opened (51d) ──
+    // ── opened: no red foot (that is the wall's) ──
     const openFoot = p => p.evaluate(() => {
       const card = document.querySelector('[data-open-card]')
       const foot = card.querySelector('[data-rose-open-foot]')
@@ -301,8 +301,11 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
       const r = foot.getBoundingClientRect(), c = card.getBoundingClientRect(), m = foot.querySelector('[data-bloom-mark]').getBoundingClientRect()
       const s = getComputedStyle(foot)
       const labels = [...foot.querySelectorAll('span span')].map(el => ({ text: el.textContent, color: getComputedStyle(el).color, size: parseFloat(getComputedStyle(el).fontSize), left: el.getBoundingClientRect().left, right: el.getBoundingClientRect().right }))
+      const cs = getComputedStyle(card), ms = getComputedStyle(foot.querySelector('[data-bloom-mark]'))
       return {
-        left: r.left - c.left, right: c.right - r.right, bottom: c.bottom - r.bottom, toScreen: window.innerHeight - r.bottom, height: r.height, padBottom: parseFloat(s.paddingBottom),
+        left: r.left - c.left, right: c.right - r.right, bottom: c.bottom - r.bottom, toScreen: window.innerHeight - r.bottom, height: r.height, padTop: parseFloat(s.paddingTop), padBottom: parseFloat(s.paddingBottom),
+        wordsHeight: foot.firstElementChild.getBoundingClientRect().height, lineAbove: parseFloat(s.borderTopWidth), shadow: s.boxShadow,
+        cardBg: cs.backgroundColor, cardColor: cs.color, markStroke: ms.stroke, markFill: ms.fill, markTop: m.top - r.top, markBottom: r.bottom - m.bottom,
         bg: s.backgroundColor, mark: foot.querySelector('[data-bloom-mark]').dataset.bloomMark, markSize: Math.round(m.width), markRight: r.right - m.right, markLeft: m.left, labels,
         head: card.querySelector('[data-card-head]').textContent, note: !!foot.querySelector('[data-read-note]'),
         bar: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-bottom')) || 0,
@@ -315,64 +318,89 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
     }
 
     for (const [label, width, height] of [['320', 320, 568], ['393', 393, 852]]) {
-      test(`opened at ${label}: the foot is red across the full width, down to the bottom, its words in ink, on a light card and a dark one`, async ({ baseURL }) => {
-        page = await samplePage(browser, baseURL, { width, height, more: wallOf('dark') })
-        await ready(page)
-        for (const id of ['r-sage', 'r-ink', 'r-green']) {
-          await openRose(page, id)
-          const f = await openFoot(page)
-          const tag = `${id} at ${label}`
-          expect(f.head, tag).toMatch(/^rose · (words · )?\d+ of \d+$/)
-          expect(f.bg, tag).toBe(SIGNAL)
-          expect(Math.abs(f.left), tag).toBeLessThanOrEqual(0.5)
-          expect(Math.abs(f.right), tag).toBeLessThanOrEqual(0.5)
-          expect(Math.abs(f.toScreen), tag).toBeLessThanOrEqual(0.5)
-          // the safe area is inside it
-          expect(f.bar, tag).toBeGreaterThan(0)
-          expect(f.padBottom, tag).toBeGreaterThanOrEqual(f.bar + 10)
-          // date (and need) at the left in ink, and the note while unread; never white, never under 12px
-          expect(f.labels.length, tag).toBe(2)
-          expect(f.labels[0].text, tag).toMatch(/^[a-z]{3} \d+/)
-          expect(f.labels[1].text, tag).toBe('counts as read when you move on or close')
-          for (const l of f.labels) { expect(l.color, tag).toBe(INK); expect(l.size, tag).toBeGreaterThanOrEqual(12); expect(l.right, tag).toBeLessThanOrEqual(f.markLeft - 8) }
-          // the rose in white at the right, 34px
-          expect(f.mark, tag).toBe('white')
-          expect(f.markSize, tag).toBe(34)
-          expect(Math.round(f.markRight), tag).toBe(22)
+      for (const [wall, ids] of [['dark', ['r-sage', 'r-ink', 'r-green']], ['light', ['r-plain', 'r-gold']], ['kinds', ['r-photo', 'r-link']]]) {
+        test(`opened at ${label}, ${wall}: no red foot. the card's own colour, no line above, the rose a line in the colour of its words`, async ({ baseURL }) => {
+          page = await samplePage(browser, baseURL, { width, height, more: wallOf(wall) })
+          await ready(page)
+          // any other bloom's foot, for its height (one that is not a line: no chips in it)
+          const plain = await page.evaluate(() => [...document.querySelectorAll('[data-wall-id]')].find(el => !el.querySelector('[data-rose]') && /^b-(quote|entry)/.test(el.dataset.wallId))?.dataset.wallId)
+          await openRose(page, plain)
+          expect(await openFoot(page)).toBeNull()
+          const usual = await page.evaluate(() => document.querySelector('[data-open-card]').lastElementChild.getBoundingClientRect().height)
           await page.keyboard.press('Escape')
           await expect(page.locator('[data-open-card]')).toHaveCount(0)
-          // read: it opens the same, without the note
-          await openRose(page, id)
-          const again = await openFoot(page)
-          expect(again.note, tag).toBe(false)
-          expect(again.bg, tag).toBe(SIGNAL)
-          expect(again.mark, tag).toBe('white')
-          expect(Math.abs(again.toScreen), tag).toBeLessThanOrEqual(0.5)
-          await page.keyboard.press('Escape')
-          await expect(page.locator('[data-open-card]')).toHaveCount(0)
-        }
-        // a bloom that is not a rose has no red foot
-        const plain = await page.evaluate(() => [...document.querySelectorAll('[data-wall-id]')].find(el => !el.querySelector('[data-rose]'))?.dataset.wallId)
-        await openRose(page, plain)
-        expect(await openFoot(page)).toBeNull()
-      })
+          for (const id of ids) {
+            await openRose(page, id)
+            const f = await openFoot(page)
+            const tag = `${id} at ${label}`
+            expect(f.head, tag).toMatch(/^rose · ([a-z]+ · )?\d+ of \d+$/)
+            // nothing red, no ground of its own, no line above it
+            expect(f.bg, tag).toBe('rgba(0, 0, 0, 0)')
+            expect(f.lineAbove, tag).toBe(0)
+            expect(f.shadow, tag).toBe('none')
+            expect(Math.abs(f.left), tag).toBeLessThanOrEqual(0.5)
+            expect(Math.abs(f.right), tag).toBeLessThanOrEqual(0.5)
+            expect(Math.abs(f.toScreen), tag).toBeLessThanOrEqual(0.5)
+            // as it was before the red one: the same padding, and the rose adds no height
+            expect(f.bar, tag).toBeGreaterThan(0)
+            expect(f.padTop, tag).toBe(10)
+            expect(f.padBottom, tag).toBe(18 + f.bar)
+            expect(Math.abs(f.height - (f.padTop + f.wordsHeight + f.padBottom)), tag).toBeLessThanOrEqual(0.5)
+            // date (and need) at the left and the note under them while unread, in the colour of the card's words
+            expect(f.labels.length, tag).toBe(2)
+            expect(f.labels[0].text, tag).toMatch(/^[a-z]{3} \d+/)
+            expect(f.labels[1].text, tag).toBe('counts as read when you move on or close')
+            for (const l of f.labels) { expect(l.color, tag).toBe(f.cardColor); expect(l.size, tag).toBeGreaterThanOrEqual(12); expect(l.right, tag).toBeLessThanOrEqual(f.markLeft - 8) }
+            // the drawn rose at the right, 28px: a line in that colour, filled with the card's
+            expect(f.mark, tag).toBe('line')
+            expect(f.markSize, tag).toBe(28)
+            expect(Math.round(f.markRight), tag).toBe(22)
+            expect(f.markStroke, tag).toBe(f.cardColor)
+            expect(f.markFill, tag).toBe(f.cardBg)
+            expect(f.markStroke, tag).not.toBe(SIGNAL)
+            expect(f.markFill, tag).not.toBe(SIGNAL)
+            // whole, inside the foot and above the safe area
+            expect(f.markTop, tag).toBeGreaterThanOrEqual(0)
+            expect(f.markBottom, tag).toBeGreaterThanOrEqual(f.bar)
+            await page.keyboard.press('Escape')
+            await expect(page.locator('[data-open-card]')).toHaveCount(0)
+            // read: it opens the same, without the note, and is then as tall as any foot
+            await openRose(page, id)
+            const again = await openFoot(page)
+            expect(again.note, tag).toBe(false)
+            expect(again.bg, tag).toBe('rgba(0, 0, 0, 0)')
+            expect(again.mark, tag).toBe('line')
+            expect(Math.abs(again.height - usual), tag).toBeLessThanOrEqual(0.5)
+            expect(again.markTop, tag).toBeGreaterThanOrEqual(0)
+            expect(again.markBottom, tag).toBeGreaterThanOrEqual(again.bar)
+            await page.keyboard.press('Escape')
+            await expect(page.locator('[data-open-card]')).toHaveCount(0)
+          }
+        })
+      }
     }
 
-    test('opened on a desktop: the same foot, at the height of the bottom bar; swiping on a phone, the foot moves with its card', async ({ baseURL }) => {
+    test('opened on a desktop: the same foot, in the card’s colour, at the height of the bottom bar; swiping on a phone, the foot moves with its card', async ({ baseURL }) => {
       page = await samplePage(browser, baseURL, { width: 1440, height: 900, insets: false, more: wallOf('light') })
       await ready(page)
       await openRose(page, 'r-gold')
       const f = await openFoot(page)
       const bar = await page.evaluate(() => document.querySelector('nav[class*="tabBar"]')?.getBoundingClientRect().height || 0)
-      expect(f.bg).toBe(SIGNAL)
+      expect(f.bg).toBe('rgba(0, 0, 0, 0)')
+      expect(f.lineAbove).toBe(0)
       expect(Math.abs(f.left)).toBeLessThanOrEqual(0.5)
       expect(Math.abs(f.right)).toBeLessThanOrEqual(0.5)
       expect(Math.abs(f.bottom)).toBeLessThanOrEqual(0.5)
       expect(bar).toBeGreaterThan(40)
       expect(Math.abs(f.height - bar)).toBeLessThanOrEqual(1.5)
-      expect(f.mark).toBe('white')
-      expect(f.markSize).toBe(34)
-      for (const l of f.labels) expect(l.color).toBe(INK)
+      expect(f.mark).toBe('line')
+      expect(f.markSize).toBe(28)
+      expect(Math.round(f.markRight)).toBe(40)
+      expect(f.markStroke).toBe(f.cardColor)
+      expect(f.markFill).toBe(f.cardBg)
+      expect(f.markTop).toBeGreaterThanOrEqual(0)
+      expect(f.markBottom).toBeGreaterThanOrEqual(0)
+      for (const l of f.labels) { expect(l.color).toBe(f.cardColor); expect(l.right).toBeLessThanOrEqual(f.markLeft - 8) }
       await page.context().close()
 
       // a phone, mid-swipe from the bloom before a rose: the rose's card comes in whole, its foot with it
@@ -404,7 +432,7 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
       expect(moved.card).toBeLessThan(393)
       expect(Math.abs(moved.foot - moved.card)).toBeLessThanOrEqual(0.5)
       expect(Math.abs(moved.width - moved.cardWidth)).toBeLessThanOrEqual(0.5)
-      expect(moved.bg).toBe(SIGNAL)
+      expect(moved.bg).toBe('rgba(0, 0, 0, 0)')
       expect(Math.abs(moved.bottom)).toBeLessThanOrEqual(0.5)
     })
 

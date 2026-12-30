@@ -9,6 +9,8 @@
   display: flex;
   flex-direction: column;
   background: var(--bloom-ground);
+  /* (what a drawn rose on the card is filled with: the card's colour) */
+  --rose-surface: var(--bloom-ground);
   color: var(--bloom-ink);
   animation: rise 180ms ease-out;
 }
@@ -152,25 +154,13 @@
   gap: 4px;
   padding: 10px 22px calc(18px + var(--safe-bottom, 0px));
 }
-/* a rose's foot (51d): red across the full width and down to the bottom of
-   the screen, the safe area included. Its words are ink, whatever the card's
-   colour; the rose is white, at the right. */
-.footRose {
-  flex: none;
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  min-height: calc(74px + var(--safe-bottom, 0px));
-  box-sizing: border-box;
-  padding: 14px 22px calc(14px + var(--safe-bottom, 0px));
-  background: var(--bloom-signal);
-  color: var(--bloom-ink);
-}
+/* a rose's foot: the card's own colour, no line above it, and no taller than
+   any other foot. The drawn rose (28px) sits at the right, in the middle of
+   the foot above the safe area, and takes no height of its own; the words
+   keep clear of it. */
+.footRose { position: relative; padding-right: 64px; }
 .footWords { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-@media (forced-colors: active) {
-  .footRose { border-top: 1px solid CanvasText; }
-}
+.footMark { position: absolute; right: 22px; top: calc((100% - var(--safe-bottom, 0px)) / 2 - 14px); }
 /* with chips or "edit" in it the foot sits on the ground, whatever the
    card's colour, so they read as they do everywhere else */
 .footTools { gap: 10px; padding-top: 14px; background: var(--bloom-ground); color: var(--bloom-ink); border-top: var(--bloom-rule-open); }
@@ -249,8 +239,9 @@
   padding: 8px 40px;
 }
 .side .footTools { background: transparent; color: inherit; border-top: 0; }
-/* a rose's: the same red foot, at the height of the sidebar's bottom bar */
-.side .footRose { flex-wrap: nowrap; min-height: var(--bloom-bar-h); }
+/* a rose's: its words at the left, the rose at the right, in the row */
+.side .footRose { flex-wrap: nowrap; padding-right: 40px; }
+.side .footMark { position: static; }
 .side .tools { gap: 16px; }
 .side .edit { min-height: 0; padding: 8px 0; }
 /* "on today" is drawn in the card's own colours, with no box and no margin
