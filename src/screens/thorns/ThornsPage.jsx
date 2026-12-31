@@ -1,0 +1,69 @@
+import { Link, Navigate } from 'react-router-dom'
+import { Headline } from '../../components/bloom/index.jsx'
+import { NeedsSignal } from '../../components/bloom/SignalBar'
+import { lookedAt, newestFirst, thornsOn, trueChange } from '../../lib/thorns'
+import ThreadsFrame, { BackToThreads } from '../threads/ThreadsFrame'
+import look from '../threads/LookBack.module.css'
+import { ThornMark } from './ThornBox'
+import { useThorns } from './useThorns'
+import { habitWords, thornPath, thornWhen } from './thornWords'
+import s from './ThornsPage.module.css'
+
+// what the flow is told to look at one again (the address never says which)
+export const againState = id => ({ mode: 'again', id, step: 2 })
+
+/* One thorn in the list: the day and the part of the day, the thought (it
+   opens the thorn), its habits, and at the right "8 → 5" (its first and last
+   "how true", only when both are there) or "not looked at yet", with "look
+   at it →" under the thought. */
+export function ThornItem({ thorn }) {
+  const change = trueChange(thorn)
+  const looked = lookedAt(thorn)
+  const habits = habitWords(thorn)
+  return (
+    <li className={s.item} data-thorn={thorn.id}>
+      <div className={s.itemTop}>
+        <span className={`${s.mono} ${s.faint}`}>{thornWhen(thorn)}</span>
+        {change
+          ? <span className={s.mono} aria-label={`how true: ${change.before} then, ${change.after} after`} data-thorn-change="">{change.before} → {change.after}</span>
+          : !looked && <span className={`${s.mono} ${s.faint}`}>not looked at yet</span>}
+      </div>
+      <Link to={thornPath(thorn.id)} className={s.open} data-thorn-open="">{thorn.thought}</Link>
+      {habits && <span className={`${s.mono} ${s.faint} ${s.habits}`}>{habits}</span>}
+      {!looked && <Link to="/thorn" state={againState(thorn.id)} className={s.act} data-thorn-look="">look at it →</Link>}
+    </li>
+  )
+}
+
+/* Thorns (phase 52c): /threads/thorns. "← threads", "thorns" and the mark,
+   "{n}, only here. never on today.", then every one, newest first. Nothing
+   here reminds anyone about one that is waiting, counts days, or says
+   anything about what is written.
+
+   Only for an account that has thorns switched on: anyone else is taken to
+   Threads, and nothing is asked for. */
+export default function ThornsPage({ state, profileMenu, profileMenuRef }) {
+  const { on, thorns, loaded, failed, retry } = useThorns(state)
+  if (!thornsOn(state) || !on) return <Navigate to="/threads" replace />
+  const list = newestFirst(thorns)
+  return (
+    <ThreadsFrame state={state} profileMenu={profileMenu} profileMenuRef={profileMenuRef}>
+      <div data-thorns-page="">
+        <div className={look.pageTop}><BackToThreads /></div>
+        <div className={s.nameRow}>
+          <Headline plain size={56} className={look.pageName}>thorns</Headline>
+          <ThornMark size={34} className={s.nameMark} />
+        </div>
+        {loaded && list.length > 0 && <p className={`${s.mono} ${s.faint} ${s.count}`} data-thorns-count="">{list.length}, only here. never on today.</p>}
+        {failed && <NeedsSignal onRetry={retry} />}
+        {!loaded ? <p className={look.quiet}>loading…</p> : list.length === 0 ? (
+          failed ? null : <p className={look.quiet}>no thorns here.</p>
+        ) : (
+          <ul className={`${s.list} ${s.ruled}`} data-thorn-list="">
+            {list.map(t => <ThornItem key={t.id} thorn={t} />)}
+          </ul>
+        )}
+      </div>
+    </ThreadsFrame>
+  )
+}

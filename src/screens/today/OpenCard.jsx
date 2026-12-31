@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { shortDate } from '../../lib/bloom'
+import GrewFrom from '../thorns/GrewFrom'
 import { formatClock } from '../../lib/formatTime'
 import { hasClock, firstWords } from '../../lib/dayLines'
 import { needName } from '../../lib/constants'
@@ -394,6 +395,9 @@ function Face({ beside = 0, row, side, anchor, read, editable, asLine, userId, c
               <span className={styles.footWords}>
                 <span className={styles.label}>{foot}</span>
                 {!read && <span className={styles.label} data-read-note="">counts as read when you move on or close</span>}
+                {/* (phase 52c) one a fairer thought was kept as: only in the
+                    card that is open, and only where thorns are on */}
+                {beside === 0 && <GrewFrom roseId={row.id} className={styles.label} />}
               </span>
               <AnchorMark size={28} className={styles.footMark} />
             </div>

@@ -1,0 +1,159 @@
+/* The thorns page, and what opens from it (phase 52c, 52d). Ground and ink.
+   Type never below 12px. */
+.nameRow { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+.nameRow > :first-child { min-width: 0; }
+.nameMark { flex: none; margin-bottom: 4px; }
+.count { margin: 12px 0 14px; }
+.mono { font: 400 var(--bloom-label)/1.3 var(--bloom-mono); letter-spacing: var(--bloom-track-label); }
+.faint { opacity: .7; }
+.ruled { border-top: var(--bloom-rule-open); }
+
+.list { margin: 0; padding: 0; list-style: none; }
+.item { padding: 14px 0 12px; border-bottom: var(--bloom-rule-row); }
+.itemTop { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.itemTop > :last-child { flex: none; text-align: right; }
+.open {
+  display: block;
+  margin: 6px 0 0;
+  padding: 2px 0;
+  color: var(--bloom-ink);
+  text-decoration: none;
+  font: 500 17px/1.3 var(--bloom-font);
+  letter-spacing: -.01em;
+  overflow-wrap: anywhere;
+  /* a long one is cut to three lines here; whole when opened */
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.habits { display: block; margin-top: 8px; }
+.act {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--bloom-ink);
+  font: 400 var(--bloom-label)/1.3 var(--bloom-mono);
+  letter-spacing: var(--bloom-track-label);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.open:focus-visible, .act:focus-visible, .pick:focus-visible, .wide:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset: 2px; }
+.links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; margin-top: 6px; }
+.act:disabled { opacity: .45; cursor: default; }
+
+/* ── one opened (in ink: the classes of the flow, Thorns.module.css) ── */
+.part { margin-top: 24px; }
+.part:first-child { margin-top: 4px; }
+.words { margin: 8px 0 0; font: 400 17px/1.4 var(--bloom-font); white-space: pre-wrap; overflow-wrap: anywhere; }
+.thought { margin: 10px 0 0; font: 700 24px/1.2 var(--bloom-font); letter-spacing: -.02em; white-space: pre-wrap; overflow-wrap: anywhere; }
+.thought:focus { outline: none; }
+.facts { margin: 0; padding: 0; list-style: none; }
+.facts > li { display: flex; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--bloom-hair); font: 400 16px/1.4 var(--bloom-font); overflow-wrap: anywhere; }
+.facts > li > span:first-child { flex: none; opacity: .6; }
+.facts > li > span:last-child { min-width: 0; }
+.feels { display: flex; flex-wrap: wrap; gap: 6px 5px; margin: 10px 0 0; padding: 0; list-style: none; }
+.feels > li { padding: 8px 11px; background: var(--bloom-ink); color: var(--bloom-ground); font: 500 14px/1 var(--bloom-font); }
+.fair { margin: 10px 0 0; padding: 14px; background: var(--bloom-ink); color: var(--bloom-ground); font: 600 20px/1.3 var(--bloom-font); letter-spacing: -.02em; white-space: pre-wrap; overflow-wrap: anywhere; }
+.trueRow { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.ask { margin: 0 0 6px; font: 500 15px/1.35 var(--bloom-font); }
+.two { display: flex; gap: 8px; }
+.two > * { flex: 1 1 0; }
+.footActs { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 44px; }
+
+/* ── choosing some that have something in common (52d) ── */
+.pick {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--bloom-ink);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.pick > span:last-child { min-width: 0; flex: 1 1 auto; }
+.tick { flex: none; width: 16px; height: 16px; margin-top: 8px; box-sizing: border-box; border: 1.5px solid var(--bloom-ink); }
+.tickOn { background: var(--bloom-ink); }
+.pickText { display: block; margin-top: 6px; font: 500 17px/1.3 var(--bloom-font); letter-spacing: -.01em; overflow-wrap: anywhere; }
+.common { margin-top: 18px; padding: 14px 0 4px; border-top: var(--bloom-rule-open); }
+.field {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 1px solid var(--bloom-ink);
+  border-radius: 0;
+  background: none;
+  color: var(--bloom-ink);
+  resize: none;
+  overflow: hidden;
+  font: 400 17px/1.4 var(--bloom-font);
+}
+.field:focus { outline: none; border-bottom-width: 2px; }
+.wide {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 12px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 0;
+  background: var(--bloom-ink);
+  color: var(--bloom-ground);
+  font: 600 15px/1 var(--bloom-font);
+  cursor: pointer;
+}
+.wide:disabled { opacity: .35; cursor: default; }
+.beliefs { margin: 18px 0 0; }
+.beliefRow { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; min-height: 44px; padding: 12px 0; border-bottom: var(--bloom-rule-row); color: var(--bloom-ink); text-decoration: none; font: 600 16px/1.3 var(--bloom-font); letter-spacing: -.01em; }
+.beliefRow > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.beliefRow > span:last-child { flex: none; }
+.beliefRow:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset: 2px; }
+
+/* ── what keeps coming up (52d) ── */
+.sect { padding: 18px 0 20px; border-bottom: var(--bloom-rule-row); }
+.sectName { display: block; margin: 0 0 12px; text-transform: uppercase; font-weight: 400; }
+.habitRows { margin: 0; padding: 0; list-style: none; }
+.habitRow { display: grid; grid-template-columns: minmax(0, 132px) minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 25px; font: 500 15px/1.2 var(--bloom-font); letter-spacing: -.01em; }
+.blocks { display: flex; flex-wrap: wrap; gap: 3px; min-width: 0; }
+.block { width: 15px; height: 11px; background: var(--bloom-ink); }
+.say { margin: 0; font: 500 17px/1.3 var(--bloom-font); letter-spacing: -.01em; }
+.end { display: block; margin: 16px 0 0; }
+
+/* ── a belief (52d) ── */
+.belief { margin-top: 4px; padding: 16px 16px 14px; background: var(--bloom-ink); color: var(--bloom-ground); }
+.beliefWords { margin: 12px 0 0; font: 800 28px/1 var(--bloom-font); letter-spacing: var(--bloom-track-head); overflow-wrap: anywhere; text-wrap: balance; }
+.beliefField { composes: beliefWords; display: block; width: 100%; padding: 0; border: 0; background: none; color: var(--bloom-ground); caret-color: var(--bloom-ground); resize: none; overflow: hidden; }
+.beliefField:focus { outline: none; }
+.onInk { color: var(--bloom-ground); }
+.onInk:focus-visible { outline-color: var(--bloom-ground); }
+.fitHead { margin: 24px 0 0; font: 800 22px/1 var(--bloom-font); letter-spacing: var(--bloom-track-head); }
+.fitSub { margin: 10px 0 0; padding-bottom: 14px; border-bottom: var(--bloom-rule-open); font: 400 15px/1.35 var(--bloom-font); opacity: .75; }
+.fitRow { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 12px 0; border-bottom: var(--bloom-rule-row); font: 400 16px/1.35 var(--bloom-font); }
+.fitRow > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.fitRow > span:last-child { flex: none; opacity: .7; }
+
+@media (max-width: 340px) {
+  .habitRow { grid-template-columns: minmax(0, 112px) minmax(0, 1fr) auto; }
+  .block { width: 12px; }
+  .beliefWords { font-size: 25px; }
+}
+@media (forced-colors: active) {
+  .block, .tickOn { background: CanvasText; }
+  .belief, .fair, .feels > li { border: 1px solid CanvasText; }
+}

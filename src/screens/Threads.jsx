@@ -19,6 +19,7 @@ import { FindField, FindResults } from './threads/FindWord'
 import s from './threads/LookBack.module.css'
 import SignalBar, { NeedsSignal } from '../components/bloom/SignalBar'
 import { usePageSide } from '../lib/pageSide'
+import { useThorns } from './thorns/useThorns'
 
 // the page's scroll container (.content in App)
 const scroller = () => (typeof document === 'undefined' ? null : document.querySelector('[data-scroll]'))
@@ -42,6 +43,9 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
   const userId = state.userId
   const today = todayKey()
   const { rows, loaded, error, toggleToday, failed, retry } = useThreadsData(userId)
+  // (phase 52c: how many thorns, for their row; nothing is asked for an
+  // account without them)
+  const thornsHere = useThorns(state).thorns.length
 
   // a new visit forgets the last one's place
   const [visit] = useState(() => {
@@ -175,7 +179,7 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
     // nothing; what waits to be sent on this phone still shows
     <>
       <NeedsSignal onRetry={retry} />
-      {rows.length > 0 && <Looking rows={rows} needs={needs} under={under} todayKey={today} open={openPart} onOpenRow={setOpenPart} onOpen={open} keep={visit} />}
+      {rows.length > 0 && <Looking rows={rows} needs={needs} under={under} todayKey={today} open={openPart} onOpenRow={setOpenPart} onOpen={open} keep={visit} thorns={thornsHere} />}
     </>
   ) : (
     <>
@@ -190,7 +194,7 @@ export default function Threads({ state, profileMenu, profileMenuRef }) {
       />
       {error && <p className={s.error} role="alert">{error}</p>}
       <ThreeBlooms blooms={three} loaded={loaded && threeIds != null} onOpen={row => open(row, three.map(r => r.id))} />
-      {loaded && <Looking rows={rows} needs={needs} under={under} todayKey={today} open={openPart} onOpenRow={setOpenPart} onOpen={open} keep={visit} />}
+      {loaded && <Looking rows={rows} needs={needs} under={under} todayKey={today} open={openPart} onOpenRow={setOpenPart} onOpen={open} keep={visit} thorns={thornsHere} />}
     </>
   )
 

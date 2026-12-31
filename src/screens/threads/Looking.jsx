@@ -191,7 +191,7 @@ function MostActive({ threads, todayKey }) {
      keep              the page's memory for this visit (see ByDay, ByTag)
      onOpen(row, ids)  open a thing's card; ids, for a bloom, is the set it is
                        one of (the blooms in the list it is in) */
-export default function Looking({ rows, needs, under, todayKey, open, onOpenRow, onOpen, keep }) {
+export default function Looking({ rows, needs, under, todayKey, open, onOpenRow, onOpen, keep, thorns = 0 }) {
   const use = useMemo(() => tagUse(rows, { needs, todayKey }), [rows, needs, todayKey])
   const threads = useMemo(() => mostActive(rows, { needs, todayKey }), [rows, needs, todayKey])
   const entries = useMemo(() => rows.filter(isEntry).length, [rows])
@@ -215,6 +215,16 @@ export default function Looking({ rows, needs, under, todayKey, open, onOpenRow,
           </div>
         )
       })}
+      {/* (phase 52c) thorns: a page of its own, not a list in place. No row
+          until there is one, and never for an account without them. */}
+      {thorns > 0 && (
+        <div className={s.part} data-part="thorns">
+          <Link to="/threads/thorns" state={FROM} className={s.partBtn} style={{ textDecoration: 'none' }}>
+            <span className={s.partName}>thorns</span>
+            <span className={s.mono}>{thorns} →</span>
+          </Link>
+        </div>
+      )}
     </div>
   )
 }

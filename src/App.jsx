@@ -38,6 +38,11 @@ import { BloomTabBar } from './components/bloom/index.jsx'
 import AddFlow from './screens/today/AddFlow'
 import LineWrite from './screens/write/LineWrite'
 import ThornSteps from './screens/thorns/ThornSteps'
+import ThornsPage from './screens/thorns/ThornsPage'
+import ThornOpen from './screens/thorns/ThornOpen'
+import { ThornsFor } from './screens/thorns/GrewFrom'
+import { thornsOn } from './lib/thorns'
+import { thornOpened } from './screens/thorns/thornWords'
 import { hasBloomGround } from './lib/bloom'
 import MakeItYours from './screens/MakeItYours'
 import MandalaFocus from './screens/mandala/MandalaFocus'
@@ -349,6 +354,8 @@ function AppInner() {
     <OverHostContext.Provider value={hosts}>
     <PageSideContext.Provider value={side}>
     <OpenStepContext.Provider value={step}>
+    {/* (phase 52c) only an account with thorns switched on is known to them */}
+    <ThornsFor.Provider value={thornsOn(state) ? state : null}>
     {/* (what is open on the right is marked in the sidebar) */}
     {frame && openId && <style data-side-mark="">{sideMarkCss(openId)}</style>}
     {/* On a desktop (phase 49) this shell, the phone app, is the sidebar
@@ -388,6 +395,10 @@ function AppInner() {
             : <Protected onboarded={state.onboarded} userId={state.userId}><Threads state={state} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
           <Route path="/threads/blooms" element={<Protected onboarded={state.onboarded} userId={state.userId}><BloomsPage state={state} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
           <Route path="/threads/tag/:type/:key" element={<Protected onboarded={state.onboarded} userId={state.userId}><TagPage state={state} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
+          {/* (phase 52c) thorns: their page, and one opened. Each takes an
+              account without thorns to Threads, asking for nothing. */}
+          <Route path="/threads/thorns" element={<Protected onboarded={state.onboarded} userId={state.userId}><ThornsPage state={state} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
+          <Route path="/threads/thorns/:id" element={<Protected onboarded={state.onboarded} userId={state.userId}><ThornOpen state={state} /></Protected>} />
           {/* the scroll is threads now: an old link still lands there */}
           <Route path="/scroll" element={<Navigate to={{ pathname: '/threads', search: location.search }} replace />} />
           {/* the old write page is gone (phase 49d). A desktop's writing is
@@ -411,7 +422,7 @@ function AppInner() {
       </div>
       </div>
       {/* (the write screen is full screen: no bar) */}
-      {state.onboarded && !typing && location.pathname !== '/line' && location.pathname !== '/thorn' && <BloomTabBar />}
+      {state.onboarded && !typing && location.pathname !== '/line' && location.pathname !== '/thorn' && !(thornsOn(state) && thornOpened(location.pathname)) && <BloomTabBar />}
       {/* "add": write or bloom, then the four ways to bloom */}
       {state.onboarded && <AddFlow page={frame} typing={typing} userId={state.userId} />}
       {state.onboarded && (
@@ -454,6 +465,7 @@ function AppInner() {
         </DeskPage>
       </main>
     )}
+    </ThornsFor.Provider>
     </OpenStepContext.Provider>
     </PageSideContext.Provider>
     </OverHostContext.Provider>

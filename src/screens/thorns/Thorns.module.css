@@ -83,7 +83,6 @@
 .mono {
   font: 400 var(--bloom-label)/1.3 var(--bloom-mono);
   letter-spacing: var(--bloom-track-label);
-  text-transform: uppercase;
 }
 .plain {
   composes: mono;

@@ -12,7 +12,7 @@
  */
 
 import { test, expect, chromium, webkit } from 'playwright/test'
-import { samplePage, UID } from './lib/phoneSample.js'
+import { samplePage, UID, ago, at } from './lib/phoneSample.js'
 import { SCENES, go } from './lib/phoneScenes.js'
 
 test.describe.configure({ timeout: 240_000, mode: 'parallel' })
@@ -80,7 +80,7 @@ const waitingOps = async page => ((await stored(page, OUTBOX)) || []).map(o => (
 // nothing on the screen is wider than it, smaller than 12px, or cut off at the side
 async function fits(page, name) {
   const bad = await page.evaluate(() => {
-    const root = document.querySelector('[data-thorn-flow]')
+    const root = document.querySelector('[data-thorn-flow]') || document.querySelector('[data-thorn-opened]') || document.querySelector('[data-open-card]') || document.body
     const w = document.documentElement.clientWidth
     const out = []
     if (document.documentElement.scrollWidth > w) out.push('the page scrolls sideways')
@@ -579,4 +579,342 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
       })
     })
   }
+}
+
+/* ── 52c: where they live ─────────────────────────────────────────────────
+   Made-up thorns on the made-up server. One of them names the sample's rose
+   (b-anchor) as the rose its fairer words were kept as. */
+
+const NONE = { situation: null, feelings: [], true_before: null, facts_for: [], facts_other: [], habits: [], fairer: null, fairer_true: null, true_after: null, need_id: null, custom: null, rose_id: null, belief_id: null, looked_at: null }
+// a thorn written d days ago at hour h
+const trow = (id, d, h, more = {}) => ({ ...NONE, id, user_id: UID, date_key: ago(d), slot: h < 5 || h >= 22 ? 'night' : h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening', thought: `made-up thought ${id}`, created_at: at(h, 10, ago(d)), updated_at: at(h, 10, ago(d)), ...more })
+const T_ROSE = '00000000-0000-4000-8000-0000000000a1'
+const T_LATER = '00000000-0000-4000-8000-0000000000a2'
+const T_OLD = '00000000-0000-4000-8000-0000000000a3'
+const THORNS = [
+  trow(T_ROSE, 1, 23, { situation: 'a made-up place', feelings: ['small'], true_before: 8, facts_for: [{ id: 'f1', text: 'a made-up fact for' }], facts_other: [{ id: 'o1', text: 'a made-up fact against' }], habits: ['worst', 'mind_reading'], fairer: 'made-up fairer words', fairer_true: 7, true_after: 5, rose_id: 'b-anchor', looked_at: at(23, 30, ago(1)) }),
+  trow(T_LATER, 0, 8),
+  trow(T_OLD, 12, 19, { true_before: 9, true_after: 6, habits: ['should'], looked_at: at(19, 40, ago(12)) }),
+]
+const WITH = { ...ON, thorns: THORNS }
+
+for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]]) {
+  for (const [width, height] of [[393, 852], [320, 568]]) {
+    test.describe(`where thorns live (${engineName}, ${width})`, () => {
+      let browser
+      let page
+      test.beforeAll(async () => { browser = await engine.launch() })
+      test.afterAll(async () => { await browser?.close() })
+      test.afterEach(async () => { await page?.context().close() })
+      const open = async (baseURL, path, more = WITH) => {
+        page = await samplePage(browser, baseURL, { width, height, more })
+        await go(page, path)
+        return page
+      }
+
+      test('Threads has one more row after "most active", only once there is one', async ({ baseURL }) => {
+        await open(baseURL, '/threads', ON)
+        await expect(page.locator('[data-looking]')).toBeVisible()
+        await expect(page.locator('[data-part="thorns"]')).toHaveCount(0)
+        await page.context().close()
+
+        await open(baseURL, '/threads')
+        const row = page.locator('[data-part="thorns"]')
+        await expect(row).toBeVisible()
+        expect(await page.locator('[data-looking] > [data-part]').evaluateAll(els => els.map(el => el.dataset.part))).toEqual(['day', 'tag', 'active', 'thorns'])
+        await expect(row).toHaveText(/^thorns\s*3 →$/)
+        // as tall and as wide as the rows above it
+        const [mine, above] = await Promise.all([row.boundingBox(), page.locator('[data-part="active"]').boundingBox()])
+        expect(mine.height).toBe(above.height)
+        expect(mine.width).toBe(above.width)
+        await fits(page, 'threads')
+        // it is a page, not a list in place
+        await row.locator('a').click()
+        await expect(page).toHaveURL(/\/threads\/thorns$/)
+        await expect(page.locator('[data-thorns-page]')).toBeVisible()
+        await page.getByRole('link', { name: '← threads' }).click()
+        await expect(page).toHaveURL(/\/threads$/)
+      })
+
+      test('the page: how many, newest first, each with its day, habits and answers', async ({ baseURL }) => {
+        await open(baseURL, '/threads/thorns')
+        await expect(page.locator('[data-thorns-count]')).toHaveText('3, only here. never on today.')
+        const items = page.locator('[data-thorn]')
+        await expect(items).toHaveCount(3)
+        expect(await items.evaluateAll(els => els.map(el => el.dataset.thorn))).toEqual([T_LATER, T_ROSE, T_OLD])
+        await expect(items.nth(0)).toContainText('this morning')
+        await expect(items.nth(0)).toContainText('not looked at yet')
+        await expect(items.nth(0).locator('[data-thorn-look]')).toHaveText('look at it →')
+        await expect(items.nth(1)).toContainText('last night')
+        await expect(items.nth(1).locator('[data-thorn-change]')).toHaveText('8 → 5')
+        await expect(items.nth(1)).toContainText('expecting the worst · mind reading')
+        await expect(items.nth(1).locator('[data-thorn-look]')).toHaveCount(0)
+        await expect(items.nth(2)).toContainText('dec 17 · evening')
+        await expect(items.nth(2).locator('[data-thorn-change]')).toHaveText('9 → 6')
+        await expect(page.locator('[data-thorns-page] [data-thorn-mark]')).toBeVisible()
+        await fits(page, 'thorns')
+        // what can be tapped is tall enough to tap
+        for (const el of await page.locator('[data-thorn-look], [data-thorns-page] a').all()) expect((await el.boundingBox()).height).toBeGreaterThanOrEqual(24)
+        expect((await page.locator('[data-thorn-look]').boundingBox()).height).toBeGreaterThanOrEqual(44)
+      })
+
+      test('one opened is in ink, everything in the order of the steps, and "← thorns" goes back', async ({ baseURL }) => {
+        await open(baseURL, '/threads/thorns')
+        await page.locator(`[data-thorn="${T_ROSE}"] [data-thorn-open]`).click()
+        await expect(page).toHaveURL(new RegExp(`/threads/thorns/${T_ROSE}$`))
+        const one = page.locator('[data-thorn-opened]')
+        await expect(one).toBeVisible()
+        await expect.poll(() => bg(one)).toBe(INK)
+        const text = await one.innerText()
+        let from = -1
+        for (const part of [`made-up thought ${T_ROSE}`, 'a made-up place', 'small', '8 OF 10', 'a made-up fact for', 'a made-up fact against', 'expecting the worst', 'mind reading', 'made-up fairer words', '7 OF 10', '5 OF 10']) {
+          const i = text.toLowerCase().indexOf(part.toLowerCase(), from + 1)
+          expect(i, `in order: ${part.replace(/made-up.*/, 'words')}`).toBeGreaterThan(from)
+          from = i
+        }
+        // the app's bar is not under it, and there is no way to another thorn
+        await expect(page.getByRole('link', { name: 'today', exact: true })).toHaveCount(0)
+        await fits(page, 'a thorn')
+        for (const sel of ['[data-thorn-back]', '[data-thorn-edit]', '[data-thorn-delete]', '[data-thorn-again]']) expect((await page.locator(sel).boundingBox()).height, sel).toBeGreaterThanOrEqual(44)
+        // the address holds its id and nothing of it
+        expect(decodeURIComponent(page.url())).not.toContain('made-up')
+        await page.locator('[data-thorn-back]').click()
+        await expect(page).toHaveURL(/\/threads\/thorns$/)
+        await expect(page.locator('[data-thorn]')).toHaveCount(3)
+      })
+
+      test('"look at it again" is the steps from the second, keeps the first answer and replaces the last', async ({ baseURL }) => {
+        test.skip(width === 320, 'once, at 393')
+        await open(baseURL, `/threads/thorns/${T_ROSE}`)
+        await page.locator('[data-thorn-again]').click()
+        await atStep(page, 2)
+        await expect(flow(page)).toHaveAttribute('data-thorn-mode', 'again')
+        // filled in, and the first answer cannot be changed
+        await expect(page.locator('[data-thorn-situation]')).toHaveValue('a made-up place')
+        const first = page.locator('#thorn-true-before')
+        await expect(first).toHaveAttribute('aria-valuetext', '8 of 10')
+        await expect(first).toHaveAttribute('aria-readonly', 'true')
+        await first.focus()
+        await page.keyboard.press('ArrowLeft')
+        await expect(first).toHaveAttribute('aria-valuetext', '8 of 10')
+        await nextStep(page); await atStep(page, 3)
+        await nextStep(page); await atStep(page, 4)
+        await nextStep(page); await atStep(page, 5)
+        // it already has a rose: another is not offered
+        await expect(page.locator('[data-thorn-rose]')).toHaveCount(0)
+        const last = page.locator('#thorn-true-after')
+        await last.focus()
+        for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowLeft')
+        await expect(last).toHaveAttribute('aria-valuetext', '2 of 10')
+        await nextStep(page)
+        // back on the thorn, with the new answer
+        await expect(page.locator('[data-thorn-opened]')).toBeVisible()
+        await expect(page.locator('#thorn-open-after')).toHaveAttribute('aria-valuetext', '2 of 10')
+        await expect(page.locator('#thorn-open-before')).toHaveAttribute('aria-valuetext', '8 of 10')
+        const ops = (await stored(page, OUTBOX)) || []
+        expect(ops.map(o => o.kind)).toEqual(['thorn.put'])
+        expect([ops[0].id, ops[0].row.true_before, ops[0].row.true_after, ops[0].row.rose_id]).toEqual([T_ROSE, 8, 2, 'b-anchor'])
+        // and its own draft is gone
+        expect(await page.evaluate(() => Object.keys(localStorage).filter(k => /thornDraft/.test(k)))).toEqual([])
+      })
+
+      test('one kept for later is looked at from the second step, and "edit" changes its words', async ({ baseURL }) => {
+        test.skip(width === 320, 'once, at 393')
+        await open(baseURL, '/threads/thorns')
+        await page.locator(`[data-thorn="${T_LATER}"] [data-thorn-look]`).click()
+        await atStep(page, 2)
+        await expect(page).toHaveURL(/\/thorn$/)
+        const first = page.locator('#thorn-true-before')
+        await first.focus()
+        for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowRight')
+        await nextStep(page); await nextStep(page); await nextStep(page)
+        await atStep(page, 5)
+        await nextStep(page)
+        await expect(page.locator('[data-thorns-page]')).toBeVisible()
+        await expect(page.locator(`[data-thorn="${T_LATER}"]`)).not.toContainText('not looked at yet')
+        let ops = await waitingOps(page)
+        expect(ops).toEqual([{ kind: 'thorn.put', id: T_LATER, looked: true, rose: null, anchor: false }])
+
+        await page.locator(`[data-thorn="${T_LATER}"] [data-thorn-open]`).click()
+        await page.locator('[data-thorn-edit]').click()
+        await atStep(page, 1)
+        await expect(flow(page)).toHaveAttribute('data-thorn-mode', 'edit')
+        await page.locator('[data-thorn-thought]').fill('made-up words, changed')
+        for (let i = 0; i < 4; i++) await nextStep(page)
+        await atStep(page, 5)
+        await expect(page.locator('[data-thorn-next]')).toHaveText(/save/)
+        await nextStep(page)
+        await expect(page.locator('[data-thorn-opened] [data-thorn-words]')).toHaveText('made-up words, changed')
+        ops = await waitingOps(page)
+        expect(ops.map(o => [o.kind, o.id, o.looked])).toEqual([['thorn.put', T_LATER, true]])
+      })
+
+      test('deleting asks first, and leaves its rose where it is', async ({ baseURL }) => {
+        test.skip(width === 320, 'once, at 393')
+        await open(baseURL, '/threads/thorns')
+        await page.locator(`[data-thorn="${T_ROSE}"] [data-thorn-open]`).click()
+        await page.locator('[data-thorn-delete]').click()
+        await expect(page.locator('[data-thorn-ask]')).toContainText('delete this thorn? its rose stays where it is.')
+        await page.getByRole('button', { name: 'keep it' }).click()
+        await expect(page.locator('[data-thorn-ask]')).toHaveCount(0)
+        expect(await waitingOps(page)).toEqual([])
+        await page.locator('[data-thorn-delete]').click()
+        await page.locator('[data-thorn-delete-yes]').click()
+        await expect(page).toHaveURL(/\/threads\/thorns$/)
+        await expect(page.locator('[data-thorn]')).toHaveCount(2)
+        await expect(page.locator('[data-thorns-count]')).toHaveText('2, only here. never on today.')
+        // one thing waits to be sent, and it is not about the rose
+        expect((await waitingOps(page)).map(o => [o.kind, o.id])).toEqual([['thorn.remove', T_ROSE]])
+        // the rose is still on Today, and says nothing of a thorn now
+        await go(page, '/today')
+        const t = page.locator('[data-wall-id="b-anchor"] button')
+        await t.first().scrollIntoViewIfNeeded()
+        await t.first().click()
+        await expect(page.locator('[data-rose-open-foot]')).toBeVisible()
+        await expect(page.locator('[data-grew-from]')).toHaveCount(0)
+      })
+
+      test('its rose says where it grew from, in the card’s own colour, only where thorns are on', async ({ baseURL }) => {
+        await open(baseURL, '/today')
+        const t = page.locator('[data-wall-id="b-anchor"] button')
+        await t.first().scrollIntoViewIfNeeded()
+        await t.first().click()
+        const foot = page.locator('[data-rose-open-foot]')
+        await expect(foot).toBeVisible()
+        const grew = foot.locator('[data-grew-from]')
+        await expect(grew).toHaveText('grew from a thorn, dec 28 · see it →')
+        // in the colour of the foot's other words; nothing here is red
+        const colours = await foot.evaluate(el => [...el.querySelectorAll('span, a')].map(x => getComputedStyle(x).color))
+        expect(new Set(colours).size).toBe(1)
+        expect(await foot.evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe('rgb(255, 56, 20)')
+        await fits(page, 'the rose')
+        // nothing of the thorn's words is on the card
+        expect(await page.locator('[data-open-card]').innerText()).not.toContain('made-up thought')
+        await grew.locator('[data-see-thorn]').click()
+        await expect(page).toHaveURL(new RegExp(`/threads/thorns/${T_ROSE}$`))
+        await expect(page.locator('[data-thorn-opened]')).toBeVisible()
+        await page.context().close()
+
+        // the same server, an account without thorns: nothing, and nothing asked
+        page = await samplePage(browser, baseURL, { width, height, more: { thorns: THORNS } })
+        const asked = []
+        page.on('request', req => { if (NEW_TABLES.test(req.url())) asked.push(1) })
+        await go(page, '/today')
+        const off = page.locator('[data-wall-id="b-anchor"] button')
+        await off.first().scrollIntoViewIfNeeded()
+        await off.first().click()
+        await expect(page.locator('[data-rose-open-foot]')).toBeVisible()
+        await expect(page.locator('[data-grew-from]')).toHaveCount(0)
+        expect(asked.length).toBe(0)
+      })
+
+      test('an account without thorns that follows a thorn’s address is taken to Threads', async ({ baseURL }) => {
+        test.skip(width === 320, 'once, at 393')
+        page = await samplePage(browser, baseURL, { width, height, more: { thorns: THORNS } })
+        const asked = []
+        page.on('request', req => { if (NEW_TABLES.test(req.url())) asked.push(1) })
+        for (const path of ['/threads/thorns', `/threads/thorns/${T_ROSE}`, '/thorn']) {
+          await go(page, path)
+          await expect(page).toHaveURL(/\/(threads|today)$/)
+          await expect(page.locator('[data-thorns-page], [data-thorn-opened], [data-thorn-flow]')).toHaveCount(0)
+        }
+        await go(page, '/threads')
+        await expect(page.locator('[data-looking]')).toBeVisible()
+        await expect(page.locator('[data-part="thorns"]')).toHaveCount(0)
+        expect(asked.length).toBe(0)
+      })
+    })
+  }
+}
+
+/* A thorn is never shown anywhere but in thorns. One word nobody else uses
+   is planted in everything a thorn holds, on the server and in a draft on
+   the phone, and then looked for on every screen there is: in what is
+   drawn, in the address, in the console, and in anything sent anywhere
+   (which is where an error report would go). */
+const WORD = 'zxqvthornword'
+const PLANTED = [
+  trow('00000000-0000-4000-8000-0000000000b1', 0, 9, { thought: `${WORD} thought`, situation: `${WORD} place`, feelings: ['small'], true_before: 8, facts_for: [{ id: 'f1', text: `${WORD} for` }], facts_other: [{ id: 'o1', text: `${WORD} against` }], habits: ['worst'], fairer: `${WORD} fairer`, fairer_true: 6, true_after: 4, looked_at: at(9, 30) }),
+  trow('00000000-0000-4000-8000-0000000000b2', 3, 23, { thought: `${WORD} another` }),
+]
+const PLANT = { ...ON, thorns: PLANTED, beliefs: [{ id: '00000000-0000-4000-8000-0000000000c1', user_id: UID, words: `${WORD} belief`, noticed: [{ id: 'n1', text: `${WORD} noticed`, date_key: ago(1) }], created_at: at(9, 40), updated_at: at(9, 40) }] }
+
+for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]]) {
+  test.describe(`a thorn is nowhere but in thorns (${engineName})`, () => {
+    let browser
+    test.beforeAll(async () => { browser = await engine.launch() })
+    test.afterAll(async () => { await browser?.close() })
+    // one page, watched: what it logs and what it sends
+    const watched = async baseURL => {
+      const page = await samplePage(browser, baseURL, { more: PLANT })
+      const seen = { console: 0, sent: 0 }
+      page.on('console', m => { if (m.text().includes(WORD)) seen.console += 1 })
+      page.on('pageerror', e => { if (String(e?.message).includes(WORD)) seen.console += 1 })
+      page.on('request', req => {
+        // (reading thorns back from their own tables is the one place the word may travel)
+        if (NEW_TABLES.test(req.url()) && req.method() === 'GET') return
+        if (decodeURIComponent(req.url()).includes(WORD) || (req.postData() || '').includes(WORD)) seen.sent += 1
+      })
+      // a thorn half written waits on the phone too
+      await page.addInitScript(([k, w]) => { try { localStorage.setItem(k, JSON.stringify({ thought: `${w} draft`, situation: `${w} draft place`, at: new Date().toISOString() })) } catch { /* not yet */ } }, [THORN_DRAFT, WORD])
+      return { page, seen }
+    }
+    const nowhere = async (page, seen, scene) => {
+      const drawn = await page.evaluate(() => document.body.innerText + ' ' + [...document.querySelectorAll('input, textarea')].map(el => el.value + ' ' + (el.placeholder || '')).join(' ') + ' ' + [...document.querySelectorAll('[aria-label], [title], [alt]')].map(el => `${el.getAttribute('aria-label') || ''} ${el.getAttribute('title') || ''} ${el.getAttribute('alt') || ''}`).join(' ') + ' ' + document.title)
+      expect(drawn.includes(WORD), `${scene}: on the screen`).toBe(false)
+      expect(decodeURIComponent(page.url()).includes(WORD), `${scene}: in the address`).toBe(false)
+      expect(seen.console, `${scene}: in the console`).toBe(0)
+      expect(seen.sent, `${scene}: sent somewhere`).toBe(0)
+    }
+
+    for (let part = 0; part < PARTS; part++) {
+      test(`every screen, part ${part + 1} of ${PARTS}`, async ({ baseURL }) => {
+        let n = 0
+        for (const [scene, to] of SCENES.filter((_, i) => i % PARTS === part)) {
+          const { page, seen } = await watched(baseURL)
+          await to(page)
+          await nowhere(page, seen, scene)
+          n += 1
+          await page.context().close()
+        }
+        expect(n).toBeGreaterThan(0)
+      })
+    }
+
+    test('searching for it finds nothing, and Threads only counts them', async ({ baseURL }) => {
+      const { page, seen } = await watched(baseURL)
+      await go(page, '/threads')
+      await expect(page.locator('[data-part="thorns"]')).toHaveText(/^thorns\s*2 →$/)
+      await nowhere(page, seen, 'threads')
+      // every way of looking, opened
+      for (const part of ['day', 'tag', 'active']) {
+        await page.locator(`[data-part="${part}"] button`).first().click()
+        await expect(page.locator(`#threads-${part}`)).toBeVisible()
+        await nowhere(page, seen, `threads, ${part}`)
+        await page.locator(`[data-part="${part}"] button`).first().click()
+      }
+      const find = page.locator('[data-find] input')
+      await find.fill(WORD)
+      await expect(page.locator('[data-find-none]')).toBeVisible()
+      await expect(page.locator('[data-find-results]')).toHaveCount(0)
+      expect(decodeURIComponent(page.url()).includes(WORD)).toBe(false)
+      expect(seen.console + seen.sent).toBe(0)
+      await page.context().close()
+    })
+
+    test('it is in thorns, where it belongs, and still not in the address or the console', async ({ baseURL }) => {
+      const { page, seen } = await watched(baseURL)
+      await go(page, '/threads/thorns')
+      await expect(page.locator('[data-thorn]')).toHaveCount(2)
+      expect((await page.locator('[data-thorns-page]').innerText()).includes(WORD)).toBe(true)
+      await page.locator('[data-thorn-open]').first().click()
+      await expect(page.locator('[data-thorn-opened]')).toBeVisible()
+      expect((await page.locator('[data-thorn-opened]').innerText()).includes(WORD)).toBe(true)
+      expect(decodeURIComponent(page.url()).includes(WORD)).toBe(false)
+      expect(await page.title()).not.toContain(WORD)
+      expect(seen.console).toBe(0)
+      expect(seen.sent).toBe(0)
+      await page.context().close()
+    })
+  })
 }
