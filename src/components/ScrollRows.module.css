@@ -1,0 +1,11 @@
+/* One row of the scroll: see ScrollRows.jsx. The letters take 0.745em of the
+   0.769em row (they have no tails), so no word touches the row above. */
+.row {
+  height: 0.769em;
+  font-family: var(--bloom-font);
+  font-weight: 800;
+  line-height: 0.769;
+  letter-spacing: -.07em;
+  white-space: nowrap;
+  text-align: left;
+}

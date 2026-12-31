@@ -1,4 +1,4 @@
-import { useState, useEffect, useLayoutEffect, useMemo, useRef, Component, lazy, Suspense } from 'react'
+import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, Component, lazy, Suspense } from 'react'
 import * as Sentry from '@sentry/capacitor'
 import { HeaderSlotContext } from './lib/headerSlot'
 import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation, useNavigationType, useParams } from 'react-router-dom'
@@ -13,7 +13,7 @@ import { todayKey } from './lib/store'
 import { createDataStats } from './lib/dataStats'
 import NotifPrimingSheet, { DEVICE_FLAG_KEY } from './components/NotifPrimingSheet'
 import OnboardingTour from './components/OnboardingTour'
-import LoadingScreen from './components/LoadingScreen'
+import LoadingScreen, { FONT_WAIT_MS } from './components/LoadingScreen'
 import { afterSignInPath, RootRedirect, UnknownRedirect } from './lib/landing'
 import OnboardingFlow from './screens/Onboarding/OnboardingFlow'
 import Practices from './screens/Practices'
@@ -126,7 +126,7 @@ function ThornToSide({ side, on, state }) {
 }
 
 const PREFERS_REDUCED_MOTION = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-const RITUAL_MS    = PREFERS_REDUCED_MOTION ? 1000 : 3400 // splash: builds in ~2.9s, then a beat to rest
+const RITUAL_MS    = PREFERS_REDUCED_MOTION ? 1000 : 2600 // the launch: the name rolls for 2.1s, then half a second still
 const LOADER_FADE_MS = 350 // matches --motion-page
 
 function AppInner() {
@@ -146,12 +146,17 @@ function AppInner() {
     }
   }, [location.pathname]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Ritual timer: loader never dismisses before RITUAL_MS, even on instant init
+  // Ritual timer: loader never dismisses before RITUAL_MS, even on instant init.
+  // The launch waits a moment for its letters (FONT_WAIT_MS at most) and says
+  // when it starts: the time is counted from then. The count from opening is
+  // only the backstop, for when the launch never shows.
   const [ritualElapsed, setRitualElapsed] = useState(false)
+  const [launchStarted, setLaunchStarted] = useState(false)
+  const onLaunchStart = useCallback(() => setLaunchStarted(true), [])
   useEffect(() => {
-    const t = setTimeout(() => setRitualElapsed(true), RITUAL_MS)
+    const t = setTimeout(() => setRitualElapsed(true), RITUAL_MS + (launchStarted ? 0 : FONT_WAIT_MS))
     return () => clearTimeout(t)
-  }, [])
+  }, [launchStarted])
 
   // Loader fade-out state — keep component mounted through the 350ms opacity transition
   const [loaderFading, setLoaderFading] = useState(false)
@@ -340,7 +345,7 @@ function AppInner() {
   const profileMenuRef = useRef(null)
   if (showLoader && state.onboarded) {
     const firstName = (state.profile?.name || '').trim().split(' ')[0]
-    return <LoadingScreen greeting={firstName ? `Hey, ${firstName}` : 'Hey, you'} fading={loaderFading} />
+    return <LoadingScreen greeting={firstName ? `Hey, ${firstName}` : 'Hey, you'} fading={loaderFading} onStart={onLaunchStart} />
   }
 
   // Built once, handed to whichever screen wants to render it. AppHeader

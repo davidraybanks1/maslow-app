@@ -1,24 +1,71 @@
-/* ── Daily open: the Loam splash over the paper ── */
+/* ── The launch: the name rolls by and stops (LoadingScreen.jsx) ── */
 
 .overlay {
   position: fixed;
   inset: 0;
   z-index: 9999;
-  background: var(--paper);
+  background: var(--bloom-ground);
+  color: var(--bloom-ink);
   overflow: hidden;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  /* sits a touch above true centre, the way a mark reads as centred */
-  padding-bottom: calc(6vh + var(--safe-bottom));
-  padding-top: var(--safe-top);
   transition: opacity var(--motion-page) ease;
 }
 .overlayFading { opacity: 0; pointer-events: none; }
 
-.word { font-size: min(56px, 14vw); text-align: left; animation: wordIn 900ms ease both; }
-@keyframes wordIn { from { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .word { animation: none; } }
+/* The letters: 31% of the width (about 121px on a 390 phone, so "bloom"
+   almost fills it), capped at 202px, where "bloom" is 560px wide.
+   --row is one row; --left is where every row starts: 20px on a phone, and
+   on a desktop the 560px block is centred. --top is the window's top. */
+.stage {
+  position: absolute;
+  inset: 0;
+  font-size: min(31vw, 202px);
+  --row: 0.769em;
+  --left: max(20px, calc((100vw - 560px) / 2));
+  --top: 36%;
+  /* nothing shows until the headline face is there */
+  visibility: hidden;
+}
+.stage.rolling { visibility: visible; }
+
+/* the faint rows: 13% ink, fading towards the top and the bottom of the screen */
+.faint {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  opacity: .13;
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, .3) 0, #000 26%, #000 74%, rgba(0, 0, 0, .3) 100%);
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, .3) 0, #000 26%, #000 74%, rgba(0, 0, 0, .3) 100%);
+}
+/* the window: two rows tall, across the screen. Its own ground, so only the
+   ink rows show in it. */
+.window {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: var(--top);
+  height: calc(2 * var(--row));
+  overflow: hidden;
+  background: var(--bloom-ground);
+}
+
+/* the rows, both layers: row 0 at the window's top */
+.roll {
+  position: absolute;
+  left: var(--left);
+  will-change: transform;
+}
+.rollFaint { top: calc(var(--top) - 24 * var(--row)); }
+.rollInk { top: calc(-8 * var(--row)); }
+
+/* up by eight rows: fast first and slow at the end, no bounce */
+.rolling .roll { animation: roll 2100ms cubic-bezier(.16, .84, .24, 1) both; }
+@keyframes roll {
+  from { transform: translate3d(0, calc(8 * 0.769em), 0); }
+  to { transform: translate3d(0, 0, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rolling .roll { animation: none; }
+}
 
 .srOnly {
   position: absolute;
