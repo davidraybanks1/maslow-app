@@ -26,7 +26,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
             .first(where: { $0.isKeyWindow }) else { return }
 
         let overlay = UIView(frame: window.bounds)
-        overlay.backgroundColor = UIColor(red: 0.937, green: 0.918, blue: 0.867, alpha: 1) // --paper: #EFEADD
+        overlay.backgroundColor = UIColor(red: 0.965, green: 0.961, blue: 0.941, alpha: 1) // the app's ground: #F6F5F0
         overlay.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         window.addSubview(overlay)
         privacyOverlay = overlay
