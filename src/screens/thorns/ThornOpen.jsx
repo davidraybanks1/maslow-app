@@ -94,8 +94,11 @@ export default function ThornOpen({ state, desk = false, id: given = null, onBac
   return (
     <div className={`${f.screen} ${desk ? f.desk : ''}`} data-thorn-opened={thorn.id} onKeyDown={onKeyDown}>
       <div className={f.top}>
+        {/* on a desktop the way back is at the right, where it is in the
+            steps, and the mark at the left */}
+        {desk && <ThornMark size={22} />}
         <button type="button" className={f.plain} onClick={back} data-thorn-back="">{desk ? 'back to your page ✕' : '← thorns'}</button>
-        <ThornMark size={22} />
+        {!desk && <ThornMark size={22} />}
       </div>
       <div className={f.scroll}>
         <div className={s.part}>
