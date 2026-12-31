@@ -9,7 +9,8 @@ import ThreadsFrame, { BackToThreads } from '../threads/ThreadsFrame'
 import look from '../threads/LookBack.module.css'
 import { ThornMark } from './ThornBox'
 import { useThorns } from './useThorns'
-import { habitWords, thornPath, thornWhen } from './thornWords'
+import { habitWords, thornPane, thornPath, thornWhen } from './thornWords'
+import { usePageSide } from '../../lib/pageSide'
 import s from './ThornsPage.module.css'
 
 // what the flow is told to look at one again (the address never says which)
@@ -20,6 +21,9 @@ export const againState = id => ({ mode: 'again', id, step: 2 })
    "how true", only when both are there) or "not looked at yet", with "look
    at it →" under the thought. */
 export function ThornItem({ thorn }) {
+  // (52e) on a desktop it opens on the right side, and this page stays
+  const side = usePageSide()
+  const toSide = mode => (side ? e => { e.preventDefault(); side.openPane(thornPane(mode, thorn.id)) } : undefined)
   const change = trueChange(thorn)
   const looked = lookedAt(thorn)
   const habits = habitWords(thorn)
@@ -31,9 +35,9 @@ export function ThornItem({ thorn }) {
           ? <span className={s.mono} aria-label={`how true: ${change.before} then, ${change.after} after`} data-thorn-change="">{change.before} → {change.after}</span>
           : !looked && <span className={`${s.mono} ${s.faint}`}>not looked at yet</span>}
       </div>
-      <Link to={thornPath(thorn.id)} className={s.open} data-thorn-open="">{thorn.thought}</Link>
+      <Link to={thornPath(thorn.id)} className={s.open} onClick={toSide('open')} data-thorn-open="">{thorn.thought}</Link>
       {habits && <span className={`${s.mono} ${s.faint} ${s.habits}`}>{habits}</span>}
-      {!looked && <Link to="/thorn" state={againState(thorn.id)} className={s.act} data-thorn-look="">look at it →</Link>}
+      {!looked && <Link to="/thorn" state={againState(thorn.id)} className={s.act} onClick={toSide('again')} data-thorn-look="">look at it →</Link>}
     </li>
   )
 }

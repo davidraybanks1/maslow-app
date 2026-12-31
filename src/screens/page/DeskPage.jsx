@@ -9,6 +9,10 @@ import { useLineWriter } from '../write/useLineWriter'
 import { moodWord } from '../write/LineWrite'
 import { useOwnTags, OwnTagPicker } from '../write/OwnTag'
 import styles from './DeskPage.module.css'
+import { usePageSide } from '../../lib/pageSide'
+import { thornsOn } from '../../lib/thorns'
+import ThornBox from '../thorns/ThornBox'
+import { thornPane } from '../thorns/thornWords'
 
 const MAX = 20000
 const draftKey = userId => `bloom.lineDraft.${userId || 'anon'}`
@@ -147,6 +151,7 @@ export function PageTags({ tags, setTags, needs, userId }) {
      children          what is over the page, and the host for what a screen
                        draws on this side */
 export default function DeskPage({ state, logMood, focus, setFocus, covered = false, children }) {
+  const side = usePageSide()
   const userId = state.userId
   // words left on the old desktop page come along, once, before the draft is read
   useState(() => moveOldPageDraft(userId))
@@ -289,6 +294,12 @@ export default function DeskPage({ state, logMood, focus, setFocus, covered = fa
   const feeling = moodWord(w.band, w.feeling)
   const stamp = [dateLine(now), timeLabel(now), feeling].filter(Boolean).join(' · ')
 
+  const focusWord = (
+    <button type="button" className={styles.word} aria-pressed={focus} onClick={() => { setFocus(true); fieldRef.current?.focus({ preventScroll: true }) }}>
+      focus <kbd className={styles.kbd}>⌘.</kbd>
+    </button>
+  )
+
   return (
     <div
       className={styles.page}
@@ -300,9 +311,12 @@ export default function DeskPage({ state, logMood, focus, setFocus, covered = fa
     >
       <div className={styles.top} data-page-top="" {...away}>
         <span className={styles.stamp} data-page-stamp="">{stamp}</span>
-        <button type="button" className={styles.word} aria-pressed={focus} onClick={() => { setFocus(true); fieldRef.current?.focus({ preventScroll: true }) }}>
-          focus <kbd className={styles.kbd}>⌘.</kbd>
-        </button>
+        {/* (phase 52e) the thorn box, before "focus": only for an account
+            with thorns switched on. It turns this whole side to ink; the
+            page and its draft stay underneath, as they are. */}
+        {thornsOn(state) && side
+          ? <span className={styles.topRight}><ThornBox onClick={() => side.openPane(thornPane('new'))} />{focusWord}</span>
+          : focusWord}
       </div>
       {focus && (
         <button type="button" className={styles.esc} onClick={() => { setFocus(false); fieldRef.current?.focus({ preventScroll: true }) }} aria-label="leave focus">esc</button>

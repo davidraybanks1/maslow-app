@@ -38,6 +38,8 @@
 }
 .word:focus-visible, .esc:focus-visible, .add:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset: 3px; }
 .kbd { font: inherit; opacity: .55; margin-left: 4px; }
+/* (phase 52e) the thorn box and "focus", together at the right */
+.topRight { flex: none; display: flex; align-items: center; gap: 20px; }
 .esc { position: absolute; top: 14px; right: 40px; z-index: 2; color: rgba(12, 12, 16, .45); }
 
 /* ── the words ── */

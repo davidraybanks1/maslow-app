@@ -9,7 +9,8 @@ import ThreadsFrame from '../threads/ThreadsFrame'
 import look from '../threads/LookBack.module.css'
 import { BackToThorns } from './PatternsPage'
 import { useThorns } from './useThorns'
-import { THORNS_PATH, thornPath, thornWhen } from './thornWords'
+import { THORNS_PATH, thornPane, thornPath, thornWhen } from './thornWords'
+import { usePageSide } from '../../lib/pageSide'
 import s from './ThornsPage.module.css'
 
 const those = n => (n === 1 ? 'that one' : `those ${n}`)
@@ -37,6 +38,8 @@ export default function BeliefPage({ state, profileMenu, profileMenuRef }) {
   const [gone, setGone] = useState(false)
   const [error, setError] = useState(null)
   const addRef = useRef(null)
+  // (52e) on a desktop a thorn opens on the right side, and this page stays
+  const side = usePageSide()
 
   if (!thornsOn(state) || !on) return <Navigate to="/threads" replace />
   if (gone) return null
@@ -111,7 +114,7 @@ export default function BeliefPage({ state, profileMenu, profileMenuRef }) {
                           <span className={s.pickText}>{t.thought}</span>
                         </span>
                       </button>
-                      {mine && <Link to={thornPath(t.id)} className={s.act}>open it →</Link>}
+                      {mine && <Link to={thornPath(t.id)} className={s.act} onClick={side ? e => { e.preventDefault(); side.openPane(thornPane('open', t.id)) } : undefined}>open it →</Link>}
                     </li>
                   )
                 })}

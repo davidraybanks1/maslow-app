@@ -1,7 +1,7 @@
 import { useState, useEffect, useLayoutEffect, useMemo, useRef, Component, lazy, Suspense } from 'react'
 import * as Sentry from '@sentry/capacitor'
 import { HeaderSlotContext } from './lib/headerSlot'
-import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation, useNavigationType } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation, useNavigationType, useParams } from 'react-router-dom'
 import { useAppState, loadCustomTags } from './lib/store'
 import { useIsDesktop } from './lib/useIsDesktop'
 import { useAnchorCount } from './lib/useAnchorCount'
@@ -44,7 +44,8 @@ import PatternsPage from './screens/thorns/PatternsPage'
 import BeliefPage from './screens/thorns/BeliefPage'
 import { ThornsFor } from './screens/thorns/GrewFrom'
 import { thornsOn } from './lib/thorns'
-import { thornOpened } from './screens/thorns/thornWords'
+import { thornOpened, thornPane, THORNS_PATH } from './screens/thorns/thornWords'
+import ThornPane from './screens/thorns/ThornPane'
 import { hasBloomGround } from './lib/bloom'
 import MakeItYours from './screens/MakeItYours'
 import MandalaFocus from './screens/mandala/MandalaFocus'
@@ -97,15 +98,31 @@ function Protected({ children, onboarded, userId }) {
    a line, or for a day that has passed (a link from before, or the window
    went wide with the write screen open), that opens on the right, and the
    sidebar shows the screen it came from. */
-function LineToSide({ side, state }) {
+function LineToSide({ side, state, thorns = false }) {
   const forDay = /^\d{4}-\d{2}-\d{2}$/.test(state?.forDay || '') ? state.forDay : null
   const continues = state?.continues?.id ? state.continues : null
   useEffect(() => {
     if (!side) return
     if (forDay) writeForDay(side, forDay, todayKey())
     else if (continues) side.openPane({ kind: 'entry', mode: 'adds', row: continues, answers: [] })
+    // (phase 52e) the thorn box in the sidebar: the right side turns to ink
+    else if (thorns && state?.thorn) side.openPane(thornPane('new'))
   }, []) // (once, when it opens)
   return <Navigate to={forDay ? '/data' : '/today'} replace />
+}
+
+/* (phase 52e) On a desktop a thorn's steps, and one opened, are on the right
+   side; the sidebar shows the thorns page (or Today, for one being written).
+   An address or a link that asks for one opens it there.
+     on     the account has thorns switched on (otherwise nothing opens) */
+function ThornToSide({ side, on, state }) {
+  const { id } = useParams()
+  const mode = id ? 'open' : state?.mode === 'again' || state?.mode === 'edit' ? state.mode : 'new'
+  const which = id || (mode === 'new' ? null : state?.id || null)
+  useEffect(() => {
+    if (side && on && (mode === 'new' || which)) side.openPane(thornPane(mode, which))
+  }, []) // (once, when it opens)
+  return <Navigate to={!on ? '/threads' : mode === 'new' ? '/today' : THORNS_PATH} replace />
 }
 
 const PREFERS_REDUCED_MOTION = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -385,11 +402,13 @@ function AppInner() {
               screen is still where a line is added to, or written for a
               day that has passed) */}
           <Route path="/line" element={frame
-            ? <LineToSide side={side} state={location.state} />
+            ? <LineToSide side={side} state={location.state} thorns={thornsOn(state)} />
             : <Protected onboarded={state.onboarded} userId={state.userId}><LineWrite state={state} logMood={logMood} /></Protected>} />
           {/* (phase 52b) a thorn's steps after the first: only for an account
               with thorns switched on, anyone else lands on Today */}
-          <Route path="/thorn" element={<Protected onboarded={state.onboarded} userId={state.userId}><ThornSteps state={state} /></Protected>} />
+          <Route path="/thorn" element={frame
+            ? <ThornToSide side={side} on={thornsOn(state)} state={location.state} />
+            : <Protected onboarded={state.onboarded} userId={state.userId}><ThornSteps state={state} /></Protected>} />
           <Route path="/rewrite" element={<Protected onboarded={state.onboarded} userId={state.userId}><Rewrite state={state} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
           {/* two old links: ?mode=inspo is all blooms now, ?filter=anchors the anchors' page */}
           <Route path="/threads" element={oldThreadsLink(location.search)
@@ -403,7 +422,9 @@ function AppInner() {
           {/* (phase 52d) what keeps coming up, and a belief */}
           <Route path="/threads/thorns/patterns" element={<Protected onboarded={state.onboarded} userId={state.userId}><PatternsPage state={state} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
           <Route path="/threads/thorns/belief/:id" element={<Protected onboarded={state.onboarded} userId={state.userId}><BeliefPage state={state} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
-          <Route path="/threads/thorns/:id" element={<Protected onboarded={state.onboarded} userId={state.userId}><ThornOpen state={state} /></Protected>} />
+          <Route path="/threads/thorns/:id" element={frame
+            ? <ThornToSide side={side} on={thornsOn(state)} state={null} />
+            : <Protected onboarded={state.onboarded} userId={state.userId}><ThornOpen state={state} /></Protected>} />
           {/* the scroll is threads now: an old link still lands there */}
           <Route path="/scroll" element={<Navigate to={{ pathname: '/threads', search: location.search }} replace />} />
           {/* the old write page is gone (phase 49d). A desktop's writing is
@@ -463,7 +484,9 @@ function AppInner() {
       <main className={styles.page} aria-label="your page" data-page="">
         <DeskPage key={state.userId} state={state} logMood={logMood} focus={pageFocus} setFocus={setPageFocus} covered={covered}>
           {/* what opens over the page: an entry or a past day's page */}
-          {pane && <PagePane key={pane.key} pane={pane} state={state} logMood={logMood} onClose={closeAll} />}
+          {pane && pane.kind !== 'thorn' && <PagePane key={pane.key} pane={pane} state={state} logMood={logMood} onClose={closeAll} />}
+          {/* (phase 52e) a thorn: this whole side in ink, the page underneath */}
+          {pane && pane.kind === 'thorn' && thornsOn(state) && <ThornPane key={pane.key} pane={pane} state={state} side={side} onClose={closeAll} />}
           {/* what a screen draws on this side: a bloom's card, and the one
               thing from the app that needs room, the photo editor */}
           <div ref={setPageHost} data-page-host="" />

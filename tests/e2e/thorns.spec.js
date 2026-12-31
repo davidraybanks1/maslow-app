@@ -73,6 +73,7 @@ const INK = 'rgb(12, 12, 16)'
 const GROUND = 'rgb(246, 245, 240)'
 const bg = loc => loc.evaluate(el => getComputedStyle(el).backgroundColor)
 const flow = page => page.locator('[data-thorn-flow]')
+const thoughtField = page => page.locator('[data-thorn-thought]')
 const atStep = (page, n) => expect(flow(page)).toHaveAttribute('data-step', String(n))
 const nextStep = page => page.locator('[data-thorn-next]').click()
 // what the outbox holds, as kinds and a few facts: never the words
@@ -1103,4 +1104,254 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
       })
     })
   }
+}
+
+/* ── 52e: on a desktop ────────────────────────────────────────────────────
+   The box is in the page's top line before "focus ⌘."; the whole right side
+   turns to ink over the page, whose draft is underneath, untouched; the
+   sidebar stays. Thorns, the patterns and a belief are pages in the
+   sidebar; one opened, and looking again, are on the right. */
+
+for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]]) {
+  for (const [width, height] of [[900, 700], [1440, 900]]) {
+    test.describe(`thorns on a desktop (${engineName}, ${width})`, () => {
+      let browser
+      let page
+      test.beforeAll(async () => { browser = await engine.launch() })
+      test.afterAll(async () => { await browser?.close() })
+      test.afterEach(async () => { await page?.context().close() })
+      const open = async (baseURL, path, more = WITH) => {
+        page = await samplePage(browser, baseURL, { width, height, insets: false, more })
+        await go(page, path)
+        await expect(page.locator('[data-frame]')).toBeVisible()
+        return page
+      }
+      const pageField = p => p.locator('#desk-page-field')
+      const box = p => p.locator('[data-page-top] [data-thorn-box]')
+      const cmdEnter = p => p.keyboard.press('ControlOrMeta+Enter')
+      // the right side's flow: in ink, in one column of 660px at most, in the middle
+      const column = async () => {
+        const [side, col] = await Promise.all([page.locator('[data-page]').boundingBox(), page.locator('[data-thorn-scroll]').boundingBox()])
+        expect(col.width).toBeLessThanOrEqual(660.5)
+        expect(col.x).toBeGreaterThanOrEqual(side.x - 0.5)
+        expect(col.x + col.width).toBeLessThanOrEqual(side.x + side.width + 0.5)
+        expect(Math.abs((col.x + col.width / 2) - (side.x + side.width / 2))).toBeLessThanOrEqual(1)
+      }
+
+      test('without thorns the page’s top line is as it was', async ({ baseURL }) => {
+        await open(baseURL, '/today', { thorns: THORNS })
+        await expect(page.locator('[data-page-top]')).toBeVisible()
+        await expect(page.locator('[data-thorn-box]')).toHaveCount(0)
+        expect(await page.locator('[data-page-top]').evaluate(el => [...el.children].map(c => c.tagName))).toEqual(['SPAN', 'BUTTON'])
+      })
+
+      test('the box is before "focus"; the right side turns to ink, the sidebar stays, the page’s draft is untouched', async ({ baseURL }) => {
+        await open(baseURL, '/today')
+        await pageField(page).fill('made-up words on the page')
+        await expect.poll(async () => (await stored(page, PAGE_DRAFT))?.text).toBe('made-up words on the page')
+        const b = box(page)
+        await expect(b).toBeVisible()
+        const [mine, focus] = await Promise.all([b.boundingBox(), page.locator('[data-page-top] button', { hasText: 'focus' }).boundingBox()])
+        expect(mine.height).toBe(39)
+        expect(mine.x + mine.width).toBeLessThan(focus.x)
+        expect(Math.abs((mine.y + mine.height / 2) - (focus.y + focus.height / 2))).toBeLessThanOrEqual(1)
+
+        await b.click()
+        await atStep(page, 1)
+        await expect.poll(() => bg(flow(page))).toBe(INK)
+        // the whole right side, and only it
+        const [side, ink, frame] = await Promise.all([page.locator('[data-page]').boundingBox(), flow(page).boundingBox(), page.locator('[data-frame]').boundingBox()])
+        expect([Math.round(ink.x), Math.round(ink.y), Math.round(ink.width), Math.round(ink.height)]).toEqual([Math.round(side.x), Math.round(side.y), Math.round(side.width), Math.round(side.height)])
+        expect(frame.x + frame.width).toBeLessThanOrEqual(ink.x + 1)
+        await expect(page.locator('[data-frame] [data-tour="modes"], [data-frame] nav').first()).toBeVisible()
+        await column()
+        // the words did not come along, and the page's are where they were
+        await expect(thoughtField(page)).toBeFocused()
+        await expect(thoughtField(page)).toHaveValue('')
+        expect((await stored(page, PAGE_DRAFT))?.text).toBe('made-up words on the page')
+        expect(await stored(page, THORN_DRAFT)).toBeNull()
+
+        // ⌘↵ is "next"
+        await page.keyboard.type('a made-up thorn at a desk')
+        await cmdEnter(page)
+        await atStep(page, 2)
+        await column()
+        await fits(page, 'desk step 2')
+        // Escape leaves with everything kept, and the page is as it was
+        await page.keyboard.press('Escape')
+        await expect(flow(page)).toHaveCount(0)
+        await expect(pageField(page)).toHaveValue('made-up words on the page')
+        expect((await stored(page, THORN_DRAFT))?.thought).toBe('a made-up thorn at a desk')
+        expect((await stored(page, PAGE_DRAFT))?.text).toBe('made-up words on the page')
+        // it is found where it was left; "back to your page ✕" leaves too
+        await box(page).click()
+        await atStep(page, 2)
+        await page.getByRole('button', { name: /back to your page/ }).click()
+        await expect(flow(page)).toHaveCount(0)
+        expect((await stored(page, THORN_DRAFT))?.thought).toBe('a made-up thorn at a desk')
+        // nothing was sent or queued by any of it
+        expect(await waitingOps(page)).toEqual([])
+      })
+
+      test('the steps with keys only, to "done", and the page’s draft is still there', async ({ baseURL }) => {
+        test.skip(width === 900, 'once, at 1440')
+        await open(baseURL, '/today')
+        await pageField(page).fill('made-up words on the page')
+        await box(page).focus()
+        await page.keyboard.press('Enter')
+        await atStep(page, 1)
+        await page.keyboard.type('a made-up thorn at a desk')
+        for (let n = 2; n <= 5; n++) { await cmdEnter(page); await atStep(page, n); await column() }
+        await page.locator('[data-thorn-fairer]').fill('made-up fairer words')
+        await cmdEnter(page)
+        await expect(flow(page)).toHaveCount(0)
+        const ops = await waitingOps(page)
+        expect(ops).toEqual([{ kind: 'thorn.put', id: ops[0].id, looked: true, rose: null, anchor: false }])
+        expect(await stored(page, THORN_DRAFT)).toBeNull()
+        await expect(pageField(page)).toHaveValue('made-up words on the page')
+        expect((await stored(page, PAGE_DRAFT))?.text).toBe('made-up words on the page')
+      })
+
+      test('thorns are a page in the sidebar; one opened, and looking again, are on the right', async ({ baseURL }) => {
+        await open(baseURL, '/threads/thorns')
+        const sidebar = page.locator('[data-frame]')
+        await expect(sidebar.locator('[data-thorns-page]')).toBeVisible()
+        await expect(sidebar.locator('[data-thorn]')).toHaveCount(3)
+        await sidebar.locator(`[data-thorn="${T_ROSE}"] [data-thorn-open]`).click()
+        const one = page.locator('[data-page] [data-thorn-opened]')
+        await expect(one).toBeVisible()
+        await expect.poll(() => bg(one)).toBe(INK)
+        // the sidebar still shows the page, and the address has not moved
+        await expect(page).toHaveURL(/\/threads\/thorns$/)
+        await expect(sidebar.locator('[data-thorns-page]')).toBeVisible()
+        await expect(one.locator('[data-thorn-back]')).toHaveText(/back to your page/)
+        const [side, col] = await Promise.all([page.locator('[data-page]').boundingBox(), one.locator('[data-thorn-words]').boundingBox()])
+        expect(col.width).toBeLessThanOrEqual(660.5)
+        expect(col.x).toBeGreaterThanOrEqual(side.x)
+
+        // looking again, on the right
+        await one.locator('[data-thorn-again]').click()
+        await atStep(page, 2)
+        await expect(flow(page)).toHaveAttribute('data-thorn-mode', 'again')
+        await expect(page.locator('[data-page] [data-thorn-flow]')).toBeVisible()
+        await column()
+        for (let n = 3; n <= 5; n++) { await cmdEnter(page); await atStep(page, n) }
+        const last = page.locator('#thorn-true-after')
+        await last.focus()
+        await page.keyboard.press('ArrowLeft')
+        await expect(last).toHaveAttribute('aria-valuetext', '4 of 10')
+        await cmdEnter(page)
+        // the thorn again, with the new answer; the list in the sidebar has it too
+        await expect(page.locator('[data-page] [data-thorn-opened] #thorn-open-after')).toHaveAttribute('aria-valuetext', '4 of 10')
+        await expect(sidebar.locator(`[data-thorn="${T_ROSE}"] [data-thorn-change]`)).toHaveText('8 → 4')
+        // Escape goes back to the page for words
+        await page.keyboard.press('Escape')
+        await expect(page.locator('[data-thorn-opened]')).toHaveCount(0)
+        await expect(pageField(page)).toBeVisible()
+        await expect(sidebar.locator('[data-thorns-page]')).toBeVisible()
+      })
+
+      test('"look at it →", an address and a rose’s "see it →" all open it on the right', async ({ baseURL }) => {
+        test.skip(width === 900, 'once, at 1440')
+        await open(baseURL, '/threads/thorns')
+        await page.locator(`[data-thorn="${T_LATER}"] [data-thorn-look]`).click()
+        await atStep(page, 2)
+        await expect(page).toHaveURL(/\/threads\/thorns$/)
+        await page.keyboard.press('Escape')
+        await expect(flow(page)).toHaveCount(0)
+
+        await go(page, `/threads/thorns/${T_OLD}`)
+        await expect(page.locator('[data-page] [data-thorn-opened]')).toBeVisible()
+        await expect(page).toHaveURL(/\/threads\/thorns$/)
+        await expect(page.locator('[data-frame] [data-thorns-page]')).toBeVisible()
+        await page.locator('[data-thorn-back]').click()
+        await expect(page.locator('[data-thorn-opened]')).toHaveCount(0)
+
+        // one that is not there closes by itself
+        await go(page, '/threads/thorns/not-one')
+        await expect(page.locator('[data-frame] [data-thorns-page]')).toBeVisible()
+        await expect(page.locator('[data-thorn-opened]')).toHaveCount(0)
+
+        await go(page, '/today')
+        const t = page.locator('[data-frame] [data-wall-id="b-anchor"] button')
+        await t.first().scrollIntoViewIfNeeded()
+        await t.first().click()
+        const grew = page.locator('[data-grew-from]')
+        await expect(grew).toContainText('grew from a thorn, dec 28')
+        await grew.locator('[data-see-thorn]').click()
+        await expect(page.locator('[data-page] [data-thorn-opened]')).toBeVisible()
+        await expect(page.locator('[data-page] [data-thorn-opened] [data-thorn-words]')).toHaveText(`made-up thought ${T_ROSE}`)
+      })
+
+      test('what keeps coming up and a belief are pages in the sidebar', async ({ baseURL }) => {
+        const list = many(6, i => ({ habits: ['worst'], belief_id: i < 2 ? B_ONE : null, facts_other: [{ id: `o${i}`, text: `made-up against ${i}` }] }))
+        await open(baseURL, '/threads/thorns', { ...ON, thorns: list, beliefs: [belief(B_ONE, 'made-up belief')] })
+        const sidebar = page.locator('[data-frame]')
+        await sidebar.locator('[data-patterns-link]').click()
+        await expect(sidebar.locator('[data-patterns-page]')).toBeVisible()
+        await expect(sidebar.locator('[data-patterns-end]')).toHaveText('a pattern, not a cause.')
+        // (the right side is the page for words, as it was)
+        await expect(pageField(page)).toBeVisible()
+        await expect(page.locator('[data-page] [data-patterns-page]')).toHaveCount(0)
+        const inside = async sel => {
+          const [f, el] = await Promise.all([sidebar.boundingBox(), sidebar.locator(sel).boundingBox()])
+          expect(el.x).toBeGreaterThanOrEqual(f.x)
+          expect(el.x + el.width).toBeLessThanOrEqual(f.x + f.width + 0.5)
+        }
+        await inside('[data-patterns-page]')
+        await sidebar.getByRole('link', { name: '← thorns' }).click()
+        await sidebar.locator('[data-belief-row]').click()
+        await expect(sidebar.locator('[data-belief-words]')).toHaveText('made-up belief')
+        await inside('[data-belief-page]')
+        await expect(sidebar.locator('[data-belief-lines] > li')).toHaveCount(2)
+        // a thorn under it opens on the right
+        await sidebar.locator('[data-belief-under]').click()
+        await sidebar.locator(`[data-belief-thorn="${tid(0)}"] a`).click()
+        await expect(page.locator('[data-page] [data-thorn-opened]')).toBeVisible()
+        await expect(sidebar.locator('[data-belief-page]')).toBeVisible()
+      })
+    })
+  }
+}
+
+/* Two windows, and a window that goes away without warning. */
+for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]]) {
+  test.describe(`a thorn in two windows (${engineName})`, () => {
+    let browser
+    test.beforeAll(async () => { browser = await engine.launch() })
+    test.afterAll(async () => { await browser?.close() })
+
+    test('what is typed in one is in the other, a window that dies loses nothing, and it is kept once', async ({ baseURL }) => {
+      const a = await samplePage(browser, baseURL, { more: ON })
+      const context = a.context()
+      await go(a, '/line')
+      await a.locator('[data-thorn-box]').click()
+      await atStep(a, 1)
+      const b = await samplePage(browser, baseURL, { context, more: ON })
+      await go(b, '/line')
+      await b.locator('[data-thorn-box]').click()
+      await atStep(b, 1)
+
+      await a.locator('[data-thorn-thought]').fill('a made-up thorn in two windows')
+      await expect(b.locator('[data-thorn-thought]')).toHaveValue('a made-up thorn in two windows')
+      // the first window goes, with no warning
+      await a.close({ runBeforeUnload: false })
+      expect((await stored(b, THORN_DRAFT))?.thought).toBe('a made-up thorn in two windows')
+      const c = await samplePage(browser, baseURL, { context, more: ON })
+      await go(c, '/line')
+      await c.locator('[data-thorn-box]').click()
+      await expect(c.locator('[data-thorn-thought]')).toHaveValue('a made-up thorn in two windows')
+
+      // kept in one: the other has nothing left to keep, and it waits once
+      await c.locator('[data-thorn-later]').click()
+      await expect(flow(c)).toHaveCount(0)
+      await expect(b.locator('[data-thorn-thought]')).toHaveValue('')
+      await expect(b.locator('[data-thorn-next]')).toBeDisabled()
+      const ops = await waitingOps(b)
+      expect(ops.map(o => o.kind)).toEqual(['thorn.put'])
+      await go(b, '/threads/thorns')
+      await expect(b.locator('[data-thorn]')).toHaveCount(1)
+      await context.close()
+    })
+  })
 }

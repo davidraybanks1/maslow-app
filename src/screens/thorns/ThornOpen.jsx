@@ -71,6 +71,8 @@ export default function ThornOpen({ state, desk = false, id: given = null, onBac
     return undefined
   }
   if (gone) return null
+  // (on a desktop one that is not there closes the side: the page is under it)
+  if (!thorn && loaded && onBack) { queueMicrotask(onBack); return null }
   if (!thorn) return loaded ? <Navigate to={THORNS_PATH} replace /> : <div className={`${f.screen} ${desk ? f.desk : ''}`} data-thorn-opened="" />
 
   const again = () => (onAgain ? onAgain(thorn) : navigate('/thorn', { state: againState(thorn.id) }))

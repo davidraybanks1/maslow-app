@@ -27,6 +27,10 @@ export function thornWhen(thorn, todayKey = localDateKey(new Date())) {
 // "expecting the worst · mind reading"
 export const habitWords = thorn => (thorn?.habits || []).map(habitName).filter(Boolean).join(' · ')
 
+// what the right side of a desktop is asked to open (lib/pageSide openPane):
+// mode 'new' | 'open' | 'again' | 'edit' (screens/thorns/ThornPane)
+export const thornPane = (mode = 'new', id = null) => ({ kind: 'thorn', mode, id })
+
 // the address of one (an id, never a word of it)
 export const THORNS_PATH = '/threads/thorns'
 export const thornPath = id => `${THORNS_PATH}/${encodeURIComponent(id)}`
