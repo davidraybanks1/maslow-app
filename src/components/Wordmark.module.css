@@ -1,21 +1,31 @@
+/* The small mark: see Wordmark.jsx. One line of the letters' font size, as
+   the type it replaces was, so it sits on the same baseline and makes
+   nothing taller. */
 .mark {
   display: inline-block;
-  font-family: var(--loam-font-wordmark);
+  font-family: var(--bloom-font);
   font-weight: 800;
-  /* the display cut at every size (the face has an optical-size axis, 12–96,
-     that browsers would otherwise set from the font size); both, for WebKit */
-  font-optical-sizing: none;
-  font-variation-settings: 'opsz' 96;
-  line-height: 0.8;
-  letter-spacing: var(--wordmark-track);
-  color: var(--loam-ink);
+  line-height: 1;
+  color: var(--bloom-ink);
   white-space: nowrap;
 }
-/* tracking by the size the mark renders at (see Wordmark.jsx) */
-.large  { --wordmark-track: -0.045em; }   /* 64px and up */
-.medium { --wordmark-track: -0.04em; }    /* 41–63px */
-.small  { --wordmark-track: -0.025em; }   /* 40px and below */
-.dot { color: var(--loam-gold); }
-/* one line of the name; a stacked mark sets its lines a touch apart */
-.line { display: block; }
-.line + .line { margin-top: .06em; }
+/* the drawing's place on the line: as wide as the drawing and no height, so
+   its foot is the text baseline and the line is no taller for it */
+.seat {
+  display: inline-block;
+  position: relative;
+  width: calc(11115em / 2048);
+  height: 0;
+  vertical-align: baseline;
+}
+/* the drawing: its baseline 27 units above its bottom, the tall l's above
+   the line */
+.draw {
+  position: absolute;
+  left: 0;
+  bottom: calc(-27em / 2048);
+  width: 100%;
+  height: calc(2167em / 2048);
+  display: block;
+  overflow: visible;
+}

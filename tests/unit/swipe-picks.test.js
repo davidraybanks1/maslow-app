@@ -372,7 +372,8 @@ describe('your first mandala (the result screen)', () => {
     const cards = ['community', 'beauty', 'intimacy', 'play', 'money', 'dwelling', 'thrill'].map(n => yes(n))
     const html = renderToStaticMarkup(createElement(SwipeResult, { group: groupPicks(cards), total: 36, onLooksRight: () => {}, onChange: () => {} }))
     expect(html).not.toMatch(/bench|not right now|later/)
-    const summary = html.match(/<p[^>]*>(.*?)<\/p>/)[1]
+    // (the first paragraph: "<p" and then a space or the end, so not the mark's <path>)
+    const summary = html.match(/<p(?:\s[^>]*)?>(.*?)<\/p>/)[1]
     expect(summary.startsWith('from 7 of 36 cards, you said yes to 7, across 7 needs. ')).toBe(true)
     expect(summary.endsWith(' you can move anything, any time.')).toBe(true)
     // two of the seven picks got no place; the screen does not name them

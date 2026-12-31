@@ -11,7 +11,7 @@ export default function LoadingScreen({ greeting = 'Hey, you', fading = false })
       role="status"
       aria-live="polite"
     >
-      <Wordmark fit="large" className={styles.word} />
+      <Wordmark className={styles.word} />
       <span className={styles.srOnly}>{greeting} — welcome to {APP_NAME}</span>
     </div>
   )

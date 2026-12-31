@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import ImageWithOverlay from './ImageWithOverlay'
+import Wordmark from '../Wordmark'
 import { BLOOM_TABS, bloomTabFor } from '../../lib/bloom'
 import styles from './bloom.module.css'
 import { markedWords } from './markedWords'
@@ -410,9 +411,11 @@ export function Go({ children, ...rest }) {
   return <button type="button" className={styles.go} {...rest}>{children}</button>
 }
 
-/* ── Wordmark ──────────────────────────────────────────────────────────── */
+/* ── Wordmark ──────────────────────────────────────────────────────────────
+   The small mark in a top bar (phase 53: the drawn one, components/Wordmark),
+   at the size the letters were. */
 export function BloomMark({ size = 19 }) {
-  return <span className={styles.mark} style={{ fontSize: size }}>bloom scroll</span>
+  return <Wordmark size={size} />
 }
 
 /* "add": asks first, write or bloom (App owns the chooser). Any screen opens
