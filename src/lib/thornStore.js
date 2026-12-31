@@ -52,6 +52,13 @@ export const loadBeliefs = (userId, on) => load('belief', userId, on)
 // what this phone holds, at once, before a load has come back
 export const waitingThorns = userId => (userId ? laidOver('thorn', [], userId, 0) : [])
 export const waitingBeliefs = userId => (userId ? laidOver('belief', [], userId, 0) : [])
+// rows a screen already has, with what this phone holds laid over them
+// again (after something was kept or taken away here): no request
+const again = name => (rows, userId) => (userId ? laidOver(name, (rows || []).map(({ refused: _was, ...r }) => r), userId, 0) : [])
+export const layThorns = again('thorn')
+export const layBeliefs = again('belief')
+// said to the screens whenever what this phone holds has changed
+const changed = name => { try { globalThis.window?.dispatchEvent(new CustomEvent('maslow:thorns', { detail: { name } })) } catch { /* no window */ } }
 
 /* Keep a thorn: a new one (no id yet) or one changed. fields: what the
    screens hold. -> { data: the row as kept, error }: error when there is
@@ -62,12 +69,14 @@ function put(name, make, userId, fields) {
   if (!outbox.add({ kind: `${name}.put`, id: row.id, row }, userId)) return { data: null, error: notKept() }
   // one the server refused before is being tried again with this
   dropKeptThorn(userId, name, row.id)
+  changed(name)
   return { data: READ[name](row), error: null }
 }
 function remove(name, userId, id) {
   if (!userId || !id) return { error: { code: 'empty', message: 'nothing to take away.' } }
   if (!outbox.add({ kind: `${name}.remove`, id }, userId)) return { error: notKept() }
   dropKeptThorn(userId, name, id)
+  changed(name)
   return { error: null }
 }
 export const saveThorn = (userId, fields) => put('thorn', thornRow, userId, fields)

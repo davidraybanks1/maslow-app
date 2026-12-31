@@ -170,6 +170,11 @@ button { touch-action: manipulation; }
   --bloom-ink:      #0C0C10;
   --bloom-signal:   #FF3B14;
   --bloom-on-signal: #FFFFFF;
+  /* the same two colours under names that never change: a screen in ink
+     (a thorn, phase 52) swaps --bloom-ground and --bloom-ink for everything
+     inside it, and reads the real ones from here */
+  --bloom-ground-0: #F6F5F0;
+  --bloom-ink-0:    #0C0C10;
   --bloom-hair:        rgba(12, 12, 16, .25);  /* a row's rule */
   --bloom-hair-strong: rgba(12, 12, 16, .35);  /* grid lines */
   --bloom-hair-soft:   rgba(12, 12, 16, .18);  /* rows inside an open panel */

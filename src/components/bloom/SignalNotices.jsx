@@ -25,10 +25,15 @@ export default function SignalNotices() {
     const notSaved = e => setMessage(notSavedWords(e.detail))
     const full = () => setMessage('this phone is full, so that was not kept.')
     const needs = () => setMessage(NEEDS_SIGNAL)
+    // (phase 52b) a short line a screen says as it leaves, here because the
+    // screen itself is gone: fixed words of the app's own, never a person's
+    const notice = e => { if (typeof e.detail?.message === 'string') setMessage(e.detail.message) }
+    window.addEventListener('maslow:notice', notice)
     window.addEventListener('maslow:not-saved', notSaved)
     window.addEventListener('maslow:outbox-full', full)
     window.addEventListener('maslow:needs-signal', needs)
     return () => {
+      window.removeEventListener('maslow:notice', notice)
       window.removeEventListener('maslow:not-saved', notSaved)
       window.removeEventListener('maslow:outbox-full', full)
       window.removeEventListener('maslow:needs-signal', needs)

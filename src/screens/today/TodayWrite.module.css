@@ -18,6 +18,8 @@
   cursor: pointer;
 }
 .save:disabled { opacity: .35; cursor: default; }
+/* (phase 52b) the thorn box and "add", side by side */
+.actions { display: inline-flex; align-items: center; gap: 10px; }
 
 /* about three lines to start; it grows with the words (TodayWrite sets its
    height). 17px: at 16px and over, iOS does not zoom the page on focus. */

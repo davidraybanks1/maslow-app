@@ -98,6 +98,10 @@ export function sampleServer(more = {}) {
     practices: [...t0.practices, ...(more.practices || [])],
     // (phase 52) user: columns one test adds to the account's own row
     users: more.user ? t0.users.map(u => ({ ...u, ...more.user })) : t0.users,
+    // (the very arrays a test hands in: what its `write` adds to them is
+    // there for the next read)
+    thorns: more.thorns || [],
+    beliefs: more.beliefs || [],
   }
   return sampleAnswers(t, more.write || null)
 }

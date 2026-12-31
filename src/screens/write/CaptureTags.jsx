@@ -26,10 +26,11 @@ import styles from './CaptureTags.module.css'
                       already has it on keeps it, and this small line says so
      todayNote        where a line is written: a small line under the row
                       while "on today" is on (what the chip does there). */
-export default function CaptureTags({ onToday, needId, custom = null, needs = [], userId = null, set, label = 'tag it · all optional', withAnchor = false, anchor = false, anchorNote = null, todayNote = null }) {
+export default function CaptureTags({ onToday, needId, custom = null, needs = [], userId = null, set, label = 'tag it · all optional', withAnchor = false, anchor = false, anchorNote = null, todayNote = null, noToday = false }) {
   const [open, setOpen] = useState(null) // 'need' | 'tag' | null
   const own = useOwnTags(userId)
-  const rose = withAnchor && !!anchor
+  // (noToday, phase 52: a thorn is never on Today, so it has no such chip)
+  const rose = (withAnchor && !!anchor) || noToday
   return (
     <div className={withAnchor ? styles.withRose : undefined}>
     {withAnchor && <RoseSwitch on={!!anchor} onChange={next => set({ anchor: next })} />}

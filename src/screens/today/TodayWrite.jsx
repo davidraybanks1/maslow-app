@@ -1,4 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { thornsOn } from '../../lib/thorns'
+import ThornBox from '../thorns/ThornBox'
 import { BANDS, BAND_LABEL } from '../../lib/frequency'
 import { ANCHOR_LINE_NOTE } from '../../lib/anchors'
 import { ON_TODAY_LINE_NOTE } from '../../lib/dayLines'
@@ -51,6 +54,7 @@ export function keepBoth(head, line) {
    block; both stay in view (keepBoth). Nothing is suggested or filled in.
      desk  the desktop column: no keyboard to make room for */
 export default function TodayWrite({ state, logMood, desk = false }) {
+  const navigate = useNavigate()
   const fieldRef = useRef(null)
   const headRef = useRef(null)
 
@@ -96,13 +100,22 @@ export default function TodayWrite({ state, logMood, desk = false }) {
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); save() }
   }
 
+  const add = <button type="button" className={styles.save} onClick={save} disabled={!ready}>{saving ? 'adding…' : 'add'}</button>
+
   return (
     <section className={styles.write} aria-labelledby="today-write-head" data-today-write="">
       <SectionHead
         ref={headRef}
         id="today-write-head"
         desk={desk}
-        action={<button type="button" className={styles.save} onClick={save} disabled={!ready}>{saving ? 'adding…' : 'add'}</button>}
+        action={thornsOn(state) ? (
+          // (phase 52b) for an account with thorns: the box, before "add".
+          // It opens the write screen as a thorn, with this field's words.
+          <span className={styles.actions}>
+            <ThornBox onClick={() => { keepDraft(); navigate('/line', { state: { thorn: true } }) }} />
+            {add}
+          </span>
+        ) : add}
       >
         write
       </SectionHead>

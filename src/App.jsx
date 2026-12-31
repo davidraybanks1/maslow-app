@@ -37,6 +37,7 @@ import { PageSideContext, OpenStepContext, writeForDay } from './lib/pageSide'
 import { BloomTabBar } from './components/bloom/index.jsx'
 import AddFlow from './screens/today/AddFlow'
 import LineWrite from './screens/write/LineWrite'
+import ThornSteps from './screens/thorns/ThornSteps'
 import { hasBloomGround } from './lib/bloom'
 import MakeItYours from './screens/MakeItYours'
 import MandalaFocus from './screens/mandala/MandalaFocus'
@@ -377,6 +378,9 @@ function AppInner() {
           <Route path="/line" element={frame
             ? <LineToSide side={side} state={location.state} />
             : <Protected onboarded={state.onboarded} userId={state.userId}><LineWrite state={state} logMood={logMood} /></Protected>} />
+          {/* (phase 52b) a thorn's steps after the first: only for an account
+              with thorns switched on, anyone else lands on Today */}
+          <Route path="/thorn" element={<Protected onboarded={state.onboarded} userId={state.userId}><ThornSteps state={state} /></Protected>} />
           <Route path="/rewrite" element={<Protected onboarded={state.onboarded} userId={state.userId}><Rewrite state={state} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
           {/* two old links: ?mode=inspo is all blooms now, ?filter=anchors the anchors' page */}
           <Route path="/threads" element={oldThreadsLink(location.search)
@@ -407,7 +411,7 @@ function AppInner() {
       </div>
       </div>
       {/* (the write screen is full screen: no bar) */}
-      {state.onboarded && !typing && location.pathname !== '/line' && <BloomTabBar />}
+      {state.onboarded && !typing && location.pathname !== '/line' && location.pathname !== '/thorn' && <BloomTabBar />}
       {/* "add": write or bloom, then the four ways to bloom */}
       {state.onboarded && <AddFlow page={frame} typing={typing} userId={state.userId} />}
       {state.onboarded && (

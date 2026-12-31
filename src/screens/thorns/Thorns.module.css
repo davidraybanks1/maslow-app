@@ -1,0 +1,353 @@
+/* Thorns (phase 52). Ground, ink and the one red (the rose a fairer thought
+   can be kept as: the person's own choice). Type never below 12px.
+
+   .ink: a screen in ink. Inside it --bloom-ground and --bloom-ink are
+   swapped, so everything drawn there (the app's own chips and labels
+   included) is light on dark without knowing: "ink" below means the colour
+   of the words, "ground" the colour under them. The real two are
+   --bloom-ink-0 and --bloom-ground-0. */
+.ink {
+  --bloom-ink: var(--bloom-ground-0);
+  --bloom-ground: var(--bloom-ink-0);
+  --bloom-hair: rgba(246, 245, 240, .3);
+  --bloom-hair-strong: rgba(246, 245, 240, .45);
+  --bloom-hair-soft: rgba(246, 245, 240, .22);
+  --bloom-rule-open: 1.5px solid var(--bloom-ink);
+  --bloom-rule-row: 1px solid var(--bloom-hair);
+  --bloom-rule-grid: 1px solid var(--bloom-hair-strong);
+  background: var(--bloom-ground);
+  color: var(--bloom-ink);
+}
+/* the app's chips draw their outline in a fixed ink: on ink it is light */
+.ink button[aria-pressed="false"] { box-shadow: inset 0 0 0 1px var(--bloom-hair-strong); }
+.ink input, .ink textarea { color: var(--bloom-ink); caret-color: var(--bloom-ink); }
+.ink ::placeholder { color: var(--bloom-ink); opacity: .55; }
+
+/* ── the mark and the box ── */
+.mark { display: block; flex: none; }
+.box {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 39px;
+  padding: 0 12px 0 9px;
+  border: 1.5px solid var(--bloom-ink);
+  border-radius: 0;
+  background: none;
+  color: var(--bloom-ink);
+  font: 600 14px/1 var(--bloom-font);
+  letter-spacing: -.01em;
+  cursor: pointer;
+  /* (39px tall as drawn; 44px to touch) */
+  position: relative;
+}
+.box::after { content: ''; position: absolute; inset: -4px 0; }
+.boxOn { background: var(--bloom-ink); color: var(--bloom-ground); }
+/* in the middle of the write screen's top bar, the same place on or off (the
+   screen is the box it is placed in; the bar's row is 44px, 14px down) */
+.mid { position: absolute; left: 50%; top: calc(14px + var(--safe-top, 0px) + 2.5px); transform: translateX(-50%); }
+.box:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset: 3px; }
+
+/* ── the flow: one full screen in ink ── */
+.screen {
+  composes: ink;
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  font: 400 16px/1.5 var(--bloom-font);
+  animation: toInk 200ms ease both;
+}
+@keyframes toInk { from { background: var(--bloom-ground-0); color: var(--bloom-ink-0); } }
+/* the page again, after a thorn was turned off (LineWrite wears this once) */
+.fromInk { animation: fromInk 200ms ease both; }
+@keyframes fromInk { from { background: var(--bloom-ink-0); color: var(--bloom-ground-0); } }
+@media (prefers-reduced-motion: reduce) { .screen, .fromInk { animation: none; } }
+/* on a desktop it is the right side, in one column */
+.desk { position: absolute; z-index: 5; animation: none; }
+.desk .top, .desk .scroll, .desk .foot { width: 100%; max-width: 660px; margin-left: auto; margin-right: auto; padding-left: 0; padding-right: 0; }
+.desk .top { padding-top: 26px; }
+.desk .foot { padding-bottom: 28px; }
+
+.top {
+  flex: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: calc(14px + var(--safe-top, 0px)) 22px 10px;
+  box-sizing: content-box;
+}
+.mono {
+  font: 400 var(--bloom-label)/1.3 var(--bloom-mono);
+  letter-spacing: var(--bloom-track-label);
+  text-transform: uppercase;
+}
+.plain {
+  composes: mono;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--bloom-ink);
+  cursor: pointer;
+}
+.link { composes: plain; text-decoration: underline; text-underline-offset: 4px; }
+.plain:focus-visible, .next:focus-visible, .big:focus-visible, .row:focus-visible, .bar:focus-visible, .fact:focus-visible, .line:focus-visible, .way:focus-visible, .rose:focus-visible {
+  outline: 2px solid var(--bloom-ink);
+  outline-offset: 2px;
+}
+.next {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: var(--bloom-radius);
+  background: var(--bloom-ink);
+  color: var(--bloom-ground);
+  font: 600 15px/1 var(--bloom-font);
+  cursor: pointer;
+}
+.next:disabled, .big:disabled { opacity: .35; cursor: default; }
+
+/* four small bars: the step. One that has been passed goes back to it. */
+.bars { display: flex; align-items: center; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.bar {
+  position: relative;
+  display: block;
+  width: 24px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--bloom-ink);
+  cursor: pointer;
+}
+.bar::before { content: ''; position: absolute; left: 0; right: 0; top: 19.5px; height: 5px; box-sizing: border-box; border: 1px solid var(--bloom-ink); }
+.barOn::before { background: var(--bloom-ink); }
+.bar:disabled { cursor: default; }
+
+.scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 6px 22px 18px; }
+.head { margin: 0; font: 800 30px/1 var(--bloom-font); letter-spacing: var(--bloom-track-head); text-wrap: balance; overflow-wrap: anywhere; }
+.head:focus { outline: none; }
+.sub { margin: 12px 0 0; font: 400 15px/1.35 var(--bloom-font); opacity: .82; }
+.label { composes: mono; display: block; margin: 0; opacity: .78; }
+.labelRow { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-top: 26px; }
+.error { margin: 12px 0 0; font: 500 15px/1.35 var(--bloom-font); }
+.srOnly { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* the thought, as it is carried from step to step: the real ground, ink words */
+.card {
+  position: relative;
+  margin: 0 0 24px;
+  padding: 14px 44px 16px 14px;
+  background: var(--bloom-ink);
+  color: var(--bloom-ground);
+}
+.card .label { opacity: .7; }
+.cardText { margin: 10px 0 0; font: 600 18px/1.25 var(--bloom-font); letter-spacing: -.02em; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cardMark { position: absolute; top: 12px; right: 12px; }
+
+/* the first step: the thought itself */
+.thought {
+  display: block;
+  width: 100%;
+  min-height: 3em;
+  margin-top: 14px;
+  padding: 0;
+  border: 0;
+  background: none;
+  resize: none;
+  overflow: hidden;
+  font: 500 22px/1.4 var(--bloom-font);
+  letter-spacing: -.01em;
+}
+.thought:focus, .line:focus, .fact:focus, .fairer:focus { outline: none; }
+/* (the field is the whole of what it is for: the cursor shows where) */
+
+/* one line, with a rule under it */
+.line {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 1px solid var(--bloom-ink);
+  border-radius: 0;
+  background: none;
+  resize: none;
+  overflow: hidden;
+  font: 400 17px/1.4 var(--bloom-font);
+}
+.line:focus-visible { outline-offset: 4px; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 7px 5px; margin-top: 12px; }
+/* a feeling: outlined, filled when chosen; 44px to touch */
+.feel {
+  position: relative;
+  min-height: 34px;
+  margin: 0;
+  padding: 8px 11px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--bloom-ink);
+  font: 500 14px/1 var(--bloom-font);
+  cursor: pointer;
+}
+.feel::after { content: ''; position: absolute; inset: -5px 0; }
+.feel[aria-pressed="true"] { background: var(--bloom-ink); color: var(--bloom-ground); }
+.feel:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset: 2px; }
+.plain:disabled { opacity: .4; cursor: default; }
+.trueFixed { opacity: .7; }
+.trueFixed .trueBox { cursor: default; }
+
+/* how true: ten boxes that are one slider */
+.true { display: flex; gap: 4px; margin-top: 4px; touch-action: pan-y; }
+.true:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset: 4px; }
+.trueBox { position: relative; flex: 1 1 0; min-width: 24px; height: 44px; cursor: pointer; }
+.trueBox::before { content: ''; position: absolute; left: 0; right: 0; top: 9px; height: 26px; box-sizing: border-box; border: 1px solid var(--bloom-ink); }
+.trueOn::before { background: var(--bloom-ink); }
+
+/* the two lists of the third step */
+.list { margin-top: 24px; }
+.listHead { margin: 0; padding-bottom: 8px; border-bottom: 1.5px solid var(--bloom-ink); font: 700 16px/1.2 var(--bloom-font); letter-spacing: -.02em; }
+.factRow { display: flex; align-items: baseline; gap: 10px; border-bottom: 1px solid var(--bloom-hair); }
+.factDash { flex: none; opacity: .6; }
+.fact { flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 10px 0; border: 0; border-radius: 0; background: none; resize: none; overflow: hidden; font: 400 16px/1.4 var(--bloom-font); }
+.way { composes: plain; display: block; opacity: .8; }
+
+/* the habits: a row each, the whole row the choice */
+.rows { margin: 22px -10px 0; padding: 0; list-style: none; }
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  width: 100%;
+  min-height: 56px;
+  padding: 9px 10px;
+  border: 0;
+  border-bottom: 1px solid var(--bloom-hair);
+  border-radius: 0;
+  background: none;
+  color: var(--bloom-ink);
+  text-align: left;
+  cursor: pointer;
+  box-shadow: none !important;
+}
+.rowOn { background: var(--bloom-ink); color: var(--bloom-ground); }
+.rowWords { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.rowName { font: 700 16px/1.15 var(--bloom-font); letter-spacing: -.02em; }
+.rowLine { font: 400 13.5px/1.25 var(--bloom-font); opacity: .85; }
+.rowOn .rowLine { opacity: 1; }
+.tick { flex: none; width: 14px; height: 14px; border: 1.5px solid currentColor; }
+.rowOn .tick { background: currentColor; }
+
+/* the fairer words: on the real ground, like the thought */
+.fairer {
+  display: block;
+  width: 100%;
+  min-height: 108px;
+  margin-top: 20px;
+  padding: 14px;
+  border: 0;
+  border-radius: 0;
+  background: var(--bloom-ink);
+  color: var(--bloom-ground) !important;
+  caret-color: var(--bloom-ground) !important;
+  resize: none;
+  overflow: hidden;
+  font: 600 20px/1.3 var(--bloom-font);
+  letter-spacing: -.02em;
+}
+.fairer:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset: 2px; }
+.again { margin: 22px 0 0; padding-top: 18px; border-top: 1px solid var(--bloom-hair); }
+.quote { margin: 0; font: 400 15px/1.35 var(--bloom-font); opacity: .85; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* "keep it as a rose": off, an outline; on, the red, with ink words */
+.rose {
+  --rose-surface: var(--bloom-ground);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 62px;
+  margin-top: 24px;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--bloom-hair-strong) !important;
+  color: var(--bloom-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.roseOn { --rose-surface: var(--bloom-signal); background: var(--bloom-signal); color: var(--bloom-ink-0); box-shadow: none !important; }
+.roseWords { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.roseTitle { font: 700 16px/1.15 var(--bloom-font); letter-spacing: -.02em; }
+.roseSub { font: 400 13.5px/1.2 var(--bloom-font); }
+.track { flex: none; position: relative; width: 44px; height: 26px; box-sizing: border-box; border: 1.5px solid currentColor; border-radius: 13px; }
+.knob { position: absolute; top: 2.5px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: currentColor; }
+.roseOn .track { background: var(--bloom-ink-0); }
+.roseOn .knob { transform: translateX(17px); background: var(--bloom-ground-0); }
+
+/* the foot: two quiet links, then the one button */
+.foot { flex: none; padding: 0 22px calc(14px + var(--safe-bottom, 0px) + var(--kb, 0px)); background: var(--bloom-ground); }
+.footLinks { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; }
+.footLinks > :only-child { margin-left: auto; }
+.heavierLink { composes: link; opacity: .78; text-align: right; }
+.big {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  min-height: 52px;
+  margin-top: 4px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 0;
+  background: var(--bloom-ink);
+  color: var(--bloom-ground);
+  font: 600 16px/1 var(--bloom-font);
+  cursor: pointer;
+}
+.tags { margin-top: 2px; }
+
+/* ── "this might need a person, not a page" ── */
+.heavyHead { margin: 34px 0 0; font: 800 34px/1 var(--bloom-font); letter-spacing: var(--bloom-track-head); text-wrap: balance; }
+.heavyText { margin: 18px 0 0; font: 400 16px/1.4 var(--bloom-font); opacity: .88; }
+.ways { margin: 30px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--bloom-hair); }
+.wayRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  min-height: 70px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--bloom-hair);
+  color: var(--bloom-ink);
+  text-decoration: none;
+}
+a.wayRow:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset: 2px; }
+.wayWords { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.wayName { font: 700 19px/1.1 var(--bloom-font); letter-spacing: -.03em; }
+.wayLine { font: 400 14px/1.3 var(--bloom-font); opacity: .85; }
+.wayNumber { font: 500 17px/1 var(--bloom-mono); user-select: all; -webkit-user-select: all; }
+.heavyNote { margin: 22px 0 0; font: 400 14px/1.4 var(--bloom-font); opacity: .85; }
+.heavyButtons { display: flex; flex-direction: column; gap: 8px; }
+.second { composes: big; background: none; color: var(--bloom-ink); box-shadow: inset 0 0 0 1.5px var(--bloom-ink); }
+
+@media (max-width: 340px) {
+  .head { font-size: 27px; }
+  .heavyHead { font-size: 29px; }
+  .box { padding: 0 9px 0 7px; }
+}
+@media (forced-colors: active) {
+  .box, .card, .fairer, .rose, .big { border: 1px solid CanvasText; }
+  .barOn::before, .trueOn::before, .rowOn .tick { background: Highlight; }
+}
