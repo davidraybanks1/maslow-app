@@ -4,12 +4,12 @@
   "webDir": "dist",
   "ios": {
     "contentInset": "never",
-    "backgroundColor": "#EFEADD"
+    "backgroundColor": "#F6F5F0"
   },
   "plugins": {
     "SplashScreen": {
       "launchAutoHide": false,
-      "backgroundColor": "#EFEADD"
+      "backgroundColor": "#F6F5F0"
     }
   }
 }

@@ -194,6 +194,37 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
       })
     }
 
+    // (53d) the page behind everything is the app's ground from the first
+    // moment now; onboarding's screens after "begin" keep their paper
+    for (const [width, height] of SIZES) {
+      test(`after "begin" the paper reaches every edge: no strip of the ground (${width} × ${height})`, async ({ baseURL }) => {
+        page = await newPage(browser, baseURL, { width, height })
+        await go(page, '/onboarding')
+        // what is painted at a point: the first ground under it that is not see-through
+        const painted = () => page.evaluate(() => {
+          const w = window.innerWidth
+          const h = window.innerHeight
+          const points = []
+          for (const f of [0.02, 0.25, 0.5, 0.75, 0.98]) points.push([w * f, 1], [w * f, h - 2], [1, h * f], [w - 2, h * f], [w * f, 30], [w * f, h - 20])
+          const at = ([x, y]) => {
+            for (let el = document.elementFromPoint(x, y); el; el = el.parentElement) {
+              // (the welcome screen's own ink rule runs to both edges: look under it)
+              if (el.matches('[data-welcome-rule]')) continue
+              const bg = getComputedStyle(el).backgroundColor
+              if (bg !== 'rgba(0, 0, 0, 0)' && bg !== 'transparent') return bg
+            }
+            return 'nothing'
+          }
+          return [...new Set(points.map(at))]
+        })
+        expect(await painted(), `welcome ${width}`).toEqual([GROUND])
+        await page.locator('[data-welcome-begin]').click()
+        await expect(page.locator('[data-welcome]')).toHaveCount(0)
+        await settle(page)
+        expect(await painted(), `after begin ${width}`).toEqual(['rgb(239, 234, 224)'])
+      })
+    }
+
     test('"begin" goes on, and "sign in" goes to sign in', async ({ baseURL }) => {
       page = await newPage(browser, baseURL, { width: 393, height: 852 })
       await go(page, '/onboarding')
