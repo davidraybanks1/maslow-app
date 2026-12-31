@@ -26,9 +26,12 @@ export function isBloomPath(pathname) {
 // phone they fill the screen, so the scroll container behind them, which is
 // what shows behind the status bar, takes the bloom ground too.
 const BLOOM_GROUND_PHONE_ONLY = ['/canvas', '/practices']
+// Sign in and update your password (phase 53c): in the Bloom look with no
+// sidebar and no desk shell, so the ground is behind them at every width.
+const BLOOM_GROUND_ALWAYS = ['/signin', '/password']
 // Whether the scroll container is painted with the bloom ground.
 export function hasBloomGround(pathname, isDesktop) {
-  if (isBloomPath(pathname)) return true
+  if (isBloomPath(pathname) || BLOOM_GROUND_ALWAYS.includes(pathname)) return true
   return !isDesktop && BLOOM_GROUND_PHONE_ONLY.includes(pathname)
 }
 

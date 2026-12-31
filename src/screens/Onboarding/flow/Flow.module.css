@@ -653,22 +653,7 @@
 .arrive { animation: arriveIn 450ms cubic-bezier(.2,.7,.2,1) backwards; animation-delay: calc(200ms + var(--i, 0) * 220ms); }
 @keyframes arriveIn { from { opacity: 0; } to { opacity: 1; } }
 
-/* Returning users: a quiet way out on the very first screen. */
-.signInLink {
-  font-family: var(--loam-font-mono);
-  font-size: var(--loam-label);
-  letter-spacing: .04em;
-  color: var(--loam-ink);
-  background: none;
-  border: none;
-  padding: 4px 0 4px 8px;
-  cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.signInLink:hover { color: var(--loam-ink); }
-/* in the button row, opposite the arrow */
-.signInBottom { padding: 12px 0; }
+/* (the welcome screen has its own styles: screens/Welcome.module.css) */
 .ctaRow .ctaArrow { margin-left: auto; }
 
   /* ── First-practice pick ── */
@@ -751,60 +736,6 @@
 .pickOn .pickRadio {
   background: var(--loam-gold);
   border-color: var(--loam-gold);
-}
-.welcome {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-height: 0;
-  padding: calc(var(--safe-top) + 14px) 0 0;
-}
-/* the cover arrives in one short fade, with its begin button */
-.welcome, .layout:has(.welcome) .ctaRow { animation: welcomeIn 400ms ease both; }
-@keyframes welcomeIn { from { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) {
-  .welcome, .layout:has(.welcome) .ctaRow { animation: none; }
-}
-.welcomeDot { color: var(--loam-gold); }
-.welcomeWordLine { display: block; white-space: nowrap; }
-.welcomeHead {
-  display: flex;
-  justify-content: space-between;
-  padding-bottom: 8px;
-  border-bottom: var(--loam-rule-close);
-  font-family: var(--loam-font-mono);
-  font-size: var(--loam-label);
-  letter-spacing: 0.1em;
-}
-.welcomeLine {
-  /* centred in the free space between the dateline rule and the wordmark */
-  margin: auto 0;
-  font-weight: 400;
-  font-family: var(--loam-font-display);
-  font-style: italic;
-  font-size: clamp(30px, 9.4vw, 40px);
-  line-height: 1.08;
-  color: var(--loam-ink);
-}
-.welcomeFoot {
-  position: relative;
-}
-.welcomeStones {
-  width: 42%;
-  margin-left: auto;
-  margin-right: 3%;
-  margin-bottom: -10px;
-}
-.welcomeWord {
-  font-family: var(--loam-font-wordmark);
-  font-weight: 800;
-  /* the name on two lines, "the bloom" filling the column as "loam." did */
-  font-size: clamp(58px, 20vw, 100px);
-  line-height: 0.84;
-  letter-spacing: -0.04em;
-  color: var(--loam-ink);
-  padding-bottom: 4px;
-  border-bottom: var(--loam-rule-close);
 }
 
 /* ── Sort: every need in one list, its lines opening under it ──

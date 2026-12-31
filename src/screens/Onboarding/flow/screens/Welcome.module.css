@@ -1,0 +1,78 @@
+/* The welcome screen (WelcomeScreen.jsx), in the app's own look: its ground
+   to every edge, the scroll stopped at the top. The rest of onboarding keeps
+   its paper for now, so this screen covers the flow's 480px column and the
+   strip the status bar sits in (.content in App.module.css pads that). */
+.welcome {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  background: var(--bloom-ground);
+  color: var(--bloom-ink);
+  /* the same letters as the launch: 31% of the width, "bloom" 560px at most;
+     on a desktop the 560px block is centred */
+  --letters: min(31vw, 202px);
+  --row: calc(0.769 * var(--letters));
+  --left: max(20px, calc((100vw - 560px) / 2));
+  --side: max(22px, calc((100vw - 560px) / 2));
+}
+
+/* the scroll: about half the screen, never less than its three last rows
+   and a little of the one above; the rows stand on its bottom edge, so a
+   short screen takes rows from the top */
+.scroll {
+  flex: 0 1 max(50%, calc(3.3 * var(--row)));
+  min-height: calc(3 * var(--row));
+  position: relative;
+  overflow: hidden;
+  font-size: var(--letters);
+}
+.rows { position: absolute; left: var(--left); bottom: 0; }
+.faint { opacity: .13; }
+.rule { flex: none; height: 1.5px; background: var(--bloom-ink); }
+
+.under {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  padding: 24px var(--side) calc(8px + var(--safe-bottom));
+}
+.line {
+  margin: 0;
+  font: 600 min(27px, 7.2vw)/1.12 var(--bloom-font);
+  letter-spacing: -.03em;
+  white-space: nowrap;
+}
+.foot { margin-top: auto; padding-top: 20px; display: flex; flex-direction: column; align-items: flex-start; }
+/* the app's full-width ink bar, the arrow at its right */
+.begin {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  min-height: 52px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 0;
+  background: var(--bloom-ink);
+  color: var(--bloom-ground);
+  font: 600 16px/1 var(--bloom-font);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.signIn {
+  min-height: 44px;
+  margin-top: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--bloom-ink);
+  font: 400 var(--bloom-label)/1.3 var(--bloom-mono);
+  letter-spacing: var(--bloom-track-label);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.begin:focus-visible, .signIn:focus-visible { outline: 2px solid var(--bloom-ink); outline-offset: 2px; }

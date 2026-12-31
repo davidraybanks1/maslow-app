@@ -246,7 +246,15 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
       await page.goto('/today')
       await page.waitForSelector('[data-launch="rolling"]')
       const from = Date.now()
-      expect(await page.evaluate(() => [...document.querySelectorAll('[data-launch-roll]')].map(el => el.getAnimations().length))).toEqual([0, 0])
+      // no animation on the rows, and they are at rest. (Counted by kind: showing
+      // the rows is a change of visibility, which reduced motion's 0.01ms
+      // transition can be caught in the middle of.)
+      const still = await page.evaluate(() => [...document.querySelectorAll('[data-launch-roll]')].map(el => ({
+        animations: el.getAnimations().filter(a => a instanceof CSSAnimation).length,
+        name: getComputedStyle(el).animationName,
+        transform: getComputedStyle(el).transform,
+      })))
+      expect(still).toEqual([{ animations: 0, name: 'none', transform: 'none' }, { animations: 0, name: 'none', transform: 'none' }])
       await page.waitForSelector('[data-launch]', { state: 'detached', timeout: 10_000 })
       const took = Date.now() - from
       expect(took).toBeGreaterThanOrEqual(1000 + FADE_MS - 150)

@@ -1,9 +1,11 @@
 import { describe, it, expect } from 'vitest'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { APP_NAME, wordmarkLines } from '../../src/lib/brand'
+import { APP_NAME } from '../../src/lib/brand'
+import ScrollRows, { ROW_EM, rowWord } from '../../src/components/ScrollRows'
+import WelcomeScreen from '../../src/screens/Onboarding/flow/screens/WelcomeScreen'
 import Wordmark, { MARK_BOX } from '../../src/components/Wordmark'
 
 const read = p => readFileSync(resolve(process.cwd(), p), 'utf8')
@@ -14,13 +16,31 @@ describe('the name', () => {
     expect(APP_NAME).toBe('The Bloom Scroll')
   })
 
-  it('splits the wordmark for where it has to fit, always the same three words', () => {
-    expect(wordmarkLines(1)).toEqual(['the bloom scroll'])
-    expect(wordmarkLines(2)).toEqual(['the bloom', 'scroll'])
-    expect(wordmarkLines(3)).toEqual(['the', 'bloom', 'scroll'])
-    expect(wordmarkLines()).toEqual(wordmarkLines(2))
-    expect(wordmarkLines(7)).toEqual(wordmarkLines(2))
-    for (const n of [1, 2, 3]) expect(wordmarkLines(n).join(' ')).toBe('the bloom scroll')
+  it('draws the scroll as "bloom", "scroll", "bloom"… one word to a row, hidden rows of a named picture', () => {
+    expect([-3, -2, -1, 0, 1, 2, 3].map(rowWord)).toEqual(['scroll', 'bloom', 'scroll', 'bloom', 'scroll', 'bloom', 'scroll'])
+    expect(ROW_EM).toBe(0.769)
+    const html = renderToStaticMarkup(createElement(ScrollRows, { from: -2, to: 2 }))
+    expect(text(html)).toBe('bloom scroll bloom scroll bloom')
+    expect(html.match(/data-row="(-?\d+)"/g)).toEqual(['data-row="-2"', 'data-row="-1"', 'data-row="0"', 'data-row="1"', 'data-row="2"'])
+    const css = read('src/components/ScrollRows.module.css')
+    expect(css).toContain('font-family: var(--bloom-font)')
+    expect(css).toContain('font-weight: 800')
+    expect(css).toContain('letter-spacing: -.07em')
+    expect(css).toContain('height: 0.769em')
+    // the welcome screen's scroll is read as the name, its rows hidden
+    const welcome = renderToStaticMarkup(createElement(WelcomeScreen, {}))
+    expect(welcome).toMatch(/role="img" aria-label="The Bloom Scroll"[^>]*><div class="[^"]*" aria-hidden="true">/)
+    expect(text(welcome)).toContain('anxiety isn’t who you are. it’s who you aren’t.')
+    expect(text(welcome)).not.toMatch(/vol\. 01|a daybook|\bthe bloom\b/i)
+  })
+
+  it('asks for the old wordmark face, its token and its lines nowhere', () => {
+    const walk = dir => readdirSync(resolve(process.cwd(), dir), { withFileTypes: true }).flatMap(e => (e.isDirectory() ? walk(`${dir}/${e.name}`) : [`${dir}/${e.name}`]))
+    const files = [...walk('src'), ...walk('public'), 'index.html', 'capacitor.config.json']
+    expect(files.filter(f => /bricolage/i.test(f))).toEqual([])
+    for (const f of files.filter(f => /\.(jsx?|css|html|json|svg|md)$/.test(f))) {
+      expect(read(f), f).not.toMatch(/bricolage|--loam-font-wordmark|wordmarkLines/i)
+    }
   })
 
   it('draws the small mark as one path in the colour it sits in, with the whole name for screen readers', () => {

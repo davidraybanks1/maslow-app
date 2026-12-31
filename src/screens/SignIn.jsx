@@ -5,6 +5,9 @@ import Wordmark from '../components/Wordmark'
 import OtpDisclosure from '../components/OtpDisclosure'
 import styles from './SignIn.module.css'
 
+// Sign in (phase 53c: the app's own look). "← back", the small mark, the
+// headline, two fields on an ink rule and the full-width ink bar; under it the
+// code and reset options, and the way to a new account.
 export default function SignIn() {
   const navigate = useNavigate()
   const [email, setEmail]           = useState('')
@@ -44,7 +47,7 @@ export default function SignIn() {
       // to /today and we clear the error so "retry" doesn't flash during navigation.
       // If it fails with an actual error, surface that instead.
       setLoading(false)
-      setError('Sign-in is taking longer than expected — check your connection and retry.')
+      setError('sign-in is taking longer than expected. check your connection and retry.')
       signInPromise
         .then(({ error: err }) => {
           pendingRef.current = false
@@ -58,7 +61,7 @@ export default function SignIn() {
         })
         .catch(() => {
           pendingRef.current = false
-          setError('Sign-in failed — please try again.')
+          setError('sign-in failed. please try again.')
         })
       return
     }
@@ -73,19 +76,19 @@ export default function SignIn() {
   const canSubmit = email.trim() && password.length > 0
 
   return (
-    <div className={styles.screen}>
-      <button type="button" className={styles.back} onClick={() => navigate('/onboarding')}>{'←'} Back</button>
+    <div className={styles.screen} data-signin="">
+      <button type="button" className={styles.back} onClick={() => navigate('/onboarding')} data-signin-back="">{'←'} back</button>
 
       <div className={styles.mark}><Wordmark /></div>
 
-      <h1 className={styles.title}>Welcome back.</h1>
+      <h1 className={styles.title}>welcome back</h1>
 
       <form className={styles.form} onSubmit={handleSignIn}>
         <input
           className={styles.input}
           type="email"
-          placeholder="Email"
-          aria-label="Email"
+          placeholder="email"
+          aria-label="email"
           value={email}
           onChange={e => { setEmail(e.target.value); setError(null) }}
           autoComplete="email"
@@ -94,21 +97,22 @@ export default function SignIn() {
           <input
             className={`${styles.input} ${styles.pwInput}`}
             type={showPw ? 'text' : 'password'}
-            placeholder="Password"
-            aria-label="Password"
+            placeholder="password"
+            aria-label="password"
             value={password}
             onChange={e => { setPassword(e.target.value); setError(null) }}
             autoComplete="current-password"
           />
           <button type="button" className={styles.pwToggle} onClick={() => setShowPw(v => !v)} aria-pressed={showPw}>
-            {showPw ? 'Hide' : 'Show'}
+            {showPw ? 'hide' : 'show'}
           </button>
         </div>
 
         {error && <div className={styles.error} role="alert">{error}</div>}
 
-        <button className={styles.cta} type="submit" disabled={loading || !canSubmit}>
-          {loading ? 'Signing in…' : 'Sign in'}
+        <button className={styles.cta} type="submit" disabled={loading || !canSubmit} data-signin-cta="">
+          <span>{loading ? 'signing in…' : 'sign in'}</span>
+          <span aria-hidden="true">→</span>
         </button>
       </form>
 
@@ -122,8 +126,8 @@ export default function SignIn() {
       </div>
 
       <p className={styles.fine}>
-        New here?{' '}
-        <button type="button" className={styles.link} onClick={() => navigate('/onboarding')}>Create an account</button>
+        <span>new here?</span>
+        <button type="button" className={styles.link} onClick={() => navigate('/onboarding')}>create an account</button>
       </p>
     </div>
   )

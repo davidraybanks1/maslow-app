@@ -3,9 +3,9 @@ import OtpSignInBlock from './OtpSignInBlock'
 
 // Disclosure wrapper for the two OTP flows (sign-in by code, password reset).
 // Default: two link buttons. Clicking one mounts that OtpSignInBlock and hides
-// the other. Closing returns to the default. Lives in src/components/ so both
-// SignIn.jsx and OnboardingAccount.jsx can import it with their own CSS module
-// classes passed as linkClass/hairlineClass.
+// the other. Closing returns to the default. Only SignIn.jsx uses it (the
+// account step of onboarding has no code options); it passes its own CSS
+// module classes as linkClass/hairlineClass.
 export default function OtpDisclosure({ email, onSuccess, linkClass, hairlineClass }) {
   const [open, setOpen] = useState(null) // null | 'otp' | 'recovery'
 
@@ -22,17 +22,17 @@ export default function OtpDisclosure({ email, onSuccess, linkClass, hairlineCla
           />
           <div className={hairlineClass} />
           <button type="button" className={linkClass} data-back="true" onClick={() => setOpen(null)}>
-            ← Back to password sign-in
+            ← back to password sign-in
           </button>
         </>
       ) : (
         <>
           <button type="button" className={linkClass} onClick={() => setOpen('otp')}>
-            Email me a code instead
+            email me a code instead
           </button>
           <div className={hairlineClass} />
           <button type="button" className={linkClass} onClick={() => setOpen('recovery')}>
-            Forgot your password?
+            forgot your password?
           </button>
         </>
       )}

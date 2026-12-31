@@ -28,6 +28,13 @@ describe('threads: the tab', () => {
     expect(hasBloomGround('/today', true)).toBe(true)
     expect(hasBloomGround('/today', false)).toBe(true)
     expect(hasBloomGround('/log', false)).toBe(false)
+    // (53c) sign in and update your password: the ground at every width, and still not bloom paths
+    for (const p of ['/signin', '/password']) {
+      expect(isBloomPath(p)).toBe(false)
+      expect(hasBloomGround(p, false)).toBe(true)
+      expect(hasBloomGround(p, true)).toBe(true)
+    }
+    expect(hasBloomGround('/onboarding', false)).toBe(false)
   })
 })
 

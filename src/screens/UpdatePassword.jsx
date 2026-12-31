@@ -20,11 +20,11 @@ export default function UpdatePassword({ inPanel = false, onDone }) {
   async function handleSubmit(e) {
     e.preventDefault()
     if (password.length < 8) {
-      setError('Your password needs at least 8 characters.')
+      setError('your password needs at least 8 characters.')
       return
     }
     if (password !== confirm) {
-      setError('Those passwords don’t match.')
+      setError('those passwords don’t match.')
       return
     }
     setLoading(true)
@@ -32,7 +32,7 @@ export default function UpdatePassword({ inPanel = false, onDone }) {
     const { error: err } = await supabase.auth.updateUser({ password })
     setLoading(false)
     if (err) {
-      setError(err.message || 'Something went wrong. Try again.')
+      setError(err.message || 'something went wrong. try again.')
     } else {
       if (inPanel) onDone?.()
       else navigate('/today')
@@ -40,22 +40,22 @@ export default function UpdatePassword({ inPanel = false, onDone }) {
   }
 
   return (
-    <div className={`${styles.screen} ${inPanel ? styles.inPanel : ''}`}>
+    <div className={`${styles.screen} ${inPanel ? styles.inPanel : ''}`} data-signin="">
       {inPanel
         ? <PanelBack label="profile" onClick={() => onDone?.()} />
-        : <button type="button" className={styles.back} onClick={() => navigate(-1)}>{'←'} Back</button>}
+        : <button type="button" className={styles.back} onClick={() => navigate(-1)} data-signin-back="">{'←'} back</button>}
 
       {!inPanel && <div className={styles.mark}><Wordmark /></div>}
 
-      <h1 className={styles.title}>Update your password.</h1>
+      <h1 className={`${styles.title} ${styles.titleLong}`}>update your password</h1>
 
       <form className={styles.form} onSubmit={handleSubmit}>
         <div className={styles.pwWrap}>
           <input
             className={`${styles.input} ${styles.pwInput}`}
             type={showPw ? 'text' : 'password'}
-            placeholder="New password"
-            aria-label="New password"
+            placeholder="new password"
+            aria-label="new password"
             value={password}
             onChange={e => { setPassword(e.target.value); setError('') }}
             autoComplete="new-password"
@@ -63,25 +63,26 @@ export default function UpdatePassword({ inPanel = false, onDone }) {
             required
           />
           <button type="button" className={styles.pwToggle} onClick={() => setShowPw(v => !v)} aria-pressed={showPw}>
-            {showPw ? 'Hide' : 'Show'}
+            {showPw ? 'hide' : 'show'}
           </button>
         </div>
         <input
           className={styles.input}
           type={showPw ? 'text' : 'password'}
-          placeholder="Confirm new password"
-          aria-label="Confirm new password"
+          placeholder="confirm new password"
+          aria-label="confirm new password"
           value={confirm}
           onChange={e => { setConfirm(e.target.value); setError('') }}
           autoComplete="new-password"
           required
         />
-        <div className={styles.hint}>At least 8 characters.</div>
+        <div className={styles.hint}>at least 8 characters.</div>
 
         {error && <div className={styles.error} role="alert">{error}</div>}
 
-        <button className={styles.cta} type="submit" disabled={loading || !password || !confirm}>
-          {loading ? 'Updating…' : 'Update password'}
+        <button className={styles.cta} type="submit" disabled={loading || !password || !confirm} data-signin-cta="">
+          <span>{loading ? 'updating…' : 'update password'}</span>
+          <span aria-hidden="true">→</span>
         </button>
       </form>
     </div>

@@ -1,32 +1,34 @@
-import styles from '../Flow.module.css'
-import ScreenLayout from '../ScreenLayout'
-import { APP_NAME, wordmarkLines } from '../../../../lib/brand'
+import styles from './Welcome.module.css'
+import ScrollRows from '../../../../components/ScrollRows'
+import { APP_NAME } from '../../../../lib/brand'
 
-const LINES = wordmarkLines(2)
-
-// The very first screen: the cover. Dateline, the line, the giant wordmark on
-// its rule (the name on two lines: "the bloom" / "scroll."). It all arrives together with a short fade (none with reduced
-// motion), and "begin" and "sign in" work from the first moment.
+// The very first screen (phase 53c): the scroll, stopped, at the top ("bloom /
+// scroll" in ink, faint rows above it and one below, ending on an ink rule),
+// the line under it, and "begin" and "sign in" at the bottom. Nothing moves.
+// The scroll is a picture of the name: a screen reader hears the name.
+// When the screen is short the rows above give way first (the block is cut
+// from the top), so "begin" and "sign in" are always on the screen.
 export default function WelcomeScreen({ onNext, onSignIn }) {
   return (
-    <ScreenLayout
-      bare
-      bottomLeft={<button type="button" className={`${styles.signInLink} ${styles.signInBottom}`} onClick={onSignIn}>sign in</button>}
-      cta={{ label: 'begin →', onClick: onNext }}
-    >
-      <div className={styles.welcome}>
-        <div className={styles.welcomeHead}><span>VOL. 01</span><span>A DAYBOOK</span></div>
-        <h1 className={styles.welcomeLine}>anxiety isn’t who you are.<br />it’s who you aren’t.</h1>
-        <div className={styles.welcomeFoot}>
-          <div className={styles.welcomeWord} role="img" aria-label={APP_NAME}>
-            {LINES.map((row, i) => (
-              <span key={row} className={styles.welcomeWordLine} aria-hidden="true">
-                {row}{i === LINES.length - 1 && <span className={styles.welcomeDot}>.</span>}
-              </span>
-            ))}
-          </div>
+    <div className={styles.welcome} data-welcome="">
+      <div className={styles.scroll} role="img" aria-label={APP_NAME} data-welcome-scroll="">
+        <div className={styles.rows} aria-hidden="true">
+          <div className={styles.faint}><ScrollRows from={-4} to={-1} /></div>
+          <ScrollRows from={0} to={1} />
+          <div className={styles.faint}><ScrollRows from={2} to={2} /></div>
         </div>
       </div>
-    </ScreenLayout>
+      <div className={styles.rule} data-welcome-rule="" />
+      <div className={styles.under}>
+        <h1 className={styles.line} data-welcome-line="">anxiety isn’t who you are.<br />it’s who you aren’t.</h1>
+        <div className={styles.foot}>
+          <button type="button" className={styles.begin} onClick={onNext} data-welcome-begin="">
+            <span>begin</span>
+            <span aria-hidden="true">→</span>
+          </button>
+          <button type="button" className={styles.signIn} onClick={onSignIn} data-welcome-signin="">sign in</button>
+        </div>
+      </div>
+    </div>
   )
 }
