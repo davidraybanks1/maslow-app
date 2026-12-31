@@ -406,10 +406,18 @@ for (const [browserName, engine] of [['chromium', chromium], ['webkit', webkit]]
     test('from the home screen, the fixed layers are sized from the same value as the page: the bar, a card, a sheet and a toast follow <body>', async ({ baseURL }) => {
       page = await newPage(baseURL)
       await asHomeScreen(page)
+      // the wall is shuffled at launch: the same order every run, so the card
+      // that is opened is the same one
+      await page.addInitScript(() => {
+        let seed = 49
+        Math.random = () => { seed = (seed + 0x6D2B79F5) | 0; let x = Math.imul(seed ^ (seed >>> 15), 1 | seed); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296 }
+      })
       await open(page, '/today')
       // (a stand-in for a page of another height than the window: 700px. On a real
-      // iPhone it is the window that is short and <body> that is the whole screen.)
-      const shorten = () => page.evaluate(() => { document.documentElement.style.height = '700px'; document.body.style.height = '700px' })
+      // iPhone it is the window that is short and <body> that is the whole screen.
+      // #root too: left at 100vh it is taller than <body>, which can then be
+      // scrolled by the difference, and a click on a low card scrolls it.)
+      const shorten = () => page.evaluate(() => { for (const el of [document.documentElement, document.body, document.getElementById('root')]) el.style.height = '700px' })
       await shorten()
       expect((await sizes(page)).bar[3]).toBe(700)
       // a toast stands on the bar
