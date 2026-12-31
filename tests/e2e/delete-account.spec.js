@@ -51,6 +51,9 @@ const TABLES_WITH_USER_ID = [
   'moods', 'checkins', 'note_deck', 'journal', 'journal_backup',
   'practices', 'practice_merges', 'debriefs', 'debrief_types',
   'custom_tags', 'weekly_reviews', 'intentions', 'feelings',
+  // (phase 52) deleted through their foreign key on users(id); they need
+  // migration 20261231000001_thorns.sql
+  'thorns', 'beliefs',
 ]
 
 test.describe('account deletion (SEC-4)', () => {
@@ -100,6 +103,18 @@ test.describe('account deletion (SEC-4)', () => {
     await admin.from('journal').insert(
       { user_id: userId, date_key: '2026-01-01', entry: 'test journal entry' }
     )
+    // (phase 52) a belief, a thorn under it that names a rose, and one alone
+    const { data: rose, error: roseErr } = await admin.from('journal')
+      .insert({ user_id: userId, date_key: '2026-01-01', entry: 'test fairer words', kind: 'entry', anchor: true }).select('id').single()
+    expect(roseErr, 'the rose insert should succeed').toBeNull()
+    const { data: belief, error: beliefErr } = await admin.from('beliefs')
+      .insert({ user_id: userId, words: 'test belief' }).select('id').single()
+    expect(beliefErr, 'beliefs insert should succeed').toBeNull()
+    const { error: thornErr } = await admin.from('thorns').insert([
+      { user_id: userId, date_key: '2026-01-01', thought: 'test thorn one', rose_id: rose.id, belief_id: belief.id },
+      { user_id: userId, date_key: '2026-01-02', thought: 'test thorn two' },
+    ])
+    expect(thornErr, 'thorns insert should succeed').toBeNull()
 
     // Full starter note deck: insert 3 note_deck rows (the minimum is typically 1–3)
     // This is the case that would have failed without bypass_deck_min.

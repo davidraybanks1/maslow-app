@@ -96,6 +96,8 @@ export function sampleServer(more = {}) {
     ...t0,
     journal: [...t0.journal.filter(r => !(more.drop || []).includes(r.id)), ...(more.journal || [])],
     practices: [...t0.practices, ...(more.practices || [])],
+    // (phase 52) user: columns one test adds to the account's own row
+    users: more.user ? t0.users.map(u => ({ ...u, ...more.user })) : t0.users,
   }
   return sampleAnswers(t, more.write || null)
 }

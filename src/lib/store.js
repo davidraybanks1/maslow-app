@@ -7,7 +7,7 @@ import { sanitizeConfig } from './practiceTypes'
 import { cleanTagLabel, OWN_TAG_MAX } from './threads'
 import { localDateKey, isReadToday, ANCHOR_DAILY_MAX } from './anchors'
 import { newId, overlayState, overlayRows, outboxKey, TIMEOUT_MS } from './outbox'
-import { outbox, onOutbox, missingColumn, needsSignal, notKept, saidNoSignal, holdPractice, releasePractice, asideKey, readSetAside, setAsideLostAdditions } from './sync'
+import { outbox, onOutbox, missingColumn, needsSignal, notKept, saidNoSignal, holdPractice, releasePractice, asideKey, readSetAside, setAsideLostAdditions, keptThornsKey, keptThornsCount } from './sync'
 import * as Sentry from '@sentry/capacitor'
 
 export { missingColumn }
@@ -257,6 +257,9 @@ async function restoreFromSupabase(userId, email) {
       moodReminders: user.mood_reminders || { morning: { on: true, time: '09:00' }, midday: { on: true, time: '13:00' }, evening: { on: true, time: '19:00' } },
       reminderOffersDeclined: user.reminder_offers_declined ?? 0,
       notifTypes: user.practice_notif_types || { streaks: true, skips: true, plain: true },
+      // (phase 52) thorns are only there for an account that has them
+      // switched on. The column missing (the migration not run) is off.
+      thornsOn: user.thorns_on === true,
     }, outbox.ops(user.id, began))
   } catch (e) {
     console.error('restoreFromSupabase error', e)
@@ -2054,7 +2057,7 @@ function clearStorageArea(area, keep = []) {
 // 45c). Both are stored under their id, so nobody else ever sees or sends
 // them.
 function clearStorage({ keepOutboxOf = null } = {}) {
-  clearStorageArea(() => globalThis.localStorage, keepOutboxOf ? [outboxKey(keepOutboxOf), asideKey(keepOutboxOf)] : [])
+  clearStorageArea(() => globalThis.localStorage, keepOutboxOf ? [outboxKey(keepOutboxOf), asideKey(keepOutboxOf), keptThornsKey(keepOutboxOf)] : [])
   clearStorageArea(() => globalThis.sessionStorage)
 }
 
@@ -2070,7 +2073,8 @@ export async function clearLocalSession(options) {
 // How many things this person has made that have not been sent yet: asked
 // before signing out, which loses them. Words the server refused and that
 // were set aside on the phone are counted too: they are nowhere else.
-export const unsentCount = () => outbox.count() + (outbox.user() ? readSetAside(outbox.user()).length : 0)
+// So are thorns the server refused (phase 52), kept where the thorn is.
+export const unsentCount = () => outbox.count() + (outbox.user() ? readSetAside(outbox.user()).length + keptThornsCount(outbox.user()) : 0)
 
 // true while a sign-out the person asked for is under way: the SIGNED_OUT it
 // causes then clears everything, their unsent things included.

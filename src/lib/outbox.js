@@ -11,6 +11,11 @@
      mood.clear      { row, was }              that answer taken away (row:
                                                user_id, date_key, prompt_time)
      journal.add     { id, row, local, groups } a written line, or a bloom with no file
+     thorn.put       { id, row }               a thorn, the whole row (phase 52):
+                                               an upsert by the id the phone made
+     thorn.remove    { id }
+     belief.put      { id, row }               what some thorns have in common
+     belief.remove   { id }
    Every op also has seq (its own name in the list), at (when the person
    acted, ms) and tries (how many times it has been handed to send).
 
@@ -68,10 +73,25 @@ const sameMood = (a, b) => isMood(a) && isMood(b) && a.row.date_key === b.row.da
      - a count or a detail for a check whose add was never sent goes into
        the add itself;
      - an earlier count, detail or mood for the same thing is replaced by
-       the newer one (each simply sets a value, so only the last matters). */
+       the newer one (each simply sets a value, so only the last matters);
+     - (phase 52) a thorn or a belief is put whole, so a later put for the
+       same id replaces one still waiting that was never handed to send. It
+       goes to the end of the list: a thorn that names a belief or a rose
+       is always after it. Taking one away takes its waiting puts with it
+       (the one being sent stays, and the taking away follows it); a belief
+       taken away is no longer named by a thorn that waits. */
+const PUT = /^(thorn|belief)\.put$/
+const PUT_REMOVE = /^(thorn|belief)\.remove$/
 export function addOp(list = [], op, busySeq = null) {
   const free = o => o.seq !== busySeq
   const unsent = o => free(o) && !o.tries
+  if (PUT.test(op.kind)) return [...list.filter(o => !(o.kind === op.kind && o.id === op.id && unsent(o))), op]
+  if (PUT_REMOVE.test(op.kind)) {
+    const put = op.kind.replace('remove', 'put')
+    let rest = list.filter(o => !((o.kind === put || o.kind === op.kind) && o.id === op.id && free(o)))
+    if (op.kind === 'belief.remove') rest = rest.map(o => (o.kind === 'thorn.put' && free(o) && o.row?.belief_id === op.id ? { ...o, row: { ...o.row, belief_id: null } } : o))
+    return [...rest, op]
+  }
   if (op.kind === 'checkin.remove') {
     const add = list.find(o => o.kind === 'checkin.add' && o.id === op.id)
     if (add && unsent(add)) return list.filter(o => !(o.id === op.id && o.kind.startsWith('checkin.') && free(o)))

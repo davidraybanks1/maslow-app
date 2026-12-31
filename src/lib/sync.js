@@ -127,6 +127,25 @@ async function sendJournal(op, signal) {
   return r
 }
 
+/* A thorn or a belief (phase 52): the whole row, an upsert by the id the
+   phone made, so sending it twice leaves one row and a later one replaces
+   an earlier one. A thorn that names a rose or a belief that has been
+   deleted since is refused for that name only (23503): it is sent once
+   more without it, as the database itself would have left it (ON DELETE
+   SET NULL). */
+const namesGone = (error, row, name) => !!row[name] && String(error?.code) === '23503' && `${error.message || ''} ${error.details || ''}`.includes(name)
+async function sendPut(table, op, signal) {
+  let row = { ...op.row }
+  const put = async () => { const now = row; return made(await ask(() => supabase.from(table).upsert(now, { onConflict: 'id' }), signal)) }
+  let r = await put()
+  for (const name of table === 'thorns' ? ['rose_id', 'belief_id'] : []) {
+    if (!r.error || !namesGone(r.error, row, name)) continue
+    row = { ...row, [name]: null }
+    r = await put()
+  }
+  return r
+}
+
 /* One op to the server. The outbox has just seen that its person is signed
    in. If the answer is "not allowed" and by then nobody is (the session ran
    out in between, so the request went without them), that is not a refusal
@@ -149,6 +168,11 @@ async function sendKind(op, signal) {
     // that is already gone is no error
     case 'mood.clear': return ask(() => supabase.from('moods').delete().eq('user_id', op.row.user_id).eq('date_key', op.row.date_key).eq('prompt_time', op.row.prompt_time), signal)
     case 'journal.add': return sendJournal(op, signal)
+    // (phase 52) taking away one that is already gone is no error
+    case 'thorn.put': return sendPut('thorns', op, signal)
+    case 'thorn.remove': return ask(() => supabase.from('thorns').delete().eq('id', op.id), signal)
+    case 'belief.put': return sendPut('beliefs', op, signal)
+    case 'belief.remove': return ask(() => supabase.from('beliefs').delete().eq('id', op.id), signal)
     // a kind this build does not know (left by a newer one): not ours to send or drop
     default: return { threw: true }
   }
@@ -258,14 +282,68 @@ export function setAsideLostAdditions(userId, only = null) {
   return moved
 }
 
+/* ── thorns the server would not take (phase 52) ──
+   A refused thorn or belief keeps its words on the device, under the
+   person's id, and is laid over the lists of thorns with the code it was
+   refused with, so that it can be said where the thorn is. It never goes
+   to "not saved" on Today, to the page's draft or to the words set aside:
+   a thorn is shown nowhere but in thorns.
+   { thorn: { [id]: { row, code, at } }, belief: { … } } */
+export const keptThornsKey = userId => `bloom.thornsKept.${userId}`
+const isThornOp = op => /^(thorn|belief)\./.test(op?.kind || '')
+export function readKeptThorns(userId) {
+  const none = { thorn: {}, belief: {} }
+  if (!userId) return none
+  try {
+    const got = JSON.parse(globalThis.localStorage?.getItem(keptThornsKey(userId)) || 'null')
+    const part = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : {})
+    return got && typeof got === 'object' ? { thorn: part(got.thorn), belief: part(got.belief) } : none
+  } catch { return none }
+}
+export const keptThornsCount = userId => { const k = readKeptThorns(userId); return Object.keys(k.thorn).length + Object.keys(k.belief).length }
+// change: (kept) => kept. -> true once it is on the device
+function writeKeptThorns(userId, change) {
+  try {
+    const next = change(readKeptThorns(userId))
+    const empty = !Object.keys(next.thorn).length && !Object.keys(next.belief).length
+    if (empty) globalThis.localStorage.removeItem(keptThornsKey(userId))
+    else globalThis.localStorage.setItem(keptThornsKey(userId), JSON.stringify(next))
+    return true
+  } catch { return false }
+}
+// it was sent after all (the person changed it and it went), or taken away
+export function dropKeptThorn(userId, name, id) {
+  const kept = readKeptThorns(userId)
+  if (!kept[name]?.[id]) return
+  writeKeptThorns(userId, k => { const rest = { ...k[name] }; delete rest[id]; return { ...k, [name]: rest } })
+  announce('maslow:thorns', { name })
+}
+function thornRefused(op, why) {
+  const userId = op.row?.user_id || outbox.user()
+  const [name, what] = op.kind.split('.')
+  let kept = false
+  if (what === 'put' && userId && op.row) kept = writeKeptThorns(userId, k => ({ ...k, [name]: { ...k[name], [op.id]: { row: op.row, code: why.code, at: op.at } } }))
+  // (an id and a code: never a word of it)
+  announce('maslow:thorn-refused', { name, what, id: op.id, code: why.code, kept })
+  announce('maslow:thorns', { name })
+}
+
 export const outbox = createOutbox({
   storage: () => globalThis.localStorage,
   send: sendOp,
   signedIn,
   hold: held,
-  onSent: (op, adopt) => tell('sent', op, adopt),
+  onSent: (op, adopt) => {
+    if (isThornOp(op)) {
+      const userId = op.row?.user_id || outbox.user()
+      if (userId) dropKeptThorn(userId, op.kind.split('.')[0], op.id)
+    }
+    tell('sent', op, adopt)
+  },
   onRefused: (op, why) => {
     console.warn('[outbox] refused', op.kind, why.code, why.status)
+    // (phase 52) a thorn says so where the thorn is, and nowhere else
+    if (isThornOp(op)) { thornRefused(op, why); tell('refused', op, why); return }
     const words = op.kind === 'journal.add' ? keepWords(op) : null
     tell('refused', op, why)
     if (op.kind === 'journal.add') announce('maslow:entry-deleted', { id: op.id })
