@@ -40,6 +40,8 @@ import LineWrite from './screens/write/LineWrite'
 import ThornSteps from './screens/thorns/ThornSteps'
 import ThornsPage from './screens/thorns/ThornsPage'
 import ThornOpen from './screens/thorns/ThornOpen'
+import PatternsPage from './screens/thorns/PatternsPage'
+import BeliefPage from './screens/thorns/BeliefPage'
 import { ThornsFor } from './screens/thorns/GrewFrom'
 import { thornsOn } from './lib/thorns'
 import { thornOpened } from './screens/thorns/thornWords'
@@ -398,6 +400,9 @@ function AppInner() {
           {/* (phase 52c) thorns: their page, and one opened. Each takes an
               account without thorns to Threads, asking for nothing. */}
           <Route path="/threads/thorns" element={<Protected onboarded={state.onboarded} userId={state.userId}><ThornsPage state={state} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
+          {/* (phase 52d) what keeps coming up, and a belief */}
+          <Route path="/threads/thorns/patterns" element={<Protected onboarded={state.onboarded} userId={state.userId}><PatternsPage state={state} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
+          <Route path="/threads/thorns/belief/:id" element={<Protected onboarded={state.onboarded} userId={state.userId}><BeliefPage state={state} profileMenu={profileMenuEl} profileMenuRef={profileMenuRef} /></Protected>} />
           <Route path="/threads/thorns/:id" element={<Protected onboarded={state.onboarded} userId={state.userId}><ThornOpen state={state} /></Protected>} />
           {/* the scroll is threads now: an old link still lands there */}
           <Route path="/scroll" element={<Navigate to={{ pathname: '/threads', search: location.search }} replace />} />

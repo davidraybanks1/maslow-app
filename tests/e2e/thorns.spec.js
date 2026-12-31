@@ -918,3 +918,189 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
     })
   })
 }
+
+/* ── 52d: what keeps coming up, and a belief ──────────────────────────────
+   Counts of what was marked, and the person's own words for what some of
+   their thorns have in common. */
+
+const tid = n => `00000000-0000-4000-8000-${String(5000 + n).padStart(12, '0')}`
+// n thorns, one a day, the newest first
+const many = (n, each = () => ({})) => Array.from({ length: n }, (_, i) => trow(tid(i), i + 1, 23, each(i)))
+const B_ONE = '00000000-0000-4000-8000-0000000000d1'
+const belief = (id, words, more = {}) => ({ id, user_id: UID, words, noticed: [], created_at: at(9, 0, ago(2)), updated_at: at(9, 0, ago(2)), ...more })
+
+for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]]) {
+  for (const [width, height] of [[393, 852], [320, 568]]) {
+    test.describe(`what keeps coming up (${engineName}, ${width})`, () => {
+      let browser
+      let page
+      test.beforeAll(async () => { browser = await engine.launch() })
+      test.afterAll(async () => { await browser?.close() })
+      test.afterEach(async () => { await page?.context().close() })
+      const open = async (baseURL, path, thorns, beliefs = []) => {
+        page = await samplePage(browser, baseURL, { width, height, more: { ...ON, thorns, beliefs } })
+        await go(page, path)
+        return page
+      }
+
+      test('it is offered from the fifth thorn, not the fourth', async ({ baseURL }) => {
+        await open(baseURL, '/threads/thorns', many(4, () => ({ habits: ['worst'] })))
+        await expect(page.locator('[data-thorn]')).toHaveCount(4)
+        await expect(page.locator('[data-patterns-link]')).toHaveCount(0)
+        // and its address goes back to the page
+        await go(page, '/threads/thorns/patterns')
+        await expect(page).toHaveURL(/\/threads\/thorns$/)
+        await page.context().close()
+
+        await open(baseURL, '/threads/thorns', many(5, () => ({ habits: ['worst'] })))
+        const link = page.locator('[data-patterns-link]')
+        await expect(link).toHaveText('what keeps coming up →')
+        expect((await link.boundingBox()).height).toBeGreaterThanOrEqual(44)
+        await fits(page, 'thorns')
+        await link.click()
+        await expect(page).toHaveURL(/\/threads\/thorns\/patterns$/)
+        await expect(page.locator('[data-patterns-from]')).toHaveText(/^from 5 thorns since [a-z]+ \d+$/)
+        await page.getByRole('link', { name: '← thorns' }).click()
+        await expect(page).toHaveURL(/\/threads\/thorns$/)
+      })
+
+      test('three parts, each only when it has something to say, and the closing line', async ({ baseURL }) => {
+        // 8 of 12 at night, "small" in 7, 9 looked at twice of which 7 felt less true
+        const list = many(12, i => ({
+          slot: i < 8 ? 'night' : 'morning',
+          feelings: i < 7 ? ['small'] : ['flat'].slice(0, i % 2),
+          habits: [...(i < 6 ? ['worst'] : []), ...(i < 5 ? ['mind_reading'] : []), ...(i >= 9 ? ['should'] : [])],
+          ...(i < 9 ? { true_before: 8, true_after: i < 7 ? 4 : 8, looked_at: at(23, 50, ago(i + 1)) } : {}),
+        }))
+        await open(baseURL, '/threads/thorns/patterns', list)
+        const rows = page.locator('[data-habit-count]')
+        expect(await rows.evaluateAll(els => els.map(el => [el.dataset.habitCount, el.querySelectorAll('span > span').length, el.getAttribute('aria-label')]))).toEqual([
+          ['worst', 6, 'expecting the worst, 6'], ['mind_reading', 5, 'mind reading, 5'], ['should', 3, 'should, 3'],
+        ])
+        await expect(page.locator('[data-patterns-when] p')).toHaveText('8 of 12 came at night. you felt small in 7 of them.')
+        await expect(page.locator('[data-patterns-after] p')).toHaveText('you looked at 9. 7 felt less true to you after.')
+        await expect(page.locator('[data-patterns-end]')).toHaveText('a pattern, not a cause.')
+        // the closing line is the last thing on the page
+        expect(await page.locator('[data-patterns-page]').evaluate(el => el.innerText.trim().toLowerCase().endsWith('a pattern, not a cause.'))).toBe(true)
+        await fits(page, 'patterns')
+        const text = (await page.locator('[data-patterns-page]').innerText()).toLowerCase()
+        for (const word of ['because', 'try ', 'should you', 'well done', 'better', 'worse', 'improv', 'progress', 'therapy', 'cbt', 'symptom', 'disorder', 'distortion']) expect(text, word).not.toContain(word)
+      })
+
+      test('ties and too few say nothing; the feeling alone says of how many; nothing moved says so', async ({ baseURL }) => {
+        // parts of the day tie; "flat" in 3 of 6; three looked at twice, none moved; no habit marked
+        const list = many(6, i => ({ slot: ['morning', 'night', 'evening'][i % 3], feelings: i < 3 ? ['flat'] : [], ...(i < 3 ? { true_before: 6, true_after: 6, looked_at: at(23, 50, ago(i + 1)) } : { true_before: 5 }) }))
+        await open(baseURL, '/threads/thorns/patterns', list)
+        await expect(page.locator('[data-patterns-end]')).toBeVisible()
+        await expect(page.locator('[data-patterns-habits]')).toHaveCount(0)
+        await expect(page.locator('[data-patterns-when] p')).toHaveText('you felt flat in 3 of 6.')
+        await expect(page.locator('[data-patterns-after] p')).toHaveText('you looked at 3. they felt as true as before.')
+        await page.context().close()
+
+        // more felt truer than less
+        await open(baseURL, '/threads/thorns/patterns', many(5, i => ({ slot: ['morning', 'night', 'evening'][i % 3], true_before: 4, true_after: i < 3 ? 7 : 2, looked_at: at(23, 50, ago(i + 1)) })))
+        await expect(page.locator('[data-patterns-after] p')).toHaveText('you looked at 5. 3 felt truer.')
+        await expect(page.locator('[data-patterns-when]')).toHaveCount(0)
+        await page.context().close()
+
+        // only two answered twice, two feelings tie: neither part is there
+        await open(baseURL, '/threads/thorns/patterns', many(5, i => ({ slot: null, feelings: i < 2 ? ['flat'] : i < 4 ? ['small'] : [], ...(i < 2 ? { true_before: 8, true_after: 3 } : {}) })))
+        await expect(page.locator('[data-patterns-end]')).toBeVisible()
+        for (const part of ['habits', 'when', 'after']) await expect(page.locator(`[data-patterns-${part}]`)).toHaveCount(0)
+      })
+
+      test('forty thorns: a block for each time, and it still fits', async ({ baseURL }) => {
+        await open(baseURL, '/threads/thorns/patterns', many(40, i => ({ habits: i % 4 ? ['worst', 'feels_true'] : ['worst'] })))
+        await expect(page.locator('[data-patterns-from]')).toHaveText(/^from 40 thorns since /)
+        expect(await page.locator('[data-habit-count]').evaluateAll(els => els.map(el => [el.dataset.habitCount, el.querySelectorAll('span > span').length]))).toEqual([['worst', 40], ['feels_true', 30]])
+        await fits(page, 'patterns, 40')
+        // every block is inside the page
+        const out = await page.locator('[data-habit-count] span > span').evaluateAll(els => els.filter(el => { const r = el.getBoundingClientRect(); return r.right > document.documentElement.clientWidth || r.width < 4 }).length)
+        expect(out).toBe(0)
+      })
+
+      test('a belief is made of two or more thorns and the person’s own words', async ({ baseURL }) => {
+        await open(baseURL, '/threads/thorns', many(3, i => ({ facts_other: [{ id: `o${i}`, text: `made-up against ${i}` }], facts_for: [{ id: `f${i}`, text: `made-up for ${i}` }] })))
+        await page.locator('[data-common-open]').click()
+        const keep = page.locator('[data-common-keep]')
+        await expect(keep).toBeDisabled()
+        await expect(page.locator('[data-common] [aria-checked="true"]')).toHaveCount(0)
+        await expect(page.locator('[data-common-words]')).toHaveValue('')
+        await fits(page, 'choosing')
+        for (const el of await page.locator('[data-common] [role="checkbox"]').all()) expect((await el.boundingBox()).height).toBeGreaterThanOrEqual(44)
+        await page.locator(`[data-common-thorn="${tid(0)}"] [role="checkbox"]`).click()
+        await page.locator('[data-common-words]').fill('made-up words for what they share')
+        await expect(keep).toBeDisabled()
+        await page.locator(`[data-common-thorn="${tid(2)}"] [role="checkbox"]`).click()
+        await expect(keep).toBeEnabled()
+        await keep.click()
+
+        // its page
+        await expect(page).toHaveURL(/\/threads\/thorns\/belief\/[0-9a-f-]+$/)
+        expect(decodeURIComponent(page.url())).not.toContain('made-up')
+        await expect(page.locator('[data-belief-words]')).toHaveText('made-up words for what they share')
+        await expect(page.locator('[data-belief-under]')).toHaveText('under 2 thorns →')
+        // every line that does not fit, newest first, each with its day; nothing of what makes it feel true
+        expect(await page.locator('[data-belief-lines] > li').evaluateAll(els => els.map(el => el.firstElementChild.textContent))).toEqual(['made-up against 0', 'made-up against 2'])
+        await expect(page.locator('[data-belief-lines] > li').first()).toContainText('dec 28')
+        expect(await page.locator('[data-belief-page]').innerText()).not.toContain('made-up for')
+        await fits(page, 'a belief')
+        // the belief is sent before the thorns that name it
+        let ops = (await stored(page, OUTBOX)) || []
+        expect(ops.map(o => o.kind)).toEqual(['belief.put', 'thorn.put', 'thorn.put'])
+        expect(new Set(ops.slice(1).map(o => o.row.belief_id))).toEqual(new Set([ops[0].id]))
+
+        // one more line, when it is noticed: kept on the belief
+        await page.locator('[data-belief-add]').click()
+        await page.locator('[data-belief-line]').fill('made-up line noticed later')
+        await page.keyboard.press('Enter')
+        await expect(page.locator('[data-belief-lines] > li')).toHaveCount(3)
+        await expect(page.locator('[data-belief-lines] > li').first()).toContainText('made-up line noticed later')
+        ops = (await stored(page, OUTBOX)) || []
+        expect(ops.filter(o => o.kind === 'belief.put').length).toBe(1)
+        expect(ops.find(o => o.kind === 'belief.put').row.noticed.length).toBe(1)
+
+        // a thorn taken out: "1 thorn"
+        await page.locator('[data-belief-under]').click()
+        await page.locator(`[data-belief-thorn="${tid(2)}"] [role="checkbox"]`).click()
+        await expect(page.locator('[data-belief-under]')).toHaveText('under 1 thorn ✕')
+        await expect(page.getByText('everything you wrote against that one, in one place.')).toBeVisible()
+
+        // it is on the thorns page, and deleting it deletes no thorn
+        await page.getByRole('link', { name: '← thorns' }).click()
+        await expect(page.locator('[data-belief-row]')).toHaveText(/made-up words for what they share\s*under 1 thorn →/)
+        await page.locator('[data-belief-row]').click()
+        await page.locator('[data-belief-delete]').click()
+        await expect(page.locator('[data-belief-ask]')).toContainText('delete this belief? no thorn is deleted.')
+        await page.locator('[data-belief-delete-yes]').click()
+        await expect(page).toHaveURL(/\/threads\/thorns$/)
+        await expect(page.locator('[data-belief-row]')).toHaveCount(0)
+        await expect(page.locator('[data-thorn]')).toHaveCount(3)
+        ops = (await stored(page, OUTBOX)) || []
+        expect(ops.some(o => o.kind === 'thorn.remove')).toBe(false)
+        expect(ops.filter(o => o.kind === 'thorn.put').every(o => o.row.belief_id == null)).toBe(true)
+      })
+
+      test('a belief that is on the server: its words can be changed, and with no signal too', async ({ baseURL }) => {
+        test.skip(width === 320, 'once, at 393')
+        const list = many(3, i => ({ belief_id: i < 2 ? B_ONE : null, facts_other: [{ id: `o${i}`, text: `made-up against ${i}` }] }))
+        await open(baseURL, `/threads/thorns/belief/${B_ONE}`, list, [belief(B_ONE, 'made-up belief', { noticed: [{ id: 'n1', text: 'made-up noticed', date_key: ago(0) }] })])
+        await expect(page.locator('[data-belief-words]')).toHaveText('made-up belief')
+        expect(await page.locator('[data-belief-lines] > li').evaluateAll(els => els.map(el => el.firstElementChild.textContent))).toEqual(['made-up noticed', 'made-up against 0', 'made-up against 1'])
+        await page.context().setOffline(true)
+        await page.locator('[data-belief-edit]').click()
+        await page.locator('[data-belief-field]').fill('made-up belief, changed')
+        await page.locator('[data-belief-save]').click()
+        await expect(page.locator('[data-belief-words]')).toHaveText('made-up belief, changed')
+        await page.locator('[data-belief-add]').click()
+        await page.locator('[data-belief-line]').fill('made-up line with no signal')
+        await page.locator('[data-belief-line-add]').click()
+        await expect(page.locator('[data-belief-lines] > li')).toHaveCount(4)
+        // one thing waits, once
+        const ops = (await stored(page, OUTBOX)) || []
+        expect(ops.map(o => [o.kind, o.id])).toEqual([['belief.put', B_ONE]])
+        await page.context().setOffline(false)
+      })
+    })
+  }
+}

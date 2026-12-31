@@ -299,12 +299,14 @@ export function whenWords(p) {
   const out = []
   // ("at night", but "in the morning": the brief's "at" only fits the night)
   if (p?.when) out.push(`${p.when.n} of ${p.when.m} came ${p.when.part === 'night' ? 'at night' : `in the ${p.when.part}`}.`)
-  if (p?.feeling) out.push(`you felt ${p.feeling.feeling} in ${p.feeling.n} of them.`)
+  // ("of them" points at the sentence before: alone, it says of how many)
+  if (p?.feeling) out.push(`you felt ${p.feeling.feeling} in ${p.feeling.n} of ${p.when ? 'them' : p.count}.`)
   return out.join(' ')
 }
 export function afterWords(p) {
   if (!p?.after) return ''
   const { n, less, truer } = p.after
+  if (!less && !truer) return `you looked at ${n}. they felt as true as before.`
   return truer > less ? `you looked at ${n}. ${truer} felt truer.` : `you looked at ${n}. ${less} felt less true to you after.`
 }
 

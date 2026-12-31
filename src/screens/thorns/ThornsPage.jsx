@@ -1,7 +1,10 @@
-import { Link, Navigate } from 'react-router-dom'
+import { useState } from 'react'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
+import Common, { ThornsMore, beliefPath } from './Common'
+import { PATTERNS_PATH } from './PatternsPage'
 import { Headline } from '../../components/bloom/index.jsx'
 import { NeedsSignal } from '../../components/bloom/SignalBar'
-import { lookedAt, newestFirst, thornsOn, trueChange } from '../../lib/thorns'
+import { PATTERNS_FROM, lookedAt, newestFirst, thornsOn, trueChange } from '../../lib/thorns'
 import ThreadsFrame, { BackToThreads } from '../threads/ThreadsFrame'
 import look from '../threads/LookBack.module.css'
 import { ThornMark } from './ThornBox'
@@ -43,7 +46,10 @@ export function ThornItem({ thorn }) {
    Only for an account that has thorns switched on: anyone else is taken to
    Threads, and nothing is asked for. */
 export default function ThornsPage({ state, profileMenu, profileMenuRef }) {
-  const { on, thorns, loaded, failed, retry } = useThorns(state)
+  const { on, thorns, beliefs, loaded, failed, retry } = useThorns(state)
+  const navigate = useNavigate()
+  // (52d) choosing some that have something in common
+  const [picking, setPicking] = useState(false)
   if (!thornsOn(state) || !on) return <Navigate to="/threads" replace />
   const list = newestFirst(thorns)
   return (
@@ -58,10 +64,15 @@ export default function ThornsPage({ state, profileMenu, profileMenuRef }) {
         {failed && <NeedsSignal onRetry={retry} />}
         {!loaded ? <p className={look.quiet}>loading…</p> : list.length === 0 ? (
           failed ? null : <p className={look.quiet}>no thorns here.</p>
+        ) : picking ? (
+          <Common userId={state.userId} thorns={list} onDone={made => { setPicking(false); if (made) navigate(beliefPath(made.id)) }} />
         ) : (
+          <>
+          <ThornsMore patternsPath={PATTERNS_PATH} showPatterns={list.length >= PATTERNS_FROM} thorns={list} beliefs={beliefs} onPick={() => setPicking(true)} />
           <ul className={`${s.list} ${s.ruled}`} data-thorn-list="">
             {list.map(t => <ThornItem key={t.id} thorn={t} />)}
           </ul>
+          </>
         )}
       </div>
     </ThreadsFrame>

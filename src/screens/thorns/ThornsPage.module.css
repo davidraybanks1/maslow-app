@@ -129,9 +129,9 @@
 .sect { padding: 18px 0 20px; border-bottom: var(--bloom-rule-row); }
 .sectName { display: block; margin: 0 0 12px; text-transform: uppercase; font-weight: 400; }
 .habitRows { margin: 0; padding: 0; list-style: none; }
-.habitRow { display: grid; grid-template-columns: minmax(0, 132px) minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 25px; font: 500 15px/1.2 var(--bloom-font); letter-spacing: -.01em; }
+.habitRow { display: grid; grid-template-columns: minmax(0, 148px) minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 25px; font: 500 15px/1.2 var(--bloom-font); letter-spacing: -.01em; }
 .blocks { display: flex; flex-wrap: wrap; gap: 3px; min-width: 0; }
-.block { width: 15px; height: 11px; background: var(--bloom-ink); }
+.block { width: 13px; height: 11px; background: var(--bloom-ink); }
 .say { margin: 0; font: 500 17px/1.3 var(--bloom-font); letter-spacing: -.01em; }
 .end { display: block; margin: 16px 0 0; }
 
@@ -150,7 +150,7 @@
 
 @media (max-width: 340px) {
   .habitRow { grid-template-columns: minmax(0, 112px) minmax(0, 1fr) auto; }
-  .block { width: 12px; }
+  .block { width: 11px; }
   .beliefWords { font-size: 25px; }
 }
 @media (forced-colors: active) {

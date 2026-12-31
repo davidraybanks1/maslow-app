@@ -263,7 +263,11 @@ describe('what keeps coming up', () => {
   it('the sentences, said plainly either way', () => {
     expect(whenWords({ when: { n: 8, m: 12, part: 'night' }, feeling: { n: 7, feeling: 'small' } })).toBe('8 of 12 came at night. you felt small in 7 of them.')
     expect(whenWords({ when: { n: 3, m: 5, part: 'morning' }, feeling: null })).toBe('3 of 5 came in the morning.')
-    expect(whenWords({ when: null, feeling: { n: 3, feeling: 'flat' } })).toBe('you felt flat in 3 of them.')
+    // alone, "of them" has nothing to point at: it says of how many
+    expect(whenWords({ count: 7, when: null, feeling: { n: 3, feeling: 'flat' } })).toBe('you felt flat in 3 of 7.')
+    expect(whenWords(patterns(Array.from({ length: 6 }, (_, i) => ({ id: `w${i}`, thought: 'w', date_key: '2026-12-01', slot: ['morning', 'afternoon', 'evening', 'night'][i % 4], feelings: i < 4 ? ['flat'] : [] }))))).toBe('you felt flat in 4 of 6.')
+    // nothing moved either way
+    expect(afterWords({ after: { n: 3, less: 0, truer: 0 } })).toBe('you looked at 3. they felt as true as before.')
     expect(whenWords({ when: null, feeling: null })).toBe('')
     expect(afterWords({ after: { n: 9, less: 7, truer: 1 } })).toBe('you looked at 9. 7 felt less true to you after.')
     expect(afterWords({ after: { n: 4, less: 1, truer: 3 } })).toBe('you looked at 4. 3 felt truer.')
